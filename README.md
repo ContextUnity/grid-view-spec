@@ -1,35 +1,46 @@
-# grid-view-spec demo (v2)
+# GridViewSpec demo
 
-An English, responsive Django host for **GridViewSpec v2**. It demonstrates the
-contract boundary directly: the host owns rows, filters, JSON endpoints, and
-export registration; GridViewSpec owns validated structure, renderers, and the
-browser runtime.
+A responsive Django host for [GridViewSpec](https://github.com/alpiua/grid-view-spec).
+It demonstrates the contract boundary directly: the host owns rows, filters,
+JSON endpoints, and export registration; GridViewSpec owns validated structure,
+renderers, and the browser runtime.
 
-## Features demonstrated
-
-- `/simple/` — simple table, server pagination, client search/sort, settings gear
-- `/data-grid/` — AG Grid with a Django JSON datasource
-- `/filters/` — client/server filter boundary and HTMX fragment route
-- `/analytics/` — KPI, ECharts, and current-slice PDF/XLSX exports
-- `/workflows/` — resettable sample validation/edit boundary
-- `/composition/` and `/integration/` — composition blocks, lifecycle, tokens, wire/docs links
+![GridViewSpec Simple Table in the dark theme](docs/assets/simple-table-dark.png)
 
 ## Run
 
 ```bash
-cd projects/grid-view-spec-demo
-uv sync
-uv run python manage.py migrate grid_view_spec_django
-uv run python manage.py runserver
+git clone git@github.com:alpiua/grid-view-spec-demo.git
+cd grid-view-spec-demo
+uv sync --all-groups
+make live
 ```
 
-Open http://127.0.0.1:8000/
+Open http://127.0.0.1:8383/
 
-- `/` — index with links
-- `/simple/` — simple table
-- `/data-grid/` — AG Grid
-- `/filters/` — filter examples
-- `/analytics/` — analytics + PDF/XLSX
+`make live` runs Django system checks and starts the server on port `8383`.
+The demo has no database-backed sample data, so no migration command is needed.
+
+## Verification
+
+```bash
+make build  # Django system checks
+make test   # Django routes and spec contracts
+uv run python manage.py test demo.test_browser  # browser interactions
+```
+
+## Pages
+
+- `/` — overview and quick start
+- `/elements/<slug>/` — individual component documentation and live examples
+- `/simple/` — Simple Table: pagination, search, filters, export, settings
+- `/data-grid/` — AG Grid with a Django JSON datasource and infinite scrolling
+- `/example/` — complete analytics dashboard example
+- `/analytics/` — dashboard composition and charts
+- `/workflows/` — resettable sample form and inline editing workflow
+- `/schema/` — wire JSON → validation → renderer → runtime example
+- `/integration/` — Django runtime and HTMX lifecycle guidance
+- `/install/` — package installation for Django and Starlette
 
 Exports work through the mounted package routes and reuse the same page loader
 with `ctx.request`; no demo user records or server-side preferences are stored.
@@ -41,4 +52,5 @@ with `ctx.request`; no demo user records or server-side preferences are stored.
 - Loaders live in showcases and are reused by the HTML and export paths.
 - The column-settings runtime persists only browser-local state in `localStorage`.
 
-This demo follows the patterns from the main package docs (page-pattern, django integration).
+This demo follows the [GridViewSpec documentation](https://github.com/alpiua/grid-view-spec/tree/main/docs),
+including the page-pattern and Django integration guides.

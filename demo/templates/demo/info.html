@@ -1,0 +1,26 @@
+{% extends "demo/base.html" %}
+{% load grid_view_spec %}
+{% block title %}{{ page_title }} · GridViewSpec demo{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block subtitle %}{{ page_subtitle }}{% endblock %}
+{% block content %}
+<section class="responsibility">{{ boundary }}</section>
+{% if orders_spec %}
+<div class="dashboard-demo-stack">
+  <section class="demo-render-wrapper dashboard-section dashboard-section--orders">{% render_grid_view_spec orders_spec orders_rows %}</section>
+  <section class="demo-render-wrapper dashboard-section dashboard-section--analytics">{% render_grid_view_spec analytics_spec analytics_rows %}</section>
+</div>
+{% elif spec %}<section class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</section>{% endif %}
+{% if integration_steps %}
+<section class="integration-guide" aria-labelledby="django-setup-title">
+  <h2 id="django-setup-title">Django connection checklist</h2>
+  <ol>
+    {% for step in integration_steps %}
+    <li><strong>{{ step.title }}</strong><span>{{ step.detail }}</span>{% if step.code %}<code>{{ step.code }}</code>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+{% if form %}<form class="sample-form" method="post" action="{% url 'demo_edit' %}">{% csrf_token %}<label>Sample note <input name="note" required value="{{ form_value }}"></label><button type="submit">Save sample change</button><output aria-live="polite">{{ form }}</output></form>{% endif %}
+{% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<details class="contract"><summary>{{ label }} — rendered spec (exact wire contract)</summary><pre class="code-block">{{ wire }}</pre></details>{% endfor %}{% elif spec_wire %}<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>{% elif contract %}<details class="contract"><summary>Implementation contract</summary><pre class="code-block">{{ contract }}</pre></details>{% endif %}
+{% endblock %}

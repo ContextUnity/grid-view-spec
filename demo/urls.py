@@ -1,0 +1,22 @@
+from django.urls import path
+
+from demo import views
+
+urlpatterns = [
+    path("", views.index, name="demo_index"),
+    path("elements/<slug:slug>/", views.elements, name="demo_elements"),
+    path("example/", views.example_dashboard, name="demo_example_dashboard"),
+    path("simple/", views.simple_table, name="demo_simple_table"),
+    path("simple/fragment/", views.simple_table_fragment, name="demo_simple_table_fragment"),
+    path("data-grid/", views.ag_grid, name="demo_ag_grid"),
+    path("data-grid/rows/", views.ag_grid_rows, name="demo_ag_grid_rows"),
+    path("filters/", views.filters, name="demo_filters"),
+    path("filters/fragment/", views.filters_fragment, name="demo_filters_fragment"),
+    path("analytics/", views.dashboard, name="demo_dashboard"),
+    path("workflows/", views.workflows, name="demo_workflows"),
+    path("workflows/edit/<int:order_id>/", views.sample_edit, name="demo_edit"),
+    path("composition/", views.composition, name="demo_composition"),
+    path("schema/", views.schema_renderer, name="demo_schema_renderer"),
+    path("integration/", views.integration, name="demo_integration"),
+    path("install/", views.install, name="demo_install"),
+]

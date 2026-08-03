@@ -1,0 +1,84 @@
+{% load static grid_view_spec %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}GridViewSpec Django demo{% endblock %}</title>
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("grid-view-spec-demo-theme") || "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
+  {% grid_view_spec_assets part='css' %}
+  <link rel="stylesheet" href="{% static 'demo/demo.css' %}">
+  <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="{% sortable_cdn_url %}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <div class="demo-shell">
+    <header class="site-header">
+      <a class="brand" href="{% url 'demo_index' %}">GridViewSpec <span>Django demo</span></a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="{% url 'demo_elements' 'tables' %}">Elements</a>
+        <a href="{% url 'demo_example_dashboard' %}">Example dashboard</a>
+        <a href="{% url 'demo_schema_renderer' %}">Schema</a>
+        <a href="{% url 'demo_install' %}">Install &amp; integration</a>
+      </nav>
+      <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
+        <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
+        <span class="sr-only">Toggle colour theme</span>
+      </button>
+    </header>
+    <main id="main-content">
+      <header class="page-header">
+        <p class="eyebrow">GridViewSpec v2</p>
+        <h1>{% block heading %}GridViewSpec demo{% endblock %}</h1>
+        <p class="subtitle">{% block subtitle %}The host owns data; the spec owns structure.{% endblock %}</p>
+      </header>
+      {% block content %}{% endblock %}
+    </main>
+    <footer class="site-footer">Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices.</footer>
+  </div>
+  {% grid_view_spec_assets part='js' force_core=True %}
+  <script>
+    (() => {
+      const key = "grid-view-spec-demo-theme";
+      const button = document.getElementById("theme-toggle");
+      const apply = (theme) => {
+        document.documentElement.dataset.theme = theme;
+        button.setAttribute("aria-pressed", String(theme === "dark"));
+        const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+        button.setAttribute("aria-label", label);
+        button.setAttribute("title", label);
+      };
+      apply(localStorage.getItem(key) || "light");
+      button.addEventListener("click", () => {
+        const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+        localStorage.setItem(key, theme);
+        apply(theme);
+      });
+    })();
+  </script>
+  <script>
+    (() => {
+      const escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const highlightJson = (source) => {
+        const pattern = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+        let html = "", cursor = 0, match;
+        while ((match = pattern.exec(source))) {
+          html += escapeHtml(source.slice(cursor, match.index));
+          const kind = match[2] ? "key" : match[1] ? "string" : match[3] ? "literal" : "number";
+          html += `<span class="json-${kind}">${escapeHtml(match[0])}</span>`;
+          cursor = match.index + match[0].length;
+        }
+        return html + escapeHtml(source.slice(cursor));
+      };
+      document.querySelectorAll(".contract .code-block:not(.schema-json-code)").forEach((code) => {
+        const compactJson = (code.textContent || "").split("\n").filter((line) => line.trim()).join("\n");
+        code.innerHTML = highlightJson(compactJson);
+      });
+    })();
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

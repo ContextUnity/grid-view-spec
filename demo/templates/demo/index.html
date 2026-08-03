@@ -1,0 +1,75 @@
+{% extends "demo/base.html" %}
+{% load grid_view_spec %}
+{% block title %}GridViewSpec Django demo{% endblock %}
+{% block heading %}What is GridViewSpec?{% endblock %}
+{% block subtitle %}A typed Python UI contract for data-heavy screens in Django and ASGI applications.{% endblock %}
+{% block content %}
+<section class="hero-card">
+  <p class="eyebrow">What this package solves</p>
+  <h2>Declarative UI structure, owned by your host</h2>
+  <p>GridViewSpec is a Python contract for tables, toolbars, filters, cards, charts, tabs, forms, and overlays. Your Django or ASGI application still owns queries, permissions, request parsing, URLs, and exported files; GridViewSpec validates the structure, selects the renderer, and boots the runtime behavior.</p>
+  <p>That boundary lets one screen use a server-rendered table while another uses AG Grid with an infinite JSON datasource, without duplicating UI wiring. Blocks reference each other by stable IDs, so a toolbar can bind search and actions to a table while a layout places both on the screen.</p>
+  <h2>Quick start: a complete minimal Django page</h2>
+  <p>This is the smallest useful host integration: install the Django extra, register the package, construct a typed spec beside your query, validate it, render it, and load the package assets once. Replace the sample tuple with your queryset or service result; that data boundary remains yours.</p>
+  <ol class="quick-start">
+    <li>
+      <h3>1. Install the Django integration</h3>
+      <pre class="code-block">pip install "grid-view-spec[django]"
+python manage.py migrate grid_view_spec_django</pre>
+    </li>
+    <li>
+      <h3>2. Register the backend and its package routes</h3>
+      <pre class="code-block"># settings.py
+INSTALLED_APPS += ["grid_view_spec.backends.django"]
+
+# urls.py
+from django.urls import include, path
+from . import views
+
+urlpatterns = [
+    path("grid/", include("grid_view_spec.backends.django.urls")),
+    path("orders/", views.orders, name="orders"),
+]</pre>
+    </li>
+    <li>
+      <h3>3. Keep rows in the host; describe the UI in a spec</h3>
+      <pre class="code-block"># views.py
+from django.shortcuts import render
+from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
+
+def orders(request):
+    rows = (
+        {"customer": "Acme", "amount": 4800},
+        {"customer": "Globex", "amount": 2650},
+    )  # replace with your authorized query result
+    spec = GridViewSpec(
+        id="orders",
+        blocks=(GridViewTable(
+            id="orders_table", backend="simple",
+            columns=(
+                GridViewColumn(id="customer", label="Customer", field="customer"),
+                GridViewColumn(id="amount", label="Amount", field="amount", type="currency"),
+            ),
+        ),),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
+    )
+    assert validate_spec(spec).ok
+    return render(request, "orders.html", {"spec": spec, "rows": rows})</pre>
+    </li>
+    <li>
+      <h3>4. Render the spec and load its assets in the host template</h3>
+      <pre class="code-block">{% templatetag openblock %} load grid_view_spec {% templatetag closeblock %}
+{% templatetag openblock %} grid_view_spec_assets part='css' {% templatetag closeblock %}
+{% templatetag openblock %} render_grid_view_spec spec rows {% templatetag closeblock %}
+{% templatetag openblock %} grid_view_spec_assets part='js' force_core=True {% templatetag closeblock %}</pre>
+      <p>Place the CSS tag in <code>&lt;head&gt;</code> and the JavaScript tag before <code>&lt;/body&gt;</code> in a shared base template; render the page-specific spec where its UI belongs.</p>
+    </li>
+  </ol>
+  <p>Build the page spec from domain state, assert <code>validate_spec(page.spec).ok</code>, then render it with the supplied Django tag or the Starlette route helper. The <a href="https://github.com/alpiua/grid-view-spec">GridViewSpec repository and README</a> document the package, host backends, exports, and wire schema.</p>
+  <p>Start with <strong>Elements</strong> to learn each control, open <strong>Example dashboard</strong> for a complete composition, inspect <strong>Schema</strong> to see wire JSON become a live screen, or use <strong>Install &amp; integration</strong> to add the package to a host project. Every card below is part of the rendered <code>home</code> spec; expand the contract after exploring it.</p>
+</section>
+<section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
+<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+{% endblock %}

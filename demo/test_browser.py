@@ -1,0 +1,500 @@
+"""Browser regression for the package-owned column-settings lifecycle."""
+
+from __future__ import annotations
+
+from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from selenium import webdriver
+from selenium.webdriver.chrome.options import Options
+from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
+from selenium.webdriver.support.ui import WebDriverWait
+
+
+class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        options = Options()
+        options.add_argument("--headless=new")
+        options.add_argument("--no-sandbox")
+        options.add_argument("--disable-dev-shm-usage")
+        options.add_argument("--window-size=1440,1000")
+        cls.browser = webdriver.Chrome(options=options)
+        cls.wait = WebDriverWait(cls.browser, 10)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.browser.quit()
+        super().tearDownClass()
+
+    def _panel_is_visible(self, table_id: str) -> bool:
+        panel = self.browser.find_element(By.ID, f"col-selector-panel-{table_id}")
+        return "is-hidden" not in panel.get_attribute("class")
+
+    @staticmethod
+    def _column_label(browser: webdriver.Chrome, label: str):
+        for item in browser.find_elements(
+            By.CSS_SELECTOR, ".cm-col-settings-chip-label"
+        ):
+            if item.get_attribute("textContent") == label:
+                return item
+        return False
+
+    @staticmethod
+    def _column_is_hidden_in_local_storage(
+        browser: webdriver.Chrome, column_id: str
+    ) -> bool:
+        return bool(
+            browser.execute_script(
+                "return Object.keys(localStorage).some((key) => {"
+                "  if (!key.startsWith('cmColState_')) return false;"
+                "  try { return JSON.parse(localStorage.getItem(key)).some("
+                "    (item) => item.colId === arguments[0] && item.hide === true"
+                "  ); } catch { return false; }"
+                "});",
+                column_id,
+            )
+        )
+
+    def _exercise_settings(
+        self, path: str, table_id: str, column_id: str, column_label: str
+    ) -> None:
+        self.browser.get(f"{self.live_server_url}{path}")
+        if path == "/data-grid/":
+            self.wait.until(
+                lambda browser: "Mouse" in browser.find_element(
+                    By.CSS_SELECTOR, ".cm-ag-grid-root"
+                ).text
+            )
+        button = self.wait.until(
+            lambda browser: browser.find_element(By.ID, f"col-selector-btn-{table_id}")
+        )
+        button.click()
+        self.wait.until(lambda _: self._panel_is_visible(table_id))
+
+        product = self.wait.until(
+            lambda browser: self._column_label(browser, column_label)
+        )
+        product.click()
+        self.wait.until(
+            lambda browser: self._column_is_hidden_in_local_storage(browser, column_id)
+        )
+
+        self.browser.refresh()
+        self.wait.until(
+            lambda browser: self._column_is_hidden_in_local_storage(browser, column_id)
+        )
+        self.browser.find_element(By.ID, f"col-selector-btn-{table_id}").click()
+        self.wait.until(lambda _: self._panel_is_visible(table_id))
+        self.browser.find_element(By.TAG_NAME, "body").send_keys(Keys.ESCAPE)
+        self.wait.until(lambda _: not self._panel_is_visible(table_id))
+
+        self.browser.find_element(By.ID, f"col-selector-btn-{table_id}").click()
+        self.wait.until(lambda _: self._panel_is_visible(table_id))
+        self.browser.execute_script(
+            "document.querySelector('#col-selector-panel-' + arguments[0] + "
+            "' .cm-col-selector-backdrop').click();",
+            table_id,
+        )
+        self.wait.until(lambda _: not self._panel_is_visible(table_id))
+
+    def test_simple_table_settings_modal_persists_and_dismisses(self) -> None:
+        self._exercise_settings("/simple/", "products_table", "name", "Product")
+
+    def test_ag_grid_settings_modal_persists_and_dismisses(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.wait.until(
+            lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+        self._exercise_settings("/data-grid/", "sales_grid_table", "product", "product")
+
+    def test_ag_grid_loads_a_later_infinite_scroll_block(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        viewport = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, ".ag-body-viewport")
+        )
+        self.wait.until(
+            lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+        self.wait.until(
+            lambda browser: len(
+                browser.find_elements(By.CSS_SELECTOR, 'link[data-cm-ag-grid-asset="1"]')
+            )
+            == 3
+        )
+        self.browser.execute_script(
+            "arguments[0].scrollTop = arguments[0].scrollHeight;", viewport
+        )
+
+        def has_later_block(browser: webdriver.Chrome) -> bool:
+            starts = browser.execute_script(
+                "return performance.getEntriesByType('resource')"
+                ".map((entry) => entry.name)"
+                ".filter((name) => name.includes('/data-grid/rows/'))"
+                ".map((name) => new URL(name).searchParams.get('startRow'));"
+            )
+            return any(start is not None and int(start) > 0 for start in starts)
+
+        self.wait.until(has_later_block)
+
+    def test_ag_grid_region_set_filter_reloads_rows_and_exposes_exports(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.wait.until(
+            lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+        self.assertEqual(
+            len(self.browser.find_elements(By.CSS_SELECTOR, ".cm-export-btn--pdf")), 1
+        )
+        region = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="region"]')
+        self.assertEqual(region.get_attribute("data-filter-type"), "multiselect")
+        region.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        self.assertFalse(region.find_elements(By.CSS_SELECTOR, "[data-cm-multiselect-apply]"))
+        self.assertFalse(region.find_elements(By.CSS_SELECTOR, "[data-cm-multiselect-clear]"))
+        region.find_element(By.CSS_SELECTOR, 'input[value="West"]').find_element(By.XPATH, "..").click()
+        self.wait.until(lambda browser: "region=West" in browser.current_url)
+        self.wait.until(
+            lambda browser: any(
+                "region=West" in entry["name"]
+                for entry in browser.execute_script(
+                    "return performance.getEntriesByType('resource').map((entry) => ({name: entry.name}));"
+                )
+                if "/data-grid/rows/" in entry["name"]
+            )
+        )
+        self.wait.until(
+            lambda browser: "West" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+            and "East" not in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+
+    def test_theme_toggle_persists_in_browser_storage(self) -> None:
+        self.browser.get(f"{self.live_server_url}/simple/")
+        button = self.browser.find_element(By.ID, "theme-toggle")
+        button.click()
+        self.wait.until(
+            lambda browser: browser.execute_script(
+                "return document.documentElement.dataset.theme === 'dark'"
+            )
+        )
+        self.browser.refresh()
+        self.wait.until(
+            lambda browser: browser.execute_script(
+                "return localStorage.getItem('grid-view-spec-demo-theme') === 'dark'"
+            )
+        )
+        self.browser.find_element(By.CSS_SELECTOR, '.site-nav a[href="/elements/tables/"]').click()
+        self.wait.until(
+            lambda browser: browser.execute_script(
+                "return document.documentElement.dataset.theme === 'dark'"
+            )
+        )
+
+    def test_header_centers_navigation_and_exposes_an_icon_theme_toggle(self) -> None:
+        self.browser.get(f"{self.live_server_url}/schema/")
+        metrics = self.browser.execute_script(
+            "const header = document.querySelector('.site-header').getBoundingClientRect();"
+            "const nav = document.querySelector('.site-nav').getBoundingClientRect();"
+            "return { headerCenter: header.left + header.width / 2, navCenter: nav.left + nav.width / 2,"
+            "  icons: document.querySelectorAll('#theme-toggle svg').length,"
+            "  label: document.querySelector('#theme-toggle').getAttribute('aria-label') };"
+        )
+        self.assertLess(abs(metrics["headerCenter"] - metrics["navCenter"]), 2)
+        self.assertEqual(metrics["icons"], 2)
+        self.assertIn("theme", metrics["label"])
+
+    def test_components_catalogue_sidebar_moves_to_the_live_section(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/tables/")
+        sidebar = self.browser.find_element(By.CSS_SELECTOR, ".element-nav")
+        groups = self.browser.execute_script(
+            "return [...arguments[0].querySelectorAll('p')].map((item) => item.textContent.trim());",
+            sidebar,
+        )
+        self.assertEqual(groups.count("Tables"), 1)
+        self.assertIn("Toolbar", groups)
+        wrapper = self.browser.find_element(By.CSS_SELECTOR, ".element-docs .demo-render-wrapper")
+        self.assertEqual(wrapper.value_of_css_property("padding-top"), "0px")
+        link = self.wait.until(
+            lambda browser: browser.find_element(
+                By.CSS_SELECTOR, '.element-nav a[href="/elements/ag-grid/"]'
+            )
+        )
+        link.click()
+        self.wait.until(lambda browser: "/elements/ag-grid/" in browser.current_url)
+        heading = self.browser.find_element(By.CSS_SELECTOR, ".element-docs h2")
+        self.assertEqual(heading.text, "AG Grid")
+
+    def test_simple_table_smart_search_reloads_the_host_result_set(self) -> None:
+        self.browser.get(f"{self.live_server_url}/simple/")
+        search = self.browser.find_element(By.CSS_SELECTOR, "[data-cm-toolbar-search]")
+        search.send_keys("mouse 1")
+        self.wait.until(
+            lambda browser: "q=mouse+1" in browser.current_url
+            or "q=mouse%201" in browser.current_url
+        )
+        source = self.browser.page_source
+        self.assertIn("A-100-1", source)
+        self.assertNotIn("B-220-1", source)
+
+    def test_example_dashboard_global_search_rebuilds_its_analytics_section(self) -> None:
+        self.browser.get(f"{self.live_server_url}/example/")
+        search = self.browser.find_element(
+            By.CSS_SELECTOR,
+            '#cm-spec-example_analytics_section [data-cm-toolbar-search]',
+        )
+        search.send_keys("mouse")
+        self.wait.until(
+            lambda browser: "q=mouse" in browser.current_url
+        )
+        self.wait.until(
+            lambda browser: "Mouse" in browser.find_element(By.ID, "block-example_worklist").text
+        )
+        self.assertNotIn("Hub", self.browser.find_element(By.ID, "block-example_worklist").text)
+        self.assertEqual(
+            self.browser.execute_script(
+                "return JSON.parse(document.querySelector('[data-cm-chart-id=orders_trend]').dataset.cmChartConfig).title;"
+            ),
+            "Order value by date",
+        )
+
+    def test_example_dashboard_binds_each_visual_to_its_own_row_slice(self) -> None:
+        self.browser.get(f"{self.live_server_url}/example/")
+        orders_table = self.wait.until(
+            lambda browser: browser.find_element(By.ID, "block-example_orders")
+        )
+        self.wait.until(
+            lambda _: len(orders_table.find_elements(By.CSS_SELECTOR, ".cm-row")) == 10
+        )
+        table_metrics = self.browser.execute_script(
+            "const block = document.getElementById('block-example_orders');"
+            "const table = block.querySelector('table');"
+            "const shell = block.querySelector('.cm-table-shell');"
+            "return {block: getComputedStyle(block).display, shell: getComputedStyle(shell).display, "
+            "table: getComputedStyle(table).display, blockHeight: block.getBoundingClientRect().height, "
+            "shellHeight: shell.getBoundingClientRect().height, tableHeight: table.getBoundingClientRect().height};"
+        )
+        self.assertGreater(orders_table.size["height"], 100, table_metrics)
+
+        donut_data = self.wait.until(
+            lambda browser: browser.execute_script(
+                "const root = document.querySelector('[data-cm-chart-id=status_mix] [data-cm-chart-root]');"
+                "const chart = root && root._cmChartInstance;"
+                "return chart ? chart.getOption().series[0].data.map(({name, value}) => ({name, value})) : null;"
+            )
+        )
+        self.assertEqual(
+            donut_data,
+            [{"name": "shipped", "value": 58}, {"name": "pending", "value": 19}],
+        )
+
+        trend_values = self.browser.execute_script(
+            "const root = document.querySelector('[data-cm-chart-id=orders_trend] [data-cm-chart-root]');"
+            "const chart = root && root._cmChartInstance;"
+            "return chart ? chart.getOption().series[0].data : null;"
+        )
+        self.assertIsNotNone(trend_values)
+        self.assertEqual(len(trend_values), 10, trend_values)
+        self.assertTrue(all(value > 0 for value in trend_values), trend_values)
+
+        kpi_values = self.browser.execute_script(
+            "return [...document.querySelectorAll('#block-analytics_kpi .cm-kpi-value')]"
+            ".map((node) => node.textContent.trim());"
+        )
+        self.assertEqual(kpi_values, ["4 360", "10", "77", "436"])
+
+    def test_example_dashboard_local_search_filters_its_table_and_donut(self) -> None:
+        self.browser.get(f"{self.live_server_url}/example/")
+        search = self.browser.find_element(
+            By.CSS_SELECTOR,
+            '#cm-spec-example_orders_section [data-cm-toolbar-search]',
+        )
+        search.send_keys("mouse")
+        self.wait.until(
+            lambda browser: len(
+                browser.find_elements(
+                    By.CSS_SELECTOR,
+                    "#block-example_orders .cm-row:not([hidden])",
+                )
+            )
+            == 2
+        )
+        donut_data = self.browser.execute_script(
+            "const root = document.querySelector('[data-cm-chart-id=status_mix] [data-cm-chart-root]');"
+            "return root._cmChartInstance.getOption().series[0].data.map(({name, value}) => ({name, value}));"
+        )
+        chart_state = self.browser.execute_script(
+            "const wrap = document.querySelector('[data-cm-chart-id=status_mix]');"
+            "const table = document.querySelector('#cm-table-example_orders [data-cm-table]');"
+            "return {rows: wrap.dataset.cmChartRows, ready: wrap.dataset.cmChartReady, "
+            "source: JSON.parse(wrap.dataset.cmChartConfig).dataSource, "
+            "chartRows: table.querySelectorAll('[data-cm-chart-row]').length, "
+            "chartApi: Boolean(window.GridView && window.GridView.Charts)};"
+        )
+        self.assertEqual(donut_data, [{"name": "shipped", "value": 32}], chart_state)
+
+    def test_example_dashboard_status_filter_filters_the_local_table(self) -> None:
+        self.browser.get(f"{self.live_server_url}/example/")
+        widget = self.browser.find_element(
+            By.CSS_SELECTOR,
+            '#cm-spec-example_orders_section [data-filter-id="orders_status"]',
+        )
+        widget.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        widget.find_element(By.CSS_SELECTOR, 'input[value="pending"]').click()
+        self.wait.until(
+            lambda browser: len(
+                browser.find_elements(
+                    By.CSS_SELECTOR,
+                    "#block-example_orders .cm-row:not([hidden])",
+                )
+            )
+            == 3
+        )
+        self.assertTrue(
+            self.browser.find_element(
+                By.CSS_SELECTOR,
+                '#block-orders_toolbar [data-cm-grid-action="clearAllFilters"]',
+            ).is_displayed()
+        )
+
+    def test_filter_lab_applies_checkbox_changes_immediately_without_multiselect_actions(self) -> None:
+        self.browser.get(f"{self.live_server_url}/filters/")
+        main = self.browser.find_element(By.ID, "main-content")
+        widget = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="region"]')
+        widget.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        self.assertFalse(widget.find_elements(By.CSS_SELECTOR, "[data-cm-multiselect-apply]"))
+        self.assertFalse(widget.find_elements(By.CSS_SELECTOR, "[data-cm-multiselect-clear]"))
+        widget.find_element(By.CSS_SELECTOR, 'input[value="West"]').click()
+        self.wait.until(lambda browser: "region=West" in browser.current_url)
+        self.assertEqual(main.get_attribute("id"), "main-content")
+        self.assertIn("Matching orders", self.browser.page_source)
+        widget = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="region"]')
+        panel = widget.find_element(By.CSS_SELECTOR, ".cm-multiselect-panel")
+        if "is-open" not in panel.get_attribute("class"):
+            widget.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        widget.find_element(By.CSS_SELECTOR, 'input[value="West"]').click()
+        self.wait.until(lambda browser: "region=West" not in browser.current_url)
+        status = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="status"]')
+        status.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        self.wait.until(
+            lambda browser: "is-open" in browser.find_element(
+                By.CSS_SELECTOR, '[data-filter-id="status"] .cm-multiselect-panel'
+            ).get_attribute("class")
+        )
+        status.find_element(By.CSS_SELECTOR, 'input[value="pending"]').find_element(
+            By.XPATH, ".."
+        ).click()
+        self.wait.until(lambda browser: "status=pending" in browser.current_url)
+        clear_state = self.browser.execute_script(
+            "return [...document.querySelectorAll('[data-cm-grid-action=clearAllFilters]')]"
+            ".map((button) => ({ cls: button.className, server: button.dataset.cmServerFilterState }));"
+        )
+        self.assertEqual(clear_state, [{"cls": "cm-toolbar-btn cm-toolbar-clear-all", "server": "1"}])
+        clear = self.browser.find_element(By.CSS_SELECTOR, '[data-cm-grid-action="clearAllFilters"]')
+        clear.click()
+        self.wait.until(lambda browser: "status=pending" not in browser.current_url)
+
+    def test_multiselect_batches_choices_and_reopens_after_a_faceted_swap(self) -> None:
+        self.browser.get(f"{self.live_server_url}/filters/")
+        region = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="region"]')
+        region.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        region.find_element(By.CSS_SELECTOR, 'input[value="East"]').click()
+        region.find_element(By.CSS_SELECTOR, 'input[value="South"]').click()
+        self.wait.until(
+            lambda browser: "region=East%2CSouth" in browser.current_url
+            or "region=East,South" in browser.current_url
+        )
+        self.wait.until(
+            lambda browser: "is-open" in browser.find_element(
+                By.CSS_SELECTOR, '[data-filter-id="region"] .cm-multiselect-panel'
+            ).get_attribute("class")
+        )
+
+    def test_workflow_exposes_an_edit_status_control(self) -> None:
+        self.browser.get(f"{self.live_server_url}/workflows/")
+        edit = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, ".cm-table-edit-toggle")
+        )
+        self.assertEqual(edit.get_attribute("aria-label"), "Edit")
+        edit.click()
+        self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, ".cm-table-edit-done").is_displayed()
+        )
+
+    def test_composition_tabs_are_live(self) -> None:
+        self.browser.get(f"{self.live_server_url}/composition/")
+        self.browser.find_element(
+            By.CSS_SELECTOR, '[data-cm-tab-id="tables"]'
+        ).click()
+        self.wait.until(
+            lambda browser: browser.find_element(
+                By.CSS_SELECTOR, '[data-cm-tab-id="tables"]'
+            ).get_attribute("aria-selected")
+            == "true"
+        )
+        self.assertTrue(self.browser.find_element(By.ID, "block-composition_orders").is_displayed())
+
+    def test_schema_renderer_tabs_switch_between_live_schema_blocks(self) -> None:
+        self.browser.get(f"{self.live_server_url}/schema/")
+        for tab_id, block_id in (("table", "schema_table"),):
+            self.browser.find_element(By.CSS_SELECTOR, f'[data-cm-tab-id="{tab_id}"]').click()
+            self.wait.until(
+                lambda browser, selected_tab_id=tab_id: browser.find_element(
+                    By.CSS_SELECTOR, f'[data-cm-tab-id="{selected_tab_id}"]'
+                ).get_attribute("aria-selected")
+                == "true"
+            )
+            self.assertTrue(
+                self.browser.find_element(By.ID, f"block-{block_id}").is_displayed()
+            )
+        state = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="schema_state_filter"]')
+        state.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        state.find_element(By.CSS_SELECTOR, 'input[value="Ready"]').find_element(By.XPATH, "..").click()
+
+        self.wait.until(
+            lambda browser: len(
+                [row for row in browser.find_elements(By.CSS_SELECTOR, "#cm-table-schema_table .cm-row") if row.is_displayed()]
+            )
+            == 1
+        )
+
+        self.browser.find_element(By.CSS_SELECTOR, '[data-cm-tab-id="visual"]').click()
+        self.wait.until(
+            lambda browser: browser.find_element(
+                By.CSS_SELECTOR, '[data-cm-tab-id="visual"]'
+            ).get_attribute("aria-selected")
+            == "true"
+        )
+        self.assertTrue(self.browser.find_element(By.ID, "block-schema_chart").is_displayed())
+
+    def test_schema_json_is_highlighted_and_can_expand(self) -> None:
+        self.browser.get(f"{self.live_server_url}/schema/")
+        code = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, ".schema-json-code")
+        )
+        self.wait.until(lambda browser: bool(code.find_elements(By.CSS_SELECTOR, ".json-key")))
+        expand = self.browser.find_element(By.CSS_SELECTOR, ".schema-json-expand")
+        expand.click()
+        self.wait.until(
+            lambda browser: bool(
+                browser.execute_script(
+                    "return document.fullscreenElement || document.querySelector('.schema-wire.is-expanded');"
+                )
+            )
+        )
+
+    def test_exact_contract_json_is_highlighted_and_scrolls_inside_its_block(self) -> None:
+        self.browser.get(f"{self.live_server_url}/composition/")
+        self.browser.find_element(By.CSS_SELECTOR, ".contract summary").click()
+        code = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, ".contract .code-block")
+        )
+        self.wait.until(lambda _: bool(code.find_elements(By.CSS_SELECTOR, ".json-key")))
+        self.assertNotIn("\n\n", code.get_attribute("textContent"))
+        metrics = self.browser.execute_script(
+            "const code = document.querySelector('.contract .code-block');"
+            "const panel = document.querySelector('.contract');"
+            "const codeBox = code.getBoundingClientRect();"
+            "const panelBox = panel.getBoundingClientRect();"
+            "return { overflowX: getComputedStyle(code).overflowX,"
+            "  withinPanel: codeBox.right <= panelBox.right + 1 };"
+        )
+        self.assertIn(metrics["overflowX"], {"auto", "scroll"})
+        self.assertTrue(metrics["withinPanel"])

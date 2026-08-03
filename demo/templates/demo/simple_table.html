@@ -1,0 +1,10 @@
+{% extends "demo/base.html" %}
+{% load grid_view_spec %}
+{% block title %}{{ page_title }} · GridViewSpec demo{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block subtitle %}{{ page_subtitle }}{% endblock %}
+{% block content %}
+<section class="responsibility"><strong>Host:</strong> filters, pagination, renderers, and sample rows. <strong>Package:</strong> table structure, toolbar behavior, settings modal, and assets.</section>
+<section class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</section>
+<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+{% endblock %}

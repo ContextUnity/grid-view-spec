@@ -1,0 +1,79 @@
+{% extends "demo/base.html" %}
+{% load grid_view_spec %}
+{% block title %}Schema renderer · GridViewSpec demo{% endblock %}
+{% block heading %}Schema renderer{% endblock %}
+{% block subtitle %}One JSON schema produces a visual overview and a complete operational table.{% endblock %}
+{% block content %}
+<section class="responsibility">This page renders a JSON response directly. Every tab carries a source callout, and the map below shows which JSON branch provides its data.</section>
+<section class="demo-render-wrapper schema-render-wrapper">{% render_grid_view_spec spec %}</section>
+<section class="schema-pipeline" aria-labelledby="schema-pipeline-title">
+  <p class="eyebrow">One request, one contract</p><h2 id="schema-pipeline-title">How JSON becomes UI</h2>
+  <ol>
+    <li><strong>1. Django response</strong><span>The host supplies the JSON object shown below.</span></li>
+    <li><strong>2. Typed spec</strong><span><code>spec_from_wire(schema)</code> decodes and normalizes it; <code>validate_spec(spec)</code> checks it.</span></li>
+    <li><strong>3. HTML blocks</strong><span>The template tag places the declared blocks into each tab area.</span></li>
+    <li><strong>4. Interactive scope</strong><span>The runtime boots tabs, chart, table, and client filters after HTML exists.</span></li>
+  </ol>
+</section>
+<section class="schema-data-map" aria-labelledby="schema-data-map-title">
+  <p class="eyebrow">Data routes</p><h2 id="schema-data-map-title">Where each tab gets its values</h2>
+  <div class="schema-source-grid">
+    {% for item in data_sources %}
+    <article class="schema-source-card"><h3>{{ item.tab }}</h3><code>{{ item.source }}</code><span>{{ item.result }}</span></article>
+    {% endfor %}
+  </div>
+</section>
+<section class="schema-use-cases" aria-labelledby="schema-use-cases-title">
+  <p class="eyebrow">Practical use cases</p><h2 id="schema-use-cases-title">How a wire spec reaches this renderer</h2>
+  <ol>
+    <li><strong>AI analytics assistant</strong><span>A user asks for a sales view. A mock AI selects an allowed host query; Django applies permissions and returns rows plus a wire spec. The AI never renders HTML or receives unrestricted database access.</span></li>
+    <li><strong>Saved dashboard definition</strong><span>A host stores the JSON structure as a dashboard definition, supplies fresh rows at request time, then validates before rendering.</span></li>
+    <li><strong>MCP or external producer</strong><span>An agent or service sends a wire payload. The host runs <code>spec_from_wire()</code> and <code>validate_spec()</code>; only a valid spec is rendered and booted.</span></li>
+  </ol>
+  <pre class="code-block">request → allowed host query → rows + wire JSON
+                         ↓
+              spec_from_wire(payload)
+                         ↓
+               validate_spec(spec)
+                         ↓
+        Django renderer → runtime interaction</pre>
+</section>
+<section class="schema-json-stack" aria-label="Schema JSON contracts">
+  <details class="schema-wire" open>
+    <summary><span><p class="eyebrow">Input JSON</p><strong>Wire JSON sent to <code>spec_from_wire()</code></strong></span><span class="schema-json-actions"><span class="schema-json-hint">Raw contract</span><button class="schema-json-expand" type="button" aria-label="Expand input JSON to full screen" title="Expand JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg></button></span></summary>
+    <pre class="code-block schema-json-code">{{ wire_json }}</pre>
+  </details>
+  <details class="schema-wire">
+    <summary><span><p class="eyebrow">Full spec JSON</p><strong>Normalized result from <code>spec_to_wire(spec)</code></strong></span><span class="schema-json-actions"><span class="schema-json-hint">All defaults resolved</span><button class="schema-json-expand" type="button" aria-label="Expand full spec JSON to full screen" title="Expand JSON"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg></button></span></summary>
+    <pre class="code-block schema-json-code">{{ full_spec_json }}</pre>
+  </details>
+</section>
+<script>
+  (() => {
+    const escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const highlight = (source) => {
+      const pattern = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+      let html = "", cursor = 0, match;
+      while ((match = pattern.exec(source))) {
+        html += escapeHtml(source.slice(cursor, match.index));
+        const kind = match[2] ? "key" : match[1] ? "string" : match[3] ? "literal" : "number";
+        html += `<span class="json-${kind}">${escapeHtml(match[0])}</span>`;
+        cursor = match.index + match[0].length;
+      }
+      return html + escapeHtml(source.slice(cursor));
+    };
+    document.querySelectorAll(".schema-json-code").forEach((code) => { code.innerHTML = highlight(code.textContent || ""); });
+    const exit = () => document.querySelectorAll(".schema-wire.is-expanded").forEach((panel) => panel.classList.remove("is-expanded"));
+    document.querySelectorAll(".schema-json-expand").forEach((button) => {
+      button.addEventListener("click", (event) => {
+        event.preventDefault(); event.stopPropagation();
+        const panel = button.closest(".schema-wire");
+        if (!panel) return;
+        if (panel.requestFullscreen) panel.requestFullscreen().catch(() => panel.classList.toggle("is-expanded"));
+        else panel.classList.toggle("is-expanded");
+      });
+    });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") exit(); });
+  })();
+</script>
+{% endblock %}

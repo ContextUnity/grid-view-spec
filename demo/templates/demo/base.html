@@ -32,28 +32,7 @@
             <a href="{% url 'demo_workflows' %}">✍️ {% trans "Inline Workflows" %}</a>
           </div>
         </div>
-        <div class="nav-dropdown">
-          <a class="nav-dropdown-trigger" href="{% url 'demo_elements' 'tables' %}">
-            {% trans "Elements" %} <span class="dropdown-arrow">▾</span>
-          </a>
-          <div class="nav-dropdown-menu">
-            <a href="{% url 'demo_elements' 'info-blocks' %}">📢 {% trans "Info blocks & Callouts" %}</a>
-            <a href="{% url 'demo_elements' 'layout' %}">📐 {% trans "Layout engine & Area tree" %}</a>
-            <a href="{% url 'demo_elements' 'cards' %}">🃏 {% trans "Cards & Status" %}</a>
-            <a href="{% url 'demo_elements' 'actions' %}">⚡ {% trans "Action bars & Modals" %}</a>
-            <a href="{% url 'demo_elements' 'toolbar' %}">🎛️ {% trans "Toolbar & Smart Search" %}</a>
-            <a href="{% url 'demo_elements' 'tables' %}">📋 {% trans "Simple Table" %}</a>
-            <a href="{% url 'demo_elements' 'ag-grid' %}">🚀 {% trans "AG Grid Virtualized" %}</a>
-            <a href="{% url 'demo_elements' 'columns' %}">🏷️ {% trans "Columns & Formats" %}</a>
-            <a href="{% url 'demo_elements' 'column-filters' %}">🔍 {% trans "Column Search" %}</a>
-            <a href="{% url 'demo_elements' 'pagination' %}">📄 {% trans "Pagination" %}</a>
-            <a href="{% url 'demo_elements' 'column-settings' %}">⚙️ {% trans "Column Settings" %}</a>
-            <a href="{% url 'demo_elements' 'filters' %}">🔬 {% trans "Filters & Facets" %}</a>
-            <a href="{% url 'demo_elements' 'kpi-cards' %}">📈 {% trans "KPI & Metrics" %}</a>
-            <a href="{% url 'demo_elements' 'charts' %}">📊 {% trans "ECharts Visualization" %}</a>
-            <a href="{% url 'demo_elements' 'inline-edit' %}">✍️ {% trans "Inline Editing" %}</a>
-          </div>
-        </div>
+        <a href="{% url 'demo_elements' 'tables' %}">{% trans "Elements" %}</a>
         <a href="{% url 'demo_schema_renderer' %}">{% trans "Schema" %}</a>
         <a href="{% url 'demo_mcp' %}">{% trans "MCP" %}</a>
         <a href="{% url 'demo_install' %}">{% trans "Install & Guide" %}</a>

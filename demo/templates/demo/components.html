@@ -233,10 +233,18 @@
         <div class="layout-principles-grid">
           {% for p in layout_guide.principles %}
           <div class="layout-principle-card">
-            <span class="layout-principle-num">{{ p.num }}</span>
-            <div class="layout-principle-content">
-              <h4>{{ p.title }}</h4>
-              <p>{{ p.desc }}</p>
+            <div class="layout-principle-header">
+              <div class="layout-principle-title-wrap">
+                <span class="layout-principle-icon">{{ p.icon }}</span>
+                <span class="layout-principle-num">{{ p.num }}</span>
+                <h4>{{ p.title }}</h4>
+              </div>
+              <span class="control-ref-tag">{{ p.tag }}</span>
+            </div>
+            <p class="layout-principle-desc">{{ p.desc_html|safe }}</p>
+            <div class="layout-principle-rule">
+              <span class="layout-principle-rule-badge">{{ p.rule_label }}:</span>
+              <span>{{ p.rule_text }}</span>
             </div>
           </div>
           {% endfor %}
@@ -275,11 +283,17 @@
             <div class="control-ref-block-header">
               <div class="control-ref-heading">
                 <h4>{{ recipe.title }}</h4>
+                <span class="control-ref-tag">{{ recipe.badge }}</span>
               </div>
             </div>
             <div class="control-ref-block-body">
-              <div class="control-ref-code" style="margin-top: 0.25rem;">
-                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
+              <p class="control-ref-desc">{{ recipe.desc }}</p>
+              <div class="code-panel" style="margin: 0.35rem 0 0;">
+                <div class="code-panel-header">
+                  <span>Python Architecture Definition</span>
+                  <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
+                </div>
+                <pre class="code-block" style="margin:0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
               </div>
             </div>
           </div>

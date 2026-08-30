@@ -449,41 +449,86 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
 .layout-principles-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 1.15rem;
   margin: 1rem 0 1.5rem;
 }
 .layout-principle-card {
-  background: var(--cm-bg);
+  background: var(--cm-surface);
   border: 1px solid var(--cm-border);
-  border-radius: 0.75rem;
-  padding: 1.1rem;
+  border-radius: 0.85rem;
+  padding: 1.25rem;
   display: flex;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--cm-text) 4%, transparent);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.layout-principle-card:hover {
+  border-color: var(--cm-primary);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--cm-primary) 10%, transparent);
+}
+.layout-principle-header {
+  display: flex;
+  justify-content: space-between;
   align-items: flex-start;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.layout-principle-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.layout-principle-icon {
+  font-size: 1.25rem;
+  line-height: 1;
 }
 .layout-principle-num {
-  font-size: 1.35rem;
+  font-size: 0.85rem;
   font-weight: 800;
   color: var(--cm-primary);
-  opacity: 0.85;
   font-family: ui-monospace, monospace;
-  line-height: 1;
   background: color-mix(in srgb, var(--cm-primary) 12%, transparent);
-  padding: 0.35rem 0.6rem;
-  border-radius: 0.5rem;
-  flex-shrink: 0;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.35rem;
 }
-.layout-principle-content h4 {
-  margin: 0 0 0.35rem;
-  font-size: 0.98rem;
+.layout-principle-header h4 {
+  margin: 0;
+  font-size: 1.02rem;
   color: var(--cm-text);
   font-weight: 700;
 }
-.layout-principle-content p {
+.layout-principle-desc {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   color: var(--cm-muted);
-  line-height: 1.5;
+  line-height: 1.55;
+}
+.layout-principle-desc code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.82rem;
+  background: #0f172a;
+  color: #38bdf8;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.3rem;
+}
+.layout-principle-rule {
+  background: color-mix(in srgb, var(--cm-bg) 80%, var(--cm-surface));
+  border-left: 3px solid var(--cm-primary);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.84rem;
+  color: var(--cm-text);
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.layout-principle-rule-badge {
+  font-weight: 700;
+  color: var(--cm-primary);
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
 }
 @media (max-width: 52rem) {
   .layout-principles-grid {

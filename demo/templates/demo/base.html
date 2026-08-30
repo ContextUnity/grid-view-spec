@@ -104,10 +104,51 @@
         }
         return html + escapeHtml(source.slice(cursor));
       };
-      document.querySelectorAll(".contract .code-block:not(.schema-json-code)").forEach((code) => {
-        const compactJson = (code.textContent || "").split("\n").filter((line) => line.trim()).join("\n");
-        code.innerHTML = highlightJson(compactJson);
-      });
+
+      const highlightPython = (source) => {
+        const pattern = /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:def|return|class|import|from|if|elif|else|for|while|in|as|assert|with|try|except|finally|lambda|yield|raise|pass|None|True|False)\b)|(\b[A-Z][a-zA-Z0-9_]*\b)|(\b[a-z_][a-zA-Z0-9_]*(?=\s*\())|(\b[a-z_][a-zA-Z0-9_]*(?=\s*=))|(\b\d+(?:\.\d+)?\b)/g;
+        let html = "", cursor = 0, match;
+        while ((match = pattern.exec(source))) {
+          html += escapeHtml(source.slice(cursor, match.index));
+          let cls = "";
+          if (match[1]) cls = "py-comment";
+          else if (match[2]) cls = "py-string";
+          else if (match[3]) cls = "py-keyword";
+          else if (match[4]) cls = "py-class";
+          else if (match[5]) cls = "py-func";
+          else if (match[6]) cls = "py-param";
+          else if (match[7]) cls = "py-number";
+          html += `<span class="${cls}">${escapeHtml(match[0])}</span>`;
+          cursor = match.index + match[0].length;
+        }
+        return html + escapeHtml(source.slice(cursor));
+      };
+
+      window.highlightAllCode = () => {
+        document.querySelectorAll(".contract .code-block, .schema-json-code, code.language-json").forEach((el) => {
+          if (el.dataset.highlighted) return;
+          const text = el.textContent || "";
+          if (text.trim().startsWith("{") || text.trim().startsWith("[")) {
+            el.innerHTML = highlightJson(text.trim());
+            el.dataset.highlighted = "true";
+          }
+        });
+
+        document.querySelectorAll("code.language-python, pre.code-block code:not(.language-json):not(.schema-json-code), .python-code").forEach((el) => {
+          if (el.dataset.highlighted) return;
+          const text = el.textContent || "";
+          if (text.trim() && !text.trim().startsWith("{") && !text.trim().startsWith("[")) {
+            el.innerHTML = highlightPython(text);
+            el.dataset.highlighted = "true";
+          }
+        });
+      };
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", window.highlightAllCode);
+      } else {
+        window.highlightAllCode();
+      }
     })();
   </script>
   {% block scripts %}{% endblock %}

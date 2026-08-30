@@ -11,8 +11,11 @@ from django.http import HttpRequest
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.content import (
+    GridViewCard,
+    GridViewCards,
     GridViewChart,
     GridViewCharts,
+    GridViewContent,
     GridViewKpi,
     KpiSpec,
 )
@@ -342,7 +345,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         )
 
         return {
-            "group": _("Toolbar"),
+            "group": _("Toolbar & Actions"),
             "title": _("Toolbar & Actions"),
             "description": _("Unified operational bar: Smart Search, bookmarking, syntax guide, saved presets, PDF/Excel exports, and column settings."),
             "how_it_works": _("GridViewToolbar binds every control to its target table by ID. All buttons, search fields, and modals are declared declaratively in the spec."),
@@ -352,7 +355,242 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "controls_reference": controls_reference,
         }
 
-    # 13. Filters: Faceted Filtering Lab
+    # 8. Action Bars & Modals
+    if slug == "actions":
+        spec = GridViewSpec(
+            id="actions_showcase_demo",
+            blocks=(
+                GridViewActions(
+                    id="operations_action_bar",
+                    items=(
+                        GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF Report"),
+                        GridViewExportAction(id="export_xlsx", format="xlsx", target="services_table", label="Export Excel (.xlsx)"),
+                    ),
+                ),
+                GridViewTable(
+                    id="services_table",
+                    title="Active Cloud Microservices & Action Triggers",
+                    backend="simple",
+                    columns=(
+                        GridViewColumn(id="service", label="Service Name", field="service"),
+                        GridViewColumn(id="endpoint", label="Health Endpoint", field="endpoint"),
+                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
+                        GridViewColumn(id="latency", label="Latency (ms)", field="latency", type="number", align="right"),
+                    ),
+                    striped=True,
+                ),
+            ),
+            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("operations_action_bar", "services_table"))),
+        )
+        assert validate_spec(spec).ok
+        actions_reference = (
+            {
+                "type": "GridViewExportAction",
+                "tag": 'format="pdf" | "xlsx"',
+                "title": _("Export Action Trigger"),
+                "desc": _("Directly triggers formatted document downloads (PDF reports or Excel workbooks) reflecting active table columns and server-side filters."),
+                "code": 'GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF")',
+            },
+            {
+                "type": "GridViewButtonAction",
+                "tag": 'target="..."',
+                "title": _("Custom Button Action"),
+                "desc": _("Dispatches custom JavaScript events, triggers HTMX fragment updates, or executes client-side workflows bound to the parent table."),
+                "code": 'GridViewButtonAction(id="refresh_btn", label="Refresh State", icon="🔄")',
+            },
+            {
+                "type": "GridViewMenuAction",
+                "tag": 'items=(...)',
+                "title": _("Dropdown Menu Action"),
+                "desc": _("Groups secondary and destructive actions inside an accessible dropdown menu button."),
+                "code": 'GridViewMenuAction(id="more_ops", label="More Actions", items=(...))',
+            },
+            {
+                "type": "GridViewOverlayAction",
+                "tag": 'overlay="modal"',
+                "title": _("Modal Dialog Trigger"),
+                "desc": _("Opens a portaled overlay dialog for complex operational workflows without leaving the grid view context."),
+                "code": 'GridViewOverlayAction(id="details_modal", label="Inspect Node", overlay="node_inspector")',
+            },
+        )
+        return {
+            "group": _("Toolbar & Actions"),
+            "title": _("Action bars & Modals"),
+            "description": _("Top-level action bars and table-bound triggers for PDF/Excel exports, operational workflows, and modal dialogs."),
+            "how_it_works": _("GridViewActions groups button and export triggers. Each item declares its target table and export format, routing requests to the appropriate Django endpoint."),
+            "python_contract": "GridViewActions(\n    id=\"operations_action_bar\",\n    items=(\n        GridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"services_table\"),\n        GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"services_table\"),\n    ),\n)",
+            "spec": spec,
+            "rows": (
+                {"service": "auth-service", "endpoint": "/api/v1/auth/health", "status": "active", "latency": 12},
+                {"service": "billing-api", "endpoint": "/api/v1/billing/health", "status": "active", "latency": 24},
+                {"service": "search-indexer", "endpoint": "/api/v1/indexer/health", "status": "active", "latency": 8},
+                {"service": "notification-gw", "endpoint": "/api/v1/notifications/health", "status": "active", "latency": 19},
+            ),
+            "actions_reference": actions_reference,
+        }
+
+    # 9. Info Blocks & Callouts
+    if slug == "info-blocks":
+        spec = GridViewSpec(
+            id="info_blocks_demo",
+            blocks=(
+                GridViewContent(
+                    id="callout_info",
+                    role="callout",
+                    tone="info",
+                    title="Scheduled Maintenance Window (Info)",
+                    body="Database index optimization is scheduled for Sunday 02:00–04:00 UTC. Live reads and order processing will continue without downtime.",
+                    dismissible=True,
+                ),
+                GridViewContent(
+                    id="callout_warning",
+                    role="callout",
+                    tone="warning",
+                    title="Webhook Delivery Quota (Warning)",
+                    body="Your workspace has reached 88% of its allocated monthly webhook deliveries. Consider upgrading your plan or filtering events.",
+                ),
+                GridViewContent(
+                    id="callout_danger",
+                    role="callout",
+                    tone="danger",
+                    title="Primary Cluster Failover (Danger)",
+                    body="Automated failover was initiated at 14:22 UTC for database shard #3. Read/write operations have successfully switched to replica-01.",
+                ),
+                GridViewContent(
+                    id="callout_success",
+                    role="callout",
+                    tone="success",
+                    title="Production Rollout Completed (Success)",
+                    body="Release v3.8.0 successfully completed automated canary verification and is now serving 100% of production traffic.",
+                    dismissible=True,
+                ),
+                GridViewContent(
+                    id="banner_neutral",
+                    role="banner",
+                    tone="neutral",
+                    title="Declarative UI Architecture (Neutral Banner)",
+                    body="Notice blocks are declared directly in pure Python. The package takes care of semantic tone styling, accessible ARIA roles, and dismiss states.",
+                ),
+            ),
+            layout=GridViewLayout(
+                root=GridViewArea(
+                    id="root",
+                    blocks=("callout_info", "callout_warning", "callout_danger", "callout_success", "banner_neutral"),
+                )
+            ),
+        )
+        assert validate_spec(spec).ok
+
+        callout_reference = (
+            {
+                "tone": "info",
+                "name": _("Information Notice (info)"),
+                "badge": "🔵 Info",
+                "role": 'role="callout" | "banner"',
+                "aria": 'role="status", aria-live="polite"',
+                "usage": _("General system announcements, scheduled maintenance windows, feature highlights, and tips."),
+                "code": 'GridViewContent(id="info_1", role="callout", tone="info", title="Notice", body="...", dismissible=True)',
+            },
+            {
+                "tone": "warning",
+                "name": _("Warning Advisory (warning)"),
+                "badge": "🟡 Warning",
+                "role": 'role="callout" | "banner"',
+                "aria": 'role="status", aria-live="polite"',
+                "usage": _("Approaching resource limits, deprecation notices, uncommitted draft changes, or transient degradation."),
+                "code": 'GridViewContent(id="warn_1", role="callout", tone="warning", title="Quota Limit", body="...")',
+            },
+            {
+                "tone": "danger",
+                "name": _("Critical Alert (danger)"),
+                "badge": "🔴 Danger",
+                "role": 'role="callout" | "banner"',
+                "aria": 'role="alert", aria-live="assertive"',
+                "usage": _("Service outages, validation errors, security alerts, and blocked transactional operations."),
+                "code": 'GridViewContent(id="err_1", role="callout", tone="danger", title="Failover", body="...")',
+            },
+            {
+                "tone": "success",
+                "name": _("Success Confirmation (success)"),
+                "badge": "🟢 Success",
+                "role": 'role="callout" | "banner"',
+                "aria": 'role="status", aria-live="polite"',
+                "usage": _("Successful batch commits, deployment completions, backup verifications, and resolved tasks."),
+                "code": 'GridViewContent(id="ok_1", role="callout", tone="success", title="Completed", body="...", dismissible=True)',
+            },
+            {
+                "tone": "neutral",
+                "name": _("Neutral Banner (neutral / default)"),
+                "badge": "⚪ Neutral",
+                "role": 'role="banner" | "note" | "markdown"',
+                "aria": 'role="region"',
+                "usage": _("Standard documentation text, contextual hints, and instructional callouts."),
+                "code": 'GridViewContent(id="note_1", role="banner", tone="neutral", title="Documentation", body="...")',
+            },
+        )
+
+        return {
+            "group": _("Content & Info"),
+            "title": _("Info blocks & Callouts"),
+            "description": _("Contextual message banners, dismissible alerts, and status callouts with semantic tone tokens (info, warning, danger, success, neutral)."),
+            "how_it_works": _("Callout blocks are declared directly in Python with semantic tones and optional dismiss state. GridViewSpec compiles them into accessible alert/status HTML elements."),
+            "python_contract": "GridViewContent(\n    id=\"notice_warning\",\n    role=\"callout\",\n    tone=\"warning\",\n    title=\"Webhook Quota\",\n    body=\"Your workspace has reached 88% of its monthly quota.\",\n    dismissible=True,\n)",
+            "spec": spec,
+            "rows": (),
+            "callout_reference": callout_reference,
+        }
+
+    # 10. Cards & Status Panels
+    if slug == "cards":
+        spec = GridViewSpec(
+            id="cards_showcase_demo",
+            blocks=(
+                GridViewCards(
+                    id="cluster_overview_cards",
+                    presentation="grid",
+                    cards=(
+                        GridViewCard(id="c1", title="Kubernetes Cluster", subtitle="us-east-1 (Primary)", value="99.98% SLA", icon="🌐", tone="positive"),
+                        GridViewCard(id="c2", title="Active Microservices", subtitle="32 / 32 Healthy", value="100%", icon="⚡", tone="positive"),
+                        GridViewCard(id="c3", title="Pending Migrations", subtitle="Schema V4 rollout", value="2 Queued", icon="🚀", tone="info"),
+                        GridViewCard(id="c4", title="Memory Pressure", subtitle="eu-west-01 worker pool", value="84.2%", icon="⚠️", tone="warning"),
+                    ),
+                ),
+            ),
+            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("cluster_overview_cards",))),
+        )
+        assert validate_spec(spec).ok
+        cards_reference = (
+            {
+                "presentation": "grid",
+                "title": _("Responsive Card Grid (presentation='grid')"),
+                "desc": _("Auto-fit multi-column grid displaying key entity metrics and operational status snapshots."),
+                "code": 'GridViewCards(id="kpi_grid", presentation="grid", cards=(...))',
+            },
+            {
+                "presentation": "stack",
+                "title": _("Vertical Stack Cards (presentation='stack')"),
+                "desc": _("Vertical list of detailed summary cards ideal for narrow sidebars and modal drawers."),
+                "code": 'GridViewCards(id="detail_stack", presentation="stack", cards=(...))',
+            },
+            {
+                "presentation": "carousel",
+                "title": _("Horizontal Scrollable Carousel"),
+                "desc": _("Horizontal carousel of cards for compact mobile screens or extensive entity catalogs."),
+                "code": 'GridViewCards(id="card_carousel", presentation="carousel", cards=(...))',
+            },
+        )
+        return {
+            "group": _("Content & Info"),
+            "title": _("Cards & Status"),
+            "description": _("Structured cards, metric panels, and status chips for displaying high-level entity overviews, cluster health, and workflow status."),
+            "how_it_works": _("GridViewCards maps structured items (icon, title, subtitle, value, tone) into clean CSS grid panels with automatic light/dark theme adaptation."),
+            "python_contract": "GridViewCards(\n    id=\"cluster_overview_cards\",\n    presentation=\"grid\",\n    cards=(\n        GridViewCard(id=\"c1\", title=\"Cluster\", value=\"99.98% SLA\", icon=\"🌐\", tone=\"positive\"),\n        GridViewCard(id=\"c2\", title=\"Services\", value=\"100%\", icon=\"⚡\", tone=\"positive\"),\n    ),\n)",
+            "spec": spec,
+            "rows": (),
+            "cards_reference": cards_reference,
+        }
+
+    # 11. Filters: Faceted Filtering Lab
     if slug == "filters":
         filters_page = load_filter_lab_page(request)
         return {
@@ -365,7 +603,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "rows": filters_page.rows,
         }
 
-    # 14. KPI Cards: Executive Financial Metrics
+    # 12. KPI Cards: Executive Financial Metrics
     if slug == "kpi-cards":
         spec = GridViewSpec(
             id="kpi_showcase_demo",
@@ -399,7 +637,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         assert validate_spec(spec).ok
         return {
             "group": _("Analytics"),
-            "title": _("KPI and cards"),
+            "title": _("KPI & Metrics"),
             "description": _("KPI values aggregate the current host row slice; cards summarize important operational states."),
             "how_it_works": _("The host supplies rows and aggregate inputs. The spec declares label, aggregate, formatting, tone, and placement."),
             "python_contract": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"),))",
@@ -407,12 +645,12 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "rows": get_saas_accounts()[:6],
         }
 
-    # 15. Charts: ECharts Visualization
+    # 13. Charts: ECharts Visualization
     if slug == "charts":
         dashboard = load_dashboard_page(request)
         return {
             "group": _("Analytics"),
-            "title": _("Charts"),
+            "title": _("ECharts Visualization"),
             "description": _("Charts receive host-computed datasets and render after their scope exists. The example includes bar, line, and donut variants in the dashboard."),
             "how_it_works": _("The host shapes chart points; the spec declares type, axes, series, and layout."),
             "python_contract": "GridViewCharts(charts=(GridViewChart(id=\"trend\", type=\"line\", x=\"date\", y=(\"amount\",), data=points),))",
@@ -420,20 +658,140 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "rows": dashboard.rows,
         }
 
-    # 16. Layout: Tabs & Asymmetric Split
+    # 14. Layout: Complete Layout Engine & Assembly Guide
     if slug == "layout":
         composition_spec = build_composition_spec()
+        layout_guide = {
+            "principles": (
+                {
+                    "num": "01",
+                    "title": _("Hierarchical Area Tree (Root & Nodes)"),
+                    "desc": _("Layout in GridViewSpec is declared as a tree of GridViewArea nodes rooted at `layout=GridViewLayout(root=GridViewArea(id='root', ...))`. Each area node can contain blocks, child areas, or both."),
+                },
+                {
+                    "num": "02",
+                    "title": _("5 Area Kinds (Stack, Split, Grid, Tabs, Table-Card)"),
+                    "desc": _("Areas declare their layout behavior: `stack` for vertical flow, `split` for multi-column side-by-side splits with responsive collapse, `tabs` for tab-switched views, `grid` for CSS Grid, and `table-card` for card-framed tables."),
+                },
+                {
+                    "num": "03",
+                    "title": _("Surface Styling & Sizing (GridViewStyle)"),
+                    "desc": _("Areas can be styled with `surface='card'` (elevated container with border), `'panel'`, `'flat'`, or `'tint'`, combined with `width='full'` or `'content'`, `gap`, `padding`, and `sticky=True`."),
+                },
+                {
+                    "num": "04",
+                    "title": _("Declarative Target Wiring"),
+                    "desc": _("Controls reference data surfaces by ID: Toolbars bind to tables via `target='table_id'`, Searches bind via `bind='table_id'`, Filters target tables via `target='table_id'`, and Tabs activate areas via `area='area_id'`."),
+                },
+            ),
+            "area_types": (
+                {
+                    "type": "type='stack'",
+                    "name": _("Vertical Stack Area (Default)"),
+                    "desc": _("Places child blocks and areas in a linear vertical flow with standardized gap spacing."),
+                    "code": "GridViewArea(id='stack_area', type='stack', blocks=('kpi_block', 'table_block'))",
+                },
+                {
+                    "type": "type='split'",
+                    "name": _("Responsive Split Panes (Asymmetric Columns)"),
+                    "desc": _("Renders multi-column side-by-side panes (e.g. 70% primary table + 30% trend chart) with automatic stacking on mobile screens."),
+                    "code": "GridViewArea(id='split_row', type='split', areas=(\n    GridViewArea(id='main_pane', blocks=('orders_table',), style=GridViewStyle(width='full')),\n    GridViewArea(id='side_pane', blocks=('status_chart',), style=GridViewStyle(width='content')),\n))",
+                },
+                {
+                    "type": "type='tabs'",
+                    "name": _("Tabbed Multi-View Area"),
+                    "desc": _("Pairs with GridViewTabs to toggle between different views (KPI, Charts, Tables) client-side without full page navigation."),
+                    "code": "GridViewTabs(id='tabs', tabs=(\n    GridViewTab(id='t1', label='Overview', area='area_overview', active=True),\n    GridViewTab(id='t2', label='Analytics', area='area_analytics'),\n))",
+                },
+                {
+                    "type": "type='grid'",
+                    "name": _("CSS Grid Area"),
+                    "desc": _("Arranges multiple child blocks in a multi-column CSS grid matrix with configurable gap."),
+                    "code": "GridViewArea(id='grid_area', type='grid', blocks=('card_1', 'card_2', 'card_3', 'card_4'))",
+                },
+                {
+                    "type": "type='table-card'",
+                    "name": _("Table Card Wrapper"),
+                    "desc": _("Wraps a table along with its attached toolbar inside an integrated elevated card surface."),
+                    "code": "GridViewArea(id='table_card', type='table-card', blocks=('fleet_toolbar', 'fleet_table'))",
+                },
+            ),
+            "recipes": (
+                {
+                    "title": _("Recipe 1: Executive Dashboard (KPI + Split Table/Chart)"),
+                    "python_code": (
+                        "spec = GridViewSpec(\n"
+                        "    id=\"exec_dashboard\",\n"
+                        "    blocks=(\n"
+                        "        GridViewKpi(id=\"kpis\", presentation=\"cards\", items=(...)),\n"
+                        "        GridViewToolbar(id=\"toolbar\", target=\"orders_table\", search=GridViewSearch(mode=\"smart\")),\n"
+                        "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
+                        "        GridViewCharts(id=\"charts\", charts=(GridViewChart(type=\"donut\", ...),)),\n"
+                        "    ),\n"
+                        "    layout=GridViewLayout(\n"
+                        "        root=GridViewArea(\n"
+                        "            id=\"root\",\n"
+                        "            type=\"stack\",\n"
+                        "            blocks=(\"kpis\",),\n"
+                        "            areas=(\n"
+                        "                GridViewArea(\n"
+                        "                    id=\"main_split\",\n"
+                        "                    type=\"split\",\n"
+                        "                    areas=(\n"
+                        "                        GridViewArea(id=\"table_area\", blocks=(\"toolbar\", \"orders_table\")),\n"
+                        "                        GridViewArea(id=\"chart_area\", blocks=(\"charts\",), style=GridViewStyle(surface=\"card\")),\n"
+                        "                    ),\n"
+                        "                ),\n"
+                        "            ),\n"
+                        "        )\n"
+                        "    ),\n"
+                        ")"
+                    ),
+                },
+                {
+                    "title": _("Recipe 2: Multi-View Tabbed Workspace"),
+                    "python_code": (
+                        "spec = GridViewSpec(\n"
+                        "    id=\"tabbed_workspace\",\n"
+                        "    blocks=(\n"
+                        "        GridViewTabs(\n"
+                        "            id=\"nav_tabs\",\n"
+                        "            tabs=(\n"
+                        "                GridViewTab(id=\"tab_kpi\", label=\"KPI Overview\", area=\"kpi_area\", active=True),\n"
+                        "                GridViewTab(id=\"tab_table\", label=\"Orders Table\", area=\"table_area\"),\n"
+                        "                GridViewTab(id=\"tab_charts\", label=\"Trend Charts\", area=\"chart_area\"),\n"
+                        "            ),\n"
+                        "        ),\n"
+                        "        # ... declared blocks for each view ...\n"
+                        "    ),\n"
+                        "    layout=GridViewLayout(\n"
+                        "        root=GridViewArea(\n"
+                        "            id=\"root\",\n"
+                        "            blocks=(\"nav_tabs\",),\n"
+                        "            areas=(\n"
+                        "                GridViewArea(id=\"kpi_area\", blocks=(\"kpi_cards\",)),\n"
+                        "                GridViewArea(id=\"table_area\", blocks=(\"orders_table\",)),\n"
+                        "                GridViewArea(id=\"chart_area\", blocks=(\"charts\",)),\n"
+                        "            ),\n"
+                        "        )\n"
+                        "    ),\n"
+                        ")"
+                    ),
+                },
+            ),
+        }
         return {
-            "group": _("Layout"),
-            "title": _("Tabs and layout areas"),
-            "description": _("One layout spec declares isolated KPI, chart, table, and asymmetric split panes. Tabs activate a declared area; they do not navigate to a new host page."),
-            "how_it_works": _("The host owns data and explanatory copy. The spec owns block placement, active tab state, areas, and surfaces."),
-            "python_contract": "GridViewLayout(root=GridViewArea(id=\"root\", areas=(GridViewArea(id=\"composition_tables_area\", blocks=(\"composition_orders\",)),)))",
+            "group": _("Layout & Composition"),
+            "title": _("Layout engine & Area tree"),
+            "description": _("Declarative layout system: Area tree hierarchy, asymmetric split panes, tabbed views, surface styles, and cross-block target wiring."),
+            "how_it_works": _("Layout is declared as a hierarchical tree of GridViewArea nodes. Pure Python spec controls columns, surfaces, tabs, and responsive collapsing without manual CSS or custom templates."),
+            "python_contract": "GridViewLayout(\n    root=GridViewArea(\n        id=\"root\",\n        blocks=(\"notice_callout\", \"tabs_block\"),\n        areas=(\n            GridViewArea(id=\"kpi_area\", blocks=(\"kpis\",)),\n            GridViewArea(id=\"split_area\", type=\"split\", areas=(...)),\n        ),\n    )\n)",
             "spec": composition_spec,
             "rows": get_sales(),
+            "layout_guide": layout_guide,
         }
 
-    # 17. Inline Edit: Workflows
+    # 15. Inline Edit: Workflows
     if slug == "inline-edit":
         workflow_spec, workflow_rows = load_workflow_page()
         return {
@@ -447,3 +805,4 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         }
 
     return None
+

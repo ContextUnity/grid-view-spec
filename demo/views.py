@@ -114,14 +114,17 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         ("column-filters", _("Tables"), _("Column search"), "Tables"),
         ("pagination", _("Tables"), _("Pagination"), "Tables"),
         ("column-settings", _("Tables"), _("Column settings"), "Tables"),
-        ("toolbar", _("Toolbar"), _("Toolbar & Actions"), "Toolbar"),
+        ("info-blocks", _("Content & Info"), _("Info blocks & Callouts"), "Content"),
+        ("cards", _("Content & Info"), _("Cards & Status"), "Content"),
+        ("toolbar", _("Toolbar & Actions"), _("Toolbar & Smart Search"), "Toolbar"),
+        ("actions", _("Toolbar & Actions"), _("Action bars & Modals"), "Toolbar"),
         ("filters", _("Filtering"), _("Filters & Facets"), "Filtering"),
-        ("kpi-cards", _("Analytics"), _("KPI & Cards"), "Analytics"),
-        ("charts", _("Analytics"), _("Charts"), "Analytics"),
-        ("layout", _("Layout"), _("Tabs & Layout"), "Layout"),
+        ("kpi-cards", _("Analytics"), _("KPI & Metrics"), "Analytics"),
+        ("charts", _("Analytics"), _("ECharts Visualization"), "Analytics"),
+        ("layout", _("Layout & Composition"), _("Layout engine & Area tree"), "Layout"),
         ("inline-edit", _("Workflows"), _("Inline editing"), "Workflows"),
     )
-    group_order = {"Tables": 0, "Toolbar": 1, "Filtering": 2, "Analytics": 3, "Layout": 4, "Workflows": 5}
+    group_order = {"Tables": 0, "Content": 1, "Toolbar": 2, "Filtering": 3, "Analytics": 4, "Layout": 5, "Workflows": 6}
     navigation = tuple(sorted(
         [{"slug": s[0], "group": s[1], "label": s[2], "raw_group": s[3]} for s in slugs],
         key=lambda item: (group_order[item["raw_group"]], str(item["label"])),
@@ -139,6 +142,10 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         "rows": entry["rows"],
         "spec_wire": _spec_wire(entry["spec"]),
         "controls_reference": entry.get("controls_reference"),
+        "callout_reference": entry.get("callout_reference"),
+        "cards_reference": entry.get("cards_reference"),
+        "actions_reference": entry.get("actions_reference"),
+        "layout_guide": entry.get("layout_guide"),
     }
 
 

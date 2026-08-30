@@ -209,7 +209,7 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             sidebar,
         )
         self.assertEqual(groups.count("Tables"), 1)
-        self.assertIn("Toolbar", groups)
+        self.assertTrue(any("Toolbar" in g for g in groups))
         wrapper = self.browser.find_element(By.CSS_SELECTOR, ".element-docs .demo-render-wrapper")
         self.assertEqual(wrapper.value_of_css_property("padding-top"), "0px")
         link = self.wait.until(
@@ -498,3 +498,27 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         )
         self.assertIn(metrics["overflowX"], {"auto", "scroll"})
         self.assertTrue(metrics["withinPanel"])
+
+    def test_element_docs_python_and_json_tabs_are_syntax_highlighted(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/layout/")
+        # 1. Check layout guide inline recipe code highlighting
+        self.wait.until(
+            lambda browser: bool(browser.find_elements(By.CSS_SELECTOR, ".layout-guide-section .py-class"))
+        )
+        # 2. Switch to Python Spec tab
+        py_tab = self.browser.find_element(By.CSS_SELECTOR, '[data-tab-target="tab-python"]')
+        py_tab.click()
+        py_pane = self.browser.find_element(By.ID, "tab-python")
+        self.assertTrue(py_pane.is_displayed())
+        self.wait.until(
+            lambda browser: bool(py_pane.find_elements(By.CSS_SELECTOR, ".py-class"))
+        )
+        # 3. Switch to Wire JSON tab
+        wire_tab = self.browser.find_element(By.CSS_SELECTOR, '[data-tab-target="tab-wire"]')
+        wire_tab.click()
+        wire_pane = self.browser.find_element(By.ID, "tab-wire")
+        self.assertTrue(wire_pane.is_displayed())
+        self.wait.until(
+            lambda browser: bool(wire_pane.find_elements(By.CSS_SELECTOR, ".json-key"))
+        )
+

@@ -119,6 +119,174 @@
         </div>
       </div>
       {% endif %}
+
+      {% if callout_reference %}
+      <div class="controls-reference-section" style="margin-top: 1.5rem;">
+        <div class="element-header-row" style="margin-bottom: 0.5rem;">
+          <div>
+            <span class="badge-tag">📢 {% trans "Semantic Notice & Callout Tokens" %}</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Tones, Roles & Accessible Semantics Reference" %}</h3>
+          </div>
+        </div>
+        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
+          {% trans "GridViewContent supports semantic tone accents, dismiss states, and accessible ARIA attributes for contextual notifications." %}
+        </p>
+
+        <div class="controls-reference-list">
+          {% for item in callout_reference %}
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-heading">
+                <h4>{{ item.name }}</h4>
+                <span class="control-ref-tag">{{ item.badge }}</span>
+              </div>
+            </div>
+            <div class="control-ref-block-body">
+              <p class="control-ref-desc">
+                <strong>{% trans "Supported Roles" %}:</strong> <code>{{ item.role }}</code> · <strong>{% trans "ARIA Semantics" %}:</strong> <code>{{ item.aria }}</code>
+              </p>
+              <div class="control-ref-action">
+                <span class="control-ref-action-label">💡 {% trans "Recommended Usage" %}:</span>
+                <span class="control-ref-action-text">{{ item.usage }}</span>
+              </div>
+              <div class="control-ref-code" style="margin-top: 0.65rem;">
+                <code>{{ item.code }}</code>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if cards_reference %}
+      <div class="controls-reference-section" style="margin-top: 1.5rem;">
+        <div class="element-header-row" style="margin-bottom: 0.5rem;">
+          <div>
+            <span class="badge-tag">🃏 {% trans "Card Presentation Styles" %}</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Card Layouts & Entity Snapshot Reference" %}</h3>
+          </div>
+        </div>
+        <div class="controls-reference-list">
+          {% for item in cards_reference %}
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-heading">
+                <h4>{{ item.title }}</h4>
+                <span class="control-ref-tag">{{ item.presentation }}</span>
+              </div>
+            </div>
+            <div class="control-ref-block-body">
+              <p class="control-ref-desc">{{ item.desc }}</p>
+              <div class="control-ref-code" style="margin-top: 0.65rem;">
+                <code>{{ item.code }}</code>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if actions_reference %}
+      <div class="controls-reference-section" style="margin-top: 1.5rem;">
+        <div class="element-header-row" style="margin-bottom: 0.5rem;">
+          <div>
+            <span class="badge-tag">⚡ {% trans "Action Types & Triggers" %}</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Action Handlers & Modal Triggers Reference" %}</h3>
+          </div>
+        </div>
+        <div class="controls-reference-list">
+          {% for item in actions_reference %}
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-heading">
+                <h4>{{ item.title }}</h4>
+                <span class="control-ref-tag">{{ item.type }}</span>
+              </div>
+            </div>
+            <div class="control-ref-block-body">
+              <p class="control-ref-desc">{{ item.desc }}</p>
+              <div class="control-ref-code" style="margin-top: 0.65rem;">
+                <code>{{ item.code }}</code>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      {% if layout_guide %}
+      <div class="layout-guide-section" style="margin-top: 1.5rem;">
+        <div class="element-header-row" style="margin-bottom: 0.5rem;">
+          <div>
+            <span class="badge-tag">📐 {% trans "Layout Architecture & Assembly System" %}</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "How Layout is Assembled in GridViewSpec" %}</h3>
+          </div>
+        </div>
+        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
+          {% trans "Comprehensive reference explaining the hierarchical Area Tree, area kinds, surface styling, and declarative target wiring." %}
+        </p>
+
+        <!-- Core Principles Grid -->
+        <div class="layout-principles-grid">
+          {% for p in layout_guide.principles %}
+          <div class="layout-principle-card">
+            <span class="layout-principle-num">{{ p.num }}</span>
+            <div class="layout-principle-content">
+              <h4>{{ p.title }}</h4>
+              <p>{{ p.desc }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- 5 Area Types Reference -->
+        <h4 style="margin: 1.75rem 0 0.75rem; font-size: 1.05rem; color: var(--cm-text);">
+          🏗️ {% trans "The 5 Area Kinds (type='...')" %}
+        </h4>
+        <div class="controls-reference-list">
+          {% for area in layout_guide.area_types %}
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-heading">
+                <h4>{{ area.name }}</h4>
+                <span class="control-ref-tag">{{ area.type }}</span>
+              </div>
+            </div>
+            <div class="control-ref-block-body">
+              <p class="control-ref-desc">{{ area.desc }}</p>
+              <div class="control-ref-code" style="margin-top: 0.65rem;">
+                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ area.code }}</code></pre>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Architecture Recipes -->
+        <h4 style="margin: 1.75rem 0 0.75rem; font-size: 1.05rem; color: var(--cm-text);">
+          💡 {% trans "Complete Python Layout Recipes" %}
+        </h4>
+        <div class="controls-reference-list">
+          {% for recipe in layout_guide.recipes %}
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-heading">
+                <h4>{{ recipe.title }}</h4>
+              </div>
+            </div>
+            <div class="control-ref-block-body">
+              <div class="control-ref-code" style="margin-top: 0.25rem;">
+                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
     </div>
 
     <!-- Tab 2: Python Contract -->
@@ -192,9 +360,15 @@
         if (targetPane) {
           targetPane.classList.add('is-active');
           targetPane.hidden = false;
+          if (window.highlightAllCode) {
+            window.highlightAllCode();
+          }
         }
       });
     });
+    if (window.highlightAllCode) {
+      window.highlightAllCode();
+    }
   })();
 </script>
 {% endblock %}

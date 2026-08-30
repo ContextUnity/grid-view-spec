@@ -444,3 +444,96 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
     grid-template-columns: 1fr;
   }
 }
+
+/* --- Layout Assembly Guide & Principles --- */
+.layout-principles-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1rem 0 1.5rem;
+}
+.layout-principle-card {
+  background: var(--cm-bg);
+  border: 1px solid var(--cm-border);
+  border-radius: 0.75rem;
+  padding: 1.1rem;
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+.layout-principle-num {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--cm-primary);
+  opacity: 0.85;
+  font-family: ui-monospace, monospace;
+  line-height: 1;
+  background: color-mix(in srgb, var(--cm-primary) 12%, transparent);
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  flex-shrink: 0;
+}
+.layout-principle-content h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.98rem;
+  color: var(--cm-text);
+  font-weight: 700;
+}
+.layout-principle-content p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--cm-muted);
+  line-height: 1.5;
+}
+@media (max-width: 52rem) {
+  .layout-principles-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --- Universal Syntax Highlighting (Python & JSON) --- */
+.code-block {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  line-height: 1.55;
+  tab-size: 2;
+}
+.py-keyword {
+  color: #f472b6 !important;
+  font-weight: 650;
+}
+.py-class {
+  color: #67e8f9 !important;
+  font-weight: 650;
+}
+.py-func {
+  color: #93c5fd !important;
+  font-weight: 550;
+}
+.py-param {
+  color: #fb923c !important;
+}
+.py-string {
+  color: #a7f3d0 !important;
+}
+.py-number {
+  color: #fcd34d !important;
+}
+.py-comment {
+  color: #94a3b8 !important;
+  font-style: italic;
+}
+
+.json-key {
+  color: #93c5fd !important;
+  font-weight: 650;
+}
+.json-string {
+  color: #a7f3d0 !important;
+}
+.json-number {
+  color: #fcd34d !important;
+}
+.json-literal {
+  color: #f9a8d4 !important;
+  font-weight: 650;
+}

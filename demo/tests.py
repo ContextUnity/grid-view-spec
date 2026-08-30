@@ -422,3 +422,22 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn("Проста таблиця та розумний пошук", simple_uk)
         self.assertIn("Розумний пошуковий запит", simple_uk)
         self.assertIn("Модальне вікно налаштування колонок", simple_uk)
+
+        # 6. Info Blocks, Cards, Actions, and Layout guide in Ukrainian
+        info_uk = self.client.get("/elements/info-blocks/").content.decode()
+        self.assertIn("Інфо-плашки та сповіщення", info_uk)
+        self.assertIn("Семантичні плашки сповіщень та банери", info_uk)
+
+        cards_uk = self.client.get("/elements/cards/").content.decode()
+        self.assertIn("Картки та статус", cards_uk)
+        self.assertIn("Стилі представлення карток", cards_uk)
+
+        actions_uk = self.client.get("/elements/actions/").content.decode()
+        self.assertIn("Панелі дій та модальні вікна", actions_uk)
+        self.assertIn("Типи дій та тригери", actions_uk)
+
+        layout_uk = self.client.get("/elements/layout/").content.decode()
+        self.assertIn("Двигун розмітки та дерево областей", layout_uk)
+        self.assertIn("Як збирається розмітка в GridViewSpec", layout_uk)
+        self.assertIn("5 типів областей", layout_uk)
+        self.assertIn("Повні приклади рецептів розмітки на Python", layout_uk)

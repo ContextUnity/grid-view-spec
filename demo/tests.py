@@ -439,5 +439,6 @@ class DemoRoutesTests(SimpleTestCase):
         layout_uk = self.client.get("/elements/layout/").content.decode()
         self.assertIn("Двигун розмітки та дерево областей", layout_uk)
         self.assertIn("Як збирається розмітка в GridViewSpec", layout_uk)
+        self.assertIn("Візуальна діаграма ієрархії", layout_uk)
         self.assertIn("Порівняння 5 типів областей", layout_uk)
         self.assertIn("Готові продакшн-рецепти розмітки на Python", layout_uk)

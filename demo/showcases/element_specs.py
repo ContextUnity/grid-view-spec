@@ -662,27 +662,30 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "layout":
         composition_spec = build_composition_spec()
         layout_guide = {
-            "steps": (
+            "principles": (
                 {
-                    "step": "1",
-                    "title": _("1. Declare Isolated Blocks"),
-                    "badge": _("Data & UI Blocks"),
-                    "desc": _("Define tables, toolbars, charts, callouts, and KPI widgets as standalone dataclass instances, each with a unique <code>id</code>."),
-                    "code": "table = GridViewTable(id=\"orders_table\", ...)\ntoolbar = GridViewToolbar(id=\"orders_tb\", target=\"orders_table\", ...)\nchart = GridViewCharts(id=\"trend_chart\", ...)",
+                    "icon": "🌳",
+                    "title": _("Hierarchical Area Tree"),
+                    "tag": "GridViewLayout(root=...)",
+                    "desc_html": _("Layout is declared as a tree of <code>GridViewArea</code> nodes rooted at <code>layout=GridViewLayout(root=GridViewArea(id='root', ...))</code>. Each node contains declared <code>blocks=(...)</code>, child <code>areas=(...)</code>, or both."),
                 },
                 {
-                    "step": "2",
-                    "title": _("2. Connect Declarative Targets"),
-                    "badge": _("Target Wiring"),
-                    "desc": _("Bind interactive controls to their targets by ID: toolbars and filter bars declare <code>target=\"orders_table\"</code>, searches declare <code>bind=\"orders_table\"</code>, and tabs point to <code>area=\"area_id\"</code>."),
-                    "code": "# Toolbar controls orders_table; Search filters orders_table\nGridViewToolbar(id=\"tb\", target=\"orders_table\", search=GridViewSearch(bind=\"orders_table\"))",
+                    "icon": "🔀",
+                    "title": _("Asymmetric Split Panes"),
+                    "tag": "type='split'",
+                    "desc_html": _("Multi-column side-by-side panes (e.g. 70% primary table + 30% trend chart) with automatic responsive collapse into a single vertical column on mobile screens."),
                 },
                 {
-                    "step": "3",
-                    "title": _("3. Assemble the Area Tree"),
-                    "badge": _("Area Tree Hierarchy"),
-                    "desc": _("Construct the DOM layout hierarchy via nested <code>GridViewArea</code> nodes inside <code>GridViewLayout(root=...)</code>. Pure Python controls flow, split ratios, surfaces, and tabs without handwritten CSS."),
-                    "code": "layout = GridViewLayout(\n    root=GridViewArea(id=\"root\", type=\"stack\", blocks=(\"banner\",),\n        areas=(\n            GridViewArea(id=\"split\", type=\"split\", areas=(...)),\n        )\n    )\n)",
+                    "icon": "🎨",
+                    "title": _("Surface Styling & Sizing"),
+                    "tag": "style=GridViewStyle(...)",
+                    "desc_html": _("Style areas with <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code>, or <code>'tint'</code>, combined with <code>width='full'</code> or <code>'content'</code>, <code>gap</code>, <code>padding</code>, and <code>sticky=True</code>."),
+                },
+                {
+                    "icon": "⚡",
+                    "title": _("Declarative Target Wiring"),
+                    "tag": "target='...' | bind='...'",
+                    "desc_html": _("Controls reference data surfaces by ID: Toolbars and Filters bind via <code>target='table_id'</code>, Searches bind via <code>bind='table_id'</code>, and Tabs activate areas via <code>area='area_id'</code>."),
                 },
             ),
             "area_matrix": (
@@ -751,11 +754,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             ),
             "recipes": (
                 {
-                    "title": _("Recipe 1: Executive Dashboard (KPI + Split Table/Chart)"),
+                    "title": _("Executive Dashboard (KPI + Split Table/Chart)"),
                     "badge": _("Executive Pattern"),
                     "desc": _("Full multi-area layout combining KPI cards at the top and a 2-column split (table + trend chart) below."),
                     "python_code": (
-                        "# 1. Define isolated UI blocks\n"
                         "spec = GridViewSpec(\n"
                         "    id=\"exec_dashboard\",\n"
                         "    blocks=(\n"
@@ -764,7 +766,6 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
                         "        GridViewCharts(id=\"charts\", charts=(GridViewChart(type=\"donut\", ...),)),\n"
                         "    ),\n"
-                        "    # 2. Assemble area hierarchy\n"
                         "    layout=GridViewLayout(\n"
                         "        root=GridViewArea(\n"
                         "            id=\"root\",\n"
@@ -786,11 +787,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                     ),
                 },
                 {
-                    "title": _("Recipe 2: Multi-View Tabbed Workspace"),
+                    "title": _("Multi-View Tabbed Workspace"),
                     "badge": _("Workspace Pattern"),
                     "desc": _("Single-page workspace switching between KPI Overview, Orders Table, and Analytics Charts without page reload."),
                     "python_code": (
-                        "# 1. Define tab navigation & content blocks\n"
                         "spec = GridViewSpec(\n"
                         "    id=\"tabbed_workspace\",\n"
                         "    blocks=(\n"
@@ -806,7 +806,6 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
                         "        GridViewCharts(id=\"charts\", charts=(...)),\n"
                         "    ),\n"
-                        "    # 2. Link tab targets to specific area nodes\n"
                         "    layout=GridViewLayout(\n"
                         "        root=GridViewArea(\n"
                         "            id=\"root\",\n"

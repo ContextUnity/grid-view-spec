@@ -361,3 +361,26 @@ class DemoRoutesTests(SimpleTestCase):
             self.assertIn(f'id="col-selector-btn-{table_id}"', html)
             self.assertIn(f'id="col-selector-panel-{table_id}"', html)
             self.assertIn("cm-col-selector-backdrop", html)
+
+    def test_i18n_language_switching_renders_ukrainian(self) -> None:
+        # Default English
+        res_en = self.client.get("/")
+        self.assertIn("Home", res_en.content.decode())
+        self.assertIn("Examples", res_en.content.decode())
+        self.assertIn("Elements", res_en.content.decode())
+
+        # Switch to Ukrainian via django_language cookie
+        self.client.cookies["django_language"] = "uk"
+        res_uk = self.client.get("/")
+        content_uk = res_uk.content.decode()
+        self.assertIn("Головна", content_uk)
+        self.assertIn("Приклади", content_uk)
+        self.assertIn("Елементи", content_uk)
+
+        # Check Elements page in Ukrainian
+        elem_uk = self.client.get("/elements/toolbar/").content.decode()
+        self.assertIn("Каталог елементів", elem_uk)
+        self.assertIn("Будівельні блоки", elem_uk)
+        self.assertIn("Живий попередній перегляд", elem_uk)
+        self.assertIn("Як це працює", elem_uk)
+        self.assertIn("Мінімальний контракт Python", elem_uk)

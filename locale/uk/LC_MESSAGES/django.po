@@ -1,0 +1,249 @@
+# Ukrainian translations for GridViewSpec Demo.
+# Copyright (C) 2026 GridViewSpec Authors.
+msgid ""
+msgstr ""
+"Project-Id-Version: grid-view-spec-demo 0.2.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-08-30 19:45+0300\n"
+"PO-Revision-Date: 2026-08-30 19:45+0300\n"
+"Last-Translator: AI Assistant\n"
+"Language-Team: Ukrainian\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Primary navigation"
+msgstr "Головна навігація"
+
+msgid "Home"
+msgstr "Головна"
+
+msgid "Examples"
+msgstr "Приклади"
+
+msgid "SaaS Financial Dashboard"
+msgstr "Фінансовий SaaS дашборд"
+
+msgid "AG Grid (1,000+ Rows)"
+msgstr "AG Grid (1,000+ рядків)"
+
+msgid "Simple Table & Search"
+msgstr "Проста таблиця та пошук"
+
+msgid "Faceted Filtering Lab"
+msgstr "Лабораторія фасетної фільтрації"
+
+msgid "Split Panes & Tabs"
+msgstr "Розділені панелі та вкладки"
+
+msgid "Inline Workflows"
+msgstr "Інлайн-редагування та воркфлоу"
+
+msgid "Elements"
+msgstr "Елементи"
+
+msgid "Schema"
+msgstr "Схема"
+
+msgid "MCP"
+msgstr "MCP"
+
+msgid "Install & Guide"
+msgstr "Встановлення та посібник"
+
+msgid "GridViewSpec demo"
+msgstr "Демонстрація GridViewSpec"
+
+msgid "The host owns data; the spec owns structure."
+msgstr "Хост володіє даними; специфікація володіє структурою."
+
+msgid "Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices."
+msgstr "Тестові дані скидаються при оновленні сторінки. Налаштування колонок зберігаються у localStorage браузера. Демо не оптимізовано для мобільних пристроїв."
+
+msgid "Elements Catalog"
+msgstr "Каталог елементів"
+
+msgid "Interactive reference for every validated building block in the GridViewSpec ecosystem."
+msgstr "Інтерактивний довідник для кожного валідованого будівельного блоку екосистеми GridViewSpec."
+
+msgid "Building Blocks"
+msgstr "Будівельні блоки"
+
+msgid "Tables"
+msgstr "Таблиці"
+
+msgid "Simple table"
+msgstr "Проста таблиця"
+
+msgid "AG Grid"
+msgstr "AG Grid"
+
+msgid "Columns & Formats"
+msgstr "Колонки та формати"
+
+msgid "Column search"
+msgstr "Пошук по колонках"
+
+msgid "Pagination"
+msgstr "Пагінація"
+
+msgid "Column settings"
+msgstr "Налаштування колонок"
+
+msgid "Toolbar"
+msgstr "Панель інструментів"
+
+msgid "Toolbar & Actions"
+msgstr "Панель інструментів та дії"
+
+msgid "Filtering"
+msgstr "Фільтрація"
+
+msgid "Filters & Facets"
+msgstr "Фільтри та фасети"
+
+msgid "Analytics"
+msgstr "Аналітика"
+
+msgid "KPI & Cards"
+msgstr "KPI та картки"
+
+msgid "Charts"
+msgstr "Графіки"
+
+msgid "Layout"
+msgstr "Розмітка"
+
+msgid "Tabs & Layout"
+msgstr "Вкладки та області розмітки"
+
+msgid "Workflows"
+msgstr "Робочі процеси"
+
+msgid "Inline editing"
+msgstr "Інлайн-редагування"
+
+msgid "View Full Dashboard"
+msgstr "Переглянути повний дашборд"
+
+msgid "Live Preview"
+msgstr "Живий попередній перегляд"
+
+msgid "Python Spec"
+msgstr "Специфікація Python"
+
+msgid "Wire JSON"
+msgstr "Wire JSON"
+
+msgid "Contract Boundary"
+msgstr "Межі контракту"
+
+msgid "How it works"
+msgstr "Як це працює"
+
+msgid "Toolbar Controls & Actions Reference"
+msgstr "Довідник контролів та дій панелі інструментів"
+
+msgid "Interactive Controls & Visual Element Reference"
+msgstr "Інтерактивні контролі та візуальний довідник елементів"
+
+msgid "Detailed breakdown of every toolbar control rendered by GridViewSpec, its visual element, functional behavior, and user interactions."
+msgstr "Детальний розбір кожного елемента панелі інструментів, що рендериться GridViewSpec: візуальний вигляд, функціональна поведінка та реакція на взаємодію."
+
+msgid "Overview"
+msgstr "Огляд"
+
+msgid "Triggered Action"
+msgstr "Дія при активації"
+
+msgid "Supported Search Operators & Evaluation Rules"
+msgstr "Підтримувані оператори пошуку та правила обчислення"
+
+msgid "Operator Mode"
+msgstr "Режим оператора"
+
+msgid "Syntax Pattern"
+msgstr "Шаблон синтаксису"
+
+msgid "Evaluation Rule"
+msgstr "Правило обчислення"
+
+msgid "Example Query"
+msgstr "Приклад запиту"
+
+msgid "Minimal Python contract"
+msgstr "Мінімальний контракт Python"
+
+msgid "Python Definition (GridViewSpec)"
+msgstr "Визначення Python (GridViewSpec)"
+
+msgid "Copied!"
+msgstr "Скопійовано!"
+
+msgid "Copy"
+msgstr "Копіювати"
+
+msgid "Constructed in your Django view / ASGI route. Validated via"
+msgstr "Створюється у вашому Django view / ASGI route. Валідується через"
+
+msgid "before rendering."
+msgstr "перед рендерингом."
+
+msgid "Wire JSON Payload (Serialized Contract)"
+msgstr "Wire JSON Payload (Серіалізований контракт)"
+
+msgid "Host Application Owns"
+msgstr "Зона відповідальності хост-додатку"
+
+msgid "GridViewSpec Owns"
+msgstr "Зона відповідальності GridViewSpec"
+
+msgid "Data & Queries"
+msgstr "Дані та запити"
+
+msgid "ORM querysets, DB slicing, tenancy, filtering logic."
+msgstr "ORM querysets, пагінація в БД, мультитенантність, логіка вибірок."
+
+msgid "Security"
+msgstr "Безпека"
+
+msgid "User authentication, permission gates, row/column authorization."
+msgstr "Автентифікація, перевірка прав доступу, авторизація рядків/колонок."
+
+msgid "Endpoints"
+msgstr "Ендпоінти"
+
+msgid "HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX)."
+msgstr "HTTP маршрутизація, JSON джерела даних, генерація експорту (PDF/XLSX)."
+
+msgid "State"
+msgstr "Стан"
+
+msgid "Durable preferences, DB persistence."
+msgstr "Постійні преференції, збереження у базі даних."
+
+msgid "Contract Validation"
+msgstr "Валідація контрактів"
+
+msgid "Schema conformance (TypeScript & Python), diagnostics."
+msgstr "Відповідність схемі (TypeScript & Python), діагностика."
+
+msgid "Renderer Selection"
+msgstr "Вибір рендерера"
+
+msgid "Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts."
+msgstr "Прості HTML таблиці, AG-Grid нескінченний скрол, KPI картки, ECharts."
+
+msgid "Browser Runtime"
+msgstr "Клієнтський рантайм"
+
+msgid "Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps."
+msgstr "Сортування, підрахунок фасетів, батчінг фільтрів (350мс), HTMX оновлення."
+
+msgid "Settings UI"
+msgstr "Інтерфейс налаштувань"
+
+msgid "Column reordering, visibility drawer, localStorage persistence."
+msgstr "Зміна порядку колонок, видимість, збереження у localStorage."

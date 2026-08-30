@@ -6,6 +6,7 @@ import json
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext_lazy as _
 from grid_view_spec import GridViewSpec, spec_to_wire
 
 from demo.data import get_grid_sales, get_sales
@@ -23,6 +24,7 @@ from demo.showcases.schema_renderer import load_schema_renderer_page
 from demo.showcases.simple_table import load_simple_table_page
 from demo.showcases.simple_table import build_simple_table_spec
 from demo.showcases.workflows import load_workflow_page
+from demo.showcases.element_specs import get_element_entry
 
 
 _DEFAULTS_TO_STRIP = {
@@ -101,31 +103,28 @@ def _spec_wire(spec: GridViewSpec) -> str:
     return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
-from demo.showcases.element_specs import get_element_entry
-
-
 def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
     entry = get_element_entry(request, slug)
     if not entry:
         return None
     slugs = (
-        ("tables", "Tables", "Simple table"),
-        ("ag-grid", "Tables", "AG Grid"),
-        ("columns", "Tables", "Columns & Formats"),
-        ("column-filters", "Tables", "Column search"),
-        ("pagination", "Tables", "Pagination"),
-        ("column-settings", "Tables", "Column settings"),
-        ("toolbar", "Toolbar", "Toolbar & Actions"),
-        ("filters", "Filtering", "Filters & Facets"),
-        ("kpi-cards", "Analytics", "KPI & Cards"),
-        ("charts", "Analytics", "Charts"),
-        ("layout", "Layout", "Tabs & Layout"),
-        ("inline-edit", "Workflows", "Inline editing"),
+        ("tables", _("Tables"), _("Simple table"), "Tables"),
+        ("ag-grid", _("Tables"), _("AG Grid"), "Tables"),
+        ("columns", _("Tables"), _("Columns & Formats"), "Tables"),
+        ("column-filters", _("Tables"), _("Column search"), "Tables"),
+        ("pagination", _("Tables"), _("Pagination"), "Tables"),
+        ("column-settings", _("Tables"), _("Column settings"), "Tables"),
+        ("toolbar", _("Toolbar"), _("Toolbar & Actions"), "Toolbar"),
+        ("filters", _("Filtering"), _("Filters & Facets"), "Filtering"),
+        ("kpi-cards", _("Analytics"), _("KPI & Cards"), "Analytics"),
+        ("charts", _("Analytics"), _("Charts"), "Analytics"),
+        ("layout", _("Layout"), _("Tabs & Layout"), "Layout"),
+        ("inline-edit", _("Workflows"), _("Inline editing"), "Workflows"),
     )
     group_order = {"Tables": 0, "Toolbar": 1, "Filtering": 2, "Analytics": 3, "Layout": 4, "Workflows": 5}
     navigation = tuple(sorted(
-        [{"slug": s[0], "group": s[1], "label": s[2]} for s in slugs],
-        key=lambda item: (group_order[item["group"]], item["label"]),
+        [{"slug": s[0], "group": s[1], "label": s[2], "raw_group": s[3]} for s in slugs],
+        key=lambda item: (group_order[item["raw_group"]], str(item["label"])),
     ))
     active_slug = "toolbar" if slug in ("toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons") else slug
     return {

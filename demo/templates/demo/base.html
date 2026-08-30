@@ -17,25 +17,25 @@
   <div class="demo-shell">
     <header class="site-header">
       <a class="brand" href="{% url 'demo_index' %}">GridViewSpec <span>Django demo</span></a>
-      <nav class="site-nav" aria-label="Primary navigation">
-        <a href="{% url 'demo_index' %}">Home</a>
+      <nav class="site-nav" aria-label="{% trans 'Primary navigation' %}">
+        <a href="{% url 'demo_index' %}">{% trans "Home" %}</a>
         <div class="nav-dropdown">
           <button class="nav-dropdown-trigger" type="button" aria-haspopup="true" aria-expanded="false">
-            Examples <span class="dropdown-arrow">▾</span>
+            {% trans "Examples" %} <span class="dropdown-arrow">▾</span>
           </button>
           <div class="nav-dropdown-menu">
-            <a href="{% url 'demo_example_dashboard' %}">📊 SaaS Financial Dashboard</a>
-            <a href="{% url 'demo_ag_grid' %}">⚡ AG Grid (1,000+ Rows)</a>
-            <a href="{% url 'demo_simple_table' %}">📋 Simple Table &amp; Search</a>
-            <a href="{% url 'demo_filters' %}">🔬 Faceted Filtering Lab</a>
-            <a href="{% url 'demo_composition' %}">📑 Split Panes &amp; Tabs</a>
-            <a href="{% url 'demo_workflows' %}">✍️ Inline Workflows</a>
+            <a href="{% url 'demo_example_dashboard' %}">📊 {% trans "SaaS Financial Dashboard" %}</a>
+            <a href="{% url 'demo_ag_grid' %}">⚡ {% trans "AG Grid (1,000+ Rows)" %}</a>
+            <a href="{% url 'demo_simple_table' %}">📋 {% trans "Simple Table & Search" %}</a>
+            <a href="{% url 'demo_filters' %}">🔬 {% trans "Faceted Filtering Lab" %}</a>
+            <a href="{% url 'demo_composition' %}">📑 {% trans "Split Panes & Tabs" %}</a>
+            <a href="{% url 'demo_workflows' %}">✍️ {% trans "Inline Workflows" %}</a>
           </div>
         </div>
-        <a href="{% url 'demo_elements' 'tables' %}">Elements</a>
-        <a href="{% url 'demo_schema_renderer' %}">Schema</a>
-        <a href="{% url 'demo_mcp' %}">MCP</a>
-        <a href="{% url 'demo_install' %}">Install &amp; Guide</a>
+        <a href="{% url 'demo_elements' 'tables' %}">{% trans "Elements" %}</a>
+        <a href="{% url 'demo_schema_renderer' %}">{% trans "Schema" %}</a>
+        <a href="{% url 'demo_mcp' %}">{% trans "MCP" %}</a>
+        <a href="{% url 'demo_install' %}">{% trans "Install & Guide" %}</a>
       </nav>
       <div class="header-actions">
         <a class="github-link" href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer" aria-label="Open GridViewSpec on GitHub" title="GridViewSpec on GitHub">
@@ -61,12 +61,12 @@
     <main id="main-content">
       <header class="page-header">
         {% block eyebrow %}{% endblock %}
-        <h1>{% block heading %}GridViewSpec demo{% endblock %}</h1>
-        <p class="subtitle">{% block subtitle %}The host owns data; the spec owns structure.{% endblock %}</p>
+        <h1>{% block heading %}{% trans "GridViewSpec demo" %}{% endblock %}</h1>
+        <p class="subtitle">{% block subtitle %}{% trans "The host owns data; the spec owns structure." %}{% endblock %}</p>
       </header>
       {% block content %}{% endblock %}
     </main>
-    <footer class="site-footer">Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices.</footer>
+    <footer class="site-footer">{% trans "Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices." %}</footer>
   </div>
   {% grid_view_spec_assets part='js' force_core=True %}
   <script>

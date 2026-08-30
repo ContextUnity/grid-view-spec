@@ -1,12 +1,12 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}{{ title }} · Elements · GridViewSpec demo{% endblock %}
-{% block heading %}Elements Catalog{% endblock %}
-{% block subtitle %}Interactive reference for every validated building block in the GridViewSpec ecosystem.{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{{ title }} · {% trans "Elements" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block heading %}{% trans "Elements Catalog" %}{% endblock %}
+{% block subtitle %}{% trans "Interactive reference for every validated building block in the GridViewSpec ecosystem." %}{% endblock %}
 {% block content %}
 <div class="element-docs-layout">
-  <aside class="element-nav" aria-label="Elements">
-    <strong>Building Blocks</strong>
+  <aside class="element-nav" aria-label="{% trans 'Elements' %}">
+    <strong>{% trans "Building Blocks" %}</strong>
     {% regroup navigation by group as groups %}
     {% for category in groups %}
     <p>{{ category.grouper }}</p>
@@ -24,17 +24,17 @@
         <h2>{{ title }}</h2>
       </div>
       <div class="element-quick-links">
-        <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">View Full Dashboard →</a>
+        <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">{% trans "View Full Dashboard" %} →</a>
       </div>
     </div>
     <p class="element-lead">{{ description }}</p>
 
     <!-- Interactive Inspector Tabs -->
     <div class="inspector-tabs" role="tablist">
-      <button class="inspector-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="tab-live">Live Preview</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-python">Python Spec</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-wire">Wire JSON</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-architecture">Contract Boundary</button>
+      <button class="inspector-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="tab-live">{% trans "Live Preview" %}</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-python">{% trans "Python Spec" %}</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-wire">{% trans "Wire JSON" %}</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-architecture">{% trans "Contract Boundary" %}</button>
     </div>
 
     <!-- Tab 1: Live Preview -->
@@ -43,7 +43,7 @@
         {% render_grid_view_spec spec rows %}
       </div>
       <div class="behavior-card">
-        <h3>How it works</h3>
+        <h3>{% trans "How it works" %}</h3>
         <p>{{ how_it_works }}</p>
       </div>
 
@@ -51,12 +51,12 @@
       <div class="controls-reference-section" style="margin-top: 1.5rem;">
         <div class="element-header-row" style="margin-bottom: 0.5rem;">
           <div>
-            <span class="badge-tag">🎛️ Toolbar Controls &amp; Actions Reference</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">Interactive Controls &amp; Visual Element Reference</h3>
+            <span class="badge-tag">🎛️ {% trans "Toolbar Controls & Actions Reference" %}</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Interactive Controls & Visual Element Reference" %}</h3>
           </div>
         </div>
         <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
-          Detailed breakdown of every toolbar control rendered by GridViewSpec, its visual element, functional behavior, and user interactions.
+          {% trans "Detailed breakdown of every toolbar control rendered by GridViewSpec, its visual element, functional behavior, and user interactions." %}
         </p>
 
         <div class="controls-reference-list">
@@ -73,25 +73,25 @@
             </div>
             <div class="control-ref-block-body">
               <p class="control-ref-desc">
-                <strong>Overview:</strong> {{ item.description }}
+                <strong>{% trans "Overview" %}:</strong> {{ item.description }}
               </p>
               <div class="control-ref-action">
-                <span class="control-ref-action-label">⚡ Triggered Action:</span>
+                <span class="control-ref-action-label">⚡ {% trans "Triggered Action" %}:</span>
                 <span class="control-ref-action-text">{{ item.action }}</span>
               </div>
 
               {% if item.rules %}
               <div class="search-rules-wrap">
                 <h5 style="margin: 0.85rem 0 0.45rem; font-size: 0.95rem; color: var(--cm-text);">
-                  🔍 Supported Search Operators &amp; Evaluation Rules:
+                  🔍 {% trans "Supported Search Operators & Evaluation Rules" %}:
                 </h5>
                 <table class="search-rules-table">
                   <thead>
                     <tr>
-                      <th>Operator Mode</th>
-                      <th>Syntax Pattern</th>
-                      <th>Evaluation Rule</th>
-                      <th>Example Query</th>
+                      <th>{% trans "Operator Mode" %}</th>
+                      <th>{% trans "Syntax Pattern" %}</th>
+                      <th>{% trans "Evaluation Rule" %}</th>
+                      <th>{% trans "Example Query" %}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -123,23 +123,23 @@
 
     <!-- Tab 2: Python Contract -->
     <div id="tab-python" class="inspector-pane" role="tabpanel" hidden>
-      <h3 id="contract-title">Minimal Python contract</h3>
+      <h3 id="contract-title">{% trans "Minimal Python contract" %}</h3>
       <div class="code-panel">
         <div class="code-panel-header">
-          <span>Python Definition (GridViewSpec)</span>
-          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);">Copy</button>
+          <span>{% trans "Python Definition (GridViewSpec)" %}</span>
+          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
         </div>
         <pre class="code-block"><code class="language-python">{{ python_contract }}</code></pre>
       </div>
-      <p class="panel-hint">Constructed in your Django view / ASGI route. Validated via <code>validate_spec(spec).ok</code> before rendering.</p>
+      <p class="panel-hint">{% trans "Constructed in your Django view / ASGI route. Validated via" %} <code>validate_spec(spec).ok</code> {% trans "before rendering." %}</p>
     </div>
 
     <!-- Tab 3: Wire JSON -->
     <div id="tab-wire" class="inspector-pane" role="tabpanel" hidden>
       <div class="code-panel">
         <div class="code-panel-header">
-          <span>Wire JSON Payload (Serialized Contract)</span>
-          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);">Copy</button>
+          <span>{% trans "Wire JSON Payload (Serialized Contract)" %}</span>
+          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
         </div>
         <pre class="code-block schema-json-code"><code>{{ spec_wire }}</code></pre>
       </div>
@@ -149,21 +149,21 @@
     <div id="tab-architecture" class="inspector-pane" role="tabpanel" hidden>
       <div class="boundary-grid">
         <div class="boundary-card boundary-host">
-          <h3>🏛️ Host Application Owns</h3>
+          <h3>🏛️ {% trans "Host Application Owns" %}</h3>
           <ul>
-            <li><strong>Data &amp; Queries:</strong> ORM querysets, DB slicing, tenancy, filtering logic.</li>
-            <li><strong>Security:</strong> User authentication, permission gates, row/column authorization.</li>
-            <li><strong>Endpoints:</strong> HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX).</li>
-            <li><strong>State:</strong> Durable preferences, DB persistence.</li>
+            <li><strong>{% trans "Data & Queries" %}:</strong> {% trans "ORM querysets, DB slicing, tenancy, filtering logic." %}</li>
+            <li><strong>{% trans "Security" %}:</strong> {% trans "User authentication, permission gates, row/column authorization." %}</li>
+            <li><strong>{% trans "Endpoints" %}:</strong> {% trans "HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX)." %}</li>
+            <li><strong>{% trans "State" %}:</strong> {% trans "Durable preferences, DB persistence." %}</li>
           </ul>
         </div>
         <div class="boundary-card boundary-spec">
-          <h3>⚡ GridViewSpec Owns</h3>
+          <h3>⚡ {% trans "GridViewSpec Owns" %}</h3>
           <ul>
-            <li><strong>Contract Validation:</strong> Schema conformance (TypeScript &amp; Python), diagnostics.</li>
-            <li><strong>Renderer Selection:</strong> Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts.</li>
-            <li><strong>Browser Runtime:</strong> Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps.</li>
-            <li><strong>Settings UI:</strong> Column reordering, visibility drawer, localStorage persistence.</li>
+            <li><strong>{% trans "Contract Validation" %}:</strong> {% trans "Schema conformance (TypeScript & Python), diagnostics." %}</li>
+            <li><strong>{% trans "Renderer Selection" %}:</strong> {% trans "Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts." %}</li>
+            <li><strong>{% trans "Browser Runtime" %}:</strong> {% trans "Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps." %}</li>
+            <li><strong>{% trans "Settings UI" %}:</strong> {% trans "Column reordering, visibility drawer, localStorage persistence." %}</li>
           </ul>
         </div>
       </div>

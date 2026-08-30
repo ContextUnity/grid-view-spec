@@ -261,14 +261,14 @@ woff = [
 
 [[package]]
 name = "grid-view-spec"
-version = "2.0.2"
+version = "2.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/53/b9/9eec161c07544ba516017035afc69b2836a96d71127e271b745f2845c134/grid_view_spec-2.0.2.tar.gz", hash = "sha256:8339bcff386d33c12605c9e8a19587a85c9b747f02cba66f4db95ed77c304430", size = 764095, upload-time = "2026-08-03T19:16:00.647Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a9/e2/049fd1413f46be8447efef0edd3528f3bc4dbfea16c286f338d9e3c2dc40/grid_view_spec-2.0.3.tar.gz", hash = "sha256:db111b9ab55eebcd2af3dd9d9876d7269f31084927206fb1f25a2eb4d3a96e1d", size = 764403, upload-time = "2026-08-30T15:35:25.722Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e0/1c/c84af46d43aa1fe9e5fa59e94fe275c3cf84da6731446353daa21ee79dc0/grid_view_spec-2.0.2-py3-none-any.whl", hash = "sha256:494d8f5d6e3575a96524f815c48d38c1d1c7980223339be3152775abd685522a", size = 791155, upload-time = "2026-08-03T19:15:59.113Z" },
+    { url = "https://files.pythonhosted.org/packages/70/28/a9906d74657a65bbc1e3caab26234b504b1795aace828df9fd8dd9909e3c/grid_view_spec-2.0.3-py3-none-any.whl", hash = "sha256:43d54b94eba2667f245c8b7b0567e70748ce92fac251ff6d58e567ebc90f3796", size = 791155, upload-time = "2026-08-30T15:35:24.364Z" },
 ]
 
 [[package]]
@@ -291,7 +291,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=4.2,<6.0" },
-    { name = "grid-view-spec", specifier = "==2.0.2" },
+    { name = "grid-view-spec", specifier = "==2.0.3" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "weasyprint", specifier = ">=62" },
     { name = "xlsxwriter", specifier = ">=3.2" },

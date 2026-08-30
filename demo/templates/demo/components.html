@@ -1,28 +1,132 @@
 {% extends "demo/base.html" %}
 {% load grid_view_spec %}
 {% block title %}{{ title }} · Elements · GridViewSpec demo{% endblock %}
-{% block heading %}Elements{% endblock %}
-{% block subtitle %}A component reference for the validated building blocks that compose GridViewSpec pages.{% endblock %}
+{% block heading %}Elements Catalog{% endblock %}
+{% block subtitle %}Interactive reference for every validated building block in the GridViewSpec ecosystem.{% endblock %}
 {% block content %}
 <div class="element-docs-layout">
   <aside class="element-nav" aria-label="Elements">
-    <strong>Elements</strong>
+    <strong>Building Blocks</strong>
     {% regroup navigation by group as groups %}
     {% for category in groups %}
     <p>{{ category.grouper }}</p>
-    {% for item in category.list %}<a href="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+    {% for item in category.list %}
+    <a href="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} aria-current="page"{% endif %}>
+      {{ item.label }}
+    </a>
+    {% endfor %}
     {% endfor %}
   </aside>
   <article class="element-docs">
-    <p class="eyebrow">{{ group }}</p>
-    <h2>{{ title }}</h2>
+    <div class="element-header-row">
+      <div>
+        <p class="eyebrow">{{ group }}</p>
+        <h2>{{ title }}</h2>
+      </div>
+      <div class="element-quick-links">
+        <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">View Full Dashboard →</a>
+      </div>
+    </div>
     <p class="element-lead">{{ description }}</p>
-    <section aria-labelledby="usage-title"><h3 id="usage-title">Usage</h3><p>Use the live preview below, then expand the contract to see the normalized structure consumed by the renderer and runtime.</p><div class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</div></section>
-    <section aria-labelledby="behavior-title"><h3 id="behavior-title">How it works</h3><p>{{ how_it_works }}</p></section>
-    <section aria-labelledby="contract-title"><h3 id="contract-title">Minimal Python contract</h3><pre class="code-block">{{ python_contract }}</pre></section>
-    <section aria-labelledby="composition-title"><h3 id="composition-title">Used together</h3><p>Blocks are composed by IDs in one <code>GridViewSpec</code>: a toolbar can bind search, filters, actions, and a table target; layout areas place those blocks; the runtime boots the resulting scope. See <a href="{% url 'demo_example_dashboard' %}">Example dashboard</a> for a complete composition rather than an isolated control.</p></section>
-    <section aria-labelledby="boundary-title"><h3 id="boundary-title">Host and package boundary</h3><dl><div><dt>Host</dt><dd>Domain rows, request parsing, authorization, loaders, HTTP endpoints, and export policy.</dd></div><div><dt>GridViewSpec</dt><dd>Validated layout and blocks, renderer selection, runtime boot, keyboard behavior, and browser-local interaction state.</dd></div></dl></section>
-    <details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+
+    <!-- Interactive Inspector Tabs -->
+    <div class="inspector-tabs" role="tablist">
+      <button class="inspector-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="tab-live">Live Preview</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-python">Python Spec</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-wire">Wire JSON</button>
+      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-architecture">Contract Boundary</button>
+    </div>
+
+    <!-- Tab 1: Live Preview -->
+    <div id="tab-live" class="inspector-pane is-active" role="tabpanel">
+      <div class="demo-render-wrapper">
+        {% render_grid_view_spec spec rows %}
+      </div>
+      <div class="behavior-card">
+        <h3>How it works</h3>
+        <p>{{ how_it_works }}</p>
+      </div>
+    </div>
+
+    <!-- Tab 2: Python Contract -->
+    <div id="tab-python" class="inspector-pane" role="tabpanel" hidden>
+      <h3 id="contract-title">Minimal Python contract</h3>
+      <div class="code-panel">
+        <div class="code-panel-header">
+          <span>Python Definition (GridViewSpec)</span>
+          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);">Copy</button>
+        </div>
+        <pre class="code-block"><code class="language-python">{{ python_contract }}</code></pre>
+      </div>
+      <p class="panel-hint">Constructed in your Django view / ASGI route. Validated via <code>validate_spec(spec).ok</code> before rendering.</p>
+    </div>
+
+    <!-- Tab 3: Wire JSON -->
+    <div id="tab-wire" class="inspector-pane" role="tabpanel" hidden>
+      <div class="code-panel">
+        <div class="code-panel-header">
+          <span>Wire JSON Payload (Serialized Contract)</span>
+          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='Copied!'; setTimeout(()=>this.textContent='Copy', 1500);">Copy</button>
+        </div>
+        <pre class="code-block schema-json-code"><code>{{ spec_wire }}</code></pre>
+      </div>
+    </div>
+
+    <!-- Tab 4: Architecture Boundary -->
+    <div id="tab-architecture" class="inspector-pane" role="tabpanel" hidden>
+      <div class="boundary-grid">
+        <div class="boundary-card boundary-host">
+          <h3>🏛️ Host Application Owns</h3>
+          <ul>
+            <li><strong>Data &amp; Queries:</strong> ORM querysets, DB slicing, tenancy, filtering logic.</li>
+            <li><strong>Security:</strong> User authentication, permission gates, row/column authorization.</li>
+            <li><strong>Endpoints:</strong> HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX).</li>
+            <li><strong>State:</strong> Durable preferences, DB persistence.</li>
+          </ul>
+        </div>
+        <div class="boundary-card boundary-spec">
+          <h3>⚡ GridViewSpec Owns</h3>
+          <ul>
+            <li><strong>Contract Validation:</strong> Schema conformance (TypeScript &amp; Python), diagnostics.</li>
+            <li><strong>Renderer Selection:</strong> Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts.</li>
+            <li><strong>Browser Runtime:</strong> Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps.</li>
+            <li><strong>Settings UI:</strong> Column reordering, visibility drawer, localStorage persistence.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <details class="contract" style="margin-top: 2rem;">
+      <summary>Rendered spec (exact wire contract)</summary>
+      <pre class="code-block">{{ spec_wire }}</pre>
+    </details>
   </article>
 </div>
+
+<script>
+  (() => {
+    const tabs = document.querySelectorAll('.inspector-tab');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const targetId = tab.getAttribute('data-tab-target');
+        const parent = tab.closest('.element-docs');
+        parent.querySelectorAll('.inspector-tab').forEach(t => {
+          t.classList.remove('is-active');
+          t.setAttribute('aria-selected', 'false');
+        });
+        parent.querySelectorAll('.inspector-pane').forEach(p => {
+          p.classList.remove('is-active');
+          p.hidden = true;
+        });
+        tab.classList.add('is-active');
+        tab.setAttribute('aria-selected', 'true');
+        const targetPane = document.getElementById(targetId);
+        if (targetPane) {
+          targetPane.classList.add('is-active');
+          targetPane.hidden = false;
+        }
+      });
+    });
+  })();
+</script>
 {% endblock %}

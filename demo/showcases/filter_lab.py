@@ -49,7 +49,7 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
     if regions:
         state["region"] = regions
     if statuses:
-        state["status"] = statuses[0]
+        state["status"] = statuses
     region_options = tuple(
         GridViewFilterOption(
             value=region,
@@ -89,7 +89,7 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
                         id="region", label="Region", param="region", type="multiselect", options=region_options
                     ),
                     GridViewFilter(
-                        id="status", label="Status", param="status", type="select", options=status_options
+                        id="status", label="Status", param="status", type="multiselect", options=status_options
                     ),
                 ),
                 state=GridViewFilterState(values=state),

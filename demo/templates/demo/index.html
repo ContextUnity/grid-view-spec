@@ -1,14 +1,107 @@
 {% extends "demo/base.html" %}
 {% load grid_view_spec %}
-{% block title %}GridViewSpec Django demo{% endblock %}
-{% block heading %}What is GridViewSpec?{% endblock %}
-{% block subtitle %}A typed Python UI contract for data-heavy screens in Django and ASGI applications.{% endblock %}
+{% block title %}GridViewSpec — Declarative UI Contract for Python &amp; Django{% endblock %}
+{% block heading %}GridViewSpec Live Showcase{% endblock %}
+{% block subtitle %}The host owns data, permissions, and business logic; GridViewSpec validates and renders declarative structure.{% endblock %}
 {% block content %}
 <section class="hero-card">
-  <p class="eyebrow">What this package solves</p>
-  <h2>Declarative UI structure, owned by your host</h2>
-  <p>GridViewSpec is a Python contract for tables, toolbars, filters, cards, charts, tabs, forms, and overlays. Your Django or ASGI application still owns queries, permissions, request parsing, URLs, and exported files; GridViewSpec validates the structure, selects the renderer, and boots the runtime behavior.</p>
-  <p>That boundary lets one screen use a server-rendered table while another uses AG Grid with an infinite JSON datasource, without duplicating UI wiring. Blocks reference each other by stable IDs, so a toolbar can bind search and actions to a table while a layout places both on the screen.</p>
+  <div class="element-header-row">
+    <div>
+      <p class="eyebrow">Enterprise-grade UI contract</p>
+      <h2>Declarative, typed UI for data-heavy Python applications</h2>
+    </div>
+    <div class="element-quick-links">
+      <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">Launch Executive Dashboard →</a>
+    </div>
+  </div>
+  <p>GridViewSpec eliminates repetitive frontend plumbing. Instead of writing custom JavaScript table wrappers, chart integrations, and filter handlers for every screen, you construct a validated Python specification. The host retains total ownership of database queries, authorization, and data slicing.</p>
+
+  <!-- Showcase Cards Grid -->
+  <div class="feature-grid" style="margin: 1.5rem 0;">
+    <a class="feature-card" href="{% url 'demo_example_dashboard' %}">
+      <div class="badge-tag">Full Showcase</div>
+      <h2>📊 SaaS &amp; Financial Analytics</h2>
+      <p>MRR, ARR, churn rate, active subscriber cohorts, ECharts visual trends, and pixel-perfect PDF export.</p>
+      <span>Explore Dashboard →</span>
+    </a>
+    <a class="feature-card" href="{% url 'demo_ag_grid' %}">
+      <div class="badge-tag">1,000+ Rows</div>
+      <h2>⚡ AG Grid &amp; Infinite Datasource</h2>
+      <p>High-throughput table with infinite scroll, server-side set filtering, column sorting, and XLSX download.</p>
+      <span>Explore Data Grid →</span>
+    </a>
+    <a class="feature-card" href="{% url 'demo_simple_table' %}">
+      <div class="badge-tag">Server-Rendered</div>
+      <h2>📋 Simple Table &amp; Smart Search</h2>
+      <p>Clean HTML table with smart operators (<code>category:Peripherals</code>), column settings gear, and pagination.</p>
+      <span>Explore Simple Table →</span>
+    </a>
+    <a class="feature-card" href="{% url 'demo_filters' %}">
+      <div class="badge-tag">Live Facets</div>
+      <h2>🔬 Faceted Filtering Lab</h2>
+      <p>Server-side facet counters (exclude-own recomputation), single-select and 350ms debounced multiselect.</p>
+      <span>Explore Filters →</span>
+    </a>
+    <a class="feature-card" href="{% url 'demo_composition' %}">
+      <div class="badge-tag">Layout Engine</div>
+      <h2>📑 Split Panes &amp; Tabbed Layout</h2>
+      <p>Multi-area composition: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards.</p>
+      <span>Explore Layout →</span>
+    </a>
+    <a class="feature-card" href="{% url 'demo_workflows' %}">
+      <div class="badge-tag">Interactive</div>
+      <h2>✍️ Inline Editing &amp; Workflows</h2>
+      <p>Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints.</p>
+      <span>Explore Workflows →</span>
+    </a>
+  </div>
+
+  <!-- Comparison Matrix -->
+  <h2>Table Backends: Choose the right tool for the job</h2>
+  <div class="matrix-table-wrap">
+    <table class="matrix-table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th>Simple Table (<code>backend="simple"</code>)</th>
+          <th>AG Grid (<code>backend="ag_grid"</code>)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Rendering model</strong></td>
+          <td>Server-rendered HTML with lightweight JS runtime</td>
+          <td>Client-side virtualized canvas with JSON datasource</td>
+        </tr>
+        <tr>
+          <td><strong>Ideal dataset size</strong></td>
+          <td>Pulls 10 – 100 rows per page (server paginated)</td>
+          <td>1,000 – 100,000+ rows with infinite scroll</td>
+        </tr>
+        <tr>
+          <td><strong>Client-side footprints</strong></td>
+          <td>Zero external dependencies (pure HTML/CSS)</td>
+          <td>AG-Grid Community bundle</td>
+        </tr>
+        <tr>
+          <td><strong>Filtering &amp; Search</strong></td>
+          <td>Smart query syntax, facet counts, toolbar controls</td>
+          <td>Column header text + Set filters + Toolbar sync</td>
+        </tr>
+        <tr>
+          <td><strong>Column Customization</strong></td>
+          <td>Settings modal (hide, show, reorder, pin) via localStorage</td>
+          <td>Integrated AG Grid column menu + localStorage sync</td>
+        </tr>
+        <tr>
+          <td><strong>Export Support</strong></td>
+          <td>Direct PDF (WeasyPrint) &amp; XLSX (XlsxWriter)</td>
+          <td>Direct PDF &amp; XLSX with current server-slice state</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
   <h2>Quick start: a complete minimal Django page</h2>
   <p>This is the smallest useful host integration: install the Django extra, register the package, construct a typed spec beside your query, validate it, render it, and load the package assets once. Replace the sample tuple with your queryset or service result; that data boundary remains yours.</p>
   <ol class="quick-start">
@@ -67,8 +160,6 @@ def orders(request):
       <p>Place the CSS tag in <code>&lt;head&gt;</code> and the JavaScript tag before <code>&lt;/body&gt;</code> in a shared base template; render the page-specific spec where its UI belongs.</p>
     </li>
   </ol>
-  <p>Build the page spec from domain state, assert <code>validate_spec(page.spec).ok</code>, then render it with the supplied Django tag or the Starlette route helper. The <a href="https://github.com/alpiua/grid-view-spec">GridViewSpec repository and README</a> document the package, host backends, exports, and wire schema.</p>
-  <p>Start with <strong>Elements</strong> to learn each control, open <strong>Example dashboard</strong> for a complete composition, inspect <strong>Schema</strong> to see wire JSON become a live screen, or use <strong>Install &amp; integration</strong> to add the package to a host project. Every card below is part of the rendered <code>home</code> spec; expand the contract after exploring it.</p>
 </section>
 <section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
 <details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>

@@ -85,7 +85,12 @@
     </li>
   </ol>
 
-  <pre class="code-block">User Prompt / AI Agent / API Payload → Wire JSON Dictionary
+  <div class="code-panel" style="margin-top: 1rem;">
+    <div class="code-panel-header">
+      <span>{% trans "Compilation Flow Architecture" %}</span>
+      <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
+    </div>
+    <pre class="code-block" style="margin: 0; padding: 0.85rem 1.1rem; font-size: 0.82rem; line-height: 1.45; overflow-x: auto;">User Prompt / AI Agent / API Payload → Wire JSON Dictionary
                                             ↓
                                  spec_from_wire(payload)
                                             ↓
@@ -94,10 +99,11 @@
                      Django Server-Render ({% templatetag openblock %} render_grid_view_spec {% templatetag closeblock %})
                                             ↓
                          Browser Client Hydration &amp; HTMX Swaps</pre>
+  </div>
 </section>
 
 <!-- JSON Contract Stack (Inspectors) -->
-<section class="schema-json-stack" aria-label="Schema JSON contracts">
+<section class="schema-json-stack" aria-label="{% trans 'Schema JSON contracts' %}">
   <details class="schema-wire" open>
     <summary>
       <span>
@@ -106,12 +112,13 @@
       </span>
       <span class="schema-json-actions">
         <span class="schema-json-hint">{% trans "Minimal Wire Payload" %}</span>
+        <button class="copy-btn" type="button" onclick="event.preventDefault(); event.stopPropagation(); navigator.clipboard.writeText(this.closest('.schema-wire').querySelector('code, pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
         <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand input JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
         </button>
       </span>
     </summary>
-    <pre class="code-block schema-json-code">{{ wire_json }}</pre>
+    <pre class="code-block"><code class="language-json schema-json-code">{{ wire_json }}</code></pre>
   </details>
 
   <details class="schema-wire">
@@ -122,30 +129,18 @@
       </span>
       <span class="schema-json-actions">
         <span class="schema-json-hint">{% trans "All defaults resolved" %}</span>
+        <button class="copy-btn" type="button" onclick="event.preventDefault(); event.stopPropagation(); navigator.clipboard.writeText(this.closest('.schema-wire').querySelector('code, pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
         <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand full spec JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
         </button>
       </span>
     </summary>
-    <pre class="code-block schema-json-code">{{ full_spec_json }}</pre>
+    <pre class="code-block"><code class="language-json schema-json-code">{{ full_spec_json }}</code></pre>
   </details>
 </section>
 
 <script>
   (() => {
-    const escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const highlight = (source) => {
-      const pattern = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
-      let html = "", cursor = 0, match;
-      while ((match = pattern.exec(source))) {
-        html += escapeHtml(source.slice(cursor, match.index));
-        const kind = match[2] ? "key" : match[1] ? "string" : match[3] ? "literal" : "number";
-        html += `<span class="json-${kind}">${escapeHtml(match[0])}</span>`;
-        cursor = match.index + match[0].length;
-      }
-      return html + escapeHtml(source.slice(cursor));
-    };
-    document.querySelectorAll(".schema-json-code").forEach((code) => { code.innerHTML = highlight(code.textContent || ""); });
     const exit = () => document.querySelectorAll(".schema-wire.is-expanded").forEach((panel) => panel.classList.remove("is-expanded"));
     document.querySelectorAll(".schema-json-expand").forEach((button) => {
       button.addEventListener("click", (event) => {

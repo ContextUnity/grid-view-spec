@@ -5,5 +5,5 @@
 {% block subtitle %}{% trans "Install the package, then let your host load data while GridViewSpec renders a validated structure." %}{% endblock %}
 {% block content %}
 <section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
-<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block"><code class="language-json">{{ spec_wire }}</code></pre></details>
 {% endblock %}

@@ -46,7 +46,6 @@ class DemoRoutesTests(SimpleTestCase):
 
     def test_every_demo_page_exposes_the_exact_spec_that_renders_its_body(self) -> None:
         for path in (
-            "/",
             "/example/",
             "/simple/",
             "/data-grid/",

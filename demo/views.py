@@ -147,8 +147,7 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
 
 
 def index(request: HttpRequest) -> HttpResponse:
-    spec = build_home_spec()
-    return render(request, "demo/index.html", {"spec": spec, "spec_wire": _spec_wire(spec)})
+    return render(request, "demo/index.html")
 
 
 def elements(request: HttpRequest, slug: str) -> HttpResponse:

@@ -224,16 +224,16 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "rows": rows,
         }
 
-    # 7. Toolbar Inline: Cloud Server Fleet
-    if slug == "toolbar-inline":
+    # 7. Toolbar & Actions: Cloud Infrastructure Fleet (Consolidated)
+    if slug in ("toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons"):
         rows = get_server_fleet()
         spec = GridViewSpec(
-            id="fleet_inline_demo",
+            id="fleet_toolbar_demo",
             blocks=(
                 GridViewToolbar(
                     id="fleet_toolbar",
                     presentation="default",
-                    search=GridViewSearch(bind="fleet_table", mode="smart"),
+                    search=GridViewSearch(bind="fleet_table", mode="smart", saved=True, backend="client"),
                     actions="fleet_actions",
                     target="fleet_table",
                 ),
@@ -246,249 +246,93 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 ),
                 GridViewTable(
                     id="fleet_table",
-                    title="Cloud Infrastructure Nodes",
+                    title="Cloud Infrastructure Nodes — All Toolbar Controls Active",
                     backend="simple",
                     columns=(
                         GridViewColumn(id="hostname", label="Node Hostname", field="hostname"),
                         GridViewColumn(id="env", label="Environment", field="env", renderer="badge"),
-                        GridViewColumn(id="role", label="Cluster Role", field="role"),
-                        GridViewColumn(id="status", label="Health", field="status", renderer="badge"),
+                        GridViewColumn(id="role", label="Role", field="role"),
+                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
                         GridViewColumn(id="cpu", label="CPU (%)", field="cpu", type="number", align="right"),
                         GridViewColumn(id="ram", label="RAM (%)", field="ram", type="number", align="right"),
-                        GridViewColumn(id="latency_ms", label="Latency", field="latency_ms", type="number", align="right"),
+                        GridViewColumn(id="latency_ms", label="Latency (ms)", field="latency_ms", type="number", align="right"),
                     ),
+                    settings=GridViewTableSettings(columns=True, order=True),
                     striped=True,
                 ),
             ),
             layout=GridViewLayout(root=GridViewArea(id="root", blocks=("fleet_toolbar", "fleet_table"))),
         )
         assert validate_spec(spec).ok
+
+        controls_reference = (
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>',
+                "title": "Smart Search Input",
+                "tag": 'GridViewSearch(mode="smart")',
+                "description": "Рядок пошуку, що підтримує як звичайні терміни, так і структуровані фільтри (наприклад: cpu:>40, env:Production, status:degraded).",
+                "action": "Миттєва клієнтська або серверна фільтрація таблиці без перезавантаження сторінки.",
+                "spec_snippet": 'GridViewSearch(bind="fleet_table", mode="smart", backend="client", saved=True)',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>',
+                "title": "Search Syntax Help (ℹ️)",
+                "tag": "Search Guide Modal",
+                "description": "Кнопка виклику довідника з підказками синтаксису пошуку (оператори порівняння, точний збіг, логічні зв'язки).",
+                "action": "Відкриває спливаюче вікно з доступними полями та синтаксисом запитів.",
+                "spec_snippet": 'Автоматично додається при mode="smart"',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>',
+                "title": "Bookmark Search (🔖)",
+                "tag": "saved=True",
+                "description": "Швидке збереження поточного активного пошукового виразу та фільтрів у закладки користувача.",
+                "action": "Запитує назву пресету та зберігає його у localStorage браузера або через бекенд преференцій.",
+                "spec_snippet": 'GridViewSearch(saved=True)',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
+                "title": "Saved Searches Menu (📁)",
+                "tag": "Presets Drawer",
+                "description": "Випадаюче меню зі списком усіх збережених фільтрів та іменованих вибірок.",
+                "action": "Відкриває список збережених запитів; клік миттєво підставляє запит та оновлює таблицю.",
+                "spec_snippet": 'GridViewSearch(saved=True)',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
+                "title": "PDF Export Action (📄)",
+                "tag": 'format="pdf"',
+                "description": "Дія формування високоякісного PDF-документу з поточним зрізом даних, фільтрами та сортуванням.",
+                "action": "Викликає серверний білдер експорту та передає згенерований PDF на завантаження.",
+                "spec_snippet": 'GridViewExportAction(id="pdf", format="pdf", target="fleet_table", label="PDF Fleet Report")',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="17"></line><line x1="16" y1="13" x2="8" y2="17"></line></svg>',
+                "title": "Excel (XLSX) Export Action (📊)",
+                "tag": 'format="xlsx"',
+                "description": "Дія вивантаження структурованої таблиці Excel з форматованими числами, статусами та сумами.",
+                "action": "Формує файл .xlsx з урахуванням видимих колонок та активного пошуку.",
+                "spec_snippet": 'GridViewExportAction(id="xlsx", format="xlsx", target="fleet_table", label="Excel Export")',
+            },
+            {
+                "icon_html": '<svg width="20" height="20" class="control-ref-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
+                "title": "Column Settings Gear (⚙️)",
+                "tag": "GridViewTableSettings",
+                "description": "Кнопка відкриття модального вікна для кастомізації колонок (порядок drag-and-drop, видимість, закріплення).",
+                "action": "Відкриває налаштування колонок, синхронізуючи користувацький вибір з localStorage.",
+                "spec_snippet": 'GridViewTableSettings(columns=True, order=True)',
+            },
+        )
+
         return {
             "group": "Toolbar",
-            "title": "Inline toolbar",
-            "description": "A toolbar is a sibling block placed directly above its table. Search, saved searches, filter controls, export actions, and the settings gear are presented as one operational row.",
-            "how_it_works": "GridViewToolbar binds every control to a target table by ID. The default presentation keeps controls inline; the host supplies request parsing and endpoints.",
-            "python_contract": "GridViewToolbar(id=\"fleet_toolbar\", presentation=\"default\", search=GridViewSearch(bind=\"fleet_table\"), actions=\"fleet_actions\", target=\"fleet_table\")",
+            "title": "Toolbar & Actions",
+            "description": "Єдина операційна панель управління таблицею: Smart Search, закладки, довідник синтаксису, збережені пресети, експорт у PDF/Excel та налаштування колонок.",
+            "how_it_works": "GridViewToolbar прив'язує кожен елемент керування до цільової таблиці за ID. Усі кнопки, іконки та поля вводу оголошуються декларативно у специфікації.",
+            "python_contract": "GridViewToolbar(\n    id=\"fleet_toolbar\",\n    search=GridViewSearch(bind=\"fleet_table\", mode=\"smart\", saved=True),\n    actions=\"fleet_actions\",\n    target=\"fleet_table\",\n)\nGridViewActions(\n    id=\"fleet_actions\",\n    items=(\n        GridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"fleet_table\"),\n        GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"fleet_table\"),\n    ),\n)",
             "spec": spec,
             "rows": rows,
-        }
-
-    # 8. Toolbar Panel: Raised Card Surface
-    if slug == "toolbar-panel":
-        rows = get_server_fleet()
-        spec = GridViewSpec(
-            id="fleet_panel_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="fleet_panel_toolbar",
-                    presentation="panel",
-                    search=GridViewSearch(bind="fleet_panel_table", mode="smart"),
-                    actions="fleet_panel_actions",
-                    target="fleet_panel_table",
-                ),
-                GridViewActions(
-                    id="fleet_panel_actions",
-                    items=(
-                        GridViewExportAction(id="pdf", format="pdf", target="fleet_panel_table", label="PDF Export"),
-                        GridViewExportAction(id="xlsx", format="xlsx", target="fleet_panel_table", label="XLSX Export"),
-                    ),
-                ),
-                GridViewTable(
-                    id="fleet_panel_table",
-                    title="Cloud Fleet with Panel Toolbar",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="hostname", label="Hostname", field="hostname"),
-                        GridViewColumn(id="env", label="Environment", field="env", renderer="badge"),
-                        GridViewColumn(id="role", label="Role", field="role"),
-                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
-                        GridViewColumn(id="cpu", label="CPU (%)", field="cpu", type="number", align="right"),
-                        GridViewColumn(id="latency_ms", label="Latency (ms)", field="latency_ms", type="number", align="right"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("fleet_panel_toolbar", "fleet_panel_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": "Toolbar",
-            "title": "Panel toolbar",
-            "description": "The same controls can be rendered with presentation=\"panel\" when the toolbar needs its own distinct visual card surface rather than blending into the surrounding page.",
-            "how_it_works": "Only the presentation changes. The search, target, filters, actions, and host request contract are the same as the inline toolbar.",
-            "python_contract": "GridViewToolbar(id=\"fleet_toolbar\", presentation=\"panel\", search=GridViewSearch(bind=\"fleet_table\"), actions=\"fleet_actions\", target=\"fleet_table\")",
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 9. Smart Search: Operators in Cloud Fleet
-    if slug == "smart-search":
-        rows = get_server_fleet()
-        spec = GridViewSpec(
-            id="smart_search_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="smart_toolbar",
-                    search=GridViewSearch(bind="smart_table", mode="smart", backend="client"),
-                    target="smart_table",
-                ),
-                GridViewTable(
-                    id="smart_table",
-                    title="Cloud Nodes — Try searching: cpu:>40 or status:degraded or env:Production",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="hostname", label="Node Hostname", field="hostname"),
-                        GridViewColumn(id="env", label="Environment", field="env", renderer="badge"),
-                        GridViewColumn(id="role", label="Role", field="role"),
-                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
-                        GridViewColumn(id="cpu", label="CPU (%)", field="cpu", type="number", align="right"),
-                        GridViewColumn(id="ram", label="RAM (%)", field="ram", type="number", align="right"),
-                        GridViewColumn(id="disk", label="Disk (%)", field="disk", type="number", align="right"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("smart_toolbar", "smart_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": "Toolbar",
-            "title": "Smart search",
-            "description": "Search understands plain terms and structured query operators (e.g. cpu:>80, status:degraded). It operates client-side or server-side seamlessly.",
-            "how_it_works": "Typing updates the query; the parser evaluates operators against row values and updates the visible rows instantly.",
-            "python_contract": "GridViewToolbar(id=\"fleet_toolbar\", search=GridViewSearch(bind=\"fleet_table\", backend=\"server\", mode=\"smart\"))",
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 10. Saved Searches: Incident Triage
-    if slug == "saved-searches":
-        spec = GridViewSpec(
-            id="saved_search_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="incident_toolbar",
-                    search=GridViewSearch(bind="incident_table", mode="smart", saved=True),
-                    target="incident_table",
-                ),
-                GridViewTable(
-                    id="incident_table",
-                    title="Incident & Alert Queue (Bookmark icon saves active query)",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="id", label="Incident ID", field="id"),
-                        GridViewColumn(id="severity", label="Severity", field="severity", renderer="badge"),
-                        GridViewColumn(id="resource", label="Affected Resource", field="resource"),
-                        GridViewColumn(id="message", label="Incident Summary", field="message"),
-                        GridViewColumn(id="status", label="Triage Status", field="status", renderer="badge"),
-                        GridViewColumn(id="created", label="Timestamp", field="created"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("incident_toolbar", "incident_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": "Toolbar",
-            "title": "Saved searches",
-            "description": "The bookmark stores the current smart-search value; the folder opens the browser-local saved-search list and restores a saved query.",
-            "how_it_works": "The runtime persists saved queries in browser storage. A production host may additionally persist named searches through GridViewHost preferences.",
-            "python_contract": "GridViewSearch(bind=\"incident_table\", backend=\"server\", saved=True)",
-            "spec": spec,
-            "rows": INCIDENT_ALERTS,
-        }
-
-    # 11. Exports: Revenue Ledger
-    if slug == "exports":
-        rows = get_saas_accounts()[:8]
-        spec = GridViewSpec(
-            id="exports_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="revenue_toolbar",
-                    actions="revenue_actions",
-                    target="revenue_table",
-                ),
-                GridViewActions(
-                    id="revenue_actions",
-                    items=(
-                        GridViewExportAction(id="pdf", format="pdf", target="revenue_table", label="Executive PDF Report", params={"builder": "saas_financials"}),
-                        GridViewExportAction(id="xlsx", format="xlsx", target="revenue_table", label="Export Clean Excel (.xlsx)", params={"builder": "saas_financials"}),
-                    ),
-                ),
-                GridViewTable(
-                    id="revenue_table",
-                    title="SaaS Revenue Ledger",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="account_id", label="Account ID", field="account_id"),
-                        GridViewColumn(id="company", label="Customer", field="company"),
-                        GridViewColumn(id="plan", label="Plan", field="plan", renderer="badge"),
-                        GridViewColumn(id="mrr", label="MRR", field="mrr", type="currency", align="right"),
-                        GridViewColumn(id="arr", label="ARR", field="arr", type="currency", align="right"),
-                        GridViewColumn(id="renewal", label="Renewal Date", field="renewal"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("revenue_toolbar", "revenue_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": "Toolbar",
-            "title": "Export actions",
-            "description": "PDF and XLSX buttons belong to GridViewActions and are attached to the toolbar. They pass the active query and visible columns to a registered export builder.",
-            "how_it_works": "The export builder calls the same request-aware page loader through ctx.request; authorization and file delivery remain host responsibilities.",
-            "python_contract": "GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"revenue_table\", params={\"builder\": \"saas_financials\"})\nGridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"revenue_table\", params={\"builder\": \"saas_financials\"})",
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 12. Toolbar Icons: Complete Suite
-    if slug == "toolbar-icons":
-        rows = get_saas_accounts()[:6]
-        spec = GridViewSpec(
-            id="toolbar_icons_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="full_toolbar",
-                    search=GridViewSearch(bind="full_table", mode="smart", saved=True),
-                    actions="full_actions",
-                    target="full_table",
-                ),
-                GridViewActions(
-                    id="full_actions",
-                    items=(
-                        GridViewExportAction(id="pdf", format="pdf", target="full_table", label="PDF"),
-                        GridViewExportAction(id="xlsx", format="xlsx", target="full_table", label="XLSX"),
-                    ),
-                ),
-                GridViewTable(
-                    id="full_table",
-                    title="Full Toolbar Control Matrix",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="company", label="Account", field="company"),
-                        GridViewColumn(id="plan", label="Plan", field="plan", renderer="badge"),
-                        GridViewColumn(id="mrr", label="MRR", field="mrr", type="currency", align="right"),
-                        GridViewColumn(id="health", label="Health", field="health", renderer="badge"),
-                    ),
-                    settings=GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("full_toolbar", "full_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": "Toolbar",
-            "title": "Toolbar icons",
-            "description": "The information icon opens smart-search syntax help; bookmark saves a query; folder loads saved queries. PDF/XLSX invoke declared exports, while the table gear opens column settings.",
-            "how_it_works": "Every visible control is either declared in GridViewToolbar/GridViewActions or emitted by the bound table settings. Runtime handlers use the IDs and data attributes from that wire contract.",
-            "python_contract": "GridViewToolbar(search=GridViewSearch(saved=True, mode=\"smart\"), actions=\"full_actions\", target=\"full_table\")",
-            "spec": spec,
-            "rows": rows,
+            "controls_reference": controls_reference,
         }
 
     # 13. Filters: Faceted Filtering Lab

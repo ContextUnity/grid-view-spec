@@ -175,3 +175,101 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
   .feature-grid { grid-template-columns: 1fr; }
 }
 
+/* --- Controls Reference Grid --- */
+.controls-reference-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1rem;
+}
+.control-ref-card {
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
+  border-radius: 0.8rem;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--cm-text) 3%, transparent);
+}
+.control-ref-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.control-ref-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+  min-width: 2.4rem;
+  max-width: 2.4rem;
+  border-radius: 0.6rem;
+  background: var(--cm-hover);
+  color: var(--cm-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--cm-primary) 20%, transparent);
+}
+.control-ref-icon svg, svg.control-ref-svg {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  max-width: 20px !important;
+  min-height: 20px !important;
+  max-height: 20px !important;
+  display: block !important;
+}
+.control-ref-title h4 {
+  margin: 0 0 0.15rem;
+  font-size: 1rem;
+  color: var(--cm-text);
+}
+.control-ref-tag {
+  display: inline-block;
+  background: color-mix(in srgb, var(--cm-primary) 12%, transparent);
+  color: var(--cm-primary);
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+}
+.control-ref-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: var(--cm-muted);
+}
+.control-ref-desc strong {
+  color: var(--cm-text);
+}
+.control-ref-action {
+  background: color-mix(in srgb, var(--cm-bg) 80%, var(--cm-surface));
+  border-left: 3px solid #10b981;
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.85rem;
+  color: var(--cm-text);
+  margin-top: auto;
+}
+.control-ref-action-label {
+  font-weight: 700;
+  color: #10b981;
+  margin-right: 0.3rem;
+}
+.control-ref-code {
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+  background: #0f172a;
+  color: #93c5fd;
+  padding: 0.4rem 0.65rem;
+  border-radius: 0.4rem;
+  overflow-x: auto;
+}
+@media (max-width: 52rem) {
+  .controls-reference-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

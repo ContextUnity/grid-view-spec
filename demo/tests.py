@@ -312,13 +312,22 @@ class DemoRoutesTests(SimpleTestCase):
         components = self.client.get("/").content.decode()
         for slug in (
             "tables", "ag-grid", "columns", "column-filters", "pagination", "column-settings",
-            "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons",
+            "toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons",
             "filters", "kpi-cards", "charts", "layout", "inline-edit",
         ):
             page = self.client.get(f"/elements/{slug}/")
             self.assertEqual(page.status_code, 200, slug)
             self.assertIn("How it works", page.content.decode())
             self.assertIn("Minimal Python contract", page.content.decode())
+        
+        toolbar_page = self.client.get("/elements/toolbar/").content.decode()
+        self.assertIn("controls-reference-section", toolbar_page)
+        self.assertIn("Smart Search Input", toolbar_page)
+        self.assertIn("Bookmark Search", toolbar_page)
+        self.assertIn("PDF Export Action", toolbar_page)
+        self.assertIn("Excel (XLSX) Export Action", toolbar_page)
+        self.assertIn("Column Settings Gear", toolbar_page)
+
         self.assertIn('/elements/tables/', components)
         self.assertIn('/example/', components)
         self.assertIn('/schema/', components)

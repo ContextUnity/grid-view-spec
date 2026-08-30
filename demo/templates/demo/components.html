@@ -46,6 +46,44 @@
         <h3>How it works</h3>
         <p>{{ how_it_works }}</p>
       </div>
+
+      {% if controls_reference %}
+      <div class="controls-reference-section" style="margin-top: 1.5rem;">
+        <div class="element-header-row" style="margin-bottom: 0.5rem;">
+          <div>
+            <span class="badge-tag">🎛️ Toolbar Controls &amp; Actions Reference</span>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.15rem;">Іконки, описи та інтерактивні дії</h3>
+          </div>
+        </div>
+        <p style="color: var(--cm-muted); font-size: 0.9rem; margin-bottom: 1rem;">
+          Повний довідник елементів панелі інструментів: графічне зображення іконки, призначення та реакція на клік.
+        </p>
+
+        <div class="controls-reference-grid">
+          {% for item in controls_reference %}
+          <div class="control-ref-card">
+            <div class="control-ref-header">
+              <div class="control-ref-icon">{{ item.icon_html|safe }}</div>
+              <div class="control-ref-title">
+                <h4>{{ item.title }}</h4>
+                <span class="control-ref-tag">{{ item.tag }}</span>
+              </div>
+            </div>
+            <p class="control-ref-desc"><strong>Опис:</strong> {{ item.description }}</p>
+            <div class="control-ref-action">
+              <span class="control-ref-action-label">⚡ Дія:</span>
+              <span class="control-ref-action-text">{{ item.action }}</span>
+            </div>
+            {% if item.spec_snippet %}
+            <div class="control-ref-code">
+              <code>{{ item.spec_snippet }}</code>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
     </div>
 
     <!-- Tab 2: Python Contract -->

@@ -111,20 +111,15 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
     slugs = (
         ("tables", "Tables", "Simple table"),
         ("ag-grid", "Tables", "AG Grid"),
-        ("columns", "Tables", "Columns"),
+        ("columns", "Tables", "Columns & Formats"),
         ("column-filters", "Tables", "Column search"),
         ("pagination", "Tables", "Pagination"),
         ("column-settings", "Tables", "Column settings"),
-        ("toolbar-inline", "Toolbar", "Inline toolbar"),
-        ("toolbar-panel", "Toolbar", "Panel toolbar"),
-        ("smart-search", "Toolbar", "Smart search"),
-        ("saved-searches", "Toolbar", "Saved searches"),
-        ("exports", "Toolbar", "Export actions"),
-        ("toolbar-icons", "Toolbar", "Toolbar icons"),
-        ("filters", "Filtering", "Filters"),
-        ("kpi-cards", "Analytics", "KPI and cards"),
+        ("toolbar", "Toolbar", "Toolbar & Actions"),
+        ("filters", "Filtering", "Filters & Facets"),
+        ("kpi-cards", "Analytics", "KPI & Cards"),
         ("charts", "Analytics", "Charts"),
-        ("layout", "Layout", "Tabs and layout areas"),
+        ("layout", "Layout", "Tabs & Layout"),
         ("inline-edit", "Workflows", "Inline editing"),
     )
     group_order = {"Tables": 0, "Toolbar": 1, "Filtering": 2, "Analytics": 3, "Layout": 4, "Workflows": 5}
@@ -132,9 +127,10 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         [{"slug": s[0], "group": s[1], "label": s[2]} for s in slugs],
         key=lambda item: (group_order[item["group"]], item["label"]),
     ))
+    active_slug = "toolbar" if slug in ("toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons") else slug
     return {
         "navigation": navigation,
-        "active_slug": slug,
+        "active_slug": active_slug,
         "group": entry["group"],
         "title": entry["title"],
         "description": entry["description"],
@@ -143,6 +139,7 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         "spec": entry["spec"],
         "rows": entry["rows"],
         "spec_wire": _spec_wire(entry["spec"]),
+        "controls_reference": entry.get("controls_reference"),
     }
 
 

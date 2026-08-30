@@ -171,8 +171,8 @@ def example_dashboard(request: HttpRequest) -> HttpResponse:
                 ("Orders section", _spec_wire(page.orders_spec)),
                 ("Analytics section", _spec_wire(page.analytics_spec)),
             ),
-            "page_title": "Example dashboard",
-            "page_subtitle": "Two focused operations surfaces: a local order overview and a separately filterable analytics worklist.",
+            "page_title": "SaaS Financial Dashboard",
+            "page_subtitle": "Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports.",
             "boundary": "The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope.",
         },
     )
@@ -184,10 +184,10 @@ def _table_context(request: HttpRequest) -> dict[str, object]:
         "spec": page.spec,
         "spec_wire": _spec_wire(page.spec),
         "rows": page.rows,
-        "page_title": "Simple Table",
+        "page_title": "Simple Table & Smart Search",
         "page_subtitle": (
-            "Server pagination plus client sort, search, column filters, renderers, "
-            "empty state, and browser-local column settings."
+            "Server pagination plus client sort, smart search syntax (category:Peripherals), "
+            "column filters, renderers, and localStorage column settings."
         ),
         "contract": (
             "page = load_simple_table_page(request)\n"
@@ -214,10 +214,10 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
-            "page_title": "AG Grid",
+            "page_title": "AG Grid (1,000+ Rows)",
             "page_subtitle": (
-                "AG Grid streams a 1,000-order Django datasource in server-side blocks; "
-                "scroll, filters, and sorting stay live."
+                "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource; "
+                "scroll, set filters, and sorting stay live."
             ),
             "boundary": (
                 "Host endpoint: query and serialize rows. Package: AG Grid config, "
@@ -293,9 +293,9 @@ def filters(request: HttpRequest) -> HttpResponse:
             "spec": page.spec,
             "spec_wire": _spec_wire(page.spec),
             "rows": page.rows,
-            "page_title": "Filters",
+            "page_title": "Faceted Filtering Lab",
             "page_subtitle": (
-                "Filter Region and Status to recalculate matching orders, revenue, and facet counts."
+                "Filter Region and Status to recalculate matching orders, revenue, and facet counts with 350ms debounced multiselect."
             ),
             "boundary": (
                 "The host reads Region/Status, filters source rows, recomputes facet counts, "
@@ -315,29 +315,6 @@ def filters_fragment(request: HttpRequest) -> HttpResponse:
     return render(request, "demo/spec_fragment.html", {"spec": page.spec, "rows": page.rows})
 
 
-def dashboard(request: HttpRequest) -> HttpResponse:
-    page = load_dashboard_page(request)
-    return render(
-        request,
-        "demo/dashboard.html",
-        {
-            "spec": page.spec,
-            "spec_wire": _spec_wire(page.spec),
-            "rows": page.rows,
-            "page_title": "Analytics",
-            "page_subtitle": (
-                "Host-computed KPI and ECharts data, current-slice PDF/XLSX export, "
-                "and browser-local settings."
-            ),
-            "contract": (
-                "page = load_dashboard_page(request)\n"
-                "assert validate_spec(page.spec).ok\n"
-                "return render(request, 'demo/dashboard.html', {'spec': page.spec, 'rows': page.rows})"
-            ),
-        },
-    )
-
-
 def workflows(request: HttpRequest) -> HttpResponse:
     spec, rows = load_workflow_page()
     return render(
@@ -347,9 +324,9 @@ def workflows(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
-            "page_title": "Order status workflow",
+            "page_title": "Inline Editing & Workflows",
             "page_subtitle": (
-                "A concrete status-change workflow. It is resettable sample data, not a hidden form."
+                "Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints."
             ),
             "boundary": (
                 "No sample record is persisted. The endpoint validates allowed fields "
@@ -386,10 +363,10 @@ def composition(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": get_sales(),
-            "page_title": "Composition",
+            "page_title": "Split Panes & Tabbed Composition",
             "page_subtitle": (
-                "Use the Overview and Contract tabs to switch live content areas. "
-                "The page shell provides the explanatory copy; the spec provides the structure."
+                "Multi-area composition in a single spec: tabs (KPI, Charts, Tables, Mixed layout), "
+                "asymmetric split panes, and side-by-side worklists."
             ),
             "boundary": (
                 "The host owns this explanatory copy. The spec owns the tab targets, "

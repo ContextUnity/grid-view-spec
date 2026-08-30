@@ -36,10 +36,10 @@ uv run python manage.py test demo.test_browser  # browser interactions
 - `/simple/` — Simple Table: pagination, search, filters, export, settings
 - `/data-grid/` — AG Grid with a Django JSON datasource and infinite scrolling
 - `/example/` — complete analytics dashboard example
-- `/analytics/` — dashboard composition and charts
 - `/workflows/` — resettable sample form and inline editing workflow
+- `/composition/` — tabbed multi-area composition and asymmetric splits
 - `/schema/` — wire JSON → validation → renderer → runtime example
-- `/integration/` — Django runtime and HTMX lifecycle guidance
+- `/mcp/` — Model Context Protocol (MCP) server integration & tool references
 - `/install/` — package installation for Django and Starlette
 
 Exports work through the mounted package routes and reuse the same page loader

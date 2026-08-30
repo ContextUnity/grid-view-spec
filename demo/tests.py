@@ -31,7 +31,6 @@ class DemoRoutesTests(SimpleTestCase):
             "/simple/",
             "/data-grid/",
             "/filters/",
-            "/analytics/",
             "/workflows/",
             "/composition/",
             "/schema/",
@@ -50,7 +49,6 @@ class DemoRoutesTests(SimpleTestCase):
             "/simple/",
             "/data-grid/",
             "/filters/",
-            "/analytics/",
             "/workflows/",
             "/composition/",
             "/schema/",
@@ -178,12 +176,10 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn('href="/grid/export/xlsx/?builder=products_simple', html)
         self.assertIn('data-filter-param="category"', html)
 
-    def test_dashboard_filters_are_rendered_inside_toolbar_and_theme_toggle_is_available(
+    def test_theme_toggle_is_available(
         self,
     ) -> None:
-        html = self.client.get("/analytics/?region=West").content.decode()
-        self.assertIn('class="cm-toolbar-filters-block"', html)
-        self.assertNotIn('class="cm-block cm-block-filters"', html)
+        html = self.client.get("/example/").content.decode()
         self.assertIn('id="theme-toggle"', html)
 
     def test_install_combines_django_integration_and_legacy_route_redirects(self) -> None:
@@ -216,7 +212,6 @@ class DemoRoutesTests(SimpleTestCase):
             "/simple/": "page = load_simple_table_page(request)",
             "/data-grid/": "spec, rows = load_ag_grid_page(request)",
             "/filters/": "page = load_filter_lab_page(request)",
-            "/analytics/": "page = load_dashboard_page(request)",
             "/workflows/": "spec, rows = load_workflow_page()",
             "/composition/": "spec = build_composition_spec()",
             "/example/": "&quot;id&quot;: &quot;example_orders_section&quot;",

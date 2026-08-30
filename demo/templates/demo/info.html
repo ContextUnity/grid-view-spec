@@ -21,6 +21,5 @@
   </ol>
 </section>
 {% endif %}
-{% if form %}<form class="sample-form" method="post" action="{% url 'demo_edit' %}">{% csrf_token %}<label>Sample note <input name="note" required value="{{ form_value }}"></label><button type="submit">Save sample change</button><output aria-live="polite">{{ form }}</output></form>{% endif %}
 {% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<details class="contract"><summary>{{ label }} — rendered spec (exact wire contract)</summary><pre class="code-block">{{ wire }}</pre></details>{% endfor %}{% elif spec_wire %}<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>{% elif contract %}<details class="contract"><summary>Implementation contract</summary><pre class="code-block">{{ contract }}</pre></details>{% endif %}
 {% endblock %}

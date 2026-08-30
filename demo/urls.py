@@ -12,7 +12,6 @@ urlpatterns = [
     path("data-grid/rows/", views.ag_grid_rows, name="demo_ag_grid_rows"),
     path("filters/", views.filters, name="demo_filters"),
     path("filters/fragment/", views.filters_fragment, name="demo_filters_fragment"),
-    path("analytics/", views.dashboard, name="demo_dashboard"),
     path("workflows/", views.workflows, name="demo_workflows"),
     path("workflows/edit/<int:order_id>/", views.sample_edit, name="demo_edit"),
     path("composition/", views.composition, name="demo_composition"),

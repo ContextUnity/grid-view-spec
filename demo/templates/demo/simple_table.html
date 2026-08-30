@@ -1,10 +1,62 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}{{ page_title }} · GridViewSpec demo{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{{ page_title }} · {% trans "GridViewSpec demo" %}{% endblock %}
 {% block heading %}{{ page_title }}{% endblock %}
-{% block subtitle %}{{ page_subtitle }}{% endblock %}
+{% block subtitle_block %}{% endblock %}
 {% block content %}
-<section class="responsibility"><strong>Host:</strong> filters, pagination, renderers, and sample rows. <strong>Package:</strong> table structure, toolbar behavior, settings modal, and assets.</section>
+<section class="showcase-intro-card">
+  <div class="showcase-badge-row">
+    {% if badge %}<span class="badge-tag">{{ badge }}</span>{% endif %}
+  </div>
+  <p class="showcase-desc">{{ page_subtitle }}</p>
+
+  {% if highlights %}
+  <div class="showcase-highlights-block">
+    <div class="showcase-highlights-heading">
+      <span>💡</span> {% trans "Key Features & Interactions in this Demo:" %}
+    </div>
+    <div class="showcase-highlights-grid">
+      {% for item in highlights %}
+      <div class="showcase-highlight-item">
+        <span class="showcase-highlight-icon">{{ item.icon }}</span>
+        <div class="showcase-highlight-text">
+          <strong>{{ item.title }}</strong>
+          <p>{{ item.desc }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if host_boundary and spec_boundary %}
+  <div class="showcase-boundary-grid">
+    <div class="showcase-boundary-card showcase-boundary-card--host">
+      <div class="showcase-boundary-header">
+        <span>🏛️</span> {% trans "Host Application (Your Django Backend)" %}
+      </div>
+      <p>{{ host_boundary }}</p>
+    </div>
+    <div class="showcase-boundary-card showcase-boundary-card--spec">
+      <div class="showcase-boundary-header">
+        <span>⚡</span> {% trans "GridViewSpec (Declarative UI Layer)" %}
+      </div>
+      <p>{{ spec_boundary }}</p>
+    </div>
+  </div>
+  {% elif boundary %}
+  <div class="showcase-boundary-grid" style="grid-template-columns: 1fr;">
+    <div class="showcase-boundary-card showcase-boundary-card--host">
+      <div class="showcase-boundary-header">
+        <span>🏛️</span> {% trans "Architectural Boundary" %}
+      </div>
+      <p>{{ boundary }}</p>
+    </div>
+  </div>
+  {% endif %}
+</section>
+
 <section class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</section>
-<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>
 {% endblock %}
+

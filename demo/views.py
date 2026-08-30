@@ -167,9 +167,39 @@ def example_dashboard(request: HttpRequest) -> HttpResponse:
                 (_("Orders section"), _spec_wire(page.orders_spec)),
                 (_("Analytics section"), _spec_wire(page.analytics_spec)),
             ),
+            "badge": _("📊 Full Enterprise Showcase"),
             "page_title": _("SaaS Financial Dashboard"),
-            "page_subtitle": _("Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports."),
-            "boundary": _("The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope."),
+            "page_subtitle": _(
+                "Multi-surface executive workspace combining local order tracking, filterable financial analytics, interactive ECharts visual trends, and PDF/XLSX export."
+            ),
+            "highlights": [
+                {
+                    "icon": "📈",
+                    "title": _("ECharts Visual Trends"),
+                    "desc": _("Dynamic revenue MRR/ARR trends and active subscriber cohort visualizations that update with the dataset."),
+                },
+                {
+                    "icon": "🔀",
+                    "title": _("Dual Operations Surfaces"),
+                    "desc": _("A local order overview side-by-side with an independently filterable financial analytics worklist."),
+                },
+                {
+                    "icon": "📄",
+                    "title": _("PDF & Excel Exports"),
+                    "desc": _("Instant document generation reflecting active column filters, formatting, and visible order status."),
+                },
+                {
+                    "icon": "⚙️",
+                    "title": _("Per-Table Settings"),
+                    "desc": _("Independent column reordering, pinning, and visibility modals for each table on the dashboard."),
+                },
+            ],
+            "host_boundary": _(
+                "Fetches DB querysets, computes financial metrics (MRR/ARR/churn), handles tenancy, and executes WeasyPrint/XlsxWriter export endpoints."
+            ),
+            "spec_boundary": _(
+                "Declares the multi-area dashboard layout, links toolbar targets, binds ECharts options, and manages browser-local column state."
+            ),
         },
     )
 
@@ -180,21 +210,50 @@ def _table_context(request: HttpRequest) -> dict[str, object]:
         "spec": page.spec,
         "spec_wire": _spec_wire(page.spec),
         "rows": page.rows,
+        "badge": _("⚡ Server-Rendered HTML (0 JS Dependencies)"),
         "page_title": _("Simple Table & Smart Search"),
         "page_subtitle": _(
-            "Server pagination plus client sort, smart search syntax (category:Peripherals), "
-            "column filters, renderers, and localStorage column settings."
+            "Lightweight, accessible standard HTML table with progressive client enhancements: "
+            "smart query syntax, column filters, and browser-local settings."
+        ),
+        "highlights": [
+            {
+                "icon": "🔍",
+                "title": _("Smart Search Query"),
+                "desc": _("Try typing 'category:Peripherals', 'price:>100', or '-desk' in the search bar for instant evaluated filtering."),
+            },
+            {
+                "icon": "⚙️",
+                "title": _("Column Settings Modal"),
+                "desc": _("Click the gear icon to reorder columns with drag & drop (SortableJS), toggle visibility, and pin left/right."),
+            },
+            {
+                "icon": "📑",
+                "title": _("Server-Side Pagination"),
+                "desc": _("Snappy page switching and page size selection (10, 25, 50) without transferring full database tables."),
+            },
+            {
+                "icon": "📄",
+                "title": _("Direct File Exports"),
+                "desc": _("Download formatted PDF reports or Excel spreadsheets that match active search terms and visible columns."),
+            },
+        ],
+        "host_boundary": _(
+            "Queries database rows with pagination (LIMIT/OFFSET), validates permissions, and generates PDF/Excel binary files."
+        ),
+        "spec_boundary": _(
+            "Generates semantic HTML with typed cells, evaluates search operators, manages settings modal, and stores preferences in localStorage."
         ),
         "contract": (
             "page = load_simple_table_page(request)\n"
             "assert validate_spec(page.spec).ok\n"
-            "return render(request, 'demo/simple_table.html', {'spec': page.spec, 'rows': page.rows})"
+            "return render(request, 'demo/info.html', {'spec': page.spec, 'rows': page.rows})"
         ),
     }
 
 
 def simple_table(request: HttpRequest) -> HttpResponse:
-    return render(request, "demo/simple_table.html", _table_context(request))
+    return render(request, "demo/info.html", _table_context(request))
 
 
 def simple_table_fragment(request: HttpRequest) -> HttpResponse:
@@ -210,14 +269,38 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
+            "badge": _("🚀 High-Throughput Virtualized Grid"),
             "page_title": _("AG Grid (1,000+ Rows)"),
             "page_subtitle": _(
-                "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource; "
-                "scroll, set filters, and sorting stay live."
+                "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource with infinite scrolling, server-side set filtering, and column sorting."
             ),
-            "boundary": _(
-                "Host endpoint: query and serialize rows. Package: AG Grid config, "
-                "settings gear, runtime boot, and browser-local state."
+            "highlights": [
+                {
+                    "icon": "⚡",
+                    "title": _("Infinite Scrolling"),
+                    "desc": _("Scroll smoothly through 1,000+ records with on-demand chunk fetching from the Django JSON datasource."),
+                },
+                {
+                    "icon": "🎯",
+                    "title": _("Column Set Filters"),
+                    "desc": _("Click the filter icon on the 'Region' column header to filter rows by selectable checkboxes."),
+                },
+                {
+                    "icon": "↕️",
+                    "title": _("Server-Side Sorting"),
+                    "desc": _("Click any column header to sort ascending or descending directly through the Django backend API."),
+                },
+                {
+                    "icon": "📊",
+                    "title": _("Live Slice Export"),
+                    "desc": _("Export the current filtered and sorted data slice into a formatted spreadsheet."),
+                },
+            ],
+            "host_boundary": _(
+                "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow slicing, and executes SQL/Python filtering."
+            ),
+            "spec_boundary": _(
+                "Provides AG Grid Community integration, theme styling, Infinite Datasource lifecycle, and toolbar synchronization."
             ),
             "contract": (
                 "spec, rows = load_ag_grid_page(request)\n"
@@ -289,13 +372,38 @@ def filters(request: HttpRequest) -> HttpResponse:
             "spec": page.spec,
             "spec_wire": _spec_wire(page.spec),
             "rows": page.rows,
+            "badge": _("🔬 Server-Side Facets & Debounce"),
             "page_title": _("Faceted Filtering Lab"),
             "page_subtitle": _(
-                "Filter Region and Status to recalculate matching orders, revenue, and facet counts with 350ms debounced multiselect."
+                "Interactive filtering laboratory demonstrating server-side facet recalculation (exclude-own model) and 350ms debounced multiselect menus."
             ),
-            "boundary": _(
-                "The host reads Region/Status, filters source rows, recomputes facet counts, "
-                "and rebuilds result cards."
+            "highlights": [
+                {
+                    "icon": "🔬",
+                    "title": _("Dynamic Facet Counters"),
+                    "desc": _("Select a Region or Status to see remaining matching counts update dynamically using the exclude-own rule."),
+                },
+                {
+                    "icon": "⏱️",
+                    "title": _("350ms Debounced Batching"),
+                    "desc": _("Click multiple checkboxes quickly; requests are batched to avoid overwhelming the server."),
+                },
+                {
+                    "icon": "🔄",
+                    "title": _("HTMX Partial Swaps"),
+                    "desc": _("Results and facet counts refresh seamlessly via lightweight HTML fragment swaps without full page reloads."),
+                },
+                {
+                    "icon": "📊",
+                    "title": _("KPI Result Cards"),
+                    "desc": _("Summary cards update in real time to reflect the total revenue and order volume for current filter selections."),
+                },
+            ],
+            "host_boundary": _(
+                "Reads active filter parameters, executes exclude-own facet aggregations, filters source records, and renders fragment HTML."
+            ),
+            "spec_boundary": _(
+                "Renders dropdown menus, handles 350ms input debouncing, maintains menu open state across swaps, and binds target cards."
             ),
             "contract": (
                 "page = load_filter_lab_page(request)\n"
@@ -320,13 +428,38 @@ def workflows(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
+            "badge": _("✍️ Transactional UI & Optimistic Updates"),
             "page_title": _("Inline Editing & Workflows"),
             "page_subtitle": _(
-                "Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints."
+                "Direct cell editing with optimistic client updates, validation error diagnostics, and secure POST commit endpoints."
             ),
-            "boundary": _(
-                "No sample record is persisted. The endpoint validates allowed fields "
-                "and returns a clear JSON result; reload resets the data."
+            "highlights": [
+                {
+                    "icon": "✍️",
+                    "title": _("One-Click Status Change"),
+                    "desc": _("Click any order's status dropdown in the table to modify its state directly inline."),
+                },
+                {
+                    "icon": "🛡️",
+                    "title": _("Server Validation & Commit"),
+                    "desc": _("Changes are submitted via POST JSON to a real Django endpoint with full validation and permission checks."),
+                },
+                {
+                    "icon": "🔄",
+                    "title": _("Optimistic UI & Diagnostics"),
+                    "desc": _("UI updates immediately with subtle visual feedback; automatically reverts and shows an error banner if the server rejects."),
+                },
+                {
+                    "icon": "🔄",
+                    "title": _("Session Reset"),
+                    "desc": _("Sample data resets on page refresh so you can safely test different workflow transitions."),
+                },
+            ],
+            "host_boundary": _(
+                "Validates POST JSON payload, enforces allowed status transitions, checks permissions, and returns JSON success/error response."
+            ),
+            "spec_boundary": _(
+                "Declares editable columns, renders inline dropdown editor, manages optimistic UI state, and dispatches HTTP commit requests."
             ),
             "contract": (
                 "spec, rows = load_workflow_page()\n"
@@ -359,14 +492,38 @@ def composition(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": get_sales(),
+            "badge": _("📑 Declarative Layout Engine"),
             "page_title": _("Split Panes & Tabbed Composition"),
             "page_subtitle": _(
-                "Multi-area composition in a single spec: tabs (KPI, Charts, Tables, Mixed layout), "
-                "asymmetric split panes, and side-by-side worklists."
+                "Multi-area composition within a single declarative specification: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards."
             ),
-            "boundary": _(
-                "The host owns this explanatory copy. The spec owns the tab targets, "
-                "active state, and structural layout."
+            "highlights": [
+                {
+                    "icon": "📑",
+                    "title": _("Tabs Without Navigation"),
+                    "desc": _("Switch between Overview, Charts, Tables, and Mixed views instantly within a single page specification."),
+                },
+                {
+                    "icon": "🪟",
+                    "title": _("Asymmetric Split Panes"),
+                    "desc": _("Display complementary side-by-side worklists and charts with responsive stacking on narrower screens."),
+                },
+                {
+                    "icon": "🧩",
+                    "title": _("Unified Area Tree"),
+                    "desc": _("Declare complex screen structures in pure Python without writing bespoke CSS grid layouts or custom HTML templates."),
+                },
+                {
+                    "icon": "📊",
+                    "title": _("Context-Isolated KPIs"),
+                    "desc": _("KPI metrics and charts render within their own isolated scopes without interfering with adjacent table states."),
+                },
+            ],
+            "host_boundary": _(
+                "Supplies datasets for all declared blocks, handles permissions, and processes individual block data requests."
+            ),
+            "spec_boundary": _(
+                "Defines the complete area tree, tab activation state, responsive CSS Grid layout, and DOM block mounting."
             ),
             "contract": (
                 "spec = build_composition_spec()\n"

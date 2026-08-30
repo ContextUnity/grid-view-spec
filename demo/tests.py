@@ -414,6 +414,11 @@ class DemoRoutesTests(SimpleTestCase):
         # 5. Example dashboard & simple table in Ukrainian
         example_uk = self.client.get("/example/").content.decode()
         self.assertIn("Фінансовий SaaS дашборд", example_uk)
+        self.assertIn("Візуальні тренди ECharts", example_uk)
+        self.assertIn("Хост-додаток (Ваш бекенд Django)", example_uk)
+        self.assertIn("GridViewSpec (Декларативний шар UI)", example_uk)
 
         simple_uk = self.client.get("/simple/").content.decode()
         self.assertIn("Проста таблиця та розумний пошук", simple_uk)
+        self.assertIn("Розумний пошуковий запит", simple_uk)
+        self.assertIn("Модальне вікно налаштування колонок", simple_uk)

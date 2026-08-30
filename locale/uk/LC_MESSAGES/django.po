@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: grid-view-spec-demo 0.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-30 19:16+0000\n"
+"POT-Creation-Date: 2026-08-30 19:29+0000\n"
 "PO-Revision-Date: 2026-08-30 19:55+0300\n"
 "Last-Translator: AI Assistant\n"
 "Language-Team: Ukrainian\n"
@@ -332,11 +332,11 @@ msgstr "Головна"
 msgid "Examples"
 msgstr "Приклади"
 
-#: demo/templates/demo/base.html:27 demo/views.py:170
+#: demo/templates/demo/base.html:27 demo/views.py:171
 msgid "SaaS Financial Dashboard"
 msgstr "Фінансовий SaaS дашборд"
 
-#: demo/templates/demo/base.html:28 demo/views.py:213
+#: demo/templates/demo/base.html:28 demo/views.py:273
 msgid "AG Grid (1,000+ Rows)"
 msgstr "AG Grid (1,000+ рядків)"
 
@@ -345,7 +345,7 @@ msgid "Simple Table & Search"
 msgstr "Проста таблиця та пошук"
 
 #: demo/templates/demo/base.html:30 demo/templates/demo/index.html:119
-#: demo/views.py:292
+#: demo/views.py:376
 msgid "Faceted Filtering Lab"
 msgstr "Лабораторія фасетної фільтрації"
 
@@ -377,6 +377,7 @@ msgstr "Встановлення та посібник"
 #: demo/templates/demo/base.html:64 demo/templates/demo/components.html:3
 #: demo/templates/demo/info.html:3 demo/templates/demo/install.html:3
 #: demo/templates/demo/schema_renderer.html:3
+#: demo/templates/demo/simple_table.html:3
 msgid "GridViewSpec demo"
 msgstr "Демонстрація GridViewSpec"
 
@@ -728,7 +729,7 @@ msgstr "Відкрити Data Grid"
 msgid "Server-Rendered"
 msgstr "Серверний рендеринг"
 
-#: demo/templates/demo/index.html:113 demo/views.py:183
+#: demo/templates/demo/index.html:113 demo/views.py:214
 msgid "Simple Table & Smart Search"
 msgstr "Проста таблиця та розумний пошук"
 
@@ -772,11 +773,11 @@ msgstr "Дослідити розмітку"
 msgid "Interactive"
 msgstr "Інтерактивність"
 
-#: demo/templates/demo/index.html:131 demo/views.py:323
+#: demo/templates/demo/index.html:131 demo/views.py:432
 msgid "Inline Editing & Workflows"
 msgstr "Інлайн-редагування та робочі процеси"
 
-#: demo/templates/demo/index.html:132 demo/views.py:325
+#: demo/templates/demo/index.html:132
 msgid "Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints."
 msgstr "Редагування рядків та клітинок з оптимістичним інтерфейсом, діагностикою валідації та захищеними POST ендпоінтами."
 
@@ -948,19 +949,32 @@ msgstr "Покрокове налаштування реєстрації бек�
 msgid "View Setup Guide"
 msgstr "Переглянути посібник із налаштування"
 
-#: demo/templates/demo/info.html:16
+#: demo/templates/demo/info.html:16 demo/templates/demo/simple_table.html:16
+msgid "Key Features & Interactions in this Demo:"
+msgstr "Ключові можливості та взаємодії в цьому демо:"
+#: demo/templates/demo/info.html:36 demo/templates/demo/simple_table.html:36
+msgid "Host Application (Your Django Backend)"
+msgstr "Хост-додаток (Ваш бекенд Django)"
+#: demo/templates/demo/info.html:42 demo/templates/demo/simple_table.html:42
+msgid "GridViewSpec (Declarative UI Layer)"
+msgstr "GridViewSpec (Декларативний шар UI)"
+#: demo/templates/demo/info.html:51 demo/templates/demo/simple_table.html:51
+msgid "Architectural Boundary"
+msgstr "Архітектурні межі"
+#: demo/templates/demo/info.html:69
 msgid "Django connection checklist"
 msgstr "Чеклист підключення до Django"
 
-#: demo/templates/demo/info.html:24
+#: demo/templates/demo/info.html:77
 msgid "rendered spec (exact wire contract)"
 msgstr "згенерована специфікація (точний мережевий контракт)"
 
-#: demo/templates/demo/info.html:24 demo/templates/demo/install.html:8
+#: demo/templates/demo/info.html:77 demo/templates/demo/install.html:8
+#: demo/templates/demo/simple_table.html:60
 msgid "Rendered spec (exact wire contract)"
 msgstr "Згенерована специфікація (точний мережевий контракт)"
 
-#: demo/templates/demo/info.html:24
+#: demo/templates/demo/info.html:77
 msgid "Implementation contract"
 msgstr "Контракт реалізації"
 
@@ -1350,49 +1364,263 @@ msgstr "Секція замовлень"
 msgid "Analytics section"
 msgstr "Секція аналітики"
 
-#: demo/views.py:171
-msgid "Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports."
-msgstr "Дві сфокусовані робочі області: огляд локальних замовлень та окремий робочий список аналітики з фільтрами, графіками ECharts та експортом у PDF/XLSX."
+#: demo/views.py:170
+#, fuzzy
+#| msgid "Full Showcase"
+msgid "📊 Full Enterprise Showcase"
+msgstr "Повний приклад"
 
-#: demo/views.py:172
-msgid "The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope."
-msgstr "Хост формує рядки кожної секції на основі параметрів запиту. GridViewSpec оголошує обидві розмітки, їхні цілі та взаємодію рантайму всередині кожного скоупу."
+#: demo/views.py:173
+msgid "Multi-surface executive workspace combining local order tracking, filterable financial analytics, interactive ECharts visual trends, and PDF/XLSX export."
+msgstr "Багатопанельний робочий простір, що поєднує огляд локальних замовлень, фільтровану фінансову аналітику, інтерактивні візуальні тренди ECharts та експорт у PDF/XLSX."
+#: demo/views.py:178
+msgid "ECharts Visual Trends"
+msgstr "Візуальні тренди ECharts"
+#: demo/views.py:179
+msgid "Dynamic revenue MRR/ARR trends and active subscriber cohort visualizations that update with the dataset."
+msgstr "Динамічні графіки виручки MRR/ARR та когорти активних підписників, що оновлюються разом із даними."
+#: demo/views.py:183
+msgid "Dual Operations Surfaces"
+msgstr "Дві робочі області"
+#: demo/views.py:184
+msgid "A local order overview side-by-side with an independently filterable financial analytics worklist."
+msgstr "Огляд локальних замовлень поруч із незалежно фільтрованим робочим списком фінансової аналітики."
+#: demo/views.py:188
+msgid "PDF & Excel Exports"
+msgstr "Експорт у PDF та Excel"
+#: demo/views.py:189
+msgid "Instant document generation reflecting active column filters, formatting, and visible order status."
+msgstr "Миттєва генерація документів з урахуванням активних фільтрів колонок, форматування та статусів замовлень."
+#: demo/views.py:193
+msgid "Per-Table Settings"
+msgstr "Налаштування для кожної таблиці"
+#: demo/views.py:194
+msgid "Independent column reordering, pinning, and visibility modals for each table on the dashboard."
+msgstr "Незалежні модальні вікна зміни порядку, закріплення та видимості колонок для кожної таблиці на дашборді."
+#: demo/views.py:198
+msgid "Fetches DB querysets, computes financial metrics (MRR/ARR/churn), handles tenancy, and executes WeasyPrint/XlsxWriter export endpoints."
+msgstr "Отримує вибірки з БД, обчислює фінансові метрики (MRR/ARR/відтік), контролює доступ та виконує ендпоінти експорту WeasyPrint/XlsxWriter."
+#: demo/views.py:201
+msgid "Declares the multi-area dashboard layout, links toolbar targets, binds ECharts options, and manages browser-local column state."
+msgstr "Декларує багатообласну розмітку дашборду, зв'язує цілі тулбару, передає налаштування ECharts та керує станом колонок у браузері."
+#: demo/views.py:213
+msgid "⚡ Server-Rendered HTML (0 JS Dependencies)"
+msgstr ""
 
-#: demo/views.py:185
-msgid "Server pagination plus client sort, smart search syntax (category:Peripherals), column filters, renderers, and localStorage column settings."
-msgstr "Серверна пагінація, клієнтське сортування, розумний синтаксис пошуку (category:Peripherals), фільтри колонок, рендерери та налаштування колонок у localStorage."
+#: demo/views.py:216
+msgid "Lightweight, accessible standard HTML table with progressive client enhancements: smart query syntax, column filters, and browser-local settings."
+msgstr "Легка, доступна стандартна HTML-таблиця з прогресивними клієнтськими розширеннями: розумний синтаксис запитів, фільтри колонок та налаштування у браузері."
+#: demo/views.py:222
+msgid "Smart Search Query"
+msgstr "Розумний пошуковий запит"
+#: demo/views.py:223
+msgid "Try typing 'category:Peripherals', 'price:>100', or '-desk' in the search bar for instant evaluated filtering."
+msgstr "Спробуйте ввести 'category:Peripherals', 'price:>100' або '-desk' у пошуковий рядок для миттєвої фільтрації."
+#: demo/views.py:227
+msgid "Column Settings Modal"
+msgstr "Модальне вікно налаштування колонок"
+#: demo/views.py:228
+msgid "Click the gear icon to reorder columns with drag & drop (SortableJS), toggle visibility, and pin left/right."
+msgstr "Натисніть іконку шестерні для зміни порядку колонок перетягуванням (SortableJS), зміни видимості та закріплення ліворуч/праворуч."
+#: demo/views.py:232
+msgid "Server-Side Pagination"
+msgstr "Серверна пагінація"
+#: demo/views.py:233
+msgid "Snappy page switching and page size selection (10, 25, 50) without transferring full database tables."
+msgstr "Швидке перемикання сторінок та вибір розміру сторінки (10, 25, 50) без передачі всієї таблиці бази даних."
+#: demo/views.py:237
+msgid "Direct File Exports"
+msgstr "Прямий експорт файлів"
+#: demo/views.py:238
+msgid "Download formatted PDF reports or Excel spreadsheets that match active search terms and visible columns."
+msgstr "Завантажуйте оформлені PDF-звіти або Excel-таблиці, що відповідають активним умовам пошуку та видимим колонкам."
+#: demo/views.py:242
+msgid "Queries database rows with pagination (LIMIT/OFFSET), validates permissions, and generates PDF/Excel binary files."
+msgstr "Виконує запити до рядків БД з пагінацією (LIMIT/OFFSET), перевіряє права доступу та генерує бінарні файли PDF/Excel."
+#: demo/views.py:245
+msgid "Generates semantic HTML with typed cells, evaluates search operators, manages settings modal, and stores preferences in localStorage."
+msgstr "Генерує семантичний HTML із типізованими клітинками, обчислює оператори пошуку, керує модальним вікном налаштувань та зберігає преференції в localStorage."
+#: demo/views.py:272
+msgid "🚀 High-Throughput Virtualized Grid"
+msgstr ""
 
-#: demo/views.py:215
-msgid "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource; scroll, set filters, and sorting stay live."
-msgstr "Високопродуктивний віртуалізований дата-грід, що транслює 1,000 замовлень через Django JSON джерело даних; скрол, Set-фільтри та сортування працюють у реальному часі."
+#: demo/views.py:275
+msgid "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource with infinite scrolling, server-side set filtering, and column sorting."
+msgstr "Високопродуктивний віртуалізований дата-грід, що транслює 1,000 замовлень через Django JSON джерело даних із нескінченним скролом, серверною Set-фільтрацією та сортуванням колонок."
+#: demo/views.py:280
+msgid "Infinite Scrolling"
+msgstr "Нескінченний скрол"
+#: demo/views.py:281
+msgid "Scroll smoothly through 1,000+ records with on-demand chunk fetching from the Django JSON datasource."
+msgstr "Плавно гортайте 1,000+ записів із підвантаженням блоків за вимогою з Django JSON джерела даних."
+#: demo/views.py:285
+msgid "Column Set Filters"
+msgstr "Set-фільтри в колонках"
+#: demo/views.py:286
+msgid "Click the filter icon on the 'Region' column header to filter rows by selectable checkboxes."
+msgstr "Натисніть іконку фільтра в колонці 'Region' для вибору значень за допомогою чекбоксів."
+#: demo/views.py:290
+msgid "Server-Side Sorting"
+msgstr "Серверне сортування"
+#: demo/views.py:291
+msgid "Click any column header to sort ascending or descending directly through the Django backend API."
+msgstr "Натисніть на будь-який заголовок колонки для сортування за зростанням або спаданням через бекенд-API Django."
+#: demo/views.py:295
+msgid "Live Slice Export"
+msgstr "Експорт активного зрізу даних"
+#: demo/views.py:296
+msgid "Export the current filtered and sorted data slice into a formatted spreadsheet."
+msgstr "Експортуйте поточний відфільтрований та відсортований зріз даних у відформатовану таблицю."
+#: demo/views.py:300
+msgid "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow slicing, and executes SQL/Python filtering."
+msgstr "Надає Django JSON ендпоінт (/grid/sales/rows/), обробляє зрізи startRow/endRow та виконує фільтрацію в SQL/Python."
+#: demo/views.py:303
+msgid "Provides AG Grid Community integration, theme styling, Infinite Datasource lifecycle, and toolbar synchronization."
+msgstr "Забезпечує інтеграцію AG Grid Community, стилізацію теми, життєвий цикл Infinite Datasource та синхронізацію тулбару."
+#: demo/views.py:375
+msgid "🔬 Server-Side Facets & Debounce"
+msgstr ""
 
-#: demo/views.py:219
-msgid "Host endpoint: query and serialize rows. Package: AG Grid config, settings gear, runtime boot, and browser-local state."
-msgstr "Ендпоінт хоста: запит та серіалізація рядків. Пакет: конфігурація AG Grid, шестерня налаштувань, запуск рантайму та стан у браузері."
+#: demo/views.py:378
+msgid "Interactive filtering laboratory demonstrating server-side facet recalculation (exclude-own model) and 350ms debounced multiselect menus."
+msgstr "Інтерактивна лабораторія фільтрації, що демонструє серверний перерахунок фасетів (модель exclude-own) та меню мультивибору із затримкою 350мс."
+#: demo/views.py:383
+msgid "Dynamic Facet Counters"
+msgstr "Динамічні лічильники фасетів"
+#: demo/views.py:384
+msgid "Select a Region or Status to see remaining matching counts update dynamically using the exclude-own rule."
+msgstr "Оберіть Region або Status, щоб побачити, як динамічно оновлюється кількість відповідних записів за правилом exclude-own."
+#: demo/views.py:388
+msgid "350ms Debounced Batching"
+msgstr "Пакетна обробка із затримкою 350мс"
+#: demo/views.py:389
+msgid "Click multiple checkboxes quickly; requests are batched to avoid overwhelming the server."
+msgstr "Швидко обирайте кілька чекбоксів; запити групуються в один пакет, щоб уникнути перевантаження сервера."
+#: demo/views.py:393
+msgid "HTMX Partial Swaps"
+msgstr "Часткові оновлення через HTMX"
+#: demo/views.py:394
+msgid "Results and facet counts refresh seamlessly via lightweight HTML fragment swaps without full page reloads."
+msgstr "Результати та лічильники фасетів оновлюються безшовно через заміну легких HTML-фрагментів без повного перезавантаження сторінки."
+#: demo/views.py:398
+msgid "KPI Result Cards"
+msgstr "Результуючі картки KPI"
+#: demo/views.py:399
+msgid "Summary cards update in real time to reflect the total revenue and order volume for current filter selections."
+msgstr "Підсумкові картки оновлюються в реальному часі, відображаючи загальну виручку та обсяг замовлень для вибраних фільтрів."
+#: demo/views.py:403
+msgid "Reads active filter parameters, executes exclude-own facet aggregations, filters source records, and renders fragment HTML."
+msgstr "Зчитує активні параметри фільтрів, виконує агрегацію фасетів exclude-own, фільтрує вихідні записи та рендерить HTML фрагменту."
+#: demo/views.py:406
+msgid "Renders dropdown menus, handles 350ms input debouncing, maintains menu open state across swaps, and binds target cards."
+msgstr "Рендерить випадаючі меню, обробляє 350мс дебаунс вводу, зберігає відкритий стан меню між оновленнями та зв'язує цільові картки."
+#: demo/views.py:431
+msgid "✍️ Transactional UI & Optimistic Updates"
+msgstr ""
 
-#: demo/views.py:294
-msgid "Filter Region and Status to recalculate matching orders, revenue, and facet counts with 350ms debounced multiselect."
-msgstr "Фільтруйте за регіоном та статусом для перерахунку кількості замовлень, виручки та фасетних лічильників за допомогою мультивибору із затримкою 350мс."
+#: demo/views.py:434
+msgid "Direct cell editing with optimistic client updates, validation error diagnostics, and secure POST commit endpoints."
+msgstr "Пряме редагування клітинок з оптимістичним оновленням на клієнті, діагностикою помилок валідації та захищеними POST ендпоінтами."
+#: demo/views.py:439
+msgid "One-Click Status Change"
+msgstr "Зміна статусу в один клік"
+#: demo/views.py:440
+msgid "Click any order's status dropdown in the table to modify its state directly inline."
+msgstr "Натисніть на випадаючий список статусу будь-якого замовлення в таблиці, щоб змінити його значення на місці."
+#: demo/views.py:444
+msgid "Server Validation & Commit"
+msgstr "Серверна валідація та збереження"
+#: demo/views.py:445
+msgid "Changes are submitted via POST JSON to a real Django endpoint with full validation and permission checks."
+msgstr "Зміни надсилаються через POST JSON на реальний Django ендпоінт із повною перевіркою валідності та прав доступу."
+#: demo/views.py:449
+msgid "Optimistic UI & Diagnostics"
+msgstr "Оптимістичний інтерфейс та діагностика"
+#: demo/views.py:450
+msgid "UI updates immediately with subtle visual feedback; automatically reverts and shows an error banner if the server rejects."
+msgstr "Інтерфейс оновлюється миттєво з візуальним зворотним зв'язком; автоматично повертає попереднє значення та показує помилку у разі відхилення сервером."
+#: demo/views.py:454
+msgid "Session Reset"
+msgstr "Скидання сесії"
+#: demo/views.py:455
+msgid "Sample data resets on page refresh so you can safely test different workflow transitions."
+msgstr "Тестові дані скидаються при оновленні сторінки, тому ви можете безпечно тестувати різні переходи станів."
+#: demo/views.py:459
+msgid "Validates POST JSON payload, enforces allowed status transitions, checks permissions, and returns JSON success/error response."
+msgstr "Валідує JSON корисне навантаження POST-запиту, контролює дозволені переходи статусів, перевіряє права та повертає JSON-відповідь."
+#: demo/views.py:462
+msgid "Declares editable columns, renders inline dropdown editor, manages optimistic UI state, and dispatches HTTP commit requests."
+msgstr "Декларує редаговані колонки, рендерить інлайн-редактор, керує оптимістичним станом інтерфейсу та надсилає HTTP-запити на збереження."
+#: demo/views.py:495
+#, fuzzy
+#| msgid "Layout Engine"
+msgid "📑 Declarative Layout Engine"
+msgstr "Двигун розмітки"
 
-#: demo/views.py:297
-msgid "The host reads Region/Status, filters source rows, recomputes facet counts, and rebuilds result cards."
-msgstr "Хост зчитує регіон/статус, фільтрує вихідні рядки, перераховує лічильники фасетів та оновлює результуючі картки."
-
-#: demo/views.py:328
-msgid "No sample record is persisted. The endpoint validates allowed fields and returns a clear JSON result; reload resets the data."
-msgstr "Жодні тестові записи не зберігаються у БД. Ендпоінт перевіряє дозволені поля та повертає зрозумілу JSON-відповідь; оновлення скидає дані."
-
-#: demo/views.py:362
+#: demo/views.py:496
 msgid "Split Panes & Tabbed Composition"
 msgstr "Розділені панелі та вкладки"
 
-#: demo/views.py:364
-msgid "Multi-area composition in a single spec: tabs (KPI, Charts, Tables, Mixed layout), asymmetric split panes, and side-by-side worklists."
-msgstr "Композиція кількох областей в одній специфікації: вкладки (KPI, Графіки, Таблиці, Змішана розмітка), асиметричні спліт-панелі та паралельні списки."
+#: demo/views.py:498
+msgid "Multi-area composition within a single declarative specification: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards."
+msgstr "Композиція кількох областей в межах єдиної декларативної специфікації: вкладки, асиметричні спліт-панелі, паралельні списки та ізольовані картки KPI."
+#: demo/views.py:503
+msgid "Tabs Without Navigation"
+msgstr "Вкладки без перезавантаження"
+#: demo/views.py:504
+msgid "Switch between Overview, Charts, Tables, and Mixed views instantly within a single page specification."
+msgstr "Миттєво перемикайтеся між оглядом, графіками, таблицями та змішаним виглядом у межах єдиної специфікації сторінки."
+#: demo/views.py:508
+msgid "Asymmetric Split Panes"
+msgstr "Асиметричні спліт-панелі"
+#: demo/views.py:509
+msgid "Display complementary side-by-side worklists and charts with responsive stacking on narrower screens."
+msgstr "Відображайте взаємодоповнюючі списки та графіки поруч із адаптивним розташуванням на вужчих екранах."
+#: demo/views.py:513
+msgid "Unified Area Tree"
+msgstr "Єдине дерево областей"
+#: demo/views.py:514
+msgid "Declare complex screen structures in pure Python without writing bespoke CSS grid layouts or custom HTML templates."
+msgstr "Оголошуйте складні структури екранів на чистому Python без написання кастомних CSS-сіток чи ручних HTML-шаблонів."
+#: demo/views.py:518
+msgid "Context-Isolated KPIs"
+msgstr "Ізольовані за контекстом KPI"
+#: demo/views.py:519
+msgid "KPI metrics and charts render within their own isolated scopes without interfering with adjacent table states."
+msgstr "Показники KPI та графіки рендеряться у власних ізольованих областях без впливу на стан сусідніх таблиць."
+#: demo/views.py:523
+msgid "Supplies datasets for all declared blocks, handles permissions, and processes individual block data requests."
+msgstr "Надає набори даних для всіх оголошених блоків, контролює права доступу та обробляє запити даних для кожного блоку."
+#: demo/views.py:526
+msgid "Defines the complete area tree, tab activation state, responsive CSS Grid layout, and DOM block mounting."
+msgstr "Визначає повне дерево областей, стан активних вкладок, адаптивну сітку CSS Grid та монтування блоків у DOM."
+#~ msgid "Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports."
+#~ msgstr "Дві сфокусовані робочі області: огляд локальних замовлень та окремий робочий список аналітики з фільтрами, графіками ECharts та експортом у PDF/XLSX."
 
-#: demo/views.py:368
-msgid "The host owns this explanatory copy. The spec owns the tab targets, active state, and structural layout."
-msgstr "Хост відповідає за пояснювальні тексти. Специфікація визначає цілі вкладок, активний стан та структурну розмітку."
+#~ msgid "The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope."
+#~ msgstr "Хост формує рядки кожної секції на основі параметрів запиту. GridViewSpec оголошує обидві розмітки, їхні цілі та взаємодію рантайму всередині кожного скоупу."
+
+#~ msgid "Server pagination plus client sort, smart search syntax (category:Peripherals), column filters, renderers, and localStorage column settings."
+#~ msgstr "Серверна пагінація, клієнтське сортування, розумний синтаксис пошуку (category:Peripherals), фільтри колонок, рендерери та налаштування колонок у localStorage."
+
+#~ msgid "Host endpoint: query and serialize rows. Package: AG Grid config, settings gear, runtime boot, and browser-local state."
+#~ msgstr "Ендпоінт хоста: запит та серіалізація рядків. Пакет: конфігурація AG Grid, шестерня налаштувань, запуск рантайму та стан у браузері."
+
+#~ msgid "Filter Region and Status to recalculate matching orders, revenue, and facet counts with 350ms debounced multiselect."
+#~ msgstr "Фільтруйте за регіоном та статусом для перерахунку кількості замовлень, виручки та фасетних лічильників за допомогою мультивибору із затримкою 350мс."
+
+#~ msgid "The host reads Region/Status, filters source rows, recomputes facet counts, and rebuilds result cards."
+#~ msgstr "Хост зчитує регіон/статус, фільтрує вихідні рядки, перераховує лічильники фасетів та оновлює результуючі картки."
+
+#~ msgid "No sample record is persisted. The endpoint validates allowed fields and returns a clear JSON result; reload resets the data."
+#~ msgstr "Жодні тестові записи не зберігаються у БД. Ендпоінт перевіряє дозволені поля та повертає зрозумілу JSON-відповідь; оновлення скидає дані."
+
+#~ msgid "Multi-area composition in a single spec: tabs (KPI, Charts, Tables, Mixed layout), asymmetric split panes, and side-by-side worklists."
+#~ msgstr "Композиція кількох областей в одній специфікації: вкладки (KPI, Графіки, Таблиці, Змішана розмітка), асиметричні спліт-панелі та паралельні списки."
+
+#~ msgid "The host owns this explanatory copy. The spec owns the tab targets, active state, and structural layout."
+#~ msgstr "Хост відповідає за пояснювальні тексти. Специфікація визначає цілі вкладок, активний стан та структурну розмітку."
 
 #~ msgid "The host owns data, permissions, and business logic; GridViewSpec validates and renders declarative structure."
 #~ msgstr "Хост-додаток володіє даними, правами доступу та бізнес-логікою; GridViewSpec валідує та рендерить декларативну структуру."
+

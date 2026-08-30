@@ -479,6 +479,32 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
   padding: 0.2rem 0.55rem;
   border-radius: 0.4rem;
 }
+.diagram-svg-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 0.5rem 0;
+  display: flex;
+  justify-content: center;
+}
+.layout-tree-svg {
+  max-width: 940px;
+  height: auto;
+}
+.svg-card-bg {
+  fill: var(--cm-surface);
+}
+.svg-card-inner-bg {
+  fill: color-mix(in srgb, var(--cm-bg) 60%, var(--cm-surface));
+}
+.svg-card-title {
+  fill: var(--cm-text);
+}
+.svg-card-mono {
+  fill: var(--cm-primary);
+}
+.svg-card-muted {
+  fill: var(--cm-muted);
+}
 .diagram-tree {
   display: flex;
   flex-direction: column;

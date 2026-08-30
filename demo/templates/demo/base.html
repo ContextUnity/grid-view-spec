@@ -50,7 +50,7 @@
     </header>
     <main id="main-content">
       <header class="page-header">
-        <p class="eyebrow">GridViewSpec v2</p>
+        {% block eyebrow %}{% endblock %}
         <h1>{% block heading %}GridViewSpec demo{% endblock %}</h1>
         <p class="subtitle">{% block subtitle %}The host owns data; the spec owns structure.{% endblock %}</p>
       </header>

@@ -10,9 +10,6 @@
       <p class="eyebrow">Enterprise-grade UI contract for Python &amp; Django</p>
       <h2>Declarative, typed UI for data-heavy applications</h2>
     </div>
-    <div class="element-quick-links">
-      <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">Launch Executive Dashboard →</a>
-    </div>
   </div>
   <p class="hero-lead">
     <strong>GridViewSpec</strong> is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces in Python &amp; Django applications.
@@ -179,6 +176,76 @@
         <div class="backend-card-footer">
           <a href="{% url 'demo_ag_grid' %}" class="btn-subtle">Open AG Grid (1,000+ rows) →</a>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCP Server for Developers & AI Assistants -->
+  <div class="mcp-section" style="margin: 2.5rem 0 1.5rem;">
+    <div class="element-header-row">
+      <div>
+        <span class="badge-tag badge-tag--accent">AI &amp; IDE Tooling</span>
+        <h2>Model Context Protocol (MCP) Server for Developers</h2>
+      </div>
+    </div>
+    <p class="subtitle">
+      GridViewSpec ships with an official <strong><code>gridviewspec-mcp</code></strong> server designed for AI coding assistants (Claude Code, Cursor, Windsurf, Antigravity, Copilot). It enables AI agents to introspect schemas, validate specs, explore fixtures, and apply atomic layout patches with zero hallucinated parameters.
+    </p>
+
+    <div class="install-grid" style="margin: 1.25rem 0;">
+      <div class="install-card">
+        <span class="badge-tag">1. Install</span>
+        <h3>Install with MCP extra</h3>
+        <p>Registers the <code>gridviewspec-mcp</code> binary automatically in your environment.</p>
+        <pre class="code-block">pip install "grid-view-spec[mcp]"</pre>
+      </div>
+
+      <div class="install-card">
+        <span class="badge-tag">2. Configure</span>
+        <h3>Add to <code>.mcp.json</code></h3>
+        <p>Point your AI assistant or IDE to the installed MCP command.</p>
+        <pre class="code-block">{
+  "mcpServers": {
+    "gridviewspec-mcp": {
+      "command": "gridviewspec-mcp"
+    }
+  }
+}</pre>
+      </div>
+
+      <div class="install-card">
+        <span class="badge-tag">3. Agent Ready</span>
+        <h3>Direct Python Entry</h3>
+        <p>Alternative execution entry point for containerized or virtualenv setups.</p>
+        <pre class="code-block">python -m grid_view_spec.mcp</pre>
+      </div>
+    </div>
+
+    <!-- MCP Tools Grid -->
+    <div class="mcp-tools-grid">
+      <div class="mcp-tool-item">
+        <code>gridview_catalog</code>
+        <span>Introspects available blocks, area layouts, table backends, host protocols, and HTTP routes.</span>
+      </div>
+      <div class="mcp-tool-item">
+        <code>gridview_schema</code>
+        <span>Provides the canonical JSON Schema for <code>GridViewSpec</code> and component definitions.</span>
+      </div>
+      <div class="mcp-tool-item">
+        <code>gridview_validate</code>
+        <span>Performs structural and policy validation with human-readable error diagnostics.</span>
+      </div>
+      <div class="mcp-tool-item">
+        <code>gridview_normalize</code>
+        <span>Applies canonical field ordering and strips redundant defaults prior to committing.</span>
+      </div>
+      <div class="mcp-tool-item">
+        <code>gridview_examples</code>
+        <span>Discovers verified starter fixtures (dashboards, faceted tables, split layouts).</span>
+      </div>
+      <div class="mcp-tool-item">
+        <code>gridview_apply_patch</code>
+        <span>Executes atomic, type-safe mutation operations against existing UI layout trees.</span>
       </div>
     </div>
   </div>

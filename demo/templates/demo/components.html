@@ -218,64 +218,171 @@
       {% endif %}
 
       {% if layout_guide %}
-      <div class="layout-guide-section" style="margin-top: 1.5rem;">
+      <div class="layout-guide-section" style="margin-top: 1.75rem;">
         <div class="element-header-row" style="margin-bottom: 0.5rem;">
           <div>
             <span class="badge-tag">📐 {% trans "Layout Architecture & Assembly System" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "How Layout is Assembled in GridViewSpec" %}</h3>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.3rem;">{% trans "How Layout is Assembled in GridViewSpec" %}</h3>
           </div>
         </div>
-        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
-          {% trans "Comprehensive reference explaining the hierarchical Area Tree, area kinds, surface styling, and declarative target wiring." %}
+        <p style="color: var(--cm-muted); font-size: 0.93rem; margin-bottom: 1.25rem; line-height: 1.55;">
+          {% trans "In GridViewSpec, screens are constructed declaratively in pure Python. The specification engine compiles isolated blocks into a responsive hierarchical DOM area tree with zero handwritten CSS or template boilerplate." %}
         </p>
 
-        <!-- Core Principles Grid -->
-        <div class="layout-principles-grid">
-          {% for p in layout_guide.principles %}
-          <div class="layout-principle-card">
-            <div class="layout-principle-header">
-              <div class="layout-principle-title-wrap">
-                <span class="layout-principle-icon">{{ p.icon }}</span>
-                <span class="layout-principle-num">{{ p.num }}</span>
-                <h4>{{ p.title }}</h4>
+        <!-- 1. Visual DOM Architecture Blueprint -->
+        <div class="layout-blueprint-card">
+          <div class="blueprint-header">
+            <h4>{% trans "How Python GridViewLayout Maps to the Screen" %}</h4>
+            <span class="blueprint-tag">🗺️ {% trans "Visual Area Tree Blueprint" %}</span>
+          </div>
+          <div class="blueprint-canvas">
+            <div class="blueprint-box blueprint-root">
+              <div class="blueprint-box-title">
+                <span class="blueprint-node-type">ROOT CONTAINER</span>
+                <code>GridViewLayout(root=GridViewArea(id="root", type="stack"))</code>
               </div>
-              <span class="control-ref-tag">{{ p.tag }}</span>
-            </div>
-            <p class="layout-principle-desc">{{ p.desc_html|safe }}</p>
-            <div class="layout-principle-rule">
-              <span class="layout-principle-rule-badge">{{ p.rule_label }}:</span>
-              <span>{{ p.rule_text }}</span>
+              
+              <div class="blueprint-box blueprint-block">
+                <div class="blueprint-block-content">
+                  <span class="blueprint-node-type blueprint-node-type--block">BLOCK 1</span>
+                  <span class="blueprint-block-icon">📢</span>
+                  <div>
+                    <strong>GridViewContent</strong> <code>(role="callout", tone="info")</code>
+                    <span class="blueprint-desc">{% trans "Contextual System Notice Banner" %}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="blueprint-box blueprint-block">
+                <div class="blueprint-block-content">
+                  <span class="blueprint-node-type blueprint-node-type--block">BLOCK 2</span>
+                  <span class="blueprint-block-icon">📈</span>
+                  <div>
+                    <strong>GridViewKpi</strong> <code>(presentation="cards")</code>
+                    <span class="blueprint-desc">{% trans "4 Executive Metrics (ARR, MRR, Active Accounts, Avg Seats)" %}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="blueprint-box blueprint-area blueprint-area--split">
+                <div class="blueprint-box-title">
+                  <span class="blueprint-node-type blueprint-node-type--split">CHILD AREA (type="split")</span>
+                  <code>GridViewArea(id="main_split", type="split") — 70% / 30% {% trans "Responsive Split" %}</code>
+                </div>
+                <div class="blueprint-split-cols">
+                  <div class="blueprint-box blueprint-col">
+                    <div class="blueprint-box-title">
+                      <span class="blueprint-node-type">LEFT PANE (width="full")</span>
+                      <code>GridViewArea(id="table_pane")</code>
+                    </div>
+                    <div class="blueprint-box blueprint-block blueprint-block--nested">
+                      <span class="blueprint-node-type blueprint-node-type--block">BLOCK 3</span>
+                      <span>🎛️ <strong>GridViewToolbar</strong> <code>(target="orders_table")</code></span>
+                    </div>
+                    <div class="blueprint-box blueprint-block blueprint-block--nested">
+                      <span class="blueprint-node-type blueprint-node-type--block">BLOCK 4</span>
+                      <span>📋 <strong>GridViewTable</strong> <code>(id="orders_table", backend="simple")</code></span>
+                    </div>
+                  </div>
+                  <div class="blueprint-box blueprint-col blueprint-col--sidebar">
+                    <div class="blueprint-box-title">
+                      <span class="blueprint-node-type">RIGHT PANE (surface="card")</span>
+                      <code>GridViewArea(id="chart_pane")</code>
+                    </div>
+                    <div class="blueprint-box blueprint-block blueprint-block--nested">
+                      <span class="blueprint-node-type blueprint-node-type--block">BLOCK 5</span>
+                      <span>📊 <strong>GridViewCharts</strong> <code>(type="donut")</code></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
             </div>
           </div>
-          {% endfor %}
         </div>
 
-        <!-- 5 Area Types Reference -->
-        <h4 style="margin: 1.75rem 0 0.75rem; font-size: 1.05rem; color: var(--cm-text);">
-          🏗️ {% trans "The 5 Area Kinds (type='...')" %}
+        <!-- 2. The 3-Step Assembly Workflow -->
+        <h4 style="margin: 1.85rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
+          🚀 {% trans "The 3-Step Screen Assembly Pipeline" %}
         </h4>
-        <div class="controls-reference-list">
-          {% for area in layout_guide.area_types %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-heading">
-                <h4>{{ area.name }}</h4>
-                <span class="control-ref-tag">{{ area.type }}</span>
+        <div class="assembly-steps-grid">
+          {% for s in layout_guide.steps %}
+          <div class="assembly-step-card">
+            <div class="assembly-step-header">
+              <span class="assembly-step-num">{{ s.step }}</span>
+              <div>
+                <h4>{{ s.title }}</h4>
+                <span class="control-ref-tag">{{ s.badge }}</span>
               </div>
             </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">{{ area.desc }}</p>
-              <div class="control-ref-code" style="margin-top: 0.65rem;">
-                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ area.code }}</code></pre>
-              </div>
+            <p class="assembly-step-desc">{{ s.desc|safe }}</p>
+            <div class="code-panel" style="margin-top: auto;">
+              <pre class="code-block" style="margin: 0; padding: 0.55rem 0.75rem; font-size: 0.76rem;"><code class="language-python">{{ s.code }}</code></pre>
             </div>
           </div>
           {% endfor %}
         </div>
 
-        <!-- Architecture Recipes -->
-        <h4 style="margin: 1.75rem 0 0.75rem; font-size: 1.05rem; color: var(--cm-text);">
-          💡 {% trans "Complete Python Layout Recipes" %}
+        <!-- 3. The 5 Area Types Comparison Table -->
+        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
+          🏗️ {% trans "Comparison of the 5 Area Kinds (type='...')" %}
+        </h4>
+        <div class="search-rules-wrap" style="margin-bottom: 1.5rem;">
+          <table class="search-rules-table layout-matrix-table">
+            <thead>
+              <tr>
+                <th style="width: 16%;">{% trans "Area Kind" %}</th>
+                <th style="width: 22%;">{% trans "Visual Flow" %}</th>
+                <th style="width: 26%;">{% trans "Responsive Behavior" %}</th>
+                <th style="width: 36%;">{% trans "Code Pattern" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in layout_guide.area_matrix %}
+              <tr>
+                <td>
+                  <strong>{{ m.name }}</strong>
+                  <br><code style="font-size: 0.75rem;">{{ m.kind }}</code>
+                </td>
+                <td>{{ m.flow }}</td>
+                <td>{{ m.responsive }}</td>
+                <td>
+                  <pre class="code-block" style="margin: 0; padding: 0.35rem 0.55rem; font-size: 0.75rem;"><code class="language-python">{{ m.code }}</code></pre>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4. Target Wiring Protocol Matrix -->
+        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
+          ⚡ {% trans "Cross-Block Target Wiring Protocol" %}
+        </h4>
+        <div class="search-rules-wrap" style="margin-bottom: 1.5rem;">
+          <table class="search-rules-table">
+            <thead>
+              <tr>
+                <th style="width: 25%;">{% trans "Wiring Attribute" %}</th>
+                <th style="width: 32%;">{% trans "Owner Spec Class" %}</th>
+                <th style="width: 43%;">{% trans "Functional Effect" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for w in layout_guide.wiring_rules %}
+              <tr>
+                <td><code>{{ w.attribute }}</code></td>
+                <td><strong>{{ w.owner }}</strong></td>
+                <td>{{ w.effect }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 5. Complete Python Layout Recipes -->
+        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
+          💡 {% trans "Complete Production Python Layout Recipes" %}
         </h4>
         <div class="controls-reference-list">
           {% for recipe in layout_guide.recipes %}
@@ -290,15 +397,16 @@
               <p class="control-ref-desc">{{ recipe.desc }}</p>
               <div class="code-panel" style="margin: 0.35rem 0 0;">
                 <div class="code-panel-header">
-                  <span>Python Architecture Definition</span>
+                  <span>Python Architecture Recipe</span>
                   <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
                 </div>
-                <pre class="code-block" style="margin:0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
+                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
               </div>
             </div>
           </div>
           {% endfor %}
         </div>
+
       </div>
       {% endif %}
     </div>

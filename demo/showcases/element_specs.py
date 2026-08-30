@@ -662,88 +662,100 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "layout":
         composition_spec = build_composition_spec()
         layout_guide = {
-            "principles": (
+            "steps": (
                 {
-                    "num": "01",
-                    "icon": "🌳",
-                    "title": _("Hierarchical Area Tree (Root & Nodes)"),
-                    "tag": "layout=GridViewLayout(root=...)",
-                    "desc_html": _("Layout is declared as a tree of <code>GridViewArea</code> nodes rooted at <code>layout=GridViewLayout(root=GridViewArea(id='root', ...))</code>. Each node contains declared <code>blocks=(...)</code>, child <code>areas=(...)</code>, or both."),
-                    "rule_label": _("Rule"),
-                    "rule_text": _("Every block rendered on screen must be attached to an area node in the layout tree."),
+                    "step": "1",
+                    "title": _("1. Declare Isolated Blocks"),
+                    "badge": _("Data & UI Blocks"),
+                    "desc": _("Define tables, toolbars, charts, callouts, and KPI widgets as standalone dataclass instances, each with a unique <code>id</code>."),
+                    "code": "table = GridViewTable(id=\"orders_table\", ...)\ntoolbar = GridViewToolbar(id=\"orders_tb\", target=\"orders_table\", ...)\nchart = GridViewCharts(id=\"trend_chart\", ...)",
                 },
                 {
-                    "num": "02",
-                    "icon": "🏗️",
-                    "title": _("5 Area Kinds (Stack, Split, Tabs, Grid, Table-Card)"),
-                    "tag": "type='stack' | 'split' | 'tabs' | 'grid' | 'table-card'",
-                    "desc_html": _("Areas declare their responsive presentation: <code>stack</code> for vertical flow, <code>split</code> for multi-column side-by-side splits with responsive collapse, <code>tabs</code> for tab-switched views, <code>grid</code> for CSS Grid, and <code>table-card</code> for card-framed tables."),
-                    "rule_label": _("Responsive"),
-                    "rule_text": _("Split panes automatically collapse into a single vertical column on mobile screens."),
+                    "step": "2",
+                    "title": _("2. Connect Declarative Targets"),
+                    "badge": _("Target Wiring"),
+                    "desc": _("Bind interactive controls to their targets by ID: toolbars and filter bars declare <code>target=\"orders_table\"</code>, searches declare <code>bind=\"orders_table\"</code>, and tabs point to <code>area=\"area_id\"</code>."),
+                    "code": "# Toolbar controls orders_table; Search filters orders_table\nGridViewToolbar(id=\"tb\", target=\"orders_table\", search=GridViewSearch(bind=\"orders_table\"))",
                 },
                 {
-                    "num": "03",
-                    "icon": "🎨",
-                    "title": _("Surface Styling & Sizing (GridViewStyle)"),
-                    "tag": "style=GridViewStyle(surface='...', width='...')",
-                    "desc_html": _("Style areas with <code>surface='card'</code> (elevated container with border & shadow), <code>'panel'</code>, <code>'flat'</code>, or <code>'tint'</code>, combined with <code>width='full'</code> or <code>'content'</code>, <code>gap</code>, <code>padding</code>, and <code>sticky=True</code>."),
-                    "rule_label": _("Theming"),
-                    "rule_text": _("Surfaces automatically adapt to light and dark theme design tokens (--cm-*)."),
-                },
-                {
-                    "num": "04",
-                    "icon": "⚡",
-                    "title": _("Declarative Target Wiring"),
-                    "tag": "target='table_id' | bind='table_id'",
-                    "desc_html": _("Controls reference data surfaces by ID: Toolbars bind via <code>target='table_id'</code>, Searches bind via <code>bind='table_id'</code>, Filters target tables via <code>target='table_id'</code>, and Tabs activate areas via <code>area='area_id'</code>."),
-                    "rule_label": _("Binding"),
-                    "rule_text": _("Blocks connect cleanly by ID without manual JavaScript event wiring or global state."),
+                    "step": "3",
+                    "title": _("3. Assemble the Area Tree"),
+                    "badge": _("Area Tree Hierarchy"),
+                    "desc": _("Construct the DOM layout hierarchy via nested <code>GridViewArea</code> nodes inside <code>GridViewLayout(root=...)</code>. Pure Python controls flow, split ratios, surfaces, and tabs without handwritten CSS."),
+                    "code": "layout = GridViewLayout(\n    root=GridViewArea(id=\"root\", type=\"stack\", blocks=(\"banner\",),\n        areas=(\n            GridViewArea(id=\"split\", type=\"split\", areas=(...)),\n        )\n    )\n)",
                 },
             ),
-            "area_types": (
+            "area_matrix": (
                 {
-                    "type": "type='stack'",
-                    "name": _("Vertical Stack Area (Default)"),
-                    "badge": "Default Flow",
-                    "desc": _("Places child blocks and areas in a linear vertical sequence with standardized gap spacing."),
-                    "code": "GridViewArea(id='stack_area', type='stack', blocks=('kpi_block', 'table_block'))",
+                    "kind": "type='stack'",
+                    "name": _("Vertical Stack"),
+                    "flow": "⬇️ " + _("Vertical 1-column sequence"),
+                    "responsive": _("Standard full-width flow; maintains vertical spacing on all screen sizes."),
+                    "use_case": _("Sequential page flow, headers, KPI rows, footers."),
+                    "code": "GridViewArea(id='a_stack', type='stack', blocks=('kpis', 'main_table'))",
                 },
                 {
-                    "type": "type='split'",
-                    "name": _("Responsive Split Panes (Asymmetric Columns)"),
-                    "badge": "Multi-Column",
-                    "desc": _("Renders multi-column side-by-side panes (e.g. 70% primary table + 30% trend chart) with automatic mobile stacking."),
-                    "code": "GridViewArea(id='split_row', type='split', areas=(\n    GridViewArea(id='main_pane', blocks=('orders_table',), style=GridViewStyle(width='full')),\n    GridViewArea(id='side_pane', blocks=('status_chart',), style=GridViewStyle(width='content')),\n))",
+                    "kind": "type='split'",
+                    "name": _("Asymmetric Split"),
+                    "flow": "➡️ " + _("Multi-column horizontal split"),
+                    "responsive": _("Desktop 70%/30% or 50%/50%; automatically collapses into a 1-column vertical stack on mobile."),
+                    "use_case": _("Primary table + side trend chart, master table + detail panel."),
+                    "code": "GridViewArea(id='a_split', type='split', areas=(\n    GridViewArea(id='left', blocks=('orders_table',), style=GridViewStyle(width='full')),\n    GridViewArea(id='right', blocks=('trend_chart',), style=GridViewStyle(width='content')),\n))",
                 },
                 {
-                    "type": "type='tabs'",
-                    "name": _("Tabbed Multi-View Area"),
-                    "badge": "Client Tabs",
-                    "desc": _("Pairs with GridViewTabs to toggle between different views (KPI, Charts, Tables) client-side without page navigation."),
+                    "kind": "type='tabs'",
+                    "name": _("Tabbed Panes"),
+                    "flow": "🗂️ " + _("Tab-switched pane visibility"),
+                    "responsive": _("Horizontal tab buttons with client-side area swapping without full-page navigation."),
+                    "use_case": _("Multi-view workspaces (Overview / Orders / Analytics / History)."),
                     "code": "GridViewTabs(id='tabs', tabs=(\n    GridViewTab(id='t1', label='Overview', area='area_overview', active=True),\n    GridViewTab(id='t2', label='Analytics', area='area_analytics'),\n))",
                 },
                 {
-                    "type": "type='grid'",
-                    "name": _("CSS Grid Area"),
-                    "badge": "Matrix Grid",
-                    "desc": _("Arranges multiple child blocks in a multi-column CSS grid matrix with configurable gap."),
-                    "code": "GridViewArea(id='grid_area', type='grid', blocks=('card_1', 'card_2', 'card_3', 'card_4'))",
+                    "kind": "type='grid'",
+                    "name": _("CSS Grid Matrix"),
+                    "flow": "🔲 " + _("Multi-column responsive grid"),
+                    "responsive": _("Auto-fit columns adapting to available viewport width with configurable gap."),
+                    "use_case": _("Card galleries, status metric clusters, health boards."),
+                    "code": "GridViewArea(id='a_grid', type='grid', blocks=('c1', 'c2', 'c3', 'c4'))",
                 },
                 {
-                    "type": "type='table-card'",
+                    "kind": "type='table-card'",
                     "name": _("Table Card Wrapper"),
-                    "badge": "Card Frame",
-                    "desc": _("Wraps a table along with its attached toolbar inside an integrated elevated card surface."),
-                    "code": "GridViewArea(id='table_card', type='table-card', blocks=('fleet_toolbar', 'fleet_table'))",
+                    "flow": "🃏 " + _("Framed surface container"),
+                    "responsive": _("Elevated container with border, subtle shadow, and attached toolbar header."),
+                    "use_case": _("Framing tables in complex SaaS admin portals."),
+                    "code": "GridViewArea(id='a_card', type='table-card', blocks=('orders_tb', 'orders_table'))",
+                },
+            ),
+            "wiring_rules": (
+                {
+                    "attribute": "target='table_id'",
+                    "owner": "GridViewToolbar, GridViewFilters, GridViewExportAction",
+                    "effect": _("Directs toolbar actions, filter reloads, and export downloads to the specific table instance."),
+                },
+                {
+                    "attribute": "bind='table_id'",
+                    "owner": "GridViewSearch",
+                    "effect": _("Evaluates search query expressions (syntax, column scoping) directly against the bound table."),
+                },
+                {
+                    "attribute": "area='area_id'",
+                    "owner": "GridViewTab",
+                    "effect": _("Activates and reveals the specified child GridViewArea when the tab is clicked by the user."),
+                },
+                {
+                    "attribute": "style=GridViewStyle(surface='...')",
+                    "owner": "GridViewArea",
+                    "effect": _("Applies visual container styling ('card', 'panel', 'flat', 'tint') and responsive width rules."),
                 },
             ),
             "recipes": (
                 {
                     "title": _("Recipe 1: Executive Dashboard (KPI + Split Table/Chart)"),
-                    "badge": "Executive Pattern",
+                    "badge": _("Executive Pattern"),
                     "desc": _("Full multi-area layout combining KPI cards at the top and a 2-column split (table + trend chart) below."),
                     "python_code": (
-                        "# 1. Define blocks\n"
+                        "# 1. Define isolated UI blocks\n"
                         "spec = GridViewSpec(\n"
                         "    id=\"exec_dashboard\",\n"
                         "    blocks=(\n"
@@ -752,7 +764,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
                         "        GridViewCharts(id=\"charts\", charts=(GridViewChart(type=\"donut\", ...),)),\n"
                         "    ),\n"
-                        "    # 2. Assemble area tree\n"
+                        "    # 2. Assemble area hierarchy\n"
                         "    layout=GridViewLayout(\n"
                         "        root=GridViewArea(\n"
                         "            id=\"root\",\n"
@@ -775,7 +787,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 },
                 {
                     "title": _("Recipe 2: Multi-View Tabbed Workspace"),
-                    "badge": "Workspace Pattern",
+                    "badge": _("Workspace Pattern"),
                     "desc": _("Single-page workspace switching between KPI Overview, Orders Table, and Analytics Charts without page reload."),
                     "python_code": (
                         "# 1. Define tab navigation & content blocks\n"

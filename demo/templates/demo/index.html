@@ -181,7 +181,7 @@
   </div>
 
   <!-- MCP Server for Developers & AI Assistants -->
-  <div class="mcp-section" style="margin: 2.5rem 0 1.5rem;">
+  <div class="mcp-section" id="mcp" style="margin: 2.5rem 0 1.5rem; scroll-margin-top: 2rem;">
     <div class="element-header-row">
       <div>
         <span class="badge-tag badge-tag--accent">AI &amp; IDE Tooling</span>
@@ -218,34 +218,6 @@
         <h3>Direct Python Entry</h3>
         <p>Alternative execution entry point for containerized or virtualenv setups.</p>
         <pre class="code-block">python -m grid_view_spec.mcp</pre>
-      </div>
-    </div>
-
-    <!-- MCP Tools Grid -->
-    <div class="mcp-tools-grid">
-      <div class="mcp-tool-item">
-        <code>gridview_catalog</code>
-        <span>Introspects available blocks, area layouts, table backends, host protocols, and HTTP routes.</span>
-      </div>
-      <div class="mcp-tool-item">
-        <code>gridview_schema</code>
-        <span>Provides the canonical JSON Schema for <code>GridViewSpec</code> and component definitions.</span>
-      </div>
-      <div class="mcp-tool-item">
-        <code>gridview_validate</code>
-        <span>Performs structural and policy validation with human-readable error diagnostics.</span>
-      </div>
-      <div class="mcp-tool-item">
-        <code>gridview_normalize</code>
-        <span>Applies canonical field ordering and strips redundant defaults prior to committing.</span>
-      </div>
-      <div class="mcp-tool-item">
-        <code>gridview_examples</code>
-        <span>Discovers verified starter fixtures (dashboards, faceted tables, split layouts).</span>
-      </div>
-      <div class="mcp-tool-item">
-        <code>gridview_apply_patch</code>
-        <span>Executes atomic, type-safe mutation operations against existing UI layout trees.</span>
       </div>
     </div>
   </div>

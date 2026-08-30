@@ -68,6 +68,8 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
     )
     revenue = sum(float(row["amount"]) for row in rows)
     active_regions = ", ".join(item["region"] for item in group_sales_by_region(list(rows))) or "None"
+    avg_order_text = f"Average ₴{revenue / len(rows):,.0f} per order" if rows else "No orders matching"
+    regions_count = len(group_sales_by_region(list(rows)))
     spec = GridViewSpec(
         id="filter_lab",
         blocks=(
@@ -75,7 +77,7 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
                 id="filter_lab_intro",
                 role="callout",
                 tone="info",
-                body="Choose a Region and/or Status, then Apply. The cards below are rebuilt by the host from the selected faceted state.",
+                body="Select one or more Regions and Statuses above. Filters apply automatically (with a 350ms debounce) via HTMX, dynamically updating the KPI cards and data table based on the active selection.",
             ),
             GridViewToolbar(
                 id="filter_lab_toolbar",
@@ -102,9 +104,9 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
             GridViewCards(
                 id="filter_lab_results",
                 cards=(
-                    GridViewCard(id="matched", title="Matching orders", value=str(len(rows)), subtitle="Host-filtered result"),
-                    GridViewCard(id="revenue", title="Matching revenue", value=f"₴{revenue:,.0f}", subtitle="Current selection"),
-                    GridViewCard(id="coverage", title="Regions represented", value=active_regions, subtitle="Faceted response"),
+                    GridViewCard(id="matched", title="Matching orders", value=str(len(rows)), subtitle=f"{len(rows)} of {len(all_rows)} total records"),
+                    GridViewCard(id="revenue", title="Matching revenue", value=f"₴{revenue:,.0f}", subtitle=avg_order_text),
+                    GridViewCard(id="coverage", title="Regions represented", value=active_regions, subtitle=f"{regions_count} of 4 regions active"),
                 ),
             ),
             GridViewTable(

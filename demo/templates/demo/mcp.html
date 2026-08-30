@@ -1,34 +1,34 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}Model Context Protocol (MCP) Server · GridViewSpec{% endblock %}
-{% block heading %}Model Context Protocol (MCP) Server{% endblock %}
-{% block subtitle %}Headless UI specification, validation, and layout tools for AI coding assistants and autonomous agents.{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{% trans "Model Context Protocol (MCP) Server" %} · {% trans "GridViewSpec" %}{% endblock %}
+{% block heading %}{% trans "Model Context Protocol (MCP) Server" %}{% endblock %}
+{% block subtitle %}{% trans "Headless UI specification, validation, and layout tools for AI coding assistants and autonomous agents." %}{% endblock %}
 {% block content %}
 <section class="responsibility">
   <div class="element-header-row" style="margin-bottom: 0.5rem;">
     <div>
-      <span class="badge-tag badge-tag--accent">AI Agent &amp; IDE Tooling</span>
-      <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">Standardized Protocol for Generative UI (A2UI)</h2>
+      <span class="badge-tag badge-tag--accent">{% trans "AI Agent & IDE Tooling" %}</span>
+      <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Standardized Protocol for Generative UI (A2UI)" %}</h2>
     </div>
   </div>
   <p style="margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--cm-text);">
-    The <strong><code>gridviewspec-mcp</code></strong> server is an official Model Context Protocol (MCP) implementation for GridViewSpec. It runs as a separate stdio process, enabling AI coding assistants (such as Claude Code, Cursor, Windsurf, Antigravity, and Copilot) to discover component schemas, validate layouts, explore reference fixtures, and apply atomic patches—guaranteeing 100% valid contracts with zero parameter hallucinations.
+    {% trans "The gridviewspec-mcp server is an official Model Context Protocol (MCP) implementation for GridViewSpec. It runs as a separate stdio process, enabling AI coding assistants (such as Claude Code, Cursor, Windsurf, Antigravity, and Copilot) to discover component schemas, validate layouts, explore reference fixtures, and apply atomic patches—guaranteeing 100% valid contracts with zero parameter hallucinations." %}
   </p>
 </section>
 
 <!-- Quick Setup Cards -->
 <section class="install-grid" style="margin-bottom: 2rem;">
   <div class="install-card">
-    <span class="badge-tag">1. Install</span>
-    <h3>Install with MCP Extra</h3>
-    <p>Registers the <code>gridviewspec-mcp</code> CLI binary automatically in your environment.</p>
+    <span class="badge-tag">{% trans "1. Install" %}</span>
+    <h3>{% trans "Install with MCP Extra" %}</h3>
+    <p>{% trans "Registers the gridviewspec-mcp CLI binary automatically in your environment." %}</p>
     <pre class="code-block">pip install "grid-view-spec[mcp]"</pre>
   </div>
 
   <div class="install-card">
-    <span class="badge-tag">2. IDE Config</span>
-    <h3>Add to <code>.mcp.json</code></h3>
-    <p>Point your AI assistant or editor to the MCP command.</p>
+    <span class="badge-tag">{% trans "2. IDE Config" %}</span>
+    <h3>{% trans "Add to" %} <code>.mcp.json</code></h3>
+    <p>{% trans "Point your AI assistant or editor to the MCP command." %}</p>
     <pre class="code-block">{
   "mcpServers": {
     "gridviewspec-mcp": {
@@ -39,79 +39,79 @@
   </div>
 
   <div class="install-card">
-    <span class="badge-tag">3. Direct Entry</span>
-    <h3>Python Module Entry</h3>
-    <p>Alternative execution command for containerized or virtualenv setups.</p>
+    <span class="badge-tag">{% trans "3. Direct Entry" %}</span>
+    <h3>{% trans "Python Module Entry" %}</h3>
+    <p>{% trans "Alternative execution command for containerized or virtualenv setups." %}</p>
     <pre class="code-block">python -m grid_view_spec.mcp</pre>
   </div>
 </section>
 
 <!-- Complete MCP Tool Reference -->
 <section class="schema-pipeline" style="margin-bottom: 2rem;">
-  <p class="eyebrow">API Reference</p>
-  <h2>Available MCP Tools</h2>
+  <p class="eyebrow">{% trans "API Reference" %}</p>
+  <h2>{% trans "Available MCP Tools" %}</h2>
   <p style="color: var(--cm-muted); font-size: 0.92rem; margin-top: 0;">
-    Every tool returns a uniform envelope: <code>{ ok: bool, tool: string, data: object, diagnostics: list }</code>.
+    {% trans "Every tool returns a uniform envelope:" %} <code>{ ok: bool, tool: string, data: object, diagnostics: list }</code>.
   </p>
   
   <div class="mcp-tools-grid" style="margin-top: 1.25rem;">
     <div class="mcp-tool-item">
       <code>gridview_catalog</code>
-      <span><strong>Component Catalog:</strong> Introspects available blocks (tables, toolbars, charts, KPI cards, filters), area types, host backends, host protocols, and HTTP routes.</span>
+      <span><strong>{% trans "Component Catalog" %}:</strong> {% trans "Introspects available blocks (tables, toolbars, charts, KPI cards, filters), area types, host backends, host protocols, and HTTP routes." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_schema</code>
-      <span><strong>JSON Schema Provider:</strong> Returns the complete JSON Schema for <code>GridViewSpec</code> or specific sub-definitions (e.g. <code>$defs/GridViewColumn</code>).</span>
+      <span><strong>{% trans "JSON Schema Provider" %}:</strong> {% trans "Returns the complete JSON Schema for GridViewSpec or specific sub-definitions (e.g. $defs/GridViewColumn)." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_validate</code>
-      <span><strong>Validation Engine:</strong> Performs strict structural and policy validation on any candidate spec, returning actionable diagnostics if constraints fail.</span>
+      <span><strong>{% trans "Validation Engine" %}:</strong> {% trans "Performs strict structural and policy validation on any candidate spec, returning actionable diagnostics if constraints fail." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_normalize</code>
-      <span><strong>Spec Canonicalization:</strong> Resolves default properties and formats keys into canonical order before code generation or git commit.</span>
+      <span><strong>{% trans "Spec Canonicalization" %}:</strong> {% trans "Resolves default properties and formats keys into canonical order before code generation or git commit." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_examples</code>
-      <span><strong>Reference Fixtures:</strong> Retrieves verified starter templates (executive dashboards, faceted tables, split pane layouts, and inline editors).</span>
+      <span><strong>{% trans "Reference Fixtures" %}:</strong> {% trans "Retrieves verified starter templates (executive dashboards, faceted tables, split pane layouts, and inline editors)." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_a2ui_catalog</code>
-      <span><strong>A2UI Projections:</strong> Returns the catalog of Agent-to-UI projection primitives and capabilities for real-time generative layouts.</span>
+      <span><strong>{% trans "A2UI Projections" %}:</strong> {% trans "Returns the catalog of Agent-to-UI projection primitives and capabilities for real-time generative layouts." %}</span>
     </div>
 
     <div class="mcp-tool-item">
       <code>gridview_apply_patch</code>
-      <span><strong>Atomic Mutation:</strong> Applies atomic RFC 6902 JSON patch operations against existing UI trees with automatic pre/post validation.</span>
+      <span><strong>{% trans "Atomic Mutation" %}:</strong> {% trans "Applies atomic RFC 6902 JSON patch operations against existing UI trees with automatic pre/post validation." %}</span>
     </div>
   </div>
 </section>
 
 <!-- Typical Agent Workflow -->
 <section class="schema-use-cases" style="margin-bottom: 2rem;">
-  <p class="eyebrow">Architecture &amp; Flow</p>
-  <h2>How an AI Agent Uses GridViewSpec MCP</h2>
+  <p class="eyebrow">{% trans "Architecture & Flow" %}</p>
+  <h2>{% trans "How an AI Agent Uses GridViewSpec MCP" %}</h2>
   <ol>
     <li>
-      <strong>1. Discovery &amp; Schema Inspection</strong>
-      <span>The agent calls <code>gridview_catalog</code> to discover supported blocks and <code>gridview_schema</code> to learn exact property types.</span>
+      <strong>{% trans "1. Discovery & Schema Inspection" %}</strong>
+      <span>{% trans "The agent calls gridview_catalog to discover supported blocks and gridview_schema to learn exact property types." %}</span>
     </li>
     <li>
-      <strong>2. Fixture Retrieval or Generation</strong>
-      <span>The agent calls <code>gridview_examples</code> for a baseline template or directly constructs a tailored spec based on user requirements.</span>
+      <strong>{% trans "2. Fixture Retrieval or Generation" %}</strong>
+      <span>{% trans "The agent calls gridview_examples for a baseline template or directly constructs a tailored spec based on user requirements." %}</span>
     </li>
     <li>
-      <strong>3. Strict Validation Loop</strong>
-      <span>The agent invokes <code>gridview_validate</code>. If any diagnostics are returned, it fixes them automatically until <code>ok: true</code>.</span>
+      <strong>{% trans "3. Strict Validation Loop" %}</strong>
+      <span>{% trans "The agent invokes gridview_validate. If any diagnostics are returned, it fixes them automatically until ok: true." %}</span>
     </li>
     <li>
-      <strong>4. Canonical Normalization &amp; Delivery</strong>
-      <span>The agent calls <code>gridview_normalize</code> to strip defaults and returns the clean JSON contract to the host application for rendering.</span>
+      <strong>{% trans "4. Canonical Normalization & Delivery" %}</strong>
+      <span>{% trans "The agent calls gridview_normalize to strip defaults and returns the clean JSON contract to the host application for rendering." %}</span>
     </li>
   </ol>
 
@@ -128,25 +128,25 @@
 
 <!-- Next Steps Hub -->
 <section class="resource-hub-section" style="margin-top: 2rem;">
-  <h2>Related Resources</h2>
+  <h2>{% trans "Related Resources" %}</h2>
   <div class="resource-hub-grid">
     <a class="resource-card" href="{% url 'demo_schema_renderer' %}">
-      <span class="badge-tag">A2UI Compiler</span>
-      <h3>📐 Schema Renderer</h3>
-      <p>See live rendering of JSON wire specs compiled dynamically into interactive tabs, tables, and charts.</p>
-      <span class="card-link">Explore Schema Renderer →</span>
+      <span class="badge-tag">{% trans "A2UI Compiler" %}</span>
+      <h3>📐 {% trans "Schema Renderer" %}</h3>
+      <p>{% trans "See live rendering of JSON wire specs compiled dynamically into interactive tabs, tables, and charts." %}</p>
+      <span class="card-link">{% trans "Explore Schema Renderer" %} →</span>
     </a>
     <a class="resource-card" href="{% url 'demo_elements' 'tables' %}">
-      <span class="badge-tag">17 Components</span>
-      <h3>🧩 Elements Catalog</h3>
-      <p>Interactive catalog of all supported block types with Python code and live previews.</p>
-      <span class="card-link">Explore Elements →</span>
+      <span class="badge-tag">{% trans "17 Components" %}</span>
+      <h3>🧩 {% trans "Elements Catalog" %}</h3>
+      <p>{% trans "Interactive catalog of all supported block types with Python code and live previews." %}</p>
+      <span class="card-link">{% trans "Explore Elements" %} →</span>
     </a>
     <a class="resource-card" href="{% url 'demo_install' %}">
-      <span class="badge-tag">Django Setup</span>
-      <h3>🚀 Installation &amp; Guide</h3>
-      <p>Step-by-step instructions for installing the Django extra, setting up routes, and loading assets.</p>
-      <span class="card-link">View Setup Guide →</span>
+      <span class="badge-tag">{% trans "Django Setup" %}</span>
+      <h3>🚀 {% trans "Installation & Guide" %}</h3>
+      <p>{% trans "Step-by-step instructions for installing the Django extra, setting up routes, and loading assets." %}</p>
+      <span class="card-link">{% trans "View Setup Guide" %} →</span>
     </a>
   </div>
 </section>

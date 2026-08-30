@@ -1,18 +1,18 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}GridViewSpec — Declarative UI Contract for Python &amp; Django{% endblock %}
-{% block heading %}GridViewSpec Live Showcase{% endblock %}
-{% block subtitle %}The host owns data, permissions, and business logic; GridViewSpec validates and renders declarative structure.{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{% trans "GridViewSpec — Declarative UI Contract for Python & Django" %}{% endblock %}
+{% block heading %}{% trans "GridViewSpec Live Showcase" %}{% endblock %}
+{% block subtitle %}{% trans "The host owns data, permissions, and business logic; GridViewSpec validates and renders declarative structure." %}{% endblock %}
 {% block content %}
 <section class="hero-card">
   <div class="element-header-row">
     <div>
-      <p class="eyebrow">Enterprise-grade UI contract for Python &amp; Django</p>
-      <h2>Declarative, typed UI for data-heavy applications</h2>
+      <p class="eyebrow">{% trans "Enterprise-grade UI contract for Python & Django" %}</p>
+      <h2>{% trans "Declarative, typed UI for data-heavy applications" %}</h2>
     </div>
   </div>
   <p class="hero-lead">
-    <strong>GridViewSpec</strong> is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces in Python &amp; Django applications.
+    <strong>GridViewSpec</strong> {% trans "is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces in Python & Django applications." %}
   </p>
 
   <!-- Value Proposition / Core Mission -->
@@ -20,161 +20,161 @@
     <div class="mission-item">
       <div class="mission-icon">🏛️</div>
       <div class="mission-text">
-        <h4>Clean Architectural Boundary</h4>
-        <p>The host application retains 100% ownership of database queries, permissions, multi-tenancy, and data slicing. GridViewSpec validates and renders the structural UI contract.</p>
+        <h4>{% trans "Clean Architectural Boundary" %}</h4>
+        <p>{% trans "The host application retains 100% ownership of database queries, permissions, multi-tenancy, and data slicing. GridViewSpec validates and renders the structural UI contract." %}</p>
       </div>
     </div>
     <div class="mission-item">
       <div class="mission-icon">🧩</div>
       <div class="mission-text">
-        <h4>Zero UI Boilerplate</h4>
-        <p>Eliminates repetitive handwritten HTML templates, custom pagination scripts, and ad-hoc JavaScript widgets across your admin panels and SaaS views.</p>
+        <h4>{% trans "Zero UI Boilerplate" %}</h4>
+        <p>{% trans "Eliminates repetitive handwritten HTML templates, custom pagination scripts, and ad-hoc JavaScript widgets across your admin panels and SaaS views." %}</p>
       </div>
     </div>
     <div class="mission-item">
       <div class="mission-icon">📦</div>
       <div class="mission-text">
-        <h4>Universal Wire Contract</h4>
-        <p>Compiles down to a clean, validated JSON schema that can be rendered server-side via Django template tags or consumed by HTMX fragments and client applications.</p>
+        <h4>{% trans "Universal Wire Contract" %}</h4>
+        <p>{% trans "Compiles down to a clean, validated JSON schema that can be rendered server-side via Django template tags or consumed by HTMX fragments and client applications." %}</p>
       </div>
     </div>
   </div>
 
   <!-- Key Problems Solved -->
   <div class="problems-section" style="margin: 2.25rem 0 1.5rem;">
-    <h2>Key Problems GridViewSpec Solves</h2>
+    <h2>{% trans "Key Problems GridViewSpec Solves" %}</h2>
     <div class="problems-grid">
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">Efficiency</span>
-          <h3>⚡ Rapid Screen Development</h3>
+          <span class="badge-tag">{% trans "Efficiency" %}</span>
+          <h3>⚡ {% trans "Rapid Screen Development" %}</h3>
         </div>
-        <p>Instead of building bespoke tables, charts, toolbars, and filter drawers from scratch, declare them in pure, typed Python with instant autocompletion.</p>
+        <p>{% trans "Instead of building bespoke tables, charts, toolbars, and filter drawers from scratch, declare them in pure, typed Python with instant autocompletion." %}</p>
       </div>
 
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">Flexibility</span>
-          <h3>🔄 Unified Multi-Backend Tables</h3>
+          <span class="badge-tag">{% trans "Flexibility" %}</span>
+          <h3>🔄 {% trans "Unified Multi-Backend Tables" %}</h3>
         </div>
-        <p>Switch between lightweight Server-Rendered HTML (<code>backend="simple"</code>, 0 JS dependencies) and High-Throughput Virtualized Grids (<code>backend="ag_grid"</code>, 100k+ rows) without changing toolbar or layout specs.</p>
+        <p>{% trans "Switch between lightweight Server-Rendered HTML (backend='simple', 0 JS dependencies) and High-Throughput Virtualized Grids (backend='ag_grid', 100k+ rows) without changing toolbar or layout specs." %}</p>
       </div>
 
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">Power User UI</span>
-          <h3>🔍 Smart Search &amp; Faceted Filters</h3>
+          <span class="badge-tag">{% trans "Power User UI" %}</span>
+          <h3>🔍 {% trans "Smart Search & Faceted Filters" %}</h3>
         </div>
-        <p>Includes out-of-the-box smart search query syntax (<code>cpu:&gt;80</code>, <code>status:degraded</code>), 350ms debounced multiselect menus, and live exclude-own facet counters.</p>
+        <p>{% trans "Includes out-of-the-box smart search query syntax (cpu:>80, status:degraded), 350ms debounced multiselect menus, and live exclude-own facet counters." %}</p>
       </div>
 
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">User Experience</span>
-          <h3>⚙️ Browser-Local Customization</h3>
+          <span class="badge-tag">{% trans "User Experience" %}</span>
+          <h3>⚙️ {% trans "Browser-Local Customization" %}</h3>
         </div>
-        <p>Built-in modals and drawers allow end users to show/hide, reorder, and pin columns left/right with automatic localStorage persistence—zero custom JS required.</p>
+        <p>{% trans "Built-in modals and drawers allow end users to show/hide, reorder, and pin columns left/right with automatic localStorage persistence—zero custom JS required." %}</p>
       </div>
 
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">Reporting</span>
-          <h3>📄 Pixel-Perfect PDF &amp; XLSX Exports</h3>
+          <span class="badge-tag">{% trans "Reporting" %}</span>
+          <h3>📄 {% trans "Pixel-Perfect PDF & XLSX Exports" %}</h3>
         </div>
-        <p>Built-in integration for professional PDF reports (via WeasyPrint) and formatted Excel spreadsheets (via XlsxWriter) that automatically reflect active filters and visible columns.</p>
+        <p>{% trans "Built-in integration for professional PDF reports (via WeasyPrint) and formatted Excel spreadsheets (via XlsxWriter) that automatically reflect active filters and visible columns." %}</p>
       </div>
 
       <div class="problem-card">
         <div class="problem-card-header">
-          <span class="badge-tag">Safety</span>
-          <h3>🛡️ Strict Runtime Validation</h3>
+          <span class="badge-tag">{% trans "Safety" %}</span>
+          <h3>🛡️ {% trans "Strict Runtime Validation" %}</h3>
         </div>
-        <p>The <code>validate_spec(spec)</code> engine checks block references, layout trees, field types, and target IDs before rendering, providing clear diagnostics if a contract is invalid.</p>
+        <p>{% trans "The validate_spec(spec) engine checks block references, layout trees, field types, and target IDs before rendering, providing clear diagnostics if a contract is invalid." %}</p>
       </div>
     </div>
   </div>
 
-  <h2>Interactive Showcases</h2>
+  <h2>{% trans "Interactive Showcases" %}</h2>
   <div class="feature-grid" style="margin: 1.5rem 0;">
     <a class="feature-card" href="{% url 'demo_example_dashboard' %}">
-      <div class="badge-tag">Full Showcase</div>
-      <h2>📊 SaaS &amp; Financial Analytics</h2>
-      <p>MRR, ARR, churn rate, active subscriber cohorts, ECharts visual trends, and pixel-perfect PDF export.</p>
-      <span>Explore Dashboard →</span>
+      <div class="badge-tag">{% trans "Full Showcase" %}</div>
+      <h2>📊 {% trans "SaaS & Financial Analytics" %}</h2>
+      <p>{% trans "MRR, ARR, churn rate, active subscriber cohorts, ECharts visual trends, and pixel-perfect PDF export." %}</p>
+      <span>{% trans "Explore Dashboard" %} →</span>
     </a>
     <a class="feature-card" href="{% url 'demo_ag_grid' %}">
-      <div class="badge-tag">1,000+ Rows</div>
-      <h2>⚡ AG Grid &amp; Infinite Datasource</h2>
-      <p>High-throughput table with infinite scroll, server-side set filtering, column sorting, and XLSX download.</p>
-      <span>Explore Data Grid →</span>
+      <div class="badge-tag">{% trans "1,000+ Rows" %}</div>
+      <h2>⚡ {% trans "AG Grid & Infinite Datasource" %}</h2>
+      <p>{% trans "High-throughput table with infinite scroll, server-side set filtering, column sorting, and XLSX download." %}</p>
+      <span>{% trans "Explore Data Grid" %} →</span>
     </a>
     <a class="feature-card" href="{% url 'demo_simple_table' %}">
-      <div class="badge-tag">Server-Rendered</div>
-      <h2>📋 Simple Table &amp; Smart Search</h2>
-      <p>Clean HTML table with smart operators (<code>category:Peripherals</code>), column settings gear, and pagination.</p>
-      <span>Explore Simple Table →</span>
+      <div class="badge-tag">{% trans "Server-Rendered" %}</div>
+      <h2>📋 {% trans "Simple Table & Smart Search" %}</h2>
+      <p>{% trans "Clean HTML table with smart operators (category:Peripherals), column settings gear, and pagination." %}</p>
+      <span>{% trans "Explore Simple Table" %} →</span>
     </a>
     <a class="feature-card" href="{% url 'demo_filters' %}">
-      <div class="badge-tag">Live Facets</div>
-      <h2>🔬 Faceted Filtering Lab</h2>
-      <p>Server-side facet counters (exclude-own recomputation), single-select and 350ms debounced multiselect.</p>
-      <span>Explore Filters →</span>
+      <div class="badge-tag">{% trans "Live Facets" %}</div>
+      <h2>🔬 {% trans "Faceted Filtering Lab" %}</h2>
+      <p>{% trans "Server-side facet counters (exclude-own recomputation), single-select and 350ms debounced multiselect." %}</p>
+      <span>{% trans "Explore Filters" %} →</span>
     </a>
     <a class="feature-card" href="{% url 'demo_composition' %}">
-      <div class="badge-tag">Layout Engine</div>
-      <h2>📑 Split Panes &amp; Tabbed Layout</h2>
-      <p>Multi-area composition: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards.</p>
-      <span>Explore Layout →</span>
+      <div class="badge-tag">{% trans "Layout Engine" %}</div>
+      <h2>📑 {% trans "Split Panes & Tabbed Layout" %}</h2>
+      <p>{% trans "Multi-area composition: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards." %}</p>
+      <span>{% trans "Explore Layout" %} →</span>
     </a>
     <a class="feature-card" href="{% url 'demo_workflows' %}">
-      <div class="badge-tag">Interactive</div>
-      <h2>✍️ Inline Editing &amp; Workflows</h2>
-      <p>Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints.</p>
-      <span>Explore Workflows →</span>
+      <div class="badge-tag">{% trans "Interactive" %}</div>
+      <h2>✍️ {% trans "Inline Editing & Workflows" %}</h2>
+      <p>{% trans "Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints." %}</p>
+      <span>{% trans "Explore Workflows" %} →</span>
     </a>
   </div>
 
   <!-- Comparison Section -->
   <div class="comparison-section" style="margin: 2.5rem 0 1.5rem;">
-    <h2>Table Backends: Choose the right tool for the job</h2>
-    <p class="subtitle">Both backends share unified CSS tokens (<code>--cm-*</code>) and toolbar interfaces, but serve distinct scaling profiles.</p>
+    <h2>{% trans "Table Backends: Choose the right tool for the job" %}</h2>
+    <p class="subtitle">{% trans "Both backends share unified CSS tokens (--cm-*) and toolbar interfaces, but serve distinct scaling profiles." %}</p>
     
     <div class="backend-cards-grid">
       <!-- Card 1: Simple Table -->
       <div class="backend-card">
         <div class="backend-card-header">
-          <span class="badge-tag">⚡ HTML Server-Rendered</span>
-          <h3>Simple Table (<code>backend="simple"</code>)</h3>
-          <p>Lightweight, accessible standard HTML table with progressive JavaScript enhancements.</p>
+          <span class="badge-tag">⚡ {% trans "HTML Server-Rendered" %}</span>
+          <h3>{% trans "Simple Table" %} (<code>backend="simple"</code>)</h3>
+          <p>{% trans "Lightweight, accessible standard HTML table with progressive JavaScript enhancements." %}</p>
         </div>
         <ul class="backend-feature-list">
-          <li><strong>Rendering Model:</strong> Standard semantic HTML with zero external JS dependencies</li>
-          <li><strong>Dataset Scale:</strong> 10 – 100 rows per page with snappy server pagination</li>
-          <li><strong>Search &amp; Filters:</strong> Smart query syntax, facet counts, and toolbar controls</li>
-          <li><strong>Column Settings:</strong> Portaled modal to hide, reorder, and pin columns via localStorage</li>
-          <li><strong>Built-in Exports:</strong> Direct PDF (WeasyPrint) &amp; styled XLSX (XlsxWriter)</li>
+          <li><strong>{% trans "Rendering Model" %}:</strong> {% trans "Standard semantic HTML with zero external JS dependencies" %}</li>
+          <li><strong>{% trans "Dataset Scale" %}:</strong> {% trans "10 – 100 rows per page with snappy server pagination" %}</li>
+          <li><strong>{% trans "Search & Filters" %}:</strong> {% trans "Smart query syntax, facet counts, and toolbar controls" %}</li>
+          <li><strong>{% trans "Column Settings" %}:</strong> {% trans "Portaled modal to hide, reorder, and pin columns via localStorage" %}</li>
+          <li><strong>{% trans "Built-in Exports" %}:</strong> {% trans "Direct PDF (WeasyPrint) & styled XLSX (XlsxWriter)" %}</li>
         </ul>
         <div class="backend-card-footer">
-          <a href="{% url 'demo_simple_table' %}" class="btn-subtle">Open Simple Table Showcase →</a>
+          <a href="{% url 'demo_simple_table' %}" class="btn-subtle">{% trans "Open Simple Table Showcase" %} →</a>
         </div>
       </div>
 
       <!-- Card 2: AG Grid -->
       <div class="backend-card backend-card--highlight">
         <div class="backend-card-header">
-          <span class="badge-tag badge-tag--accent">🚀 High-Throughput Canvas</span>
-          <h3>AG Grid (<code>backend="ag_grid"</code>)</h3>
-          <p>High-throughput virtualized data canvas designed for streaming and infinite data feeds.</p>
+          <span class="badge-tag badge-tag--accent">🚀 {% trans "High-Throughput Canvas" %}</span>
+          <h3>{% trans "AG Grid" %} (<code>backend="ag_grid"</code>)</h3>
+          <p>{% trans "High-throughput virtualized data canvas designed for streaming and infinite data feeds." %}</p>
         </div>
         <ul class="backend-feature-list">
-          <li><strong>Rendering Model:</strong> Client-side DOM virtualization with infinite JSON datasource</li>
-          <li><strong>Dataset Scale:</strong> 1,000 – 100,000+ records with smooth infinite scrolling</li>
-          <li><strong>Search &amp; Filters:</strong> Column header text filters, Set filter checkboxes &amp; toolbar sync</li>
-          <li><strong>Column Settings:</strong> Integrated AG Grid column menu + localStorage persistence</li>
-          <li><strong>Built-in Exports:</strong> Current server-slice export matching active filters &amp; sorting</li>
+          <li><strong>{% trans "Rendering Model" %}:</strong> {% trans "Client-side DOM virtualization with infinite JSON datasource" %}</li>
+          <li><strong>{% trans "Dataset Scale" %}:</strong> {% trans "1,000 – 100,000+ records with smooth infinite scrolling" %}</li>
+          <li><strong>{% trans "Search & Filters" %}:</strong> {% trans "Column header text filters, Set filter checkboxes & toolbar sync" %}</li>
+          <li><strong>{% trans "Column Settings" %}:</strong> {% trans "Integrated AG Grid column menu + localStorage persistence" %}</li>
+          <li><strong>{% trans "Built-in Exports" %}:</strong> {% trans "Current server-slice export matching active filters & sorting" %}</li>
         </ul>
         <div class="backend-card-footer">
-          <a href="{% url 'demo_ag_grid' %}" class="btn-subtle">Open AG Grid (1,000+ rows) →</a>
+          <a href="{% url 'demo_ag_grid' %}" class="btn-subtle">{% trans "Open AG Grid (1,000+ rows)" %} →</a>
         </div>
       </div>
     </div>
@@ -182,36 +182,36 @@
 
   <!-- Developer Resources & Navigation Hub -->
   <div class="resource-hub-section" style="margin: 2.75rem 0 1.5rem;">
-    <h2>Developer Resources &amp; Documentation</h2>
-    <p class="subtitle">Everything you need to integrate GridViewSpec into your Django applications or connect AI coding agents.</p>
+    <h2>{% trans "Developer Resources & Documentation" %}</h2>
+    <p class="subtitle">{% trans "Everything you need to integrate GridViewSpec into your Django applications or connect AI coding agents." %}</p>
     
     <div class="resource-hub-grid">
       <a class="resource-card" href="{% url 'demo_elements' 'tables' %}">
-        <span class="badge-tag">17 Components</span>
-        <h3>🧩 Elements Catalog</h3>
-        <p>Explore all 17 component block types with live previews, typed Python contracts, and domain datasets.</p>
-        <span class="card-link">Browse Component Catalog →</span>
+        <span class="badge-tag">{% trans "17 Components" %}</span>
+        <h3>🧩 {% trans "Elements Catalog" %}</h3>
+        <p>{% trans "Explore all 17 component block types with live previews, typed Python contracts, and domain datasets." %}</p>
+        <span class="card-link">{% trans "Browse Component Catalog" %} →</span>
       </a>
 
       <a class="resource-card" href="{% url 'demo_schema_renderer' %}">
-        <span class="badge-tag">A2UI Compiler</span>
-        <h3>📐 Schema Renderer</h3>
-        <p>Direct compilation of raw JSON wire contracts into interactive live tables, ECharts visual trends, and tabbed layouts.</p>
-        <span class="card-link">Explore Schema Engine →</span>
+        <span class="badge-tag">{% trans "A2UI Compiler" %}</span>
+        <h3>📐 {% trans "Schema Renderer" %}</h3>
+        <p>{% trans "Direct compilation of raw JSON wire contracts into interactive live tables, ECharts visual trends, and tabbed layouts." %}</p>
+        <span class="card-link">{% trans "Explore Schema Engine" %} →</span>
       </a>
 
       <a class="resource-card" href="{% url 'demo_mcp' %}">
-        <span class="badge-tag badge-tag--accent">AI &amp; IDE Tooling</span>
-        <h3>🤖 Model Context Protocol (MCP)</h3>
-        <p>Headless UI specification, validation, and layout tools for Claude Code, Cursor, Windsurf, and autonomous agents.</p>
-        <span class="card-link">Explore MCP Tools →</span>
+        <span class="badge-tag badge-tag--accent">{% trans "AI & IDE Tooling" %}</span>
+        <h3>🤖 {% trans "Model Context Protocol (MCP)" %}</h3>
+        <p>{% trans "Headless UI specification, validation, and layout tools for Claude Code, Cursor, Windsurf, and autonomous agents." %}</p>
+        <span class="card-link">{% trans "Explore MCP Tools" %} →</span>
       </a>
 
       <a class="resource-card" href="{% url 'demo_install' %}">
-        <span class="badge-tag">Quickstart</span>
-        <h3>🚀 Installation &amp; Guide</h3>
-        <p>Step-by-step setup for Django backend registration, URL routing, asset bundling, and basic page templates.</p>
-        <span class="card-link">View Setup Guide →</span>
+        <span class="badge-tag">{% trans "Quickstart" %}</span>
+        <h3>🚀 {% trans "Installation & Guide" %}</h3>
+        <p>{% trans "Step-by-step setup for Django backend registration, URL routing, asset bundling, and basic page templates." %}</p>
+        <span class="card-link">{% trans "View Setup Guide" %} →</span>
       </a>
     </div>
   </div>

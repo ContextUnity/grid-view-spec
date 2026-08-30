@@ -63,9 +63,11 @@ class DemoRoutesTests(SimpleTestCase):
     def test_home_page_contains_developer_resources_hub(self) -> None:
         html = self.client.get("/").content.decode()
         for text in (
-            "Developer Resources &amp; Documentation",
+            "Developer Resources",
+            "Documentation",
             "Model Context Protocol (MCP)",
-            "Installation &amp; Guide",
+            "Installation",
+            "Guide",
             "Schema Renderer",
             "Elements Catalog",
             'href="/mcp/"',
@@ -368,19 +370,50 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn("Home", res_en.content.decode())
         self.assertIn("Examples", res_en.content.decode())
         self.assertIn("Elements", res_en.content.decode())
+        self.assertIn("Declarative, typed UI for data-heavy applications", res_en.content.decode())
 
         # Switch to Ukrainian via django_language cookie
         self.client.cookies["django_language"] = "uk"
+        
+        # 1. Homepage in Ukrainian
         res_uk = self.client.get("/")
         content_uk = res_uk.content.decode()
         self.assertIn("Головна", content_uk)
         self.assertIn("Приклади", content_uk)
         self.assertIn("Елементи", content_uk)
+        self.assertIn("Декларативний, типізований UI для додатків із великими обсягами даних", content_uk)
+        self.assertIn("Чисті архітектурні межі", content_uk)
+        self.assertIn("Жодного шаблонного UI-коду", content_uk)
+        self.assertIn("Табличні бекенди", content_uk)
 
-        # Check Elements page in Ukrainian
+        # 2. Elements page in Ukrainian
         elem_uk = self.client.get("/elements/toolbar/").content.decode()
         self.assertIn("Каталог елементів", elem_uk)
         self.assertIn("Будівельні блоки", elem_uk)
         self.assertIn("Живий попередній перегляд", elem_uk)
         self.assertIn("Як це працює", elem_uk)
         self.assertIn("Мінімальний контракт Python", elem_uk)
+        self.assertIn("Поле розумного пошуку та обчислення", elem_uk)
+        self.assertIn("Довідник контролів та дій панелі інструментів", elem_uk)
+        self.assertIn("Зона відповідальності хост-додатку", elem_uk)
+        self.assertIn("Зона відповідальності GridViewSpec", elem_uk)
+
+        # 3. Schema Renderer in Ukrainian
+        schema_uk = self.client.get("/schema/").content.decode()
+        self.assertIn("Рендерер схем та компілятор A2UI", schema_uk)
+        self.assertIn("4-етапний конвеєр виконання", schema_uk)
+        self.assertIn("Вхідний JSON", schema_uk)
+        self.assertIn("Повний JSON специфікації", schema_uk)
+
+        # 4. MCP page in Ukrainian
+        mcp_uk = self.client.get("/mcp/").content.decode()
+        self.assertIn("Сервер Model Context Protocol (MCP)", mcp_uk)
+        self.assertIn("Доступні інструменти MCP", mcp_uk)
+        self.assertIn("Каталог компонентів", mcp_uk)
+
+        # 5. Example dashboard & simple table in Ukrainian
+        example_uk = self.client.get("/example/").content.decode()
+        self.assertIn("Фінансовий SaaS дашборд", example_uk)
+
+        simple_uk = self.client.get("/simple/").content.decode()
+        self.assertIn("Проста таблиця та розумний пошук", simple_uk)

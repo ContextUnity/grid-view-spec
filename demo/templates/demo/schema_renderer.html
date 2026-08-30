@@ -1,59 +1,59 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}Schema renderer · GridViewSpec demo{% endblock %}
-{% block heading %}Schema Renderer &amp; A2UI Compiler{% endblock %}
-{% block subtitle %}Headless compilation of declarative JSON contracts into interactive, validated interfaces.{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{% trans "Schema renderer" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block heading %}{% trans "Schema Renderer & A2UI Compiler" %}{% endblock %}
+{% block subtitle %}{% trans "Headless compilation of declarative JSON contracts into interactive, validated interfaces." %}{% endblock %}
 {% block content %}
 <section class="responsibility">
   <div class="element-header-row" style="margin-bottom: 0.5rem;">
     <div>
-      <span class="badge-tag badge-tag--accent">Headless Architecture &amp; Generative UI</span>
-      <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">Declarative JSON Contracts to Interactive DOM</h2>
+      <span class="badge-tag badge-tag--accent">{% trans "Headless Architecture & Generative UI" %}</span>
+      <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Declarative JSON Contracts to Interactive DOM" %}</h2>
     </div>
   </div>
   <p style="margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--cm-text);">
-    The <strong>Schema Renderer</strong> serves as a headless UI compiler. It receives a pure JSON dictionary / wire spec produced by a backend service, database configuration, or an <strong>autonomous AI agent</strong>. The host deserializes it via <code>spec_from_wire()</code>, enforces structural and security policies with <code>validate_spec()</code>, and compiles it into accessible HTML and reactive client scopes without writing handwritten HTML or fragile JavaScript.
+    {% trans "The Schema Renderer serves as a headless UI compiler. It receives a pure JSON dictionary / wire spec produced by a backend service, database configuration, or an autonomous AI agent. The host deserializes it via spec_from_wire(), enforces structural and security policies with validate_spec(), and compiles it into accessible HTML and reactive client scopes without writing handwritten HTML or fragile JavaScript." %}
   </p>
 </section>
 
 <!-- Live Rendered UI -->
 <section class="demo-render-wrapper schema-render-wrapper">
   <div style="padding: 0.75rem 1rem 0; font-size: 0.85rem; color: var(--cm-muted);">
-    ⬇️ <strong>Live Interactive Screen</strong> compiled directly from the JSON wire spec below:
+    ⬇️ <strong>{% trans "Live Interactive Screen" %}</strong> {% trans "compiled directly from the JSON wire spec below:" %}
   </div>
   {% render_grid_view_spec spec %}
 </section>
 
 <!-- 4-Stage Compilation Pipeline (Deep Technical Breakdown) -->
 <section class="schema-pipeline" aria-labelledby="schema-pipeline-title">
-  <p class="eyebrow">Compiler Architecture</p>
-  <h2 id="schema-pipeline-title">The 4-Stage Execution Pipeline</h2>
+  <p class="eyebrow">{% trans "Compiler Architecture" %}</p>
+  <h2 id="schema-pipeline-title">{% trans "The 4-Stage Execution Pipeline" %}</h2>
   <ol>
     <li>
-      <strong>1. Django response &amp; Deserialization</strong>
-      <span>The host receives the raw JSON dictionary payload. <code>spec_from_wire(schema)</code> parses the root area tree and resolves polymorphic block unions (tables, charts, toolbars, tabs).</span>
+      <strong>{% trans "1. Django response & Deserialization" %}</strong>
+      <span>{% trans "The host receives the raw JSON dictionary payload. spec_from_wire(schema) parses the root area tree and resolves polymorphic block unions (tables, charts, toolbars, tabs)." %}</span>
     </li>
     <li>
-      <strong>2. Typed spec &amp; Policy Validation</strong>
-      <span><code>validate_spec(spec)</code> verifies structural integrity: block ID uniqueness, target bindings, and area tree references. Any structural discrepancy generates actionable diagnostics.</span>
+      <strong>{% trans "2. Typed spec & Policy Validation" %}</strong>
+      <span>{% trans "validate_spec(spec) verifies structural integrity: block ID uniqueness, target bindings, and area tree references. Any structural discrepancy generates actionable diagnostics." %}</span>
     </li>
     <li>
-      <strong>3. HTML blocks &amp; Template Compilation</strong>
-      <span>The <code>{% templatetag openblock %} render_grid_view_spec {% templatetag closeblock %}</code> tag renders semantic HTML with BEM-style classes, embedding compact JSON metadata into <code>data-cm-*</code> attributes.</span>
+      <strong>{% trans "3. HTML blocks & Template Compilation" %}</strong>
+      <span>{% trans "The render_grid_view_spec tag renders semantic HTML with BEM-style classes, embedding compact JSON metadata into data-cm-* attributes." %}</span>
     </li>
     <li>
-      <strong>4. Interactive scope &amp; Runtime Hydration</strong>
-      <span>Client runtime activates ECharts visual canvases, attaches SortableJS column settings modal, initializes 350ms debounced filter events, and listens for HTMX partial swaps.</span>
+      <strong>{% trans "4. Interactive scope & Runtime Hydration" %}</strong>
+      <span>{% trans "Client runtime activates ECharts visual canvases, attaches SortableJS column settings modal, initializes 350ms debounced filter events, and listens for HTMX partial swaps." %}</span>
     </li>
   </ol>
 </section>
 
 <!-- Data Routes & Hydration Trace -->
 <section class="schema-data-map" aria-labelledby="schema-data-map-title">
-  <p class="eyebrow">Contract Hydration</p>
-  <h2 id="schema-data-map-title">Where each tab gets its values</h2>
+  <p class="eyebrow">{% trans "Contract Hydration" %}</p>
+  <h2 id="schema-data-map-title">{% trans "Where each tab gets its values" %}</h2>
   <p style="color: var(--cm-muted); font-size: 0.9rem; margin: 0.25rem 0 0.75rem;">
-    Every block in the interface is strictly bound to a designated branch of the JSON wire payload:
+    {% trans "Every block in the interface is strictly bound to a designated branch of the JSON wire payload:" %}
   </p>
   <div class="schema-source-grid">
     {% for item in data_sources %}
@@ -68,20 +68,20 @@
 
 <!-- Real-world AI Agent & Producer Integration -->
 <section class="schema-use-cases" aria-labelledby="schema-use-cases-title">
-  <p class="eyebrow">Enterprise &amp; Agent Scenarios</p>
-  <h2 id="schema-use-cases-title">Practical use cases &amp; Generative UI (A2UI)</h2>
+  <p class="eyebrow">{% trans "Enterprise & Agent Scenarios" %}</p>
+  <h2 id="schema-use-cases-title">{% trans "Practical use cases & Generative UI (A2UI)" %}</h2>
   <ol>
     <li>
-      <strong>AI analytics assistant</strong>
-      <span>When a user asks for ad-hoc insights (e.g. <em>"Show me revenue breakdown by sales channel"</em>), the AI agent outputs a structured <code>GridViewSpec</code> JSON contract. Django validates the schema, applies row-level tenancy, and hydrates the UI. The LLM never touches raw SQL or writes executable JavaScript.</span>
+      <strong>{% trans "AI analytics assistant" %}</strong>
+      <span>{% trans "When a user asks for ad-hoc insights (e.g. 'Show me revenue breakdown by sales channel'), the AI agent outputs a structured GridViewSpec JSON contract. Django validates the schema, applies row-level tenancy, and hydrates the UI. The LLM never touches raw SQL or writes executable JavaScript." %}</span>
     </li>
     <li>
-      <strong>Saved dashboard definition</strong>
-      <span>Hosts store validated JSON payloads in PostgreSQL / SQLite as dynamic report definitions. At request time, fresh queryset rows hydrate the structure, ensuring zero drift between stored layouts and runtime rendering.</span>
+      <strong>{% trans "Saved dashboard definition" %}</strong>
+      <span>{% trans "Hosts store validated JSON payloads in PostgreSQL / SQLite as dynamic report definitions. At request time, fresh queryset rows hydrate the structure, ensuring zero drift between stored layouts and runtime rendering." %}</span>
     </li>
     <li>
-      <strong>MCP or external producer</strong>
-      <span>Microservices or autonomous agent workflows push wire payloads over Model Context Protocol (MCP). The host executes <code>spec_from_wire()</code> and <code>validate_spec()</code>; only verified payloads enter the DOM pipeline.</span>
+      <strong>{% trans "MCP or external producer" %}</strong>
+      <span>{% trans "Microservices or autonomous agent workflows push wire payloads over Model Context Protocol (MCP). The host executes spec_from_wire() and validate_spec(); only verified payloads enter the DOM pipeline." %}</span>
     </li>
   </ol>
 
@@ -89,7 +89,7 @@
                                             ↓
                                  spec_from_wire(payload)
                                             ↓
-                                   validate_spec(spec)
+                                    validate_spec(spec)
                                             ↓
                      Django Server-Render ({% templatetag openblock %} render_grid_view_spec {% templatetag closeblock %})
                                             ↓
@@ -101,12 +101,12 @@
   <details class="schema-wire" open>
     <summary>
       <span>
-        <p class="eyebrow">Input JSON</p>
-        <strong>Wire JSON sent to <code>spec_from_wire()</code></strong>
+        <p class="eyebrow">{% trans "Input JSON" %}</p>
+        <strong>{% trans "Wire JSON sent to spec_from_wire()" %}</strong>
       </span>
       <span class="schema-json-actions">
-        <span class="schema-json-hint">Minimal Wire Payload</span>
-        <button class="schema-json-expand" type="button" aria-label="Expand input JSON to full screen" title="Expand JSON">
+        <span class="schema-json-hint">{% trans "Minimal Wire Payload" %}</span>
+        <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand input JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
         </button>
       </span>
@@ -117,12 +117,12 @@
   <details class="schema-wire">
     <summary>
       <span>
-        <p class="eyebrow">Full spec JSON</p>
-        <strong>Normalized result from <code>spec_to_wire(spec)</code></strong>
+        <p class="eyebrow">{% trans "Full spec JSON" %}</p>
+        <strong>{% trans "Normalized result from spec_to_wire(spec)" %}</strong>
       </span>
       <span class="schema-json-actions">
-        <span class="schema-json-hint">All defaults resolved</span>
-        <button class="schema-json-expand" type="button" aria-label="Expand full spec JSON to full screen" title="Expand JSON">
+        <span class="schema-json-hint">{% trans "All defaults resolved" %}</span>
+        <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand full spec JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
         </button>
       </span>

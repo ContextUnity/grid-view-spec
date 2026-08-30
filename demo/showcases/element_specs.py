@@ -69,6 +69,8 @@ AUDIT_LOGS: tuple[dict, ...] = (
 )
 
 
+from django.utils.translation import gettext_lazy as _
+
 def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | None:
     """Build a distinct, validated spec and domain dataset for each element slug."""
     
@@ -76,10 +78,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "tables":
         simple = load_simple_table_page(request)
         return {
-            "group": "Tables",
-            "title": "Simple table",
-            "description": "The baseline server-rendered table: typed cells, sorting, renderers, empty state, pagination, and browser-local columns.",
-            "how_it_works": "The host supplies the current page of rows. The runtime adds sort, search, filter, and settings interaction without changing the structural spec.",
+            "group": _("Tables"),
+            "title": _("Simple table"),
+            "description": _("The baseline server-rendered table: typed cells, sorting, renderers, empty state, pagination, and browser-local columns."),
+            "how_it_works": _("The host supplies the current page of rows. The runtime adds sort, search, filter, and settings interaction without changing the structural spec."),
             "python_contract": "GridViewTable(id=\"products_table\", backend=\"simple\", columns=(...), pagination=GridViewTablePagination(...))",
             "spec": simple.spec,
             "rows": simple.rows,
@@ -89,10 +91,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "ag-grid":
         ag_spec, ag_rows = load_ag_grid_page(request)
         return {
-            "group": "Tables",
-            "title": "AG Grid",
-            "description": "AG Grid uses a Django JSON datasource with infinite scrolling. Region uses a selectable set filter, not a free-text column search.",
-            "how_it_works": "The host filters, sorts, and pages JSON blocks. The package provides config, assets, browser-local settings, and datasource lifecycle.",
+            "group": _("Tables"),
+            "title": _("AG Grid"),
+            "description": _("AG Grid uses a Django JSON datasource with infinite scrolling. Region uses a selectable set filter, not a free-text column search."),
+            "how_it_works": _("The host filters, sorts, and pages JSON blocks. The package provides config, assets, browser-local settings, and datasource lifecycle."),
             "python_contract": "GridViewTable(id=\"sales_grid_table\", backend=\"ag_grid\", datasource=GridViewDataSource(endpoint=\"/data-grid/rows/\"))",
             "spec": ag_spec,
             "rows": ag_rows,
@@ -124,10 +126,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         )
         assert validate_spec(spec).ok
         return {
-            "group": "Tables",
-            "title": "Columns & Formats",
-            "description": "A column maps a row field to a heading, formatter, alignment, width, sort behavior, and badge renderer. This showcase presents SaaS financial metrics, currency formatting, seat counts, and status badges.",
-            "how_it_works": "Rows stay host-owned. GridViewColumn declares how the renderer exposes each field (currency, number, date, badge); the host chooses the query and the serialized row shape.",
+            "group": _("Tables"),
+            "title": _("Columns & Formats"),
+            "description": _("A column maps a row field to a heading, formatter, alignment, width, sort behavior, and badge renderer. This showcase presents SaaS financial metrics, currency formatting, seat counts, and status badges."),
+            "how_it_works": _("Rows stay host-owned. GridViewColumn declares how the renderer exposes each field (currency, number, date, badge); the host chooses the query and the serialized row shape."),
             "python_contract": "GridViewColumn(id=\"mrr\", label=\"MRR\", field=\"mrr\", type=\"currency\", align=\"right\")\nGridViewColumn(id=\"health\", label=\"Health\", field=\"health\", renderer=\"badge\")",
             "spec": spec,
             "rows": rows,
@@ -137,10 +139,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "column-filters":
         ag_spec, ag_rows = load_ag_grid_page(request)
         return {
-            "group": "Tables",
-            "title": "Column search & Set filters",
-            "description": "Column headers can expose a normal text search or a selectable set of values. The AG Grid Region header demonstrates the set variant; a normal filter accepts a text expression.",
-            "how_it_works": "The spec selects the filter kind per column. The host receives the resulting model and translates it to SQL, an API query, or an in-memory predicate.",
+            "group": _("Tables"),
+            "title": _("Column search & Set filters"),
+            "description": _("Column headers can expose a normal text search or a selectable set of values. The AG Grid Region header demonstrates the set variant; a normal filter accepts a text expression."),
+            "how_it_works": _("The spec selects the filter kind per column. The host receives the resulting model and translates it to SQL, an API query, or an in-memory predicate."),
             "python_contract": "GridViewColumn(id=\"region\", filter=GridViewFilter(type=\"set\", ...))\nGridViewColumn(id=\"product\", filter=GridViewFilter(type=\"text\", ...))",
             "spec": ag_spec,
             "rows": ag_rows,
@@ -178,10 +180,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         )
         assert validate_spec(spec).ok
         return {
-            "group": "Tables",
-            "title": "Pagination",
-            "description": "The footer exposes page sizes and page navigation. This example demonstrates server-side slicing for an enterprise audit trail.",
-            "how_it_works": "The host reads page and page_size, slices rows, then returns the same validated spec with fresh pagination metadata.",
+            "group": _("Tables"),
+            "title": _("Pagination"),
+            "description": _("The footer exposes page sizes and page navigation. This example demonstrates server-side slicing for an enterprise audit trail."),
+            "how_it_works": _("The host reads page and page_size, slices rows, then returns the same validated spec with fresh pagination metadata."),
             "python_contract": "GridViewTablePagination(page=2, page_size=5, total=25, page_size_options=(5, 10, 25), mode=\"fragment\", fragment_endpoint=\"/simple/fragment/\")",
             "spec": spec,
             "rows": AUDIT_LOGS,
@@ -215,10 +217,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         )
         assert validate_spec(spec).ok
         return {
-            "group": "Tables",
-            "title": "Column settings",
-            "description": "The gear opens a portaled modal for visibility, pinning, ordering, and presets. Columns can be hidden, moved, and pinned left/right.",
-            "how_it_works": "Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend.",
+            "group": _("Tables"),
+            "title": _("Column settings"),
+            "description": _("The gear opens a portaled modal for visibility, pinning, ordering, and presets. Columns can be hidden, moved, and pinned left/right."),
+            "how_it_works": _("Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend."),
             "python_contract": "GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True)",
             "spec": spec,
             "rows": rows,
@@ -268,82 +270,82 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         controls_reference = (
             {
                 "id": "search_input",
-                "title": "Smart Search Input & Evaluator",
+                "title": _("Smart Search Input & Evaluator"),
                 "tag": 'GridViewSearch(mode="smart")',
                 "element_html": '<div class="cm-toolbar-search cm-toolbar-search--compact" style="pointer-events: none; max-width: 20rem;"><div class="cm-toolbar-search-field"><svg class="cm-toolbar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input type="search" class="cm-toolbar-search-input" value="cpu:>40 env:Production" readonly><button type="button" class="cm-search-help-btn" tabindex="-1"><svg class="cm-search-help-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.35" fill="currentColor"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>',
-                "description": "Unified query field supporting plain text terms, column-scoped filters, numeric comparisons, and logical expressions across all table columns.",
-                "action": "Live-filters visible rows in real time without page reload (or triggers debounced server requests).",
+                "description": _("Unified query field supporting plain text terms, column-scoped filters, numeric comparisons, and logical expressions across all table columns."),
+                "action": _("Live-filters visible rows in real time without page reload (or triggers debounced server requests)."),
                 "spec_snippet": 'GridViewSearch(bind="fleet_table", mode="smart", backend="client", saved=True)',
                 "rules": (
-                    ("Free text", "term", "Case-insensitive substring search across all searchable columns", "worker"),
-                    ("Field scoping", "field:value", "Restricts match to a specific column key or header identifier", "env:Production"),
-                    ("Numeric comparisons", "field:>N, field:<N, >=", "Evaluates numeric cell values mathematically", "cpu:>80, latency_ms:<20"),
-                    ("Negation / NOT", "-term, -field:value", "Excludes rows matching the term or column value", "-status:degraded"),
-                    ("Exact phrase", '"exact text"', "Matches multi-word strings in exact sequential order", '"Cluster Node 01"'),
-                    ("OR branching", "val1, val2 / val1", "Matches records satisfying any of the specified values", "West, East"),
+                    (_("Free text"), "term", _("Case-insensitive substring search across all searchable columns"), "worker"),
+                    (_("Field scoping"), "field:value", _("Restricts match to a specific column key or header identifier"), "env:Production"),
+                    (_("Numeric comparisons"), "field:>N, field:<N, >=", _("Evaluates numeric cell values mathematically"), "cpu:>80, latency_ms:<20"),
+                    (_("Negation / NOT"), "-term, -field:value", _("Excludes rows matching the term or column value"), "-status:degraded"),
+                    (_("Exact phrase"), '"exact text"', _("Matches multi-word strings in exact sequential order"), '"Cluster Node 01"'),
+                    (_("OR branching"), "val1, val2 / val1", _("Matches records satisfying any of the specified values"), "West, East"),
                 ),
             },
             {
                 "id": "search_help",
-                "title": "Search Syntax Guide (ℹ️)",
+                "title": _("Search Syntax Guide (ℹ️)"),
                 "tag": 'Automatic in mode="smart"',
                 "element_html": '<button type="button" class="cm-search-help-btn" style="pointer-events: none;"><svg class="cm-search-help-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.35" fill="currentColor"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>',
-                "description": "Information trigger embedded inside the search field providing quick access to supported query syntax and available column identifiers.",
-                "action": "Opens an interactive tooltip / modal explaining active column keys, comparison operators, and query examples.",
+                "description": _("Information trigger embedded inside the search field providing quick access to supported query syntax and available column identifiers."),
+                "action": _("Opens an interactive tooltip / modal explaining active column keys, comparison operators, and query examples."),
                 "spec_snippet": 'Emitted automatically whenever mode="smart" is declared on GridViewSearch',
             },
             {
                 "id": "bookmark_search",
-                "title": "Bookmark Query (🔖)",
+                "title": _("Bookmark Query (🔖)"),
                 "tag": 'GridViewSearch(saved=True)',
                 "element_html": '<button type="button" class="cm-toolbar-search-action cm-toolbar-search-action--save" style="pointer-events: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>',
-                "description": "Bookmark icon allowing users to save the current search string and active filter criteria as a reusable named preset.",
-                "action": "Prompts for a preset title and persists the query to browser localStorage (or host user preferences).",
+                "description": _("Bookmark icon allowing users to save the current search string and active filter criteria as a reusable named preset."),
+                "action": _("Prompts for a preset title and persists the query to browser localStorage (or host user preferences)."),
                 "spec_snippet": 'GridViewSearch(saved=True)',
             },
             {
                 "id": "saved_searches",
-                "title": "Saved Searches Menu (📁)",
+                "title": _("Saved Searches Menu (📁)"),
                 "tag": 'GridViewSearch(saved=True)',
                 "element_html": '<button type="button" class="cm-toolbar-search-action cm-toolbar-search-action--load" style="pointer-events: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>',
-                "description": "Menu listing previously saved searches, allowing operators to quickly toggle between common operational views.",
-                "action": "Opens the presets drawer; clicking a preset instantly restores its query and applies the filter.",
+                "description": _("Menu listing previously saved searches, allowing operators to quickly toggle between common operational views."),
+                "action": _("Opens the presets drawer; clicking a preset instantly restores its query and applies the filter."),
                 "spec_snippet": 'GridViewSearch(saved=True)',
             },
             {
                 "id": "pdf_export",
-                "title": "PDF Document Export Action (📄)",
+                "title": _("PDF Document Export Action (📄)"),
                 "tag": 'GridViewExportAction(format="pdf")',
                 "element_html": '<div class="cm-export-group cm-export-group--paired"><a href="#" class="cm-export-btn cm-export-btn--pdf" style="pointer-events: none;"><svg class="cm-export-btn-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9h4m-4 4h6m-6 4h4"/></svg><span class="cm-export-btn-label">PDF</span></a></div>',
-                "description": "Declared export button triggering formatted PDF document generation reflecting active filters, visible columns, and sorting.",
-                "action": "Calls the server-side export route with current request parameters and streams a printable PDF document.",
+                "description": _("Declared export button triggering formatted PDF document generation reflecting active filters, visible columns, and sorting."),
+                "action": _("Calls the server-side export route with current request parameters and streams a printable PDF document."),
                 "spec_snippet": 'GridViewExportAction(id="pdf", format="pdf", target="fleet_table", label="PDF Fleet Report")',
             },
             {
                 "id": "xlsx_export",
-                "title": "Excel Spreadsheet (.xlsx) Export Action (📊)",
+                "title": _("Excel Spreadsheet (.xlsx) Export Action (📊)"),
                 "tag": 'GridViewExportAction(format="xlsx")',
                 "element_html": '<div class="cm-export-group cm-export-group--paired"><a href="#" class="cm-export-btn cm-export-btn--xlsx" style="pointer-events: none;"><svg class="cm-export-btn-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="cm-export-btn-label">XLSX</span></a></div>',
-                "description": "Declared export button generating a clean Microsoft Excel workbook with typed cell formats (numbers, currencies, dates).",
-                "action": "Generates and downloads an .xlsx spreadsheet adhering to active column order and visibility settings.",
+                "description": _("Declared export button generating a clean Microsoft Excel workbook with typed cell formats (numbers, currencies, dates)."),
+                "action": _("Generates and downloads an .xlsx spreadsheet adhering to active column order and visibility settings."),
                 "spec_snippet": 'GridViewExportAction(id="xlsx", format="xlsx", target="fleet_table", label="Excel Export")',
             },
             {
                 "id": "column_settings",
-                "title": "Column Settings Gear Modal (⚙️)",
+                "title": _("Column Settings Gear Modal (⚙️)"),
                 "tag": 'GridViewTableSettings(columns=True, order=True)',
                 "element_html": '<button type="button" class="cm-toolbar-btn" style="pointer-events: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>',
-                "description": "Interactive settings trigger placed in the toolbar and table header. Enables user-level column management (drag & drop reordering via SortableJS, toggle column visibility, pin columns left/right).",
-                "action": "Opens the portaled column customizer modal dialog and saves preferences into browser localStorage.",
+                "description": _("Interactive settings trigger placed in the toolbar and table header. Enables user-level column management (drag & drop reordering via SortableJS, toggle column visibility, pin columns left/right)."),
+                "action": _("Opens the portaled column customizer modal dialog and saves preferences into browser localStorage."),
                 "spec_snippet": 'GridViewTableSettings(columns=True, order=True)',
             },
         )
 
         return {
-            "group": "Toolbar",
-            "title": "Toolbar & Actions",
-            "description": "Unified operational bar: Smart Search, bookmarking, syntax guide, saved presets, PDF/Excel exports, and column settings.",
-            "how_it_works": "GridViewToolbar binds every control to its target table by ID. All buttons, search fields, and modals are declared declaratively in the spec.",
+            "group": _("Toolbar"),
+            "title": _("Toolbar & Actions"),
+            "description": _("Unified operational bar: Smart Search, bookmarking, syntax guide, saved presets, PDF/Excel exports, and column settings."),
+            "how_it_works": _("GridViewToolbar binds every control to its target table by ID. All buttons, search fields, and modals are declared declaratively in the spec."),
             "python_contract": "GridViewToolbar(\n    id=\"fleet_toolbar\",\n    search=GridViewSearch(bind=\"fleet_table\", mode=\"smart\", saved=True),\n    actions=\"fleet_actions\",\n    target=\"fleet_table\",\n)\nGridViewActions(\n    id=\"fleet_actions\",\n    items=(\n        GridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"fleet_table\"),\n        GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"fleet_table\"),\n    ),\n)",
             "spec": spec,
             "rows": rows,
@@ -354,10 +356,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "filters":
         filters_page = load_filter_lab_page(request)
         return {
-            "group": "Filtering",
-            "title": "Filters",
-            "description": "Single select closes immediately. Multiselect batches quick checkbox choices for 350 ms, then updates the server/faceted result and reopens the menu after an HTMX swap.",
-            "how_it_works": "The host owns filter parsing and facets; the spec describes options, scope, target, and current selection.",
+            "group": _("Filtering"),
+            "title": _("Filters"),
+            "description": _("Single select closes immediately. Multiselect batches quick checkbox choices for 350 ms, then updates the server/faceted result and reopens the menu after an HTMX swap."),
+            "how_it_works": _("The host owns filter parsing and facets; the spec describes options, scope, target, and current selection."),
             "python_contract": "GridViewFilters(id=\"sales_filters\", schema=(GridViewFilter(type=\"multiselect\", ...),), target=\"sales_table\")",
             "spec": filters_page.spec,
             "rows": filters_page.rows,
@@ -396,10 +398,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         )
         assert validate_spec(spec).ok
         return {
-            "group": "Analytics",
-            "title": "KPI and cards",
-            "description": "KPI values aggregate the current host row slice; cards summarize important operational states.",
-            "how_it_works": "The host supplies rows and aggregate inputs. The spec declares label, aggregate, formatting, tone, and placement.",
+            "group": _("Analytics"),
+            "title": _("KPI and cards"),
+            "description": _("KPI values aggregate the current host row slice; cards summarize important operational states."),
+            "how_it_works": _("The host supplies rows and aggregate inputs. The spec declares label, aggregate, formatting, tone, and placement."),
             "python_contract": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"),))",
             "spec": spec,
             "rows": get_saas_accounts()[:6],
@@ -409,10 +411,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "charts":
         dashboard = load_dashboard_page(request)
         return {
-            "group": "Analytics",
-            "title": "Charts",
-            "description": "Charts receive host-computed datasets and render after their scope exists. The example includes bar, line, and donut variants in the dashboard.",
-            "how_it_works": "The host shapes chart points; the spec declares type, axes, series, and layout.",
+            "group": _("Analytics"),
+            "title": _("Charts"),
+            "description": _("Charts receive host-computed datasets and render after their scope exists. The example includes bar, line, and donut variants in the dashboard."),
+            "how_it_works": _("The host shapes chart points; the spec declares type, axes, series, and layout."),
             "python_contract": "GridViewCharts(charts=(GridViewChart(id=\"trend\", type=\"line\", x=\"date\", y=(\"amount\",), data=points),))",
             "spec": dashboard.spec,
             "rows": dashboard.rows,
@@ -422,10 +424,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "layout":
         composition_spec = build_composition_spec()
         return {
-            "group": "Layout",
-            "title": "Tabs and layout areas",
-            "description": "One layout spec declares isolated KPI, chart, table, and asymmetric split panes. Tabs activate a declared area; they do not navigate to a new host page.",
-            "how_it_works": "The host owns data and explanatory copy. The spec owns block placement, active tab state, areas, and surfaces.",
+            "group": _("Layout"),
+            "title": _("Tabs and layout areas"),
+            "description": _("One layout spec declares isolated KPI, chart, table, and asymmetric split panes. Tabs activate a declared area; they do not navigate to a new host page."),
+            "how_it_works": _("The host owns data and explanatory copy. The spec owns block placement, active tab state, areas, and surfaces."),
             "python_contract": "GridViewLayout(root=GridViewArea(id=\"root\", areas=(GridViewArea(id=\"composition_tables_area\", blocks=(\"composition_orders\",)),)))",
             "spec": composition_spec,
             "rows": get_sales(),
@@ -435,10 +437,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
     if slug == "inline-edit":
         workflow_spec, workflow_rows = load_workflow_page()
         return {
-            "group": "Workflows",
-            "title": "Inline editing",
-            "description": "Edit status exposes a real POST JSON boundary and returns an explicit success/error result. Sample data resets on refresh.",
-            "how_it_works": "The host validates the edit endpoint and permissions. The spec declares editable fields, editor options, and commit endpoint.",
+            "group": _("Workflows"),
+            "title": _("Inline editing"),
+            "description": _("Edit status exposes a real POST JSON boundary and returns an explicit success/error result. Sample data resets on refresh."),
+            "how_it_works": _("The host validates the edit endpoint and permissions. The spec declares editable fields, editor options, and commit endpoint."),
             "python_contract": "GridViewTableEdit(mode=\"row\", commit_endpoint=\"/workflows/edit/{id}/\", confirm=True)",
             "spec": workflow_spec,
             "rows": workflow_rows,

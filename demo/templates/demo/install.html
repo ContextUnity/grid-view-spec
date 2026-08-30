@@ -1,9 +1,9 @@
 {% extends "demo/base.html" %}
-{% load grid_view_spec %}
-{% block title %}Install · GridViewSpec demo{% endblock %}
-{% block heading %}Install GridViewSpec{% endblock %}
-{% block subtitle %}Install the package, then let your host load data while GridViewSpec renders a validated structure.{% endblock %}
+{% load i18n grid_view_spec %}
+{% block title %}{% trans "Install" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block heading %}{% trans "Install GridViewSpec" %}{% endblock %}
+{% block subtitle %}{% trans "Install the package, then let your host load data while GridViewSpec renders a validated structure." %}{% endblock %}
 {% block content %}
 <section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
-<details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>
+<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>
 {% endblock %}

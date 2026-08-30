@@ -164,12 +164,12 @@ def example_dashboard(request: HttpRequest) -> HttpResponse:
             "analytics_spec": page.analytics_spec,
             "analytics_rows": page.analytics_rows,
             "dashboard_contracts": (
-                ("Orders section", _spec_wire(page.orders_spec)),
-                ("Analytics section", _spec_wire(page.analytics_spec)),
+                (_("Orders section"), _spec_wire(page.orders_spec)),
+                (_("Analytics section"), _spec_wire(page.analytics_spec)),
             ),
-            "page_title": "SaaS Financial Dashboard",
-            "page_subtitle": "Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports.",
-            "boundary": "The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope.",
+            "page_title": _("SaaS Financial Dashboard"),
+            "page_subtitle": _("Two focused operations surfaces: a local order overview and a separately filterable analytics worklist with ECharts and PDF/XLSX exports."),
+            "boundary": _("The host shapes each section’s rows from request values. GridViewSpec declares the two layouts, their targets, and the runtime interactions inside each scope."),
         },
     )
 
@@ -180,8 +180,8 @@ def _table_context(request: HttpRequest) -> dict[str, object]:
         "spec": page.spec,
         "spec_wire": _spec_wire(page.spec),
         "rows": page.rows,
-        "page_title": "Simple Table & Smart Search",
-        "page_subtitle": (
+        "page_title": _("Simple Table & Smart Search"),
+        "page_subtitle": _(
             "Server pagination plus client sort, smart search syntax (category:Peripherals), "
             "column filters, renderers, and localStorage column settings."
         ),
@@ -210,12 +210,12 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
-            "page_title": "AG Grid (1,000+ Rows)",
-            "page_subtitle": (
+            "page_title": _("AG Grid (1,000+ Rows)"),
+            "page_subtitle": _(
                 "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource; "
                 "scroll, set filters, and sorting stay live."
             ),
-            "boundary": (
+            "boundary": _(
                 "Host endpoint: query and serialize rows. Package: AG Grid config, "
                 "settings gear, runtime boot, and browser-local state."
             ),
@@ -289,11 +289,11 @@ def filters(request: HttpRequest) -> HttpResponse:
             "spec": page.spec,
             "spec_wire": _spec_wire(page.spec),
             "rows": page.rows,
-            "page_title": "Faceted Filtering Lab",
-            "page_subtitle": (
+            "page_title": _("Faceted Filtering Lab"),
+            "page_subtitle": _(
                 "Filter Region and Status to recalculate matching orders, revenue, and facet counts with 350ms debounced multiselect."
             ),
-            "boundary": (
+            "boundary": _(
                 "The host reads Region/Status, filters source rows, recomputes facet counts, "
                 "and rebuilds result cards."
             ),
@@ -320,11 +320,11 @@ def workflows(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": rows,
-            "page_title": "Inline Editing & Workflows",
-            "page_subtitle": (
+            "page_title": _("Inline Editing & Workflows"),
+            "page_subtitle": _(
                 "Row-level and cell-level editing with optimistic UI, validation diagnostics, and validated POST commit endpoints."
             ),
-            "boundary": (
+            "boundary": _(
                 "No sample record is persisted. The endpoint validates allowed fields "
                 "and returns a clear JSON result; reload resets the data."
             ),
@@ -359,12 +359,12 @@ def composition(request: HttpRequest) -> HttpResponse:
             "spec": spec,
             "spec_wire": _spec_wire(spec),
             "rows": get_sales(),
-            "page_title": "Split Panes & Tabbed Composition",
-            "page_subtitle": (
+            "page_title": _("Split Panes & Tabbed Composition"),
+            "page_subtitle": _(
                 "Multi-area composition in a single spec: tabs (KPI, Charts, Tables, Mixed layout), "
                 "asymmetric split panes, and side-by-side worklists."
             ),
-            "boundary": (
+            "boundary": _(
                 "The host owns this explanatory copy. The spec owns the tab targets, "
                 "active state, and structural layout."
             ),

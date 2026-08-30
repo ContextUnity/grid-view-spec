@@ -7,16 +7,97 @@
 <section class="hero-card">
   <div class="element-header-row">
     <div>
-      <p class="eyebrow">Enterprise-grade UI contract</p>
-      <h2>Declarative, typed UI for data-heavy Python applications</h2>
+      <p class="eyebrow">Enterprise-grade UI contract for Python &amp; Django</p>
+      <h2>Declarative, typed UI for data-heavy applications</h2>
     </div>
     <div class="element-quick-links">
       <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">Launch Executive Dashboard →</a>
     </div>
   </div>
-  <p>GridViewSpec eliminates repetitive frontend plumbing. Instead of writing custom JavaScript table wrappers, chart integrations, and filter handlers for every screen, you construct a validated Python specification. The host retains total ownership of database queries, authorization, and data slicing.</p>
+  <p class="hero-lead">
+    <strong>GridViewSpec</strong> is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces in Python &amp; Django applications.
+  </p>
 
-  <!-- Showcase Cards Grid -->
+  <!-- Value Proposition / Core Mission -->
+  <div class="overview-mission-card">
+    <div class="mission-item">
+      <div class="mission-icon">🏛️</div>
+      <div class="mission-text">
+        <h4>Clean Architectural Boundary</h4>
+        <p>The host application retains 100% ownership of database queries, permissions, multi-tenancy, and data slicing. GridViewSpec validates and renders the structural UI contract.</p>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-icon">🧩</div>
+      <div class="mission-text">
+        <h4>Zero UI Boilerplate</h4>
+        <p>Eliminates repetitive handwritten HTML templates, custom pagination scripts, and ad-hoc JavaScript widgets across your admin panels and SaaS views.</p>
+      </div>
+    </div>
+    <div class="mission-item">
+      <div class="mission-icon">📦</div>
+      <div class="mission-text">
+        <h4>Universal Wire Contract</h4>
+        <p>Compiles down to a clean, validated JSON schema that can be rendered server-side via Django template tags or consumed by HTMX fragments and client applications.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Key Problems Solved -->
+  <div class="problems-section" style="margin: 2.25rem 0 1.5rem;">
+    <h2>Key Problems GridViewSpec Solves</h2>
+    <div class="problems-grid">
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">Efficiency</span>
+          <h3>⚡ Rapid Screen Development</h3>
+        </div>
+        <p>Instead of building bespoke tables, charts, toolbars, and filter drawers from scratch, declare them in pure, typed Python with instant autocompletion.</p>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">Flexibility</span>
+          <h3>🔄 Unified Multi-Backend Tables</h3>
+        </div>
+        <p>Switch between lightweight Server-Rendered HTML (<code>backend="simple"</code>, 0 JS dependencies) and High-Throughput Virtualized Grids (<code>backend="ag_grid"</code>, 100k+ rows) without changing toolbar or layout specs.</p>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">Power User UI</span>
+          <h3>🔍 Smart Search &amp; Faceted Filters</h3>
+        </div>
+        <p>Includes out-of-the-box smart search query syntax (<code>cpu:&gt;80</code>, <code>status:degraded</code>), 350ms debounced multiselect menus, and live exclude-own facet counters.</p>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">User Experience</span>
+          <h3>⚙️ Browser-Local Customization</h3>
+        </div>
+        <p>Built-in modals and drawers allow end users to show/hide, reorder, and pin columns left/right with automatic localStorage persistence—zero custom JS required.</p>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">Reporting</span>
+          <h3>📄 Pixel-Perfect PDF &amp; XLSX Exports</h3>
+        </div>
+        <p>Built-in integration for professional PDF reports (via WeasyPrint) and formatted Excel spreadsheets (via XlsxWriter) that automatically reflect active filters and visible columns.</p>
+      </div>
+
+      <div class="problem-card">
+        <div class="problem-card-header">
+          <span class="badge-tag">Safety</span>
+          <h3>🛡️ Strict Runtime Validation</h3>
+        </div>
+        <p>The <code>validate_spec(spec)</code> engine checks block references, layout trees, field types, and target IDs before rendering, providing clear diagnostics if a contract is invalid.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2>Interactive Showcases</h2>
   <div class="feature-grid" style="margin: 1.5rem 0;">
     <a class="feature-card" href="{% url 'demo_example_dashboard' %}">
       <div class="badge-tag">Full Showcase</div>

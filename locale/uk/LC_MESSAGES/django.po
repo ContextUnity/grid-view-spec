@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: grid-view-spec-demo 0.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-08-30 20:24+0000\n"
+"POT-Creation-Date: 2026-08-30 20:44+0000\n"
 "PO-Revision-Date: 2026-08-30 19:55+0300\n"
 "Last-Translator: AI Assistant\n"
 "Language-Team: Ukrainian\n"
@@ -389,26 +389,26 @@ msgstr "Хост формує точки графіків; специфікац�
 msgid "Hierarchical Area Tree"
 msgstr "Ієрархічне дерево областей"
 #: demo/showcases/element_specs.py:670
-msgid "Layout is declared as a tree of <code>GridViewArea</code> nodes rooted at <code>layout=GridViewLayout(root=GridViewArea(id='root', ...))</code>. Each node contains declared <code>blocks=(...)</code>, child <code>areas=(...)</code>, or both."
-msgstr "Розмітка декларується як дерево вузлів <code>GridViewArea</code> з коренем <code>layout=GridViewLayout(root=GridViewArea(id='root', ...))</code>. Кожен вузол містить оголошені <code>blocks=(...)</code>, дочірні <code>areas=(...)</code> або обидва типи."
+msgid "Layout is defined as a tree of GridViewArea nodes rooted at GridViewLayout. Each node hosts assigned data/UI blocks, child sub-areas, or nested panes."
+msgstr "Розмітка будується як дерево вузлів GridViewArea з коренем GridViewLayout. Кожен вузол містить призначені блоки даних/UI, дочірні підобласті або панелі."
 #: demo/showcases/element_specs.py:674 demo/views.py:515
 msgid "Asymmetric Split Panes"
 msgstr "Асиметричні розділені панелі (спліти)"
 #: demo/showcases/element_specs.py:676
-msgid "Multi-column side-by-side panes (e.g. 70% primary table + 30% trend chart) with automatic responsive collapse into a single vertical column on mobile screens."
-msgstr "Багатоколонкові розділені панелі (наприклад, 70% основна таблиця + 30% графік) з автоматичним згортанням в одну колонку на мобільних пристроях."
+msgid "Side-by-side columns (such as a 70% primary table and a 30% trend chart) with automatic responsive collapsing to a single column on mobile screens."
+msgstr "Розділені колонки поруч (наприклад, 70% основна таблиця та 30% графік тренду) з автоматичним адаптивним згортанням в одну колонку на мобільних пристроях."
 #: demo/showcases/element_specs.py:680
 msgid "Surface Styling & Sizing"
 msgstr "Стилізація поверхонь та розміри"
 #: demo/showcases/element_specs.py:682
-msgid "Style areas with <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code>, or <code>'tint'</code>, combined with <code>width='full'</code> or <code>'content'</code>, <code>gap</code>, <code>padding</code>, and <code>sticky=True</code>."
-msgstr "Стилізуйте області через <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code> або <code>'tint'</code> у комбінації з <code>width='full'</code> або <code>'content'</code>, <code>gap</code>, <code>padding</code> та <code>sticky=True</code>."
+msgid "Configure container surfaces (card, panel, flat, tint), sizing rules (full, content), responsive gaps, inner padding, and sticky toolbar anchoring."
+msgstr "Налаштування поверхонь контейнера (card, panel, flat, tint), правил ширини (full, content), відступів, внутрішніх полів та фіксації тулбара."
 #: demo/showcases/element_specs.py:686
 msgid "Declarative Target Wiring"
 msgstr "Декларативне зв'язування цілей"
 #: demo/showcases/element_specs.py:688
-msgid "Controls reference data surfaces by ID: Toolbars and Filters bind via <code>target='table_id'</code>, Searches bind via <code>bind='table_id'</code>, and Tabs activate areas via <code>area='area_id'</code>."
-msgstr "Елементи керування посилаються на таблиці за ID: тулбари та фільтри через <code>target='table_id'</code>, пошук через <code>bind='table_id'</code>, а вкладки активують області через <code>area='area_id'</code>."
+msgid "Directly bind interactive components by ID: Toolbars and Filters point to target tables, Search queries bind to data tables, and Tabs toggle area visibility."
+msgstr "Пряме зв'язування інтерактивних компонентів за ID: тулбари та фільтри вказують на цільові таблиці, пошук прив'язується до таблиць, а вкладки перемикають видимість областей."
 #: demo/showcases/element_specs.py:694
 msgid "Vertical Stack"
 msgstr "Вертикальний стек"
@@ -730,140 +730,140 @@ msgstr "Візуальна діаграма ієрархії"
 #: demo/templates/demo/components.html:236
 msgid "Area Tree Structure"
 msgstr "Структура дерева областей"
-#: demo/templates/demo/components.html:325
+#: demo/templates/demo/components.html:341
 msgid "Core Principles of Area Composition"
 msgstr "Ключові принципи композиції областей"
-#: demo/templates/demo/components.html:344
+#: demo/templates/demo/components.html:360
 msgid "Comparison of the 5 Area Kinds (type='...')"
 msgstr "Порівняння 5 типів областей (type='...')"
-#: demo/templates/demo/components.html:350
+#: demo/templates/demo/components.html:366
 msgid "Area Kind"
 msgstr "Тип області"
-#: demo/templates/demo/components.html:351
+#: demo/templates/demo/components.html:367
 msgid "Visual Flow"
 msgstr "Візуальний потік"
-#: demo/templates/demo/components.html:352
+#: demo/templates/demo/components.html:368
 msgid "Responsive Behavior"
 msgstr "Адаптивна поведінка"
-#: demo/templates/demo/components.html:353
+#: demo/templates/demo/components.html:369
 msgid "Code Pattern"
 msgstr "Шаблон коду"
-#: demo/templates/demo/components.html:376
+#: demo/templates/demo/components.html:392
 msgid "Cross-Block Target Wiring Protocol"
 msgstr "Протокол міжблокового зв'язування цілей (Target Wiring)"
-#: demo/templates/demo/components.html:382
+#: demo/templates/demo/components.html:398
 msgid "Wiring Attribute"
 msgstr "Атрибут зв'язку"
-#: demo/templates/demo/components.html:383
+#: demo/templates/demo/components.html:399
 msgid "Owner Spec Class"
 msgstr "Клас специфікації"
-#: demo/templates/demo/components.html:384
+#: demo/templates/demo/components.html:400
 msgid "Functional Effect"
 msgstr "Функціональний результат"
-#: demo/templates/demo/components.html:401
+#: demo/templates/demo/components.html:417
 msgid "Complete Production Python Layout Recipes"
 msgstr "Готові продакшн-рецепти розмітки на Python"
-#: demo/templates/demo/components.html:417
-#: demo/templates/demo/components.html:436
-#: demo/templates/demo/components.html:448
+#: demo/templates/demo/components.html:433
+#: demo/templates/demo/components.html:452
+#: demo/templates/demo/components.html:464
 msgid "Copied!"
 msgstr "Скопійовано!"
 
-#: demo/templates/demo/components.html:417
-#: demo/templates/demo/components.html:436
-#: demo/templates/demo/components.html:448
+#: demo/templates/demo/components.html:433
+#: demo/templates/demo/components.html:452
+#: demo/templates/demo/components.html:464
 msgid "Copy"
 msgstr "Копіювати"
 
-#: demo/templates/demo/components.html:432
+#: demo/templates/demo/components.html:448
 msgid "Minimal Python contract"
 msgstr "Мінімальний контракт Python"
 
-#: demo/templates/demo/components.html:435
+#: demo/templates/demo/components.html:451
 msgid "Python Definition (GridViewSpec)"
 msgstr "Визначення Python (GridViewSpec)"
 
-#: demo/templates/demo/components.html:440
+#: demo/templates/demo/components.html:456
 msgid "Constructed in your Django view / ASGI route. Validated via"
 msgstr "Створюється у вашому Django view / ASGI route. Валідується через"
 
-#: demo/templates/demo/components.html:440
+#: demo/templates/demo/components.html:456
 msgid "before rendering."
 msgstr "перед рендерингом."
 
-#: demo/templates/demo/components.html:447
+#: demo/templates/demo/components.html:463
 msgid "Wire JSON Payload (Serialized Contract)"
 msgstr "Wire JSON Payload (Серіалізований контракт)"
 
-#: demo/templates/demo/components.html:458
+#: demo/templates/demo/components.html:474
 msgid "Host Application Owns"
 msgstr "Зона відповідальності хост-додатку"
 
-#: demo/templates/demo/components.html:460
+#: demo/templates/demo/components.html:476
 msgid "Data & Queries"
 msgstr "Дані та запити"
 
-#: demo/templates/demo/components.html:460
+#: demo/templates/demo/components.html:476
 msgid "ORM querysets, DB slicing, tenancy, filtering logic."
 msgstr "ORM querysets, пагінація в БД, мультитенантність, логіка вибірок."
 
-#: demo/templates/demo/components.html:461
+#: demo/templates/demo/components.html:477
 msgid "Security"
 msgstr "Безпека"
 
-#: demo/templates/demo/components.html:461
+#: demo/templates/demo/components.html:477
 msgid "User authentication, permission gates, row/column authorization."
 msgstr "Автентифікація, перевірка прав доступу, авторизація рядків/колонок."
 
-#: demo/templates/demo/components.html:462
+#: demo/templates/demo/components.html:478
 msgid "Endpoints"
 msgstr "Ендпоінти"
 
-#: demo/templates/demo/components.html:462
+#: demo/templates/demo/components.html:478
 msgid "HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX)."
 msgstr "HTTP маршрутизація, JSON джерела даних, генерація експорту (PDF/XLSX)."
 
-#: demo/templates/demo/components.html:463
+#: demo/templates/demo/components.html:479
 msgid "State"
 msgstr "Стан"
 
-#: demo/templates/demo/components.html:463
+#: demo/templates/demo/components.html:479
 msgid "Durable preferences, DB persistence."
 msgstr "Постійні преференції, збереження у базі даних."
 
-#: demo/templates/demo/components.html:467
+#: demo/templates/demo/components.html:483
 msgid "GridViewSpec Owns"
 msgstr "Зона відповідальності GridViewSpec"
 
-#: demo/templates/demo/components.html:469
+#: demo/templates/demo/components.html:485
 msgid "Contract Validation"
 msgstr "Валідація контрактів"
 
-#: demo/templates/demo/components.html:469
+#: demo/templates/demo/components.html:485
 msgid "Schema conformance (TypeScript & Python), diagnostics."
 msgstr "Відповідність схемі (TypeScript & Python), діагностика."
 
-#: demo/templates/demo/components.html:470
+#: demo/templates/demo/components.html:486
 msgid "Renderer Selection"
 msgstr "Вибір рендерера"
 
-#: demo/templates/demo/components.html:470
+#: demo/templates/demo/components.html:486
 msgid "Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts."
 msgstr "Прості HTML таблиці, AG-Grid нескінченний скрол, KPI картки, ECharts."
 
-#: demo/templates/demo/components.html:471
+#: demo/templates/demo/components.html:487
 msgid "Browser Runtime"
 msgstr "Клієнтський рантайм"
 
-#: demo/templates/demo/components.html:471
+#: demo/templates/demo/components.html:487
 msgid "Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps."
 msgstr "Сортування, підрахунок фасетів, батчінг фільтрів (350мс), HTMX оновлення."
 
-#: demo/templates/demo/components.html:472
+#: demo/templates/demo/components.html:488
 msgid "Settings UI"
 msgstr "Інтерфейс налаштувань"
 
-#: demo/templates/demo/components.html:472
+#: demo/templates/demo/components.html:488
 msgid "Column reordering, visibility drawer, localStorage persistence."
 msgstr "Зміна порядку колонок, видимість, збереження у localStorage."
 
@@ -1953,6 +1953,12 @@ msgstr "Надає набори даних для всіх оголошених 
 #: demo/views.py:533
 msgid "Defines the complete area tree, tab activation state, responsive CSS Grid layout, and DOM block mounting."
 msgstr "Визначає повне дерево областей, стан активних вкладок, адаптивну сітку CSS Grid та монтування блоків у DOM."
+
+#~ msgid "Style areas with <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code>, or <code>'tint'</code>, combined with <code>width='full'</code> or <code>'content'</code>, <code>gap</code>, <code>padding</code>, and <code>sticky=True</code>."
+#~ msgstr "Стилізуйте області через <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code> або <code>'tint'</code> у комбінації з <code>width='full'</code> або <code>'content'</code>, <code>gap</code>, <code>padding</code> та <code>sticky=True</code>."
+
+#~ msgid "Controls reference data surfaces by ID: Toolbars and Filters bind via <code>target='table_id'</code>, Searches bind via <code>bind='table_id'</code>, and Tabs activate areas via <code>area='area_id'</code>."
+#~ msgstr "Елементи керування посилаються на таблиці за ID: тулбари та фільтри через <code>target='table_id'</code>, пошук через <code>bind='table_id'</code>, а вкладки активують області через <code>area='area_id'</code>."
 
 #~ msgid "1. Declare Isolated Blocks"
 #~ msgstr "1. Оголошення ізольованих блоків"

@@ -237,7 +237,7 @@
           </div>
 
           <div class="diagram-svg-wrap">
-            <svg class="layout-tree-svg" viewBox="0 0 960 480" width="100%" height="auto" role="img" aria-label="GridViewSpec Layout Tree Architecture">
+            <svg class="layout-tree-svg" viewBox="0 0 860 380" width="100%" height="auto" role="img" aria-label="GridViewSpec Layout Tree Architecture">
               <defs>
                 <linearGradient id="rootGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                   <stop offset="0%" stop-color="#2563eb"/>
@@ -254,82 +254,65 @@
                   <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#8b5cf6"/>
                 </marker>
                 <filter id="cardShadow" x="-5%" y="-5%" width="110%" height="115%">
-                  <feDropShadow dx="0" dy="4" stdDeviation="6" flood-opacity="0.12"/>
+                  <feDropShadow dx="0" dy="3" stdDeviation="5" flood-opacity="0.10"/>
                 </filter>
               </defs>
 
-              <!-- Connecting Curves from Root (480, 71) -->
-              <path d="M 480,71 C 480,115 150,115 150,160" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
-              <path d="M 480,71 L 480,160" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
-              <path d="M 480,71 C 480,115 810,115 810,160" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
+              <!-- Connecting Curves from Root (430, 72) -->
+              <path d="M 430,72 C 430,105 140,105 140,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
+              <path d="M 430,72 L 430,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
+              <path d="M 430,72 C 430,105 720,105 720,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
 
-              <!-- Connecting Curves from Split (810, 250) -->
-              <path d="M 810,250 C 810,280 612,280 612,310" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
-              <path d="M 810,250 C 810,280 845,280 845,310" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
+              <!-- Connecting Curves from Split (720, 212) -->
+              <path d="M 720,212 C 720,238 640,238 640,260" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
+              <path d="M 720,212 C 720,238 795,238 795,260" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
 
               <!-- 1. ROOT NODE -->
-              <g class="svg-node svg-node--root" transform="translate(190, 15)" filter="url(#cardShadow)">
-                <rect width="580" height="56" rx="10" fill="url(#rootGrad)" stroke="#60a5fa" stroke-width="1.5"/>
-                <rect x="14" y="16" width="90" height="24" rx="5" fill="#1e40af"/>
-                <text x="59" y="32" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">ROOT AREA</text>
-                <text x="116" y="34" fill="#ffffff" font-size="12.5" font-weight="600" font-family="ui-monospace, monospace">GridViewLayout(root=GridViewArea(type="stack"))</text>
+              <g class="svg-node svg-node--root" transform="translate(260, 20)" filter="url(#cardShadow)">
+                <rect width="340" height="52" rx="8" fill="url(#rootGrad)" stroke="#60a5fa" stroke-width="1.5"/>
+                <text x="170" y="32" fill="#ffffff" font-size="14.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">GridViewLayout(type="stack")</text>
               </g>
 
               <!-- 2. CALLOUT BLOCK -->
-              <g class="svg-node svg-node--block" transform="translate(30, 160)" filter="url(#cardShadow)">
-                <rect width="240" height="90" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
-                <rect x="12" y="12" width="70" height="20" rx="4" fill="#0284c7"/>
-                <text x="47" y="26" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">BLOCK</text>
-                <text x="92" y="27" class="svg-card-title" font-size="13" font-weight="700" font-family="system-ui, sans-serif">📢 Notice Banner</text>
-                <text x="14" y="54" class="svg-card-mono" font-size="12" font-weight="600" font-family="ui-monospace, monospace">GridViewContent</text>
-                <text x="14" y="73" class="svg-card-muted" font-size="11" font-family="system-ui, sans-serif">role="callout" · tone="info"</text>
+              <g class="svg-node svg-node--block" transform="translate(30, 140)" filter="url(#cardShadow)">
+                <rect width="220" height="72" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
+                <text x="110" y="32" class="svg-card-title" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📢 GridViewContent</text>
+                <text x="110" y="52" class="svg-card-mono" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">role="callout" · tone="info"</text>
               </g>
 
               <!-- 3. KPI BLOCK -->
-              <g class="svg-node svg-node--block" transform="translate(360, 160)" filter="url(#cardShadow)">
-                <rect width="240" height="90" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
-                <rect x="12" y="12" width="70" height="20" rx="4" fill="#059669"/>
-                <text x="47" y="26" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">BLOCK</text>
-                <text x="92" y="27" class="svg-card-title" font-size="13" font-weight="700" font-family="system-ui, sans-serif">📈 KPI Metrics</text>
-                <text x="14" y="54" class="svg-card-mono" font-size="12" font-weight="600" font-family="ui-monospace, monospace">GridViewKpi</text>
-                <text x="14" y="73" class="svg-card-muted" font-size="11" font-family="system-ui, sans-serif">presentation="cards"</text>
+              <g class="svg-node svg-node--block" transform="translate(320, 140)" filter="url(#cardShadow)">
+                <rect width="220" height="72" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
+                <text x="110" y="32" class="svg-card-title" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📈 GridViewKpi</text>
+                <text x="110" y="52" class="svg-card-mono" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">presentation="cards"</text>
               </g>
 
               <!-- 4. SPLIT AREA -->
-              <g class="svg-node svg-node--area" transform="translate(690, 160)" filter="url(#cardShadow)">
-                <rect width="240" height="90" rx="8" fill="url(#splitGrad)" stroke="#a78bfa" stroke-width="1.5"/>
-                <rect x="12" y="12" width="85" height="20" rx="4" fill="#4c1d95"/>
-                <text x="54" y="26" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">CHILD AREA</text>
-                <text x="108" y="27" fill="#ffffff" font-size="13" font-weight="700" font-family="system-ui, sans-serif">🔀 Split Panes</text>
-                <text x="14" y="54" fill="#ffffff" font-size="12" font-weight="600" font-family="ui-monospace, monospace">GridViewArea(type="split")</text>
-                <text x="14" y="73" fill="#ede9fe" font-size="11" font-family="system-ui, sans-serif">70% / 30% responsive split</text>
+              <g class="svg-node svg-node--area" transform="translate(610, 140)" filter="url(#cardShadow)">
+                <rect width="220" height="72" rx="8" fill="url(#splitGrad)" stroke="#a78bfa" stroke-width="1.5"/>
+                <text x="110" y="32" fill="#ffffff" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">🔀 GridViewArea</text>
+                <text x="110" y="52" fill="#ede9fe" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">type="split" · 70% / 30%</text>
               </g>
 
               <!-- 5. LEFT PANE (Toolbar + Table) -->
-              <g class="svg-node svg-node--subarea" transform="translate(505, 310)" filter="url(#cardShadow)">
-                <rect width="215" height="155" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
-                <rect x="10" y="10" width="135" height="20" rx="4" fill="#6d28d9"/>
-                <text x="77" y="24" fill="#ffffff" font-size="9.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">LEFT (width="full")</text>
+              <g class="svg-node svg-node--subarea" transform="translate(555, 260)" filter="url(#cardShadow)">
+                <rect width="170" height="106" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
+                <text x="85" y="19" fill="#8b5cf6" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">width="full"</text>
                 
-                <rect x="10" y="38" width="195" height="48" rx="6" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="18" y="56" class="svg-card-title" font-size="11" font-weight="700" font-family="system-ui, sans-serif">🎛️ GridViewToolbar</text>
-                <text x="18" y="74" class="svg-card-mono" font-size="10" font-family="ui-monospace, monospace">target="orders_table"</text>
+                <rect x="10" y="27" width="150" height="32" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
+                <text x="85" y="48" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">🎛️ GridViewToolbar</text>
 
-                <rect x="10" y="94" width="195" height="48" rx="6" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="18" y="112" class="svg-card-title" font-size="11" font-weight="700" font-family="system-ui, sans-serif">📋 GridViewTable</text>
-                <text x="18" y="130" class="svg-card-mono" font-size="10" font-family="ui-monospace, monospace">id="orders_table"</text>
+                <rect x="10" y="65" width="150" height="32" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
+                <text x="85" y="86" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📋 GridViewTable</text>
               </g>
 
               <!-- 6. RIGHT PANE (Charts) -->
-              <g class="svg-node svg-node--subarea" transform="translate(745, 310)" filter="url(#cardShadow)">
-                <rect width="200" height="155" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
-                <rect x="10" y="10" width="145" height="20" rx="4" fill="#6d28d9"/>
-                <text x="82" y="24" fill="#ffffff" font-size="9.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">RIGHT (surface="card")</text>
+              <g class="svg-node svg-node--subarea" transform="translate(735, 260)" filter="url(#cardShadow)">
+                <rect width="120" height="106" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
+                <text x="60" y="19" fill="#8b5cf6" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">surface="card"</text>
                 
-                <rect x="10" y="38" width="180" height="104" rx="6" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="18" y="60" class="svg-card-title" font-size="11" font-weight="700" font-family="system-ui, sans-serif">📊 GridViewCharts</text>
-                <text x="18" y="80" class="svg-card-mono" font-size="10" font-family="ui-monospace, monospace">type="donut"</text>
-                <text x="18" y="104" class="svg-card-muted" font-size="10" font-family="system-ui, sans-serif">ECharts Visualization</text>
+                <rect x="10" y="27" width="100" height="70" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
+                <text x="50" y="66" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📊 Charts</text>
               </g>
 
             </svg>

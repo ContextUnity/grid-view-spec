@@ -666,26 +666,26 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 {
                     "icon": "🌳",
                     "title": _("Hierarchical Area Tree"),
-                    "tag": "GridViewLayout(root=...)",
-                    "desc_html": _("Layout is declared as a tree of <code>GridViewArea</code> nodes rooted at <code>layout=GridViewLayout(root=GridViewArea(id='root', ...))</code>. Each node contains declared <code>blocks=(...)</code>, child <code>areas=(...)</code>, or both."),
+                    "tag": "GridViewLayout",
+                    "desc_html": _("Layout is defined as a tree of GridViewArea nodes rooted at GridViewLayout. Each node hosts assigned data/UI blocks, child sub-areas, or nested panes."),
                 },
                 {
                     "icon": "🔀",
                     "title": _("Asymmetric Split Panes"),
                     "tag": "type='split'",
-                    "desc_html": _("Multi-column side-by-side panes (e.g. 70% primary table + 30% trend chart) with automatic responsive collapse into a single vertical column on mobile screens."),
+                    "desc_html": _("Side-by-side columns (such as a 70% primary table and a 30% trend chart) with automatic responsive collapsing to a single column on mobile screens."),
                 },
                 {
                     "icon": "🎨",
                     "title": _("Surface Styling & Sizing"),
-                    "tag": "style=GridViewStyle(...)",
-                    "desc_html": _("Style areas with <code>surface='card'</code>, <code>'panel'</code>, <code>'flat'</code>, or <code>'tint'</code>, combined with <code>width='full'</code> or <code>'content'</code>, <code>gap</code>, <code>padding</code>, and <code>sticky=True</code>."),
+                    "tag": "GridViewStyle",
+                    "desc_html": _("Configure container surfaces (card, panel, flat, tint), sizing rules (full, content), responsive gaps, inner padding, and sticky toolbar anchoring."),
                 },
                 {
                     "icon": "⚡",
                     "title": _("Declarative Target Wiring"),
-                    "tag": "target='...' | bind='...'",
-                    "desc_html": _("Controls reference data surfaces by ID: Toolbars and Filters bind via <code>target='table_id'</code>, Searches bind via <code>bind='table_id'</code>, and Tabs activate areas via <code>area='area_id'</code>."),
+                    "tag": "target | bind | area",
+                    "desc_html": _("Directly bind interactive components by ID: Toolbars and Filters point to target tables, Search queries bind to data tables, and Tabs toggle area visibility."),
                 },
             ),
             "area_matrix": (

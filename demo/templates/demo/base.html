@@ -7,7 +7,7 @@
   <title>{% block title %}GridViewSpec Django demo{% endblock %}</title>
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("grid-view-spec-demo-theme") || "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
   {% grid_view_spec_assets part='css' %}
-  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=3.5">
+  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=4.0">
   <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{% sortable_cdn_url %}"></script>
   {% block extra_head %}{% endblock %}

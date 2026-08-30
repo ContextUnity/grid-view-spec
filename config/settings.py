@@ -9,6 +9,12 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = "demo-only-not-for-production"
 DEBUG = True
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver", "192.168.77.108", "gridviewspec.alpi.net.ua"]
+CSRF_TRUSTED_ORIGINS = [
+    "https://gridviewspec.alpi.net.ua",
+    "http://gridviewspec.alpi.net.ua",
+    "http://192.168.77.108",
+]
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.admin",

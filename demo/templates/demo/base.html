@@ -62,7 +62,9 @@
       <header class="page-header">
         {% block eyebrow %}{% endblock %}
         <h1>{% block heading %}{% trans "GridViewSpec demo" %}{% endblock %}</h1>
+        {% block subtitle_block %}
         <p class="subtitle">{% block subtitle %}{% trans "The host owns data; the spec owns structure." %}{% endblock %}</p>
+        {% endblock %}
       </header>
       {% block content %}{% endblock %}
     </main>

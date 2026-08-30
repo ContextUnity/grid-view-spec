@@ -52,33 +52,68 @@
         <div class="element-header-row" style="margin-bottom: 0.5rem;">
           <div>
             <span class="badge-tag">🎛️ Toolbar Controls &amp; Actions Reference</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.15rem;">Іконки, описи та інтерактивні дії</h3>
+            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">Interactive Controls &amp; Visual Element Reference</h3>
           </div>
         </div>
-        <p style="color: var(--cm-muted); font-size: 0.9rem; margin-bottom: 1rem;">
-          Повний довідник елементів панелі інструментів: графічне зображення іконки, призначення та реакція на клік.
+        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
+          Detailed breakdown of every toolbar control rendered by GridViewSpec, its visual element, functional behavior, and user interactions.
         </p>
 
-        <div class="controls-reference-grid">
+        <div class="controls-reference-list">
           {% for item in controls_reference %}
-          <div class="control-ref-card">
-            <div class="control-ref-header">
-              <div class="control-ref-icon">{{ item.icon_html|safe }}</div>
-              <div class="control-ref-title">
+          <div class="control-ref-block">
+            <div class="control-ref-block-header">
+              <div class="control-ref-rendered-preview">
+                {{ item.element_html|safe }}
+              </div>
+              <div class="control-ref-heading">
                 <h4>{{ item.title }}</h4>
                 <span class="control-ref-tag">{{ item.tag }}</span>
               </div>
             </div>
-            <p class="control-ref-desc"><strong>Опис:</strong> {{ item.description }}</p>
-            <div class="control-ref-action">
-              <span class="control-ref-action-label">⚡ Дія:</span>
-              <span class="control-ref-action-text">{{ item.action }}</span>
+            <div class="control-ref-block-body">
+              <p class="control-ref-desc">
+                <strong>Overview:</strong> {{ item.description }}
+              </p>
+              <div class="control-ref-action">
+                <span class="control-ref-action-label">⚡ Triggered Action:</span>
+                <span class="control-ref-action-text">{{ item.action }}</span>
+              </div>
+
+              {% if item.rules %}
+              <div class="search-rules-wrap">
+                <h5 style="margin: 0.85rem 0 0.45rem; font-size: 0.95rem; color: var(--cm-text);">
+                  🔍 Supported Search Operators &amp; Evaluation Rules:
+                </h5>
+                <table class="search-rules-table">
+                  <thead>
+                    <tr>
+                      <th>Operator Mode</th>
+                      <th>Syntax Pattern</th>
+                      <th>Evaluation Rule</th>
+                      <th>Example Query</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for op_title, op_syntax, op_rule, op_example in item.rules %}
+                    <tr>
+                      <td><strong>{{ op_title }}</strong></td>
+                      <td><code>{{ op_syntax }}</code></td>
+                      <td>{{ op_rule }}</td>
+                      <td><code>{{ op_example }}</code></td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              {% endif %}
+
+              {% if item.spec_snippet %}
+              <div class="control-ref-code" style="margin-top: 0.65rem;">
+                <code>{{ item.spec_snippet }}</code>
+              </div>
+              {% endif %}
             </div>
-            {% if item.spec_snippet %}
-            <div class="control-ref-code">
-              <code>{{ item.spec_snippet }}</code>
-            </div>
-            {% endif %}
           </div>
           {% endfor %}
         </div>

@@ -352,14 +352,16 @@
         });
         parent.querySelectorAll('.inspector-pane').forEach(p => {
           p.classList.remove('is-active');
-          p.hidden = true;
+          p.setAttribute('hidden', '');
+          p.style.display = 'none';
         });
         tab.classList.add('is-active');
         tab.setAttribute('aria-selected', 'true');
         const targetPane = document.getElementById(targetId);
         if (targetPane) {
           targetPane.classList.add('is-active');
-          targetPane.hidden = false;
+          targetPane.removeAttribute('hidden');
+          targetPane.style.display = 'block';
           if (window.highlightAllCode) {
             window.highlightAllCode();
           }

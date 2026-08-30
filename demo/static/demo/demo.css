@@ -109,7 +109,7 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
 .nav-dropdown-trigger:hover, .nav-dropdown:hover .nav-dropdown-trigger { background: var(--cm-hover); color: var(--cm-primary); }
 .dropdown-arrow { font-size: 0.75rem; transition: transform 0.2s ease; }
 .nav-dropdown:hover .dropdown-arrow { transform: rotate(180deg); }
-.nav-dropdown-menu { display: none; position: absolute; top: calc(100% + 0.3rem); left: 0; min-width: 15rem; background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 0.75rem; box-shadow: 0 10px 30px color-mix(in srgb, var(--cm-text) 12%, transparent); padding: 0.4rem; z-index: 50; flex-direction: column; gap: 0.15rem; }
+.nav-dropdown-menu { display: none; position: absolute; top: calc(100% + 0.3rem); left: 0; min-width: 16.5rem; max-height: calc(100vh - 4.5rem); overflow-y: auto; background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 0.75rem; box-shadow: 0 10px 30px color-mix(in srgb, var(--cm-text) 12%, transparent); padding: 0.4rem; z-index: 50; flex-direction: column; gap: 0.15rem; }
 .nav-dropdown:hover .nav-dropdown-menu, .nav-dropdown:focus-within .nav-dropdown-menu { display: flex; animation: fadeIn 0.15s ease; }
 .nav-dropdown-menu a { display: block; padding: 0.5rem 0.75rem; border-radius: 0.45rem; font-size: 0.88rem; font-weight: 550; color: var(--cm-text); text-decoration: none; transition: all 0.12s ease; }
 .nav-dropdown-menu a:hover { background: var(--cm-hover); color: var(--cm-primary); transform: translateX(3px); }

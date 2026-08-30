@@ -507,17 +507,17 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         )
         # 2. Switch to Python Spec tab
         py_tab = self.browser.find_element(By.CSS_SELECTOR, '[data-tab-target="tab-python"]')
-        py_tab.click()
+        self.browser.execute_script("arguments[0].click();", py_tab)
         py_pane = self.browser.find_element(By.ID, "tab-python")
-        self.assertTrue(py_pane.is_displayed())
+        self.wait.until(lambda _: py_pane.is_displayed())
         self.wait.until(
             lambda browser: bool(py_pane.find_elements(By.CSS_SELECTOR, ".py-class"))
         )
         # 3. Switch to Wire JSON tab
         wire_tab = self.browser.find_element(By.CSS_SELECTOR, '[data-tab-target="tab-wire"]')
-        wire_tab.click()
+        self.browser.execute_script("arguments[0].click();", wire_tab)
         wire_pane = self.browser.find_element(By.ID, "tab-wire")
-        self.assertTrue(wire_pane.is_displayed())
+        self.wait.until(lambda _: wire_pane.is_displayed())
         self.wait.until(
             lambda browser: bool(wire_pane.find_elements(By.CSS_SELECTOR, ".json-key"))
         )

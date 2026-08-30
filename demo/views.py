@@ -419,6 +419,10 @@ def schema_renderer(request: HttpRequest) -> HttpResponse:
     )
 
 
+def mcp_server(request: HttpRequest) -> HttpResponse:
+    return render(request, "demo/mcp.html")
+
+
 def integration(request: HttpRequest) -> HttpResponse:
     return redirect("demo_install")
 

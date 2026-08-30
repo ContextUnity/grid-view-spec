@@ -180,106 +180,41 @@
     </div>
   </div>
 
-  <!-- MCP Server for Developers & AI Assistants -->
-  <div class="mcp-section" id="mcp" style="margin: 2.5rem 0 1.5rem; scroll-margin-top: 2rem;">
-    <div class="element-header-row">
-      <div>
+  <!-- Developer Resources & Navigation Hub -->
+  <div class="resource-hub-section" style="margin: 2.75rem 0 1.5rem;">
+    <h2>Developer Resources &amp; Documentation</h2>
+    <p class="subtitle">Everything you need to integrate GridViewSpec into your Django applications or connect AI coding agents.</p>
+    
+    <div class="resource-hub-grid">
+      <a class="resource-card" href="{% url 'demo_elements' 'tables' %}">
+        <span class="badge-tag">17 Components</span>
+        <h3>🧩 Elements Catalog</h3>
+        <p>Explore all 17 component block types with live previews, typed Python contracts, and domain datasets.</p>
+        <span class="card-link">Browse Component Catalog →</span>
+      </a>
+
+      <a class="resource-card" href="{% url 'demo_schema_renderer' %}">
+        <span class="badge-tag">A2UI Compiler</span>
+        <h3>📐 Schema Renderer</h3>
+        <p>Direct compilation of raw JSON wire contracts into interactive live tables, ECharts visual trends, and tabbed layouts.</p>
+        <span class="card-link">Explore Schema Engine →</span>
+      </a>
+
+      <a class="resource-card" href="{% url 'demo_mcp' %}">
         <span class="badge-tag badge-tag--accent">AI &amp; IDE Tooling</span>
-        <h2>Model Context Protocol (MCP) Server for Developers</h2>
-      </div>
-    </div>
-    <p class="subtitle">
-      GridViewSpec ships with an official <strong><code>gridviewspec-mcp</code></strong> server designed for AI coding assistants (Claude Code, Cursor, Windsurf, Antigravity, Copilot). It enables AI agents to introspect schemas, validate specs, explore fixtures, and apply atomic layout patches with zero hallucinated parameters.
-    </p>
+        <h3>🤖 Model Context Protocol (MCP)</h3>
+        <p>Headless UI specification, validation, and layout tools for Claude Code, Cursor, Windsurf, and autonomous agents.</p>
+        <span class="card-link">Explore MCP Tools →</span>
+      </a>
 
-    <div class="install-grid" style="margin: 1.25rem 0;">
-      <div class="install-card">
-        <span class="badge-tag">1. Install</span>
-        <h3>Install with MCP extra</h3>
-        <p>Registers the <code>gridviewspec-mcp</code> binary automatically in your environment.</p>
-        <pre class="code-block">pip install "grid-view-spec[mcp]"</pre>
-      </div>
-
-      <div class="install-card">
-        <span class="badge-tag">2. Configure</span>
-        <h3>Add to <code>.mcp.json</code></h3>
-        <p>Point your AI assistant or IDE to the installed MCP command.</p>
-        <pre class="code-block">{
-  "mcpServers": {
-    "gridviewspec-mcp": {
-      "command": "gridviewspec-mcp"
-    }
-  }
-}</pre>
-      </div>
-
-      <div class="install-card">
-        <span class="badge-tag">3. Agent Ready</span>
-        <h3>Direct Python Entry</h3>
-        <p>Alternative execution entry point for containerized or virtualenv setups.</p>
-        <pre class="code-block">python -m grid_view_spec.mcp</pre>
-      </div>
+      <a class="resource-card" href="{% url 'demo_install' %}">
+        <span class="badge-tag">Quickstart</span>
+        <h3>🚀 Installation &amp; Guide</h3>
+        <p>Step-by-step setup for Django backend registration, URL routing, asset bundling, and basic page templates.</p>
+        <span class="card-link">View Setup Guide →</span>
+      </a>
     </div>
   </div>
-
-  <h2>Quick start: a complete minimal Django page</h2>
-  <p>This is the smallest useful host integration: install the Django extra, register the package, construct a typed spec beside your query, validate it, render it, and load the package assets once. Replace the sample tuple with your queryset or service result; that data boundary remains yours.</p>
-  <ol class="quick-start">
-    <li>
-      <h3>1. Install the Django integration</h3>
-      <pre class="code-block">pip install "grid-view-spec[django]"
-python manage.py migrate grid_view_spec_django</pre>
-    </li>
-    <li>
-      <h3>2. Register the backend and its package routes</h3>
-      <pre class="code-block"># settings.py
-INSTALLED_APPS += ["grid_view_spec.backends.django"]
-
-# urls.py
-from django.urls import include, path
-from . import views
-
-urlpatterns = [
-    path("grid/", include("grid_view_spec.backends.django.urls")),
-    path("orders/", views.orders, name="orders"),
-]</pre>
-    </li>
-    <li>
-      <h3>3. Keep rows in the host; describe the UI in a spec</h3>
-      <pre class="code-block"># views.py
-from django.shortcuts import render
-from grid_view_spec import GridViewSpec, validate_spec
-from grid_view_spec.types.layout import GridViewArea, GridViewLayout
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
-
-def orders(request):
-    rows = (
-        {"customer": "Acme", "amount": 4800},
-        {"customer": "Globex", "amount": 2650},
-    )  # replace with your authorized query result
-    spec = GridViewSpec(
-        id="orders",
-        blocks=(GridViewTable(
-            id="orders_table", backend="simple",
-            columns=(
-                GridViewColumn(id="customer", label="Customer", field="customer"),
-                GridViewColumn(id="amount", label="Amount", field="amount", type="currency"),
-            ),
-        ),),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
-    )
-    assert validate_spec(spec).ok
-    return render(request, "orders.html", {"spec": spec, "rows": rows})</pre>
-    </li>
-    <li>
-      <h3>4. Render the spec and load its assets in the host template</h3>
-      <pre class="code-block">{% templatetag openblock %} load grid_view_spec {% templatetag closeblock %}
-{% templatetag openblock %} grid_view_spec_assets part='css' {% templatetag closeblock %}
-{% templatetag openblock %} render_grid_view_spec spec rows {% templatetag closeblock %}
-{% templatetag openblock %} grid_view_spec_assets part='js' force_core=True {% templatetag closeblock %}</pre>
-      <p>Place the CSS tag in <code>&lt;head&gt;</code> and the JavaScript tag before <code>&lt;/body&gt;</code> in a shared base template; render the page-specific spec where its UI belongs.</p>
-    </li>
-  </ol>
 </section>
 <section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
 <details class="contract"><summary>Rendered spec (exact wire contract)</summary><pre class="code-block">{{ spec_wire }}</pre></details>

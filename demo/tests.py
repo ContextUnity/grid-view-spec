@@ -35,6 +35,7 @@ class DemoRoutesTests(SimpleTestCase):
             "/workflows/",
             "/composition/",
             "/schema/",
+            "/mcp/",
             "/install/",
         ):
             response = self.client.get(path)
@@ -62,16 +63,43 @@ class DemoRoutesTests(SimpleTestCase):
                 path,
             )
 
-    def test_home_quick_start_contains_the_complete_django_path(self) -> None:
+    def test_home_page_contains_developer_resources_hub(self) -> None:
         html = self.client.get("/").content.decode()
         for text in (
-            "Quick start: a complete minimal Django page",
+            "Developer Resources &amp; Documentation",
+            "Model Context Protocol (MCP)",
+            "Installation &amp; Guide",
+            "Schema Renderer",
+            "Elements Catalog",
+            'href="/mcp/"',
+            'href="/install/"',
+            'href="/schema/"',
+            'href="/elements/tables/"',
+        ):
+            self.assertIn(text, html)
+
+    def test_mcp_page_renders_tools_and_agent_workflows(self) -> None:
+        html = self.client.get("/mcp/").content.decode()
+        for text in (
+            "Model Context Protocol (MCP) Server",
+            "gridviewspec-mcp",
+            'pip install "grid-view-spec[mcp]"',
+            "gridview_catalog",
+            "gridview_schema",
+            "gridview_validate",
+            "gridview_normalize",
+            "gridview_examples",
+            "gridview_apply_patch",
+        ):
+            self.assertIn(text, html)
+
+    def test_install_page_contains_the_complete_django_path(self) -> None:
+        html = self.client.get("/install/").content.decode()
+        for text in (
             "grid-view-spec[django]",
             "grid_view_spec.backends.django",
-            "GridViewSpec(",
-            "assert validate_spec(spec).ok",
+            "def orders_list",
             "render_grid_view_spec spec rows",
-            "grid_view_spec_assets part='js' force_core=True",
         ):
             self.assertIn(text, html)
 

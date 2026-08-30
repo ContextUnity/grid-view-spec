@@ -17,6 +17,7 @@ urlpatterns = [
     path("workflows/edit/<int:order_id>/", views.sample_edit, name="demo_edit"),
     path("composition/", views.composition, name="demo_composition"),
     path("schema/", views.schema_renderer, name="demo_schema_renderer"),
+    path("mcp/", views.mcp_server, name="demo_mcp"),
     path("integration/", views.integration, name="demo_integration"),
     path("install/", views.install, name="demo_install"),
 ]

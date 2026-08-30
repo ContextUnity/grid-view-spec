@@ -25,8 +25,80 @@ from demo.showcases.simple_table import build_simple_table_spec
 from demo.showcases.workflows import load_workflow_page
 
 
+_DEFAULTS_TO_STRIP = {
+    "sortable": True,
+    "searchable": True,
+    "exportable": True,
+    "wrap": False,
+    "editable": False,
+    "hidden": False,
+    "align": "left",
+    "reload": False,
+    "saved": False,
+    "compact": False,
+    "exclusive": False,
+    "disabled": False,
+    "select_all": False,
+    "select_all_value": "__all__",
+    "all_exclusive": False,
+    "navigate_on_change": False,
+    "facets": False,
+    "per_page": 0,
+    "search_mode": "global",
+    "hide_sole_section_header": True,
+    "param": "q",
+}
+
+
+def _clean_wire_dict(obj: object, parent_key: str | None = None) -> object:
+    if isinstance(obj, dict):
+        cleaned: dict[str, object] = {}
+        for k, v in obj.items():
+            if k == "rows":
+                continue  # rows are host domain data, not structural spec
+            if k == "config" and isinstance(v, dict):
+                lazy = v.get("lazy", {})
+                if not lazy.get("enabled") and v.get("htmx") is True:
+                    continue
+            if k == "presets" and isinstance(v, dict) and v == {
+                "select_all": True,
+                "empty": False,
+                "non_empty": False,
+                "auto_empty": True,
+            }:
+                continue
+            if k in _DEFAULTS_TO_STRIP and v == _DEFAULTS_TO_STRIP[k]:
+                continue
+            if k == "type" and parent_key == "columns" and v == "text":
+                continue
+            if k == "tone" and v in ("default", ""):
+                continue
+            if k == "presentation" and v == "default":
+                continue
+            if k == "scope" and v == "client":
+                continue
+            if k == "data" and isinstance(v, (list, tuple)) and len(v) > 0:
+                continue
+            res = _clean_wire_dict(v, k)
+            if res is None or res == "" or res == [] or res == {}:
+                continue
+            if k == "style" and isinstance(res, dict) and not res:
+                continue
+            cleaned[k] = res
+        return cleaned
+    elif isinstance(obj, list):
+        cleaned_list = [_clean_wire_dict(item, parent_key) for item in obj]
+        return [
+            item
+            for item in cleaned_list
+            if item is not None and item != "" and item != {}
+        ]
+    return obj
+
+
 def _spec_wire(spec: GridViewSpec) -> str:
-    return json.dumps(spec_to_wire(spec), indent=2, sort_keys=True)
+    cleaned = _clean_wire_dict(spec_to_wire(spec))
+    return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
 def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:

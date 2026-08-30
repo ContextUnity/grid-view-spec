@@ -56,50 +56,50 @@
     </a>
   </div>
 
-  <!-- Comparison Matrix -->
-  <h2>Table Backends: Choose the right tool for the job</h2>
-  <div class="matrix-table-wrap">
-    <table class="matrix-table">
-      <thead>
-        <tr>
-          <th>Capability</th>
-          <th>Simple Table (<code>backend="simple"</code>)</th>
-          <th>AG Grid (<code>backend="ag_grid"</code>)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td><strong>Rendering model</strong></td>
-          <td>Server-rendered HTML with lightweight JS runtime</td>
-          <td>Client-side virtualized canvas with JSON datasource</td>
-        </tr>
-        <tr>
-          <td><strong>Ideal dataset size</strong></td>
-          <td>Pulls 10 – 100 rows per page (server paginated)</td>
-          <td>1,000 – 100,000+ rows with infinite scroll</td>
-        </tr>
-        <tr>
-          <td><strong>Client-side footprints</strong></td>
-          <td>Zero external dependencies (pure HTML/CSS)</td>
-          <td>AG-Grid Community bundle</td>
-        </tr>
-        <tr>
-          <td><strong>Filtering &amp; Search</strong></td>
-          <td>Smart query syntax, facet counts, toolbar controls</td>
-          <td>Column header text + Set filters + Toolbar sync</td>
-        </tr>
-        <tr>
-          <td><strong>Column Customization</strong></td>
-          <td>Settings modal (hide, show, reorder, pin) via localStorage</td>
-          <td>Integrated AG Grid column menu + localStorage sync</td>
-        </tr>
-        <tr>
-          <td><strong>Export Support</strong></td>
-          <td>Direct PDF (WeasyPrint) &amp; XLSX (XlsxWriter)</td>
-          <td>Direct PDF &amp; XLSX with current server-slice state</td>
-        </tr>
-      </tbody>
-    </table>
+  <!-- Comparison Section -->
+  <div class="comparison-section" style="margin: 2.5rem 0 1.5rem;">
+    <h2>Table Backends: Choose the right tool for the job</h2>
+    <p class="subtitle">Both backends share unified CSS tokens (<code>--cm-*</code>) and toolbar interfaces, but serve distinct scaling profiles.</p>
+    
+    <div class="backend-cards-grid">
+      <!-- Card 1: Simple Table -->
+      <div class="backend-card">
+        <div class="backend-card-header">
+          <span class="badge-tag">⚡ HTML Server-Rendered</span>
+          <h3>Simple Table (<code>backend="simple"</code>)</h3>
+          <p>Lightweight, accessible standard HTML table with progressive JavaScript enhancements.</p>
+        </div>
+        <ul class="backend-feature-list">
+          <li><strong>Rendering Model:</strong> Standard semantic HTML with zero external JS dependencies</li>
+          <li><strong>Dataset Scale:</strong> 10 – 100 rows per page with snappy server pagination</li>
+          <li><strong>Search &amp; Filters:</strong> Smart query syntax, facet counts, and toolbar controls</li>
+          <li><strong>Column Settings:</strong> Portaled modal to hide, reorder, and pin columns via localStorage</li>
+          <li><strong>Built-in Exports:</strong> Direct PDF (WeasyPrint) &amp; styled XLSX (XlsxWriter)</li>
+        </ul>
+        <div class="backend-card-footer">
+          <a href="{% url 'demo_simple_table' %}" class="btn-subtle">Open Simple Table Showcase →</a>
+        </div>
+      </div>
+
+      <!-- Card 2: AG Grid -->
+      <div class="backend-card backend-card--highlight">
+        <div class="backend-card-header">
+          <span class="badge-tag badge-tag--accent">🚀 High-Throughput Canvas</span>
+          <h3>AG Grid (<code>backend="ag_grid"</code>)</h3>
+          <p>High-throughput virtualized data canvas designed for streaming and infinite data feeds.</p>
+        </div>
+        <ul class="backend-feature-list">
+          <li><strong>Rendering Model:</strong> Client-side DOM virtualization with infinite JSON datasource</li>
+          <li><strong>Dataset Scale:</strong> 1,000 – 100,000+ records with smooth infinite scrolling</li>
+          <li><strong>Search &amp; Filters:</strong> Column header text filters, Set filter checkboxes &amp; toolbar sync</li>
+          <li><strong>Column Settings:</strong> Integrated AG Grid column menu + localStorage persistence</li>
+          <li><strong>Built-in Exports:</strong> Current server-slice export matching active filters &amp; sorting</li>
+        </ul>
+        <div class="backend-card-footer">
+          <a href="{% url 'demo_ag_grid' %}" class="btn-subtle">Open AG Grid (1,000+ rows) →</a>
+        </div>
+      </div>
+    </div>
   </div>
 
   <h2>Quick start: a complete minimal Django page</h2>

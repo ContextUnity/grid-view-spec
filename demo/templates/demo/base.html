@@ -19,9 +19,19 @@
       <a class="brand" href="{% url 'demo_index' %}">GridViewSpec <span>Django demo</span></a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a href="{% url 'demo_index' %}">Home</a>
-        <a href="{% url 'demo_example_dashboard' %}">Dashboard</a>
-        <a href="{% url 'demo_ag_grid' %}">AG Grid (1k+)</a>
-        <a href="{% url 'demo_simple_table' %}">Simple Table</a>
+        <div class="nav-dropdown">
+          <button class="nav-dropdown-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+            Examples <span class="dropdown-arrow">▾</span>
+          </button>
+          <div class="nav-dropdown-menu">
+            <a href="{% url 'demo_example_dashboard' %}">📊 SaaS Financial Dashboard</a>
+            <a href="{% url 'demo_ag_grid' %}">⚡ AG Grid (1,000+ Rows)</a>
+            <a href="{% url 'demo_simple_table' %}">📋 Simple Table &amp; Search</a>
+            <a href="{% url 'demo_filters' %}">🔬 Faceted Filtering Lab</a>
+            <a href="{% url 'demo_composition' %}">📑 Split Panes &amp; Tabs</a>
+            <a href="{% url 'demo_workflows' %}">✍️ Inline Workflows</a>
+          </div>
+        </div>
         <a href="{% url 'demo_elements' 'tables' %}">Elements</a>
         <a href="{% url 'demo_schema_renderer' %}">Schema</a>
         <a href="{% url 'demo_install' %}">Install &amp; Guide</a>

@@ -101,4 +101,32 @@ a { color: var(--cm-primary); } a:focus-visible, button:focus-visible, input:foc
 .matrix-table th { background: var(--cm-hover); font-weight: 700; color: var(--cm-text); }
 .matrix-table tr:last-child td { border-bottom: 0; }
 .badge-tag { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--cm-hover); color: var(--cm-primary); }
+.badge-tag--accent { background: color-mix(in srgb, var(--cm-primary) 15%, transparent); color: var(--cm-primary); }
+
+/* --- Nav Dropdown --- */
+.nav-dropdown { position: relative; display: inline-block; }
+.nav-dropdown-trigger { background: transparent; border: 0; border-radius: 0.55rem; color: inherit; cursor: pointer; font: inherit; font-size: 0.95rem; padding: 0.45rem 0.62rem; display: inline-flex; align-items: center; gap: 0.25rem; transition: background 0.15s ease, color 0.15s ease; }
+.nav-dropdown-trigger:hover, .nav-dropdown:hover .nav-dropdown-trigger { background: var(--cm-hover); color: var(--cm-primary); }
+.dropdown-arrow { font-size: 0.75rem; transition: transform 0.2s ease; }
+.nav-dropdown:hover .dropdown-arrow { transform: rotate(180deg); }
+.nav-dropdown-menu { display: none; position: absolute; top: calc(100% + 0.3rem); left: 0; min-width: 15rem; background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 0.75rem; box-shadow: 0 10px 30px color-mix(in srgb, var(--cm-text) 12%, transparent); padding: 0.4rem; z-index: 50; flex-direction: column; gap: 0.15rem; }
+.nav-dropdown:hover .nav-dropdown-menu, .nav-dropdown:focus-within .nav-dropdown-menu { display: flex; animation: fadeIn 0.15s ease; }
+.nav-dropdown-menu a { display: block; padding: 0.5rem 0.75rem; border-radius: 0.45rem; font-size: 0.88rem; font-weight: 550; color: var(--cm-text); text-decoration: none; transition: all 0.12s ease; }
+.nav-dropdown-menu a:hover { background: var(--cm-hover); color: var(--cm-primary); transform: translateX(3px); }
+
+/* --- Backend Comparison Cards --- */
+.backend-cards-grid { display: grid; gap: 1.5rem; grid-template-columns: 1fr 1fr; margin-top: 1rem; }
+.backend-card { background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 0.9rem; padding: 1.4rem; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 6px 20px color-mix(in srgb, var(--cm-text) 4%, transparent); transition: border-color 0.2s, box-shadow 0.2s; }
+.backend-card:hover { border-color: var(--cm-primary); box-shadow: 0 8px 26px color-mix(in srgb, var(--cm-primary) 12%, transparent); }
+.backend-card--highlight { border-top: 3px solid var(--cm-primary); }
+.backend-card-header h3 { margin: 0.4rem 0 0.25rem; font-size: 1.15rem; }
+.backend-card-header p { margin: 0 0 1rem; color: var(--cm-muted); font-size: 0.88rem; }
+.backend-feature-list { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; gap: 0.55rem; font-size: 0.88rem; color: var(--cm-muted); }
+.backend-feature-list li { border-top: 1px solid var(--cm-border); padding-top: 0.45rem; }
+.backend-feature-list strong { color: var(--cm-text); }
+.backend-card-footer { margin-top: auto; padding-top: 0.5rem; }
+
+@media (max-width: 52rem) {
+  .backend-cards-grid { grid-template-columns: 1fr; }
+}
 

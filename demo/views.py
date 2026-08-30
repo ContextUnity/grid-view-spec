@@ -101,72 +101,49 @@ def _spec_wire(spec: GridViewSpec) -> str:
     return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
+from demo.showcases.element_specs import get_element_entry
+
+
 def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
-    simple = load_simple_table_page(request)
-    ag_spec, ag_rows = load_ag_grid_page(request)
-    dashboard = load_dashboard_page(request)
-    filters_page = load_filter_lab_page(request)
-    workflow_spec, workflow_rows = load_workflow_page()
-    composition_spec = build_composition_spec()
-    panel_toolbar_spec = build_simple_table_spec(
-        page=1,
-        page_size=5,
-        total=len(simple.rows),
-        search=request.GET.get("q", "").strip(),
-        category=request.GET.get("category", ""),
-        toolbar_presentation="panel",
-    )
-    entries = {
-        "tables": ("Tables", "Simple table", "The baseline server-rendered table: typed cells, sorting, renderers, empty state, pagination, and browser-local columns.", "The host supplies the current page of rows. The runtime adds sort, search, filter, and settings interaction without changing the structural spec.", simple.spec, simple.rows),
-        "ag-grid": ("Tables", "AG Grid", "AG Grid uses a Django JSON datasource with infinite scrolling. Region uses a selectable set filter, not a free-text column search.", "The host filters, sorts, and pages JSON blocks. The package provides config, assets, browser-local settings, and datasource lifecycle.", ag_spec, ag_rows),
-        "columns": ("Tables", "Columns", "A column maps a row field to a heading, formatter, alignment, width, sort behavior, and optional filter. This table shows text, number, currency, and date-like values.", "Rows stay host-owned. GridViewColumn declares how the renderer exposes each field; the host chooses the query and the serialized row shape.", simple.spec, simple.rows),
-        "column-filters": ("Tables", "Column search", "Column headers can expose a normal text search or a selectable set of values. The AG Grid Region header demonstrates the set variant; a normal filter accepts a text expression.", "The spec selects the filter kind per column. The host receives the resulting model and translates it to SQL, an API query, or an in-memory predicate.", ag_spec, ag_rows),
-        "pagination": ("Tables", "Pagination", "The footer exposes page sizes and page navigation. This example uses the fragment endpoint so only the table spec is swapped.", "The host reads page and page_size, slices rows, then returns the same validated spec with fresh pagination metadata.", simple.spec, simple.rows),
-        "column-settings": ("Tables", "Column settings", "The gear opens a portaled modal for visibility, pinning, ordering, and presets. Escape and backdrop close it.", "Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend.", simple.spec, simple.rows),
-        "toolbar-inline": ("Toolbar", "Inline toolbar", "A toolbar is a sibling block placed directly above its table. Search, saved searches, filter controls, export actions, and the settings gear are presented as one operational row.", "GridViewToolbar binds every control to a target table by ID. The default presentation keeps controls inline; the host supplies request parsing and endpoints.", simple.spec, simple.rows),
-        "toolbar-panel": ("Toolbar", "Panel toolbar", "The same controls can be rendered with presentation=\"panel\" when the toolbar needs its own visual surface rather than blending into the surrounding page.", "Only the presentation changes. The search, target, filters, actions, and host request contract are the same as the inline toolbar.", panel_toolbar_spec, simple.rows),
-        "smart-search": ("Toolbar", "Smart search", "Search understands plain terms and the package smart-query syntax. It is server-aware here, so the host rebuilds the current result set from q.", "Typing updates the host query; the loader parses q, returns filtered rows, and the renderer keeps the toolbar state synchronized.", simple.spec, simple.rows),
-        "saved-searches": ("Toolbar", "Saved searches", "The bookmark stores the current smart-search value; the folder opens the browser-local saved-search list and restores a saved query.", "The runtime persists saved queries in browser storage. A production host may additionally persist named searches through GridViewHost preferences.", simple.spec, simple.rows),
-        "exports": ("Toolbar", "Export actions", "PDF and XLSX buttons belong to GridViewActions and are attached to the toolbar. They pass the active query and visible columns to a registered export builder.", "The export builder calls the same request-aware page loader through ctx.request; authorization and file delivery remain host responsibilities.", simple.spec, simple.rows),
-        "toolbar-icons": ("Toolbar", "Toolbar icons", "The information icon opens smart-search syntax help; bookmark saves a query; folder loads saved queries. PDF/XLSX invoke declared exports, while the table gear opens column settings.", "Every visible control is either declared in GridViewToolbar/GridViewActions or emitted by the bound table settings. Runtime handlers use the IDs and data attributes from that wire contract.", simple.spec, simple.rows),
-        "filters": ("Filtering", "Filters", "Single select closes immediately. Multiselect batches quick checkbox choices for 350 ms, then updates the server/faceted result and reopens the menu after an HTMX swap.", "The host owns filter parsing and facets; the spec describes options, scope, target, and current selection.", filters_page.spec, filters_page.rows),
-        "kpi-cards": ("Analytics", "KPI and cards", "KPI values aggregate the current host row slice; cards summarize important operational states.", "The host supplies rows and aggregate inputs. The spec declares label, aggregate, formatting, tone, and placement.", dashboard.spec, dashboard.rows),
-        "charts": ("Analytics", "Charts", "Charts receive host-computed datasets and render after their scope exists. The example includes bar, line, and donut variants in the dashboard.", "The host shapes chart points; the spec declares type, axes, series, and layout.", dashboard.spec, dashboard.rows),
-        "layout": ("Layout", "Tabs and layout areas", "One layout spec declares isolated KPI, chart, table, and asymmetric split panes. Tabs activate a declared area; they do not navigate to a new host page.", "The host owns data and explanatory copy. The spec owns block placement, active tab state, areas, and surfaces.", composition_spec, get_sales()),
-        "inline-edit": ("Workflows", "Inline editing", "Edit status exposes a real POST JSON boundary and returns an explicit success/error result. Sample data resets on refresh.", "The host validates the edit endpoint and permissions. The spec declares editable fields, editor options, and commit endpoint.", workflow_spec, workflow_rows),
-    }
-    entry = entries.get(slug)
+    entry = get_element_entry(request, slug)
     if not entry:
         return None
-    group, title, description, how_it_works, spec, rows = entry
-    python_contracts = {
-        "tables": "GridViewTable(id=\"products_table\", backend=\"simple\", columns=(...), pagination=GridViewTablePagination(...))",
-        "ag-grid": "GridViewTable(id=\"sales_grid_table\", backend=\"ag_grid\", datasource=GridViewDataSource(endpoint=\"/data-grid/rows/\"))",
-        "columns": "GridViewColumn(id=\"price\", label=\"Price\", field=\"price\", type=\"currency\", align=\"right\")",
-        "smart-search": "GridViewToolbar(id=\"products_toolbar\", search=GridViewSearch(bind=\"products_table\", backend=\"server\", mode=\"smart\"))",
-        "saved-searches": "GridViewSearch(bind=\"products_table\", backend=\"server\", saved=True)",
-        "toolbar-inline": "GridViewToolbar(id=\"products_toolbar\", presentation=\"default\", search=GridViewSearch(bind=\"products_table\"), filters=\"products_filters\", actions=\"products_actions\", target=\"products_table\")",
-        "toolbar-panel": "GridViewToolbar(id=\"products_toolbar\", presentation=\"panel\", search=GridViewSearch(bind=\"products_table\"), filters=\"products_filters\", actions=\"products_actions\", target=\"products_table\")",
-        "toolbar-icons": "GridViewToolbar(search=GridViewSearch(saved=True, mode=\"smart\"), actions=\"products_actions\", target=\"products_table\")",
-        "filters": "GridViewFilters(id=\"sales_filters\", schema=(GridViewFilter(type=\"multiselect\", ...),), target=\"sales_table\")",
-        "column-filters": "GridViewColumn(id=\"region\", filter=GridViewFilter(type=\"set\", ...)); GridViewColumn(id=\"product\", filter=GridViewFilter(type=\"text\", ...))",
-        "pagination": "GridViewTablePagination(page=page, page_size=page_size, total=total, mode=\"fragment\", fragment_endpoint=\"/simple/fragment/\")",
-        "exports": "GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"products_table\", params={\"builder\": \"products_simple\"})",
-        "column-settings": "GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True)",
-        "kpi-cards": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"),))",
-        "charts": "GridViewCharts(charts=(GridViewChart(id=\"trend\", type=\"line\", x=\"date\", y=(\"amount\",), data=points),))",
-        "layout": "GridViewLayout(root=GridViewArea(id=\"root\", areas=(GridViewArea(id=\"composition_tables_area\", blocks=(\"composition_orders\",)),)))",
-        "inline-edit": "GridViewTableEdit(mode=\"row\", commit_endpoint=\"/workflows/edit/{id}/\", confirm=True)",
-    }
+    slugs = (
+        ("tables", "Tables", "Simple table"),
+        ("ag-grid", "Tables", "AG Grid"),
+        ("columns", "Tables", "Columns"),
+        ("column-filters", "Tables", "Column search"),
+        ("pagination", "Tables", "Pagination"),
+        ("column-settings", "Tables", "Column settings"),
+        ("toolbar-inline", "Toolbar", "Inline toolbar"),
+        ("toolbar-panel", "Toolbar", "Panel toolbar"),
+        ("smart-search", "Toolbar", "Smart search"),
+        ("saved-searches", "Toolbar", "Saved searches"),
+        ("exports", "Toolbar", "Export actions"),
+        ("toolbar-icons", "Toolbar", "Toolbar icons"),
+        ("filters", "Filtering", "Filters"),
+        ("kpi-cards", "Analytics", "KPI and cards"),
+        ("charts", "Analytics", "Charts"),
+        ("layout", "Layout", "Tabs and layout areas"),
+        ("inline-edit", "Workflows", "Inline editing"),
+    )
     group_order = {"Tables": 0, "Toolbar": 1, "Filtering": 2, "Analytics": 3, "Layout": 4, "Workflows": 5}
     navigation = tuple(sorted(
-        (
-            {"slug": key, "group": item[0], "label": item[1]}
-            for key, item in entries.items()
-        ),
+        [{"slug": s[0], "group": s[1], "label": s[2]} for s in slugs],
         key=lambda item: (group_order[item["group"]], item["label"]),
     ))
-    return {"navigation": navigation, "active_slug": slug, "group": group, "title": title, "description": description, "how_it_works": how_it_works, "python_contract": python_contracts[slug], "spec": spec, "rows": rows, "spec_wire": _spec_wire(spec)}
+    return {
+        "navigation": navigation,
+        "active_slug": slug,
+        "group": entry["group"],
+        "title": entry["title"],
+        "description": entry["description"],
+        "how_it_works": entry["how_it_works"],
+        "python_contract": entry["python_contract"],
+        "spec": entry["spec"],
+        "rows": entry["rows"],
+        "spec_wire": _spec_wire(entry["spec"]),
+    }
 
 
 def index(request: HttpRequest) -> HttpResponse:

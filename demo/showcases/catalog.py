@@ -198,11 +198,17 @@ def build_install_spec() -> GridViewSpec:
         callout="GridViewSpec is installed into your host application. Your application keeps ownership of authentication, queries, permissions, persistence, and file delivery; the package validates, renders, and boots the declared interface.",
         html="""
 <article class="demo-docs">
-  <section><p class="eyebrow">Start here</p><h2>Choose the host integration</h2><p>Use the Django extra for a server-rendered application with Django template tags and the optional preference model. Use the Starlette or FastAPI extra when your host already owns the ASGI routing and response layer. The Python spec API is the same in both cases.</p><pre class="code-block"># Django
+  <section><p class="eyebrow">PyPI Package &amp; Extras</p><h2>Install GridViewSpec from PyPI</h2><p>GridViewSpec is published as a standard Python package on PyPI. Install the core specification engine or choose modular extras tailored to your runtime architecture:</p><pre class="code-block"># 1. Django application (template tags, routes, assets &amp; UI runtime)
 pip install "grid-view-spec[django]"
 
-# Starlette or FastAPI
-pip install "grid-view-spec[starlette]"</pre><p>The published package, release history, and hashes are on <a href="https://pypi.org/project/grid-view-spec/">PyPI</a>. Source, examples, issue tracker, and full documentation live in the <a href="https://github.com/alpiua/grid-view-spec">GitHub repository</a>.</p></section>
+# 2. Model Context Protocol (MCP) server for AI coding assistants
+pip install "grid-view-spec[mcp]"
+
+# 3. Starlette or FastAPI ASGI integration
+pip install "grid-view-spec[starlette]"
+
+# 4. Complete bundle (all backends, MCP server, PDF &amp; XLSX exporters)
+pip install "grid-view-spec[all]"</pre><p>The published package, release history, and hashes are on <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer">PyPI</a>. Source, examples, issue tracker, and full documentation live in the <a href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer">GitHub repository</a>.</p></section>
   <section><p class="eyebrow">Django · one-time setup</p><h2>Register the backend and load its assets once</h2><p>Add the Django backend to the application that renders the page, migrate its optional preference storage, and mount the package URLs when you use its preference or export routes. CSS belongs in the document head; the core runtime belongs once at the end of the body. It automatically boots the page scope and any HTMX fragment swapped later.</p><pre class="code-block"># settings.py
 INSTALLED_APPS += ["grid_view_spec.backends.django"]
 

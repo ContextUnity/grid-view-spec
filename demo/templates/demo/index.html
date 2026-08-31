@@ -40,6 +40,33 @@
     </div>
   </div>
 
+  <!-- Quick Install & PyPI Banner -->
+  <div class="quick-install-banner" style="background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 0.85rem; padding: 1.15rem 1.4rem; margin: 1.75rem 0 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; box-shadow: 0 4px 16px color-mix(in srgb, var(--cm-text) 4%, transparent);">
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+        <span class="badge-tag" style="background: color-mix(in srgb, #059669 15%, transparent); color: #059669; border-color: color-mix(in srgb, #059669 30%, transparent);">📦 {% trans "Published on PyPI" %}</span>
+        <span style="font-size: 0.82rem; color: var(--cm-muted);">Python 3.10+ · Django 4.2+ / 5.x</span>
+      </div>
+      <h3 style="margin: 0; font-size: 1.15rem; color: var(--cm-text);">{% trans "Install GridViewSpec from PyPI" %}</h3>
+      <p style="margin: 0.25rem 0 0; font-size: 0.88rem; color: var(--cm-muted);">
+        {% trans "Available on PyPI with modular extras for Django, MCP, and Starlette/FastAPI." %}
+      </p>
+    </div>
+    <div class="install-commands-stack" style="display: flex; flex-direction: column; gap: 0.45rem; min-width: 19rem;">
+      <div class="code-panel" style="margin: 0;">
+        <div class="code-panel-header" style="padding: 0.3rem 0.75rem; font-size: 0.75rem;">
+          <span>pip install</span>
+          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText('pip install &quot;grid-view-spec[django]&quot;'); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
+        </div>
+        <pre class="code-block" style="margin: 0; padding: 0.45rem 0.75rem; font-size: 0.82rem;"><code>pip install "grid-view-spec[django]"</code></pre>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; padding: 0 0.25rem;">
+        <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">{% trans "View on PyPI" %} ↗</a>
+        <a href="{% url 'demo_install' %}" style="color: var(--cm-muted); text-decoration: none;">{% trans "Installation Guide" %} →</a>
+      </div>
+    </div>
+  </div>
+
   <!-- Key Problems Solved -->
   <div class="problems-section" style="margin: 2.25rem 0 1.5rem;">
     <h2>{% trans "Key Problems GridViewSpec Solves" %}</h2>

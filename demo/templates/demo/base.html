@@ -47,6 +47,10 @@
             <button type="submit" name="language" value="uk" class="lang-btn{% if request.LANGUAGE_CODE == 'uk' %} is-active{% endif %}" title="Українська">UK</button>
           </div>
         </form>
+        <a class="github-link pypi-link" href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" aria-label="Open GridViewSpec on PyPI" title="PyPI: grid-view-spec">
+          <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 1.15rem; height: 1.15rem;"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.5h-2.5V8.5H13a2.75 2.75 0 0 1 0 5.5h-1.25V16.5H13zm-1.25-5.5H13a1.25 1.25 0 0 0 0-2.5h-1.25z"/></svg>
+          <span class="sr-only">Open GridViewSpec on PyPI</span>
+        </a>
         <a class="github-link" href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer" aria-label="Open GridViewSpec on GitHub" title="GridViewSpec on GitHub">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.67.35-1.11.64-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.3 9.3 0 0 1 12 6.9c.85 0 1.7.12 2.5.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.35 4.8-4.58 5.06.36.33.68.96.68 1.94 0 1.4-.01 2.53-.01 2.87 0 .27.18.6.69.49A10.23 10.23 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>
           <span class="sr-only">Open GridViewSpec on GitHub</span>
@@ -68,7 +72,18 @@
       </header>
       {% block content %}{% endblock %}
     </main>
-    <footer class="site-footer">{% trans "Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices." %}</footer>
+    <footer class="site-footer">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+        <span>{% trans "Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices." %}</span>
+        <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; flex-wrap: wrap;">
+          <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">📦 PyPI (grid-view-spec)</a>
+          <span>·</span>
+          <a href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">🐙 GitHub</a>
+          <span>·</span>
+          <code>pip install "grid-view-spec[django]"</code>
+        </div>
+      </div>
+    </footer>
   </div>
   {% grid_view_spec_assets part='js' force_core=True %}
   <script>

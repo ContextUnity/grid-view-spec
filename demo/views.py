@@ -302,15 +302,26 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
                     "title": _("Live Slice Export"),
                     "desc": _("Export the current filtered and sorted data slice into a formatted spreadsheet."),
                 },
+                {
+                    "icon": "💾",
+                    "title": _("Browser-local Page State"),
+                    "desc": _("Reload the page to keep table settings and the host-owned inspector layout below."),
+                },
             ],
             "host_boundary": _(
                 "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow slicing, and executes SQL/Python filtering."
             ),
             "spec_boundary": _(
-                "Provides AG Grid Community integration, theme styling, Infinite Datasource lifecycle, and toolbar synchronization."
+                "Provides AG Grid Community integration, theme styling, Infinite Datasource lifecycle, toolbar synchronization, and the PageState browser API."
             ),
+            "page_state_demo": True,
             "contract": (
-                "spec, rows = load_ag_grid_page(request)\n"
+                "spec = GridViewSpec(\n"
+                "    id='sales_grid',\n"
+                "    config=GridViewConfig(page_state_scope='ag-grid-showcase'),\n"
+                ")\n"
+                "state = GridView.PageState.forRoot(spec_root)\n"
+                "state.put('layout.inspector', {'open': True, 'width': 360})\n"
                 "assert validate_spec(spec).ok\n"
                 "return render(request, 'demo/info.html', {'spec': spec, 'rows': rows})"
             ),

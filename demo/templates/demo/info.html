@@ -76,3 +76,72 @@
 {% endif %}
 {% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<details class="contract"><summary>{{ label }} — {% trans "rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ wire }}</pre></details>{% endfor %}{% elif spec_wire %}<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>{% elif contract %}<details class="contract"><summary>{% trans "Implementation contract" %}</summary><pre class="code-block">{{ contract }}</pre></details>{% endif %}
 {% endblock %}
+    {% if page_state_demo %}
+    <section class="page-state-demo" data-page-state-demo aria-labelledby="page-state-demo-title">
+      <div>
+        <p class="page-state-demo-eyebrow">{% trans "Host layout example" %}</p>
+        <h2 id="page-state-demo-title">{% trans "Browser-local Page State" %}</h2>
+        <p>{% trans "This host-owned inspector persists independently of the table. Its state remains in this browser and is scoped to this GridViewSpec root." %}</p>
+      </div>
+      <div class="page-state-demo-controls">
+        <button type="button" class="btn-subtle" data-page-state-toggle aria-expanded="false">{% trans "Open inspector" %}</button>
+        <label>
+          <span>{% trans "Inspector width" %}</span>
+          <input type="range" data-page-state-width min="280" max="560" step="10" value="360">
+        </label>
+        <button type="button" class="btn-subtle" data-page-state-reset>{% trans "Reset local layout" %}</button>
+      </div>
+      <aside class="page-state-demo-inspector" data-page-state-inspector hidden>
+        <strong>{% trans "Host inspector" %}</strong>
+        <span data-page-state-summary></span>
+      </aside>
+    </section>
+    {% endif %}
+{% block scripts %}
+{{ block.super }}
+{% if page_state_demo %}
+<script>
+  (() => {
+    const root = document.querySelector('[data-cm-grid-view-spec][data-spec-id="sales_grid"]');
+    const demo = document.querySelector('[data-page-state-demo]');
+    if (!root || !demo || !window.GridView?.PageState) return;
+
+    const state = window.GridView.PageState.forRoot(root);
+    const toggle = demo.querySelector('[data-page-state-toggle]');
+    const width = demo.querySelector('[data-page-state-width]');
+    const reset = demo.querySelector('[data-page-state-reset]');
+    const inspector = demo.querySelector('[data-page-state-inspector]');
+    const summary = demo.querySelector('[data-page-state-summary]');
+    const defaultValue = { open: false, width: 360 };
+    let value = { ...defaultValue, ...state.get('layout.inspector') };
+
+    const render = () => {
+      inspector.hidden = !value.open;
+      inspector.style.width = `${value.width}px`;
+      toggle.setAttribute('aria-expanded', String(value.open));
+      toggle.textContent = value.open ? '{% translate "Close inspector" %}' : '{% translate "Open inspector" %}';
+      width.value = String(value.width);
+      summary.textContent = `${value.width}px`;
+    };
+    const persist = () => state.put('layout.inspector', value);
+
+    toggle.addEventListener('click', () => {
+      value = { ...value, open: !value.open };
+      persist();
+      render();
+    });
+    width.addEventListener('input', () => {
+      value = { ...value, width: Number(width.value) };
+      persist();
+      render();
+    });
+    reset.addEventListener('click', () => {
+      value = { ...defaultValue };
+      state.remove('layout.inspector');
+      render();
+    });
+    render();
+  })();
+</script>
+{% endif %}
+{% endblock %}

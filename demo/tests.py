@@ -164,6 +164,13 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertEqual(payload["lastRow"], 300)
         self.assertTrue(all(row["region"] == "West" for row in payload["data"]))
 
+    def test_ag_grid_page_exposes_scoped_browser_local_page_state_demo(self) -> None:
+        html = self.client.get("/data-grid/").content.decode()
+        self.assertIn('data-cm-page-state-scope="ag-grid-showcase"', html)
+        self.assertIn('data-page-state-demo', html)
+        self.assertIn('data-page-state-toggle', html)
+        self.assertIn('GridView.PageState.forRoot', html)
+
     def test_simple_table_server_contract_has_smart_search_filter_page_size_and_exports(
         self,
     ) -> None:

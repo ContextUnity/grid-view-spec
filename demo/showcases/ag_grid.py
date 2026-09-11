@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.http import HttpRequest
 from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec.types import GridViewConfig
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
@@ -33,6 +34,7 @@ def build_ag_grid_spec(*, region: str = "", backend: str = "ag_grid") -> GridVie
     selected_regions = tuple(item for item in region.split(",") if item)
     spec = GridViewSpec(
         id="sales_grid",
+        config=GridViewConfig(page_state_scope="ag-grid-showcase"),
         blocks=(
             GridViewToolbar(
                 id="sales_grid_toolbar",

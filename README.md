@@ -34,7 +34,7 @@ uv run python manage.py test demo.test_browser  # browser interactions
 - `/` — overview and quick start
 - `/elements/<slug>/` — individual component documentation and live examples
 - `/simple/` — Simple Table: pagination, search, filters, export, settings
-- `/data-grid/` — AG Grid with a Django JSON datasource and infinite scrolling
+- `/data-grid/` — AG Grid with a Django JSON datasource, infinite scrolling, and browser-local PageState for both table and host layout
 - `/example/` — complete analytics dashboard example
 - `/workflows/` — resettable sample form and inline editing workflow
 - `/composition/` — tabbed multi-area composition and asymmetric splits
@@ -51,6 +51,7 @@ with `ctx.request`; no demo user records or server-side preferences are stored.
 - Edit `demo/showcases/*.py` to change specs; each builder asserts `validate_spec(...).ok`.
 - Loaders live in showcases and are reused by the HTML and export paths.
 - The column-settings runtime persists only browser-local state in `localStorage`.
+- `/data-grid/` also demonstrates `GridView.PageState.forRoot(...)`: table state is automatic, while a host-owned inspector stores its open state and width under the same spec root. It does not create a Django model, session, or API endpoint.
 
-This demo follows the [GridViewSpec documentation](https://github.com/alpiua/grid-view-spec/tree/main/docs),
+This demo follows the [GridViewSpec documentation](https://alpiua.github.io/grid-view-spec/),
 including the page-pattern and Django integration guides.

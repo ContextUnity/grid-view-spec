@@ -522,3 +522,29 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             lambda browser: bool(wire_pane.find_elements(By.CSS_SELECTOR, ".json-key"))
         )
 
+    def test_ag_grid_host_page_state_persists_and_resets(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.browser.execute_script(
+            "Object.keys(localStorage)"
+            ".filter((key) => key.startsWith('cmGridViewPageState:v1:'))"
+            ".forEach((key) => localStorage.removeItem(key));"
+        )
+        self.browser.refresh()
+        toggle = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-toggle]")
+        )
+        toggle.click()
+        width = self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-width]")
+        self.browser.execute_script(
+            "arguments[0].value = '480';"
+            "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));",
+            width,
+        )
+        self.browser.refresh()
+        inspector = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-inspector]")
+        )
+        self.assertTrue(inspector.is_displayed())
+        self.assertEqual(inspector.value_of_css_property("width"), "480px")
+        self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-reset]").click()
+        self.assertFalse(inspector.is_displayed())

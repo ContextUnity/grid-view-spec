@@ -6,28 +6,63 @@
 {% block content %}
 <div class="element-docs-layout">
   <aside class="element-nav" aria-label="{% trans 'Elements' %}">
-    <strong>{% trans "Building Blocks" %}</strong>
-    {% regroup navigation by group as groups %}
-    {% for category in groups %}
-    <p>{{ category.grouper }}</p>
-    {% for item in category.list %}
-    <a href="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} aria-current="page"{% endif %}>
-      {{ item.label }}
-    </a>
-    {% endfor %}
-    {% endfor %}
-  </aside>
-  <article class="element-docs">
-    <div class="element-header-row">
-      <div>
-        <p class="eyebrow">{{ group }}</p>
-        <h2>{{ title }}</h2>
+    <div class="element-nav-mobile-bar" onclick="this.closest('.element-nav').classList.toggle('is-open')">
+      <span class="element-nav-summary-left">
+        <span class="element-nav-summary-icon">🧱</span>
+        <span class="element-nav-summary-info">
+          <span class="element-nav-summary-badge">{{ group }}</span>
+          <span class="element-nav-summary-current">{{ title }}</span>
+        </span>
+      </span>
+      <span class="element-nav-summary-toggle">
+        <span class="element-nav-summary-hint">{% trans "Catalog menu" %}</span>
+        <span class="element-nav-summary-chevron">▾</span>
+      </span>
+    </div>
+    <div class="element-nav-content">
+      <div class="element-nav-title-row">
+        <strong>{% trans "Building Blocks" %}</strong>
       </div>
-      <div class="element-quick-links">
-        <a href="{% url 'demo_example_dashboard' %}" class="btn-subtle">{% trans "View Full Dashboard" %} →</a>
+      {% regroup navigation by group as groups %}
+      {% for category in groups %}
+      <div class="element-nav-group">
+        <p class="element-nav-category-title">{{ category.grouper }}</p>
+        <div class="element-nav-group-items">
+          {% for item in category.list %}
+          <a href="{% url 'demo_elements' item.slug %}" class="element-nav-link{% if item.slug == active_slug %} is-active{% endif %}"{% if item.slug == active_slug %} aria-current="page"{% endif %}>
+            {{ item.label }}
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="element-nav-group element-nav-group--docs">
+        <p class="element-nav-category-title">{% trans "Documentation" %}</p>
+        <div class="element-nav-group-items">
+          <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" class="element-nav-link element-nav-link--external">
+            📖 {% trans "Docs Website" %} ↗
+          </a>
+        </div>
       </div>
     </div>
-    <p class="element-lead">{{ description }}</p>
+  </aside>
+  <article class="element-docs">
+    <section class="showcase-intro-card element-intro-card">
+      <div class="element-header-row">
+        <div>
+          <span class="badge-tag" style="margin-bottom: 0.4rem; display: inline-block;">{{ group }}</span>
+          <h2 style="margin: 0.2rem 0 0.5rem; font-size: clamp(1.5rem, 3.5vw, 2.2rem); letter-spacing: -0.02em;">{{ title }}</h2>
+        </div>
+        <div class="element-quick-links" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          {% if docs_url %}
+          <a href="{{ docs_url }}" target="_blank" rel="noreferrer" class="btn-subtle" style="font-size: 0.82rem; border: 1px solid var(--cm-primary); background: var(--cm-surface);" title="{% trans 'Read documentation for this component' %}">
+            📖 {% trans "Docs" %} ↗
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      <p class="showcase-desc" style="margin-bottom: 0;">{{ description }}</p>
+    </section>
 
     <!-- Interactive Inspector Tabs -->
     <div class="inspector-tabs" role="tablist">

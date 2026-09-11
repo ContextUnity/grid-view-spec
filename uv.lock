@@ -261,14 +261,72 @@ woff = [
 
 [[package]]
 name = "grid-view-spec"
-version = "2.0.3"
-source = { registry = "https://pypi.org/simple" }
+version = "2.0.4"
+source = { editable = "../grid-view-spec" }
 dependencies = [
     { name = "jinja2" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a9/e2/049fd1413f46be8447efef0edd3528f3bc4dbfea16c286f338d9e3c2dc40/grid_view_spec-2.0.3.tar.gz", hash = "sha256:db111b9ab55eebcd2af3dd9d9876d7269f31084927206fb1f25a2eb4d3a96e1d", size = 764403, upload-time = "2026-08-30T15:35:25.722Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/70/28/a9906d74657a65bbc1e3caab26234b504b1795aace828df9fd8dd9909e3c/grid_view_spec-2.0.3-py3-none-any.whl", hash = "sha256:43d54b94eba2667f245c8b7b0567e70748ce92fac251ff6d58e567ebc90f3796", size = 791155, upload-time = "2026-08-30T15:35:24.364Z" },
+
+[package.metadata]
+requires-dist = [
+    { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.28.0" },
+    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2.0" },
+    { name = "django", marker = "extra == 'dev'", specifier = ">=4.2,<6.0" },
+    { name = "django", marker = "extra == 'django'", specifier = ">=4.2,<6.0" },
+    { name = "django-stubs", marker = "extra == 'dev'", specifier = ">=5.1.0" },
+    { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115" },
+    { name = "fastmcp", marker = "extra == 'mcp'", specifier = ">=2.0.0" },
+    { name = "jinja2", specifier = ">=3.1" },
+    { name = "jinja2", marker = "extra == 'dev'", specifier = ">=3.1" },
+    { name = "jinja2", marker = "extra == 'pdf'", specifier = ">=3.1" },
+    { name = "jsonschema", marker = "extra == 'dev'", specifier = ">=4.23.0" },
+    { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.8" },
+    { name = "matplotlib", marker = "extra == 'static-charts'", specifier = ">=3.8" },
+    { name = "matplotlib-stubs", marker = "extra == 'dev'", specifier = ">=0.3.11" },
+    { name = "mkdocs", marker = "extra == 'dev'", specifier = ">=1.6" },
+    { name = "mkdocs", marker = "extra == 'docs'", specifier = ">=1.6" },
+    { name = "mkdocs-material", marker = "extra == 'dev'", specifier = ">=9.5" },
+    { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.5" },
+    { name = "openpyxl", marker = "extra == 'dev'", specifier = ">=3.1" },
+    { name = "openpyxl", marker = "extra == 'xlsx-all'", specifier = ">=3.1" },
+    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0.0" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
+    { name = "pytest-django", marker = "extra == 'dev'", specifier = ">=4.8.0" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8.0" },
+    { name = "starlette", marker = "extra == 'fastapi'", specifier = ">=0.40" },
+    { name = "starlette", marker = "extra == 'starlette'", specifier = ">=0.40" },
+    { name = "twine", marker = "extra == 'dev'", specifier = ">=5.0.0" },
+    { name = "typing-extensions", marker = "extra == 'dev'", specifier = ">=4.12.0" },
+    { name = "weasyprint", marker = "extra == 'dev'", specifier = ">=62" },
+    { name = "weasyprint", marker = "extra == 'pdf'", specifier = ">=62" },
+    { name = "xlsxwriter", marker = "extra == 'dev'", specifier = ">=3.2.0" },
+    { name = "xlsxwriter", marker = "extra == 'xlsx'", specifier = ">=3.2.0" },
+    { name = "xlsxwriter", marker = "extra == 'xlsx-all'", specifier = ">=3.2.0" },
+]
+provides-extras = ["django", "mcp", "starlette", "fastapi", "static-charts", "pdf", "xlsx", "xlsx-all", "docs", "dev"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "basedpyright", specifier = ">=1.28.0" },
+    { name = "build", specifier = ">=1.2.0" },
+    { name = "django", specifier = ">=4.2,<6.0" },
+    { name = "django-stubs", specifier = ">=5.1.0" },
+    { name = "fastmcp", specifier = ">=2.0.0" },
+    { name = "jinja2", specifier = ">=3.1" },
+    { name = "jsonschema", specifier = ">=4.23.0" },
+    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "matplotlib-stubs", specifier = ">=0.3.11" },
+    { name = "mkdocs", specifier = ">=1.6" },
+    { name = "mkdocs-material", specifier = ">=9.5" },
+    { name = "openpyxl", specifier = ">=3.1" },
+    { name = "pre-commit", specifier = ">=4.0.0" },
+    { name = "pytest", specifier = ">=8.0.0" },
+    { name = "pytest-django", specifier = ">=4.8.0" },
+    { name = "ruff", specifier = ">=0.8.0" },
+    { name = "twine", specifier = ">=5.0.0" },
+    { name = "typing-extensions", specifier = ">=4.12.0" },
+    { name = "weasyprint", specifier = ">=62" },
+    { name = "xlsxwriter", specifier = ">=3.2.0" },
 ]
 
 [[package]]
@@ -291,7 +349,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=4.2,<6.0" },
-    { name = "grid-view-spec", specifier = "==2.0.3" },
+    { name = "grid-view-spec", editable = "../grid-view-spec" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "weasyprint", specifier = ">=62" },
     { name = "xlsxwriter", specifier = ">=3.2" },

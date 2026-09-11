@@ -4,78 +4,129 @@
 {% block heading %}{{ page_title }}{% endblock %}
 {% block subtitle_block %}{% endblock %}
 {% block content %}
-<section class="showcase-intro-card">
-  <div class="showcase-badge-row">
-    {% if badge %}<span class="badge-tag">{{ badge }}</span>{% endif %}
-  </div>
-  <p class="showcase-desc">{{ page_subtitle }}</p>
-
-  {% if highlights %}
-  <div class="showcase-highlights-block">
-    <div class="showcase-highlights-heading">
-      <span>💡</span> {% trans "Key Features & Interactions in this Demo:" %}
+<div class="element-docs-layout">
+  <aside class="element-nav" aria-label="{% trans 'Examples' %}">
+    <div class="element-nav-mobile-bar" onclick="this.closest('.element-nav').classList.toggle('is-open')">
+      <span class="element-nav-summary-left">
+        <span class="element-nav-summary-icon">📊</span>
+        <span class="element-nav-summary-info">
+          <span class="element-nav-summary-badge">{% trans "Examples" %}</span>
+          <span class="element-nav-summary-current">{{ page_title }}</span>
+        </span>
+      </span>
+      <span class="element-nav-summary-toggle">
+        <span class="element-nav-summary-hint">{% trans "Examples menu" %}</span>
+        <span class="element-nav-summary-chevron">▾</span>
+      </span>
     </div>
-    <div class="showcase-highlights-grid">
-      {% for item in highlights %}
-      <div class="showcase-highlight-item">
-        <span class="showcase-highlight-icon">{{ item.icon }}</span>
-        <div class="showcase-highlight-text">
-          <strong>{{ item.title }}</strong>
-          <p>{{ item.desc }}</p>
+    <div class="element-nav-content">
+      <div class="element-nav-title-row">
+        <strong>{% trans "Showcase Examples" %}</strong>
+      </div>
+      <div class="element-nav-group">
+        <p class="element-nav-category-title">{% trans "Dashboards & Tables" %}</p>
+        <div class="element-nav-group-items">
+          <a href="{% url 'demo_example_dashboard' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_example_dashboard' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_example_dashboard' %} aria-current="page"{% endif %}>
+            📊 {% trans "SaaS Financial Dashboard" %}
+          </a>
+          <a href="{% url 'demo_ag_grid' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_ag_grid' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_ag_grid' %} aria-current="page"{% endif %}>
+            ⚡ {% trans "AG Grid (1,000+ Rows)" %}
+          </a>
+          <a href="{% url 'demo_simple_table' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_simple_table' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_simple_table' %} aria-current="page"{% endif %}>
+            📋 {% trans "Simple Table & Search" %}
+          </a>
         </div>
       </div>
-      {% endfor %}
+      <div class="element-nav-group">
+        <p class="element-nav-category-title">{% trans "Interactions & Workflows" %}</p>
+        <div class="element-nav-group-items">
+          <a href="{% url 'demo_filters' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_filters' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_filters' %} aria-current="page"{% endif %}>
+            🔬 {% trans "Faceted Filtering Lab" %}
+          </a>
+          <a href="{% url 'demo_composition' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_composition' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_composition' %} aria-current="page"{% endif %}>
+            📑 {% trans "Split Panes & Tabs" %}
+          </a>
+          <a href="{% url 'demo_workflows' %}" class="element-nav-link{% if request.resolver_match.url_name == 'demo_workflows' %} is-active{% endif %}"{% if request.resolver_match.url_name == 'demo_workflows' %} aria-current="page"{% endif %}>
+            ✍️ {% trans "Inline Workflows" %}
+          </a>
+        </div>
+      </div>
+      <div class="element-nav-group element-nav-group--docs">
+        <p class="element-nav-category-title">{% trans "Documentation" %}</p>
+        <div class="element-nav-group-items">
+          <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" class="element-nav-link element-nav-link--external">
+            📖 {% trans "Docs Website" %} ↗
+          </a>
+        </div>
+      </div>
     </div>
-  </div>
-  {% endif %}
+  </aside>
+  <article class="element-docs">
+    <section class="showcase-intro-card">
+      <div class="showcase-badge-row" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+        {% if badge %}<span class="badge-tag">{{ badge }}</span>{% endif %}
+        {% if docs_url %}
+        <a href="{{ docs_url }}" target="_blank" rel="noreferrer" class="btn-subtle" style="font-size: 0.8rem; border: 1px solid var(--cm-primary); background: var(--cm-surface);">
+          📖 {% trans "View Documentation" %} ↗
+        </a>
+        {% endif %}
+      </div>
+      <p class="showcase-desc">{{ page_subtitle }}</p>
 
-  {% if host_boundary and spec_boundary %}
-  <div class="showcase-boundary-grid">
-    <div class="showcase-boundary-card showcase-boundary-card--host">
-      <div class="showcase-boundary-header">
-        <span>🏛️</span> {% trans "Host Application (Your Django Backend)" %}
+      {% if highlights %}
+      <div class="showcase-highlights-block">
+        <div class="showcase-highlights-heading">
+          <span>💡</span> {% trans "Key Features & Interactions in this Demo:" %}
+        </div>
+        <div class="showcase-highlights-grid">
+          {% for item in highlights %}
+          <div class="showcase-highlight-item">
+            <span class="showcase-highlight-icon">{{ item.icon }}</span>
+            <div class="showcase-highlight-text">
+              <strong>{{ item.title }}</strong>
+              <p>{{ item.desc }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
       </div>
-      <p>{{ host_boundary }}</p>
-    </div>
-    <div class="showcase-boundary-card showcase-boundary-card--spec">
-      <div class="showcase-boundary-header">
-        <span>⚡</span> {% trans "GridViewSpec (Declarative UI Layer)" %}
-      </div>
-      <p>{{ spec_boundary }}</p>
-    </div>
-  </div>
-  {% elif boundary %}
-  <div class="showcase-boundary-grid" style="grid-template-columns: 1fr;">
-    <div class="showcase-boundary-card showcase-boundary-card--host">
-      <div class="showcase-boundary-header">
-        <span>🏛️</span> {% trans "Architectural Boundary" %}
-      </div>
-      <p>{{ boundary }}</p>
-    </div>
-  </div>
-  {% endif %}
-</section>
+      {% endif %}
 
-{% if orders_spec %}
-<div class="dashboard-demo-stack">
-  <section class="demo-render-wrapper dashboard-section dashboard-section--orders">{% render_grid_view_spec orders_spec orders_rows %}</section>
-  <section class="demo-render-wrapper dashboard-section dashboard-section--analytics">{% render_grid_view_spec analytics_spec analytics_rows %}</section>
-</div>
-{% elif spec %}
-<section class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</section>
-{% endif %}
-{% if integration_steps %}
-<section class="integration-guide" aria-labelledby="django-setup-title">
-  <h2 id="django-setup-title">{% trans "Django connection checklist" %}</h2>
-  <ol>
-    {% for step in integration_steps %}
-    <li><strong>{{ step.title }}</strong><span>{{ step.detail }}</span>{% if step.code %}<code>{{ step.code }}</code>{% endif %}</li>
-    {% endfor %}
-  </ol>
-</section>
-{% endif %}
-{% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<details class="contract"><summary>{{ label }} — {% trans "rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ wire }}</pre></details>{% endfor %}{% elif spec_wire %}<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>{% elif contract %}<details class="contract"><summary>{% trans "Implementation contract" %}</summary><pre class="code-block">{{ contract }}</pre></details>{% endif %}
-{% endblock %}
+      {% if host_boundary and spec_boundary %}
+      <div class="showcase-boundary-grid">
+        <div class="showcase-boundary-card showcase-boundary-card--host">
+          <div class="showcase-boundary-header">
+            <span>🏛️</span> {% trans "Host Application (Your Django Backend)" %}
+          </div>
+          <p>{{ host_boundary }}</p>
+        </div>
+        <div class="showcase-boundary-card showcase-boundary-card--spec">
+          <div class="showcase-boundary-header">
+            <span>⚡</span> {% trans "GridViewSpec (Declarative UI Layer)" %}
+          </div>
+          <p>{{ spec_boundary }}</p>
+        </div>
+      </div>
+      {% elif boundary %}
+      <div class="showcase-boundary-grid" style="grid-template-columns: 1fr;">
+        <div class="showcase-boundary-card showcase-boundary-card--host">
+          <div class="showcase-boundary-header">
+            <span>🏛️</span> {% trans "Architectural Boundary" %}
+          </div>
+          <p>{{ boundary }}</p>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    {% if orders_spec %}
+    <div class="dashboard-demo-stack">
+      <section class="demo-render-wrapper dashboard-section dashboard-section--orders">{% render_grid_view_spec orders_spec orders_rows %}</section>
+      <section class="demo-render-wrapper dashboard-section dashboard-section--analytics">{% render_grid_view_spec analytics_spec analytics_rows %}</section>
+    </div>
+    {% elif spec %}
+    <section class="demo-render-wrapper">{% render_grid_view_spec spec rows %}</section>
+    {% endif %}
     {% if page_state_demo %}
     <section class="page-state-demo" data-page-state-demo aria-labelledby="page-state-demo-title">
       <div>
@@ -97,6 +148,20 @@
       </aside>
     </section>
     {% endif %}
+    {% if integration_steps %}
+    <section class="integration-guide" aria-labelledby="django-setup-title">
+      <h2 id="django-setup-title">{% trans "Django connection checklist" %}</h2>
+      <ol>
+        {% for step in integration_steps %}
+        <li><strong>{{ step.title }}</strong><span>{{ step.detail }}</span>{% if step.code %}<code>{{ step.code }}</code>{% endif %}</li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+    {% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<details class="contract"><summary>{{ label }} — {% trans "rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ wire }}</pre></details>{% endfor %}{% elif spec_wire %}<details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block">{{ spec_wire }}</pre></details>{% elif contract %}<details class="contract"><summary>{% trans "Implementation contract" %}</summary><pre class="code-block">{{ contract }}</pre></details>{% endif %}
+  </article>
+</div>
+{% endblock %}
 {% block scripts %}
 {{ block.super }}
 {% if page_state_demo %}

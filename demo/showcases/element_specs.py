@@ -26,6 +26,7 @@ from grid_view_spec.types.filters_v2 import (
     GridViewFilterState,
 )
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout, GridViewStyle
+from grid_view_spec.types.media import GridViewGallery, GridViewImageSource
 from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewTable,
@@ -72,7 +73,7 @@ AUDIT_LOGS: tuple[dict, ...] = (
 )
 
 
-from django.utils.translation import gettext_lazy as _
+from django.utils.translation import gettext as _
 
 def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | None:
     """Build a distinct, validated spec and domain dataset for each element slug."""
@@ -198,25 +199,31 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         spec = GridViewSpec(
             id="patient_settings_demo",
             blocks=(
+                GridViewToolbar(
+                    id="patient_toolbar",
+                    target="patient_registry_table",
+                    presentation="default",
+                    search=GridViewSearch(bind="patient_registry_table", mode="smart", placeholder=_("Search patient cohort...")),
+                ),
                 GridViewTable(
                     id="patient_registry_table",
-                    title="Clinical Trials Cohort — Click the Gear icon (⚙️) to customize columns",
+                    title=_("Clinical Trials Cohort — Click the Gear icon (⚙️) to customize columns"),
                     backend="simple",
                     columns=(
-                        GridViewColumn(id="patient_id", label="Patient ID", field="patient_id", pinned="left"),
-                        GridViewColumn(id="site", label="Hospital Site", field="site"),
-                        GridViewColumn(id="arm", label="Trial Arm", field="arm"),
-                        GridViewColumn(id="age", label="Age", field="age", type="number", align="right"),
-                        GridViewColumn(id="gender", label="Gender", field="gender"),
-                        GridViewColumn(id="biomarker_level", label="Biomarker (ng/mL)", field="biomarker_level", type="number", align="right"),
-                        GridViewColumn(id="status", label="Trial Status", field="status", renderer="badge"),
-                        GridViewColumn(id="adverse_event", label="Adverse Events", field="adverse_event"),
+                        GridViewColumn(id="patient_id", label=_("Patient ID"), field="patient_id", pinned="left"),
+                        GridViewColumn(id="site", label=_("Hospital Site"), field="site"),
+                        GridViewColumn(id="arm", label=_("Trial Arm"), field="arm"),
+                        GridViewColumn(id="age", label=_("Age"), field="age", type="number", align="right"),
+                        GridViewColumn(id="gender", label=_("Gender"), field="gender"),
+                        GridViewColumn(id="biomarker_level", label=_("Biomarker (ng/mL)"), field="biomarker_level", type="number", align="right"),
+                        GridViewColumn(id="status", label=_("Trial Status"), field="status", renderer="badge"),
+                        GridViewColumn(id="adverse_event", label=_("Adverse Events"), field="adverse_event"),
                     ),
                     settings=GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True),
                     striped=True,
                 ),
             ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("patient_registry_table",))),
+            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("patient_toolbar", "patient_registry_table"))),
         )
         assert validate_spec(spec).ok
         return {
@@ -224,7 +231,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "title": _("Column settings"),
             "description": _("The gear opens a portaled modal for visibility, pinning, ordering, and presets. Columns can be hidden, moved, and pinned left/right."),
             "how_it_works": _("Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend."),
-            "python_contract": "GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True)",
+            "python_contract": "GridViewToolbar(target=\"patient_registry_table\") + GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True)",
             "spec": spec,
             "rows": rows,
         }
@@ -590,6 +597,61 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "cards_reference": cards_reference,
         }
 
+
+    # 10b. Gallery + package lightbox
+    if slug == "gallery":
+        spec = GridViewSpec(
+            id="gallery_showcase_demo",
+            blocks=(
+                GridViewGallery(
+                    id="fleet_photos",
+                    presentation="grid",
+                    columns=4,
+                    lightbox=True,
+                    images=(
+                        GridViewImageSource(id="g1", url="https://picsum.photos/id/1015/1200/800", thumb="https://picsum.photos/id/1015/400/300", alt="Ridge road"),
+                        GridViewImageSource(id="g2", url="https://picsum.photos/id/1018/1200/800", thumb="https://picsum.photos/id/1018/400/300", alt="Forest valley"),
+                        GridViewImageSource(id="g3", url="https://picsum.photos/id/1025/1200/800", thumb="https://picsum.photos/id/1025/400/300", alt="Labrador"),
+                        GridViewImageSource(id="g4", url="https://picsum.photos/id/1039/1200/800", thumb="https://picsum.photos/id/1039/400/300", alt="Waterfall"),
+                        GridViewImageSource(id="g5", url="https://picsum.photos/id/1043/1200/800", thumb="https://picsum.photos/id/1043/400/300", alt="Mountain path"),
+                        GridViewImageSource(id="g6", url="https://picsum.photos/id/1069/1200/800", thumb="https://picsum.photos/id/1069/400/300", alt="Night city"),
+                    ),
+                ),
+            ),
+            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("fleet_photos",))),
+        )
+        assert validate_spec(spec).ok
+        cards_reference = (
+            {
+                "presentation": "grid",
+                "title": _("Grid (presentation='grid')"),
+                "desc": _("Default thumbnail grid. Click opens the package lightbox."),
+                "code": 'GridViewGallery(id="photos", presentation="grid", lightbox=True, images=(...))',
+            },
+            {
+                "presentation": "filmstrip",
+                "title": _("Filmstrip"),
+                "desc": _("Horizontal strip of thumbs; same lightbox runtime."),
+                "code": 'GridViewGallery(id="photos", presentation="filmstrip", lightbox=True, images=(...))',
+            },
+            {
+                "presentation": "lightbox",
+                "title": _("Package lightbox"),
+                "desc": _("No extra JS library. Overlay is created on first open; Escape and arrows navigate."),
+                "code": "lightbox=True  # default; ships in gridviewspec.min.js",
+            },
+        )
+        return {
+            "group": _("Content & Info"),
+            "title": _("Gallery & Lightbox"),
+            "description": _("Resolved image URLs in GridViewGallery. The package runtime opens a lightbox; the host only supplies URLs."),
+            "how_it_works": _("Declare GridViewGallery with lightbox=True. gridviewspec.min.js binds thumbs, fetches optional datasource JSON, and opens one document overlay."),
+            "python_contract": "GridViewGallery(\n    id=\"fleet_photos\",\n    presentation=\"grid\",\n    lightbox=True,\n    images=(\n        GridViewImageSource(id=\"g1\", url=\"...\", alt=\"Ridge road\"),\n    ),\n)",
+            "spec": spec,
+            "rows": (),
+            "cards_reference": cards_reference,
+        }
+
     # 11. Filters: Faceted Filtering Lab
     if slug == "filters":
         filters_page = load_filter_lab_page(request)
@@ -638,9 +700,9 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         return {
             "group": _("Analytics"),
             "title": _("KPI & Metrics"),
-            "description": _("KPI values aggregate the current host row slice; cards summarize important operational states."),
-            "how_it_works": _("The host supplies rows and aggregate inputs. The spec declares label, aggregate, formatting, tone, and placement."),
-            "python_contract": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"),))",
+            "description": _("KPI values dynamically aggregate the current host row slice, or render explicit precalculated server metrics (e.g. from SQL stats)."),
+            "how_it_works": _("The host supplies rows for dynamic aggregation or explicit values in KpiSpec. The spec declares label, format, tone, and placement."),
+            "python_contract": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"), KpiSpec(label=\"Catalog\", value=4797, icon=\"📦\")))",
             "spec": spec,
             "rows": get_saas_accounts()[:6],
         }

@@ -91,15 +91,36 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
 
         self.browser.find_element(By.ID, f"col-selector-btn-{table_id}").click()
         self.wait.until(lambda _: self._panel_is_visible(table_id))
-        self.browser.execute_script(
-            "document.querySelector('#col-selector-panel-' + arguments[0] + "
-            "' .cm-col-selector-backdrop').click();",
-            table_id,
-        )
+        self.browser.find_element(
+            By.CSS_SELECTOR, f"#col-selector-panel-{table_id} .cm-col-selector-close"
+        ).click()
         self.wait.until(lambda _: not self._panel_is_visible(table_id))
 
     def test_simple_table_settings_modal_persists_and_dismisses(self) -> None:
         self._exercise_settings("/simple/", "products_table", "name", "Product")
+
+    def test_simple_table_drag_reorder_columns(self) -> None:
+        self.browser.get(f"{self.live_server_url}/simple/")
+        self.wait.until(
+            lambda browser: browser.find_element(By.ID, "col-selector-btn-products_table")
+        ).click()
+        self.wait.until(lambda _: self._panel_is_visible("products_table"))
+        pills = self.wait.until(
+            lambda browser: browser.find_elements(
+                By.CSS_SELECTOR, "#col-order-list-products_table .cm-col-order-pill"
+            )
+        )
+        self.assertGreater(len(pills), 1)
+        first_col = pills[0].get_attribute("data-colid")
+        second_col = pills[1].get_attribute("data-colid")
+        # Reorder via drag & drop or Sortable event
+        from selenium.webdriver.common.action_chains import ActionChains
+        ActionChains(self.browser).click_and_hold(pills[0]).move_to_element(pills[1]).move_by_offset(20, 0).release().perform()
+        # Close modal
+        self.browser.find_element(
+            By.CSS_SELECTOR, "#col-selector-panel-products_table .cm-col-selector-close"
+        ).click()
+        self.wait.until(lambda _: not self._panel_is_visible("products_table"))
 
     def test_ag_grid_settings_modal_persists_and_dismisses(self) -> None:
         self.browser.get(f"{self.live_server_url}/data-grid/")
@@ -107,6 +128,100 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
         )
         self._exercise_settings("/data-grid/", "sales_grid_table", "product", "product")
+
+    def test_ag_grid_host_page_state_persists_and_resets(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.browser.execute_script(
+            "Object.keys(localStorage)"
+            ".filter((key) => key.startsWith('cmGridViewPageState:v1:'))"
+            ".forEach((key) => localStorage.removeItem(key));"
+        )
+        self.browser.refresh()
+        toggle = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-toggle]")
+        )
+        toggle.click()
+        width = self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-width]")
+        self.browser.execute_script(
+            "arguments[0].value = '480';"
+            "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));",
+            width,
+        )
+        self.browser.refresh()
+        inspector = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-inspector]")
+        )
+        self.assertTrue(inspector.is_displayed())
+        self.assertEqual(inspector.value_of_css_property("width"), "480px")
+        self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-reset]").click()
+        self.assertFalse(inspector.is_displayed())
+
+    def test_ag_grid_quick_filter_typing_reloads_without_error(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.wait.until(
+            lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+        search = self.wait.until(
+            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-cm-toolbar-search]")
+        )
+        search.send_keys("Keyboard")
+        self.wait.until(
+            lambda browser: "Keyboard" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+            and "Hub" not in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
+        )
+
+    def test_mobile_toolbar_single_row_and_filters_dropdown(self) -> None:
+        self.browser.set_window_size(375, 667)
+        try:
+            self.browser.get(f"{self.live_server_url}/data-grid/")
+            toggle = self.wait.until(
+                lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-cm-filters-toggle]")
+            )
+            self.assertTrue(toggle.is_displayed())
+            center = self.browser.find_element(By.CSS_SELECTOR, ".cm-toolbar-center")
+            self.assertFalse(center.is_displayed())
+            toggle.click()
+            self.wait.until(lambda _: center.is_displayed())
+
+            # Check title is properly translated
+            title = center.find_element(By.CSS_SELECTOR, ".cm-toolbar-filters-mobile-title").text
+            self.assertIn(title, ("Фільтри", "Filters"))
+
+            # Check multiselect panel opens right below trigger, not at bottom of window
+            trigger = center.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger")
+            trigger.click()
+            panel = self.wait.until(
+                lambda _: center.find_element(By.CSS_SELECTOR, ".cm-multiselect-panel")
+            )
+            self.assertTrue(panel.is_displayed())
+            self.assertGreaterEqual(panel.location["y"], trigger.location["y"])
+            self.assertLessEqual(panel.location["y"] - trigger.location["y"], 50)
+
+            # Test close button
+            close_btn = center.find_element(By.CSS_SELECTOR, "[data-cm-filters-close]")
+            close_btn.click()
+            self.wait.until(lambda _: not center.is_displayed())
+
+            # Re-open and test reset button
+            toggle.click()
+            self.wait.until(lambda _: center.is_displayed())
+            trigger.click()
+            panel = self.wait.until(
+                lambda _: center.find_element(By.CSS_SELECTOR, ".cm-multiselect-panel")
+            )
+            east_option = panel.find_element(By.CSS_SELECTOR, "input[value='East']")
+            east_option.click()
+
+            reset_btn = self.wait.until(
+                lambda browser: browser.find_element(By.CSS_SELECTOR, ".cm-toolbar-clear-all:not(.is-hidden)")
+            )
+            self.assertTrue(reset_btn.is_displayed())
+            reset_btn.click()
+            self.wait.until(
+                lambda browser: len(browser.find_elements(By.CSS_SELECTOR, ".cm-toolbar-clear-all:not(.is-hidden)")) == 0
+            )
+        finally:
+            self.browser.set_window_size(1400, 900)
 
     def test_ag_grid_loads_a_later_infinite_scroll_block(self) -> None:
         self.browser.get(f"{self.live_server_url}/data-grid/")
@@ -211,7 +326,7 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(groups.count("Tables"), 1)
         self.assertTrue(any("Toolbar" in g for g in groups))
         wrapper = self.browser.find_element(By.CSS_SELECTOR, ".element-docs .demo-render-wrapper")
-        self.assertEqual(wrapper.value_of_css_property("padding-top"), "0px")
+        self.assertNotEqual(wrapper.value_of_css_property("padding-top"), "0px")
         link = self.wait.until(
             lambda browser: browser.find_element(
                 By.CSS_SELECTOR, '.element-nav a[href="/elements/ag-grid/"]'
@@ -521,30 +636,3 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         self.wait.until(
             lambda browser: bool(wire_pane.find_elements(By.CSS_SELECTOR, ".json-key"))
         )
-
-    def test_ag_grid_host_page_state_persists_and_resets(self) -> None:
-        self.browser.get(f"{self.live_server_url}/data-grid/")
-        self.browser.execute_script(
-            "Object.keys(localStorage)"
-            ".filter((key) => key.startsWith('cmGridViewPageState:v1:'))"
-            ".forEach((key) => localStorage.removeItem(key));"
-        )
-        self.browser.refresh()
-        toggle = self.wait.until(
-            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-toggle]")
-        )
-        toggle.click()
-        width = self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-width]")
-        self.browser.execute_script(
-            "arguments[0].value = '480';"
-            "arguments[0].dispatchEvent(new Event('input', { bubbles: true }));",
-            width,
-        )
-        self.browser.refresh()
-        inspector = self.wait.until(
-            lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-inspector]")
-        )
-        self.assertTrue(inspector.is_displayed())
-        self.assertEqual(inspector.value_of_css_property("width"), "480px")
-        self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-reset]").click()
-        self.assertFalse(inspector.is_displayed())

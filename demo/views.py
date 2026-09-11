@@ -103,6 +103,26 @@ def _spec_wire(spec: GridViewSpec) -> str:
     return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
+DOCS_URL_MAP: dict[str, str] = {
+    "tables": "https://alpiua.github.io/grid-view-spec/tables/simple-table/",
+    "ag-grid": "https://alpiua.github.io/grid-view-spec/tables/ag-grid/",
+    "columns": "https://alpiua.github.io/grid-view-spec/tables/columns/",
+    "column-filters": "https://alpiua.github.io/grid-view-spec/filtering/semantics/",
+    "pagination": "https://alpiua.github.io/grid-view-spec/tables/simple-table/#pagination",
+    "column-settings": "https://alpiua.github.io/grid-view-spec/tables/settings/",
+    "info-blocks": "https://alpiua.github.io/grid-view-spec/blocks/content-callout/",
+    "cards": "https://alpiua.github.io/grid-view-spec/visualization/cards-gallery/",
+    "gallery": "https://alpiua.github.io/grid-view-spec/visualization/cards-gallery/",
+    "toolbar": "https://alpiua.github.io/grid-view-spec/blocks/toolbar-filters-actions/",
+    "actions": "https://alpiua.github.io/grid-view-spec/blocks/toolbar-filters-actions/#actions-and-export",
+    "filters": "https://alpiua.github.io/grid-view-spec/filtering/facets/",
+    "kpi-cards": "https://alpiua.github.io/grid-view-spec/visualization/kpi-charts/",
+    "charts": "https://alpiua.github.io/grid-view-spec/visualization/kpi-charts/#echarts-integration",
+    "layout": "https://alpiua.github.io/grid-view-spec/spec/layout/",
+    "inline-edit": "https://alpiua.github.io/grid-view-spec/tables/editing/",
+}
+
+
 def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
     entry = get_element_entry(request, slug)
     if not entry:
@@ -116,6 +136,7 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         ("column-settings", _("Tables"), _("Column settings"), "Tables"),
         ("info-blocks", _("Content & Info"), _("Info blocks & Callouts"), "Content"),
         ("cards", _("Content & Info"), _("Cards & Status"), "Content"),
+        ("gallery", _("Content & Info"), _("Gallery & Lightbox"), "Content"),
         ("toolbar", _("Toolbar & Actions"), _("Toolbar & Smart Search"), "Toolbar"),
         ("actions", _("Toolbar & Actions"), _("Action bars & Modals"), "Toolbar"),
         ("filters", _("Filtering"), _("Filters & Facets"), "Filtering"),
@@ -141,6 +162,7 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         "spec": entry["spec"],
         "rows": entry["rows"],
         "spec_wire": _spec_wire(entry["spec"]),
+        "docs_url": DOCS_URL_MAP.get(active_slug, "https://alpiua.github.io/grid-view-spec/"),
         "controls_reference": entry.get("controls_reference"),
         "callout_reference": entry.get("callout_reference"),
         "cards_reference": entry.get("cards_reference"),

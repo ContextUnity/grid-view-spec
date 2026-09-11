@@ -4,6 +4,11 @@
 {% block heading %}{% trans "Install GridViewSpec" %}{% endblock %}
 {% block subtitle %}{% trans "Install the package, then let your host load data while GridViewSpec renders a validated structure." %}{% endblock %}
 {% block content %}
+<div class="element-quick-links" style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap;">
+  <a href="https://alpiua.github.io/grid-view-spec/getting-started/" target="_blank" rel="noreferrer" class="btn-subtle" style="border: 1px solid var(--cm-primary); background: var(--cm-surface);">📖 {% trans "Getting Started Guide" %} ↗</a>
+  <a href="https://alpiua.github.io/grid-view-spec/integration/django/" target="_blank" rel="noreferrer" class="btn-subtle">{% trans "Django Integration" %} ↗</a>
+  <a href="https://alpiua.github.io/grid-view-spec/concepts/backends/" target="_blank" rel="noreferrer" class="btn-subtle">{% trans "Host Backends" %} ↗</a>
+</div>
 <section class="demo-render-wrapper">{% render_grid_view_spec spec %}</section>
 <details class="contract"><summary>{% trans "Rendered spec (exact wire contract)" %}</summary><pre class="code-block"><code class="language-json">{{ spec_wire }}</code></pre></details>
 {% endblock %}

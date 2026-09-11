@@ -5,11 +5,14 @@
 {% block subtitle %}{% trans "Headless compilation of declarative JSON contracts into interactive, validated interfaces." %}{% endblock %}
 {% block content %}
 <section class="responsibility">
-  <div class="element-header-row" style="margin-bottom: 0.5rem;">
+  <div class="element-header-row" style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
     <div>
       <span class="badge-tag badge-tag--accent">{% trans "Headless Architecture & Generative UI" %}</span>
       <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Declarative JSON Contracts to Interactive DOM" %}</h2>
     </div>
+    <a href="https://alpiua.github.io/grid-view-spec/spec/validation/" target="_blank" rel="noreferrer" class="btn-subtle" style="border: 1px solid var(--cm-primary); background: var(--cm-surface);">
+      📖 {% trans "Validation & Schema Docs" %} ↗
+    </a>
   </div>
   <p style="margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--cm-text);">
     {% trans "The Schema Renderer serves as a headless UI compiler. It receives a pure JSON dictionary / wire spec produced by a backend service, database configuration, or an autonomous AI agent. The host deserializes it via spec_from_wire(), enforces structural and security policies with validate_spec(), and compiles it into accessible HTML and reactive client scopes without writing handwritten HTML or fragile JavaScript." %}
@@ -68,7 +71,7 @@
 
 <!-- Real-world AI Agent & Producer Integration -->
 <section class="schema-use-cases" aria-labelledby="schema-use-cases-title">
-  <p class="eyebrow">{% trans "Enterprise & Agent Scenarios" %}</p>
+  <p class="eyebrow">{% trans "Multi-Backend & Agent Workflows" %}</p>
   <h2 id="schema-use-cases-title">{% trans "Practical use cases & Generative UI (A2UI)" %}</h2>
   <ol>
     <li>

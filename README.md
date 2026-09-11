@@ -1,6 +1,6 @@
 # GridViewSpec demo
 
-A responsive Django host for [GridViewSpec](https://github.com/alpiua/grid-view-spec).
+A responsive Django host for [GridViewSpec](https://github.com/alpiua/grid-view-spec) ([Documentation](https://alpiua.github.io/grid-view-spec/)).
 It demonstrates the contract boundary directly: the host owns rows, filters,
 JSON endpoints, and export registration; GridViewSpec owns validated structure,
 renderers, and the browser runtime.

@@ -5,11 +5,14 @@
 {% block subtitle %}{% trans "Headless UI specification, validation, and layout tools for AI coding assistants and autonomous agents." %}{% endblock %}
 {% block content %}
 <section class="responsibility">
-  <div class="element-header-row" style="margin-bottom: 0.5rem;">
+  <div class="element-header-row" style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
     <div>
       <span class="badge-tag badge-tag--accent">{% trans "AI Agent & IDE Tooling" %}</span>
       <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Standardized Protocol for Generative UI (A2UI)" %}</h2>
     </div>
+    <a href="https://alpiua.github.io/grid-view-spec/tools/mcp-server/" target="_blank" rel="noreferrer" class="btn-subtle" style="border: 1px solid var(--cm-primary); background: var(--cm-surface);">
+      📖 {% trans "MCP Server Docs" %} ↗
+    </a>
   </div>
   <p style="margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--cm-text);">
     {% trans "The gridviewspec-mcp server is an official Model Context Protocol (MCP) implementation for GridViewSpec. It runs as a separate stdio process, enabling AI coding assistants (such as Claude Code, Cursor, Windsurf, Antigravity, and Copilot) to discover component schemas, validate layouts, explore reference fixtures, and apply atomic patches—guaranteeing 100% valid contracts with zero parameter hallucinations." %}

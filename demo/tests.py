@@ -322,7 +322,7 @@ class DemoRoutesTests(SimpleTestCase):
         for slug in (
             "tables", "ag-grid", "columns", "column-filters", "pagination", "column-settings",
             "toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons",
-            "filters", "kpi-cards", "charts", "layout", "inline-edit",
+            "filters", "kpi-cards", "charts", "layout", "inline-edit", "gallery",
         ):
             page = self.client.get(f"/elements/{slug}/")
             self.assertEqual(page.status_code, 200, slug)

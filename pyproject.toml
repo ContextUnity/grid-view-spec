@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "django>=4.2,<6.0",
-    "grid-view-spec==2.0.3",
+    "grid-view-spec",
     "jinja2>=3.1",
     "weasyprint>=62",   # for PDF export demo (grid-view-spec[pdf])
     "xlsxwriter>=3.2",  # for XLSX export demo
@@ -19,3 +19,6 @@ package = false
 dev = [
     "selenium>=4.20",
 ]
+
+[tool.uv.sources]
+grid-view-spec = { path = "../grid-view-spec", editable = true }

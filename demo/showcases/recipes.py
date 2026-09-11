@@ -236,7 +236,7 @@ def kpi_and_table():
 )'''
     return {
         "title": "KPI strip + Table",
-        "description": "KPI values are always computed by the host from the rows you pass (never put raw numbers in the spec).",
+        "description": "KPI values can be dynamically aggregated from rows or passed as explicit precalculated values (e.g. from SQL stats).",
         "spec": spec,
         "rows": rows,
         "code": code,

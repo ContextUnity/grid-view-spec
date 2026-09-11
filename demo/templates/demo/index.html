@@ -1,18 +1,18 @@
 {% extends "demo/base.html" %}
 {% load i18n grid_view_spec %}
-{% block title %}{% trans "GridViewSpec — Declarative UI Contract for Python & Django" %}{% endblock %}
+{% block title %}{% trans "GridViewSpec — Declarative UI & Dashboard Contract for Python" %}{% endblock %}
 {% block heading %}{% trans "GridViewSpec Live Showcase" %}{% endblock %}
 {% block subtitle_block %}{% endblock %}
 {% block content %}
 <section class="hero-card">
   <div class="element-header-row">
     <div>
-      <p class="eyebrow">{% trans "Enterprise-grade UI contract for Python & Django" %}</p>
+      <p class="eyebrow">{% trans "Declarative dashboard & UI specification for Python" %}</p>
       <h2>{% trans "Declarative, typed UI for data-heavy applications" %}</h2>
     </div>
   </div>
   <p class="hero-lead">
-    <strong>GridViewSpec</strong> {% trans "is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces in Python & Django applications." %}
+    <strong>GridViewSpec</strong> {% trans "is a declarative, strictly typed Python specification layer and lightweight UI runtime for building complex data interfaces across Python backends (Django, FastAPI, Starlette, Jinja2, Headless JSON, MCP)." %}
   </p>
 
   <!-- Value Proposition / Core Mission -->
@@ -61,8 +61,8 @@
         <pre class="code-block" style="margin: 0; padding: 0.45rem 0.75rem; font-size: 0.82rem;"><code>pip install "grid-view-spec[django]"</code></pre>
       </div>
       <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; padding: 0 0.25rem;">
-        <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">{% trans "View on PyPI" %} ↗</a>
-        <a href="{% url 'demo_install' %}" style="color: var(--cm-muted); text-decoration: none;">{% trans "Installation Guide" %} →</a>
+        <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">📖 {% trans "Documentation" %} ↗</a>
+        <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-muted); text-decoration: none;">📦 {% trans "PyPI Package" %} ↗</a>
       </div>
     </div>
   </div>

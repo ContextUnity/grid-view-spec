@@ -117,6 +117,7 @@ def _orders_section_spec(orders: tuple[dict, ...]) -> GridViewSpec:
                 backend="simple",
                 rows=orders,
                 striped=True,
+                settings=GridViewTableSettings(columns=True, order=True),
                 columns=(
                     GridViewColumn(id="id", label="Order", field="id"),
                     GridViewColumn(id="date", label="Date", field="date"),
@@ -140,7 +141,7 @@ def _orders_section_spec(orders: tuple[dict, ...]) -> GridViewSpec:
                             "label_key": "status",
                             "value_key": "qty",
                             "group_by": "status",
-                            "height": 280,
+                            "height": 300,
                             "overlay": {"title": "Orders", "value": str(len(orders)), "tone": "green"},
                         },
                     ),
@@ -228,7 +229,7 @@ def _analytics_section_spec(
                         x="date",
                         y=("amount",),
                         data=rows,
-                        options={"height": 280},
+                        options={"height": 380},
                     ),
                 ),
             ),
@@ -258,9 +259,12 @@ def _analytics_section_spec(
         layout=GridViewLayout(
             root=GridViewArea(
                 id="root",
-                blocks=("analytics_toolbar",),
                 areas=(
-                    GridViewArea(id="analytics_table_area", blocks=("example_worklist",)),
+                    GridViewArea(
+                        id="analytics_table_area",
+                        type="table-card",
+                        blocks=("analytics_toolbar", "example_worklist"),
+                    ),
                     GridViewArea(id="analytics_trend_area", blocks=("analytics_trend_chart",)),
                     GridViewArea(
                         id="analytics_summary_row",

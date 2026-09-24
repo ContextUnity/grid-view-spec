@@ -147,6 +147,12 @@
       <p>{% trans "Server-side facet counters (exclude-own recomputation), single-select and 350ms debounced multiselect." %}</p>
       <span>{% trans "Explore Filters" %} →</span>
     </a>
+    <a class="feature-card" href="{% url 'demo_collections' %}">
+      <div class="badge-tag">{% trans "Batch Assignment" %}</div>
+      <h2>📦 {% trans "Collections & Drag-and-Drop" %}</h2>
+      <p>{% trans "Select multiple AG Grid rows or drag them to a collection, confirm the assignment, and inspect updated badges." %}</p>
+      <span>{% trans "Explore Collections" %} →</span>
+    </a>
     <a class="feature-card" href="{% url 'demo_composition' %}">
       <div class="badge-tag">{% trans "Layout Engine" %}</div>
       <h2>📑 {% trans "Split Panes & Tabbed Layout" %}</h2>

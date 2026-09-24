@@ -10,11 +10,15 @@ renderers, and the browser runtime.
 ## Run
 
 ```bash
-git clone git@github.com:alpiua/grid-view-spec-demo.git
+git clone https://github.com/alpiua/grid-view-spec.git
+git clone https://github.com/alpiua/grid-view-spec-demo.git
 cd grid-view-spec-demo
 uv sync --all-groups
 make live
 ```
+
+Keep the package checkout beside the demo checkout: `pyproject.toml` resolves
+`grid-view-spec` from `../grid-view-spec` and requires version `2.1.0` or newer.
 
 Open http://127.0.0.1:8383/
 
@@ -35,15 +39,19 @@ uv run python manage.py test demo.test_browser  # browser interactions
 - `/elements/<slug>/` — individual component documentation and live examples
 - `/simple/` — Simple Table: pagination, search, filters, export, settings
 - `/data-grid/` — AG Grid with a Django JSON datasource, infinite scrolling, and browser-local PageState for both table and host layout
+- `/filters/` — server-recomputed facets, single-select, and debounced multiselect filters
+- `/collections/` — AG Grid multi-row selection and drag-and-drop batch assignment
 - `/example/` — complete analytics dashboard example
-- `/workflows/` — resettable sample form and inline editing workflow
+- `/workflows/` — inline cell/row editing with validated commit endpoints
 - `/composition/` — tabbed multi-area composition and asymmetric splits
 - `/schema/` — wire JSON → validation → renderer → runtime example
 - `/mcp/` — Model Context Protocol (MCP) server integration & tool references
 - `/install/` — package installation for Django and Starlette
+- `/integration/` — redirect to the `/install/` host integration guide
 
 Exports work through the mounted package routes and reuse the same page loader
-with `ctx.request`; no demo user records or server-side preferences are stored.
+with `ctx.request`. Collections assignments change shared in-memory sample rows only;
+they reset when the demo process restarts. No user records or durable preferences are stored.
 
 ## Development notes
 

@@ -33,7 +33,6 @@ from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewTable,
-    GridViewTableSettings,
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
@@ -170,9 +169,7 @@ def build_dashboard_spec(
                     GridViewColumn(id="status", label="Status", field="status"),
                 ),
                 striped=True,
-                settings=GridViewTableSettings(
-                    columns=True, order=True
-                ),  # explicit column settings
+                settings=("modal",),  # explicit column settings
             ),
             # Actions block referenced by the toolbar (export buttons appear in the toolbar)
             GridViewActions(

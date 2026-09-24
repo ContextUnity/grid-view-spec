@@ -27,6 +27,12 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         cls.browser.quit()
         super().tearDownClass()
 
+    def setUp(self) -> None:
+        self.browser.set_window_size(1440, 1000)
+        self.browser.get(self.live_server_url)
+        self.browser.delete_all_cookies()
+        self.browser.execute_script("localStorage.clear(); sessionStorage.clear();")
+
     def _panel_is_visible(self, table_id: str) -> bool:
         panel = self.browser.find_element(By.ID, f"col-selector-panel-{table_id}")
         return "is-hidden" not in panel.get_attribute("class")
@@ -41,20 +47,14 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         return False
 
     @staticmethod
-    def _column_is_hidden_in_local_storage(
-        browser: webdriver.Chrome, column_id: str
+    def _column_is_hidden_in_settings_panel(
+        browser: webdriver.Chrome, table_id: str, column_id: str
     ) -> bool:
-        return bool(
-            browser.execute_script(
-                "return Object.keys(localStorage).some((key) => {"
-                "  if (!key.startsWith('cmColState_')) return false;"
-                "  try { return JSON.parse(localStorage.getItem(key)).some("
-                "    (item) => item.colId === arguments[0] && item.hide === true"
-                "  ); } catch { return false; }"
-                "});",
-                column_id,
-            )
+        chip = browser.find_element(
+            By.CSS_SELECTOR,
+            f"#col-checkboxes-{table_id} [data-cm-column-key='{column_id}']",
         )
+        return "is-off" in chip.get_attribute("class")
 
     def _exercise_settings(
         self, path: str, table_id: str, column_id: str, column_label: str
@@ -77,15 +77,17 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         )
         product.click()
         self.wait.until(
-            lambda browser: self._column_is_hidden_in_local_storage(browser, column_id)
+            lambda browser: self._column_is_hidden_in_settings_panel(browser, table_id, column_id)
         )
 
         self.browser.refresh()
         self.wait.until(
-            lambda browser: self._column_is_hidden_in_local_storage(browser, column_id)
-        )
-        self.browser.find_element(By.ID, f"col-selector-btn-{table_id}").click()
+            lambda browser: browser.find_element(By.ID, f"col-selector-btn-{table_id}")
+        ).click()
         self.wait.until(lambda _: self._panel_is_visible(table_id))
+        self.wait.until(
+            lambda browser: self._column_is_hidden_in_settings_panel(browser, table_id, column_id)
+        )
         self.browser.find_element(By.TAG_NAME, "body").send_keys(Keys.ESCAPE)
         self.wait.until(lambda _: not self._panel_is_visible(table_id))
 
@@ -116,6 +118,15 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         # Reorder via drag & drop or Sortable event
         from selenium.webdriver.common.action_chains import ActionChains
         ActionChains(self.browser).click_and_hold(pills[0]).move_to_element(pills[1]).move_by_offset(20, 0).release().perform()
+        self.wait.until(
+            lambda browser: [
+                pill.get_attribute("data-colid")
+                for pill in browser.find_elements(
+                    By.CSS_SELECTOR, "#col-order-list-products_table .cm-col-order-pill"
+                )
+            ][:2]
+            == [second_col, first_col]
+        )
         # Close modal
         self.browser.find_element(
             By.CSS_SELECTOR, "#col-selector-panel-products_table .cm-col-selector-close"
@@ -127,15 +138,10 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         self.wait.until(
             lambda browser: "Mouse" in browser.find_element(By.CSS_SELECTOR, ".cm-ag-grid-root").text
         )
-        self._exercise_settings("/data-grid/", "sales_grid_table", "product", "product")
+        self._exercise_settings("/data-grid/", "sales_grid_table", "product", "Product")
 
     def test_ag_grid_host_page_state_persists_and_resets(self) -> None:
         self.browser.get(f"{self.live_server_url}/data-grid/")
-        self.browser.execute_script(
-            "Object.keys(localStorage)"
-            ".filter((key) => key.startsWith('cmGridViewPageState:v1:'))"
-            ".forEach((key) => localStorage.removeItem(key));"
-        )
         self.browser.refresh()
         toggle = self.wait.until(
             lambda browser: browser.find_element(By.CSS_SELECTOR, "[data-page-state-toggle]")
@@ -462,11 +468,22 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             )
             == 3
         )
-        self.assertTrue(
-            self.browser.find_element(
+        clear = self.wait.until(
+            lambda browser: browser.find_element(
                 By.CSS_SELECTOR,
-                '#block-orders_toolbar [data-cm-grid-action="clearAllFilters"]',
-            ).is_displayed()
+                '#block-orders_toolbar .cm-toolbar-clear-all:not(.is-hidden)',
+            )
+        )
+        self.assertTrue(clear.is_displayed())
+        clear.click()
+        self.wait.until(
+            lambda browser: len(
+                browser.find_elements(
+                    By.CSS_SELECTOR,
+                    "#block-example_orders .cm-row:not([hidden])",
+                )
+            )
+            == 10
         )
 
     def test_filter_lab_applies_checkbox_changes_immediately_without_multiselect_actions(self) -> None:
@@ -497,12 +514,18 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             By.XPATH, ".."
         ).click()
         self.wait.until(lambda browser: "status=pending" in browser.current_url)
-        clear_state = self.browser.execute_script(
-            "return [...document.querySelectorAll('[data-cm-grid-action=clearAllFilters]')]"
-            ".map((button) => ({ cls: button.className, server: button.dataset.cmServerFilterState }));"
+        clear = self.wait.until(
+            lambda browser: next(
+                (
+                    button
+                    for button in browser.find_elements(
+                        By.CSS_SELECTOR, '[data-cm-grid-action="clearAllFilters"]'
+                    )
+                    if button.is_displayed()
+                ),
+                False,
+            )
         )
-        self.assertEqual(clear_state, [{"cls": "cm-toolbar-btn cm-toolbar-clear-all", "server": "1"}])
-        clear = self.browser.find_element(By.CSS_SELECTOR, '[data-cm-grid-action="clearAllFilters"]')
         clear.click()
         self.wait.until(lambda browser: "status=pending" not in browser.current_url)
 

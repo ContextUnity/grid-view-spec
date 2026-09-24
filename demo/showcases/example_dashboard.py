@@ -10,7 +10,7 @@ from grid_view_spec.search.engine import match_toolbar_query
 from grid_view_spec.types.content import GridViewChart, GridViewCharts, GridViewKpi, KpiSpec
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption, GridViewFilterState, GridViewFilters
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableSettings
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import get_products, get_sales
@@ -91,6 +91,7 @@ def _orders_section_spec(orders: tuple[dict, ...]) -> GridViewSpec:
                 id="orders_toolbar",
                 search=GridViewSearch(bind="example_orders", backend="client", saved=False),
                 filters="orders_filters",
+                clear_all=True,
                 target="example_orders",
             ),
             GridViewFilters(
@@ -117,7 +118,7 @@ def _orders_section_spec(orders: tuple[dict, ...]) -> GridViewSpec:
                 backend="simple",
                 rows=orders,
                 striped=True,
-                settings=GridViewTableSettings(columns=True, order=True),
+        settings=("modal",),
                 columns=(
                     GridViewColumn(id="id", label="Order", field="id"),
                     GridViewColumn(id="date", label="Date", field="date"),
@@ -206,7 +207,7 @@ def _analytics_section_spec(
                 backend="simple",
                 rows=rows,
                 striped=True,
-                settings=GridViewTableSettings(columns=True, order=True),
+        settings=("modal",),
                 columns=(
                     GridViewColumn(id="id", label="Order", field="id"),
                     GridViewColumn(id="date", label="Date", field="date"),

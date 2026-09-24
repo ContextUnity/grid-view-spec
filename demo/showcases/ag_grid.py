@@ -17,7 +17,6 @@ from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewDataSource,
     GridViewTable,
-    GridViewTableSettings,
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
@@ -91,7 +90,7 @@ def build_ag_grid_spec(*, region: str = "", backend: str = "ag_grid") -> GridVie
                     if backend == "ag_grid"
                     else {}
                 ),
-                settings=GridViewTableSettings(columns=True, order=True),
+        settings=("modal",),
                 columns=(
                     GridViewColumn(id="id", label="Order", field="id", type="number"),
                     GridViewColumn(id="date", label="Date", field="date", type="date"),

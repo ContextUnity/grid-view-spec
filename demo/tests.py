@@ -31,6 +31,7 @@ class DemoRoutesTests(SimpleTestCase):
             "/simple/",
             "/data-grid/",
             "/filters/",
+            "/collections/",
             "/workflows/",
             "/composition/",
             "/schema/",
@@ -49,6 +50,7 @@ class DemoRoutesTests(SimpleTestCase):
             "/simple/",
             "/data-grid/",
             "/filters/",
+            "/collections/",
             "/workflows/",
             "/composition/",
             "/schema/",
@@ -74,6 +76,7 @@ class DemoRoutesTests(SimpleTestCase):
             'href="/install/"',
             'href="/schema/"',
             'href="/elements/tables/"',
+            'href="/collections/"',
         ):
             self.assertIn(text, html)
 

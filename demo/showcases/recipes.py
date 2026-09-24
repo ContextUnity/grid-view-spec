@@ -11,7 +11,7 @@ from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types.content import GridViewKpi, KpiSpec
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption, GridViewFilters
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableSettings
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
@@ -114,7 +114,7 @@ def toolbar_inside_card():
                     GridViewColumn(id="amount", label="Amount", field="amount", type="currency"),
                 ),
                 striped=True,
-                settings=GridViewTableSettings(columns=True, order=True),
+        settings=("modal",),
             ),
             GridViewActions(
                 id="preview_exports",

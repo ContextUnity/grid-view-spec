@@ -1,0 +1,246 @@
+{% extends "demo/base.html" %}
+{% load i18n grid_view_spec %}
+{% block title %}{{ page_title }} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block heading %}{{ page_title }}{% endblock %}
+{% block subtitle_block %}{% endblock %}
+{% block content %}
+<div class="element-docs-layout">
+  <aside class="element-nav" aria-label="{% trans 'Examples' %}">
+    <div class="element-nav-content">
+      <div class="element-nav-title-row">
+        <strong>{% trans "Showcase Examples" %}</strong>
+      </div>
+      <div class="element-nav-group">
+        <p class="element-nav-category-title">{% trans "Dashboards & Tables" %}</p>
+        <div class="element-nav-group-items">
+          <a href="{% url 'demo_example_dashboard' %}" class="element-nav-link">📊 SaaS Financial Dashboard</a>
+          <a href="{% url 'demo_ag_grid' %}" class="element-nav-link">⚡ AG Grid (1,000+ Rows)</a>
+          <a href="{% url 'demo_collections' %}" class="element-nav-link is-active" aria-current="page">🏷️ {% trans "Collections & Batch DND" %}</a>
+          <a href="{% url 'demo_simple_table' %}" class="element-nav-link">📋 Simple Table & Search</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <article class="element-docs">
+    <section class="showcase-intro-card">
+      <div class="showcase-badge-row">
+        <span class="badge-tag">🏷️ Multi-Select & Batch Drag-and-Drop</span>
+      </div>
+      <p class="showcase-desc">{{ page_subtitle }}</p>
+
+      <div class="showcase-highlights-block">
+        <div class="showcase-highlights-heading">
+          <span>💡</span> {% trans "Key Interactions in this Demo:" %}
+        </div>
+        <div class="showcase-highlights-grid">
+          <div class="showcase-highlight-item">
+            <span class="showcase-highlight-icon">☑️</span>
+            <div class="showcase-highlight-text">
+              <strong>{% trans "Checkbox Multi-Selection" %}</strong>
+              <p>{% trans "Select individual rows or use the header checkbox to select all visible products across the table." %}</p>
+            </div>
+          </div>
+          <div class="showcase-highlight-item">
+            <span class="showcase-highlight-icon">🖱️</span>
+            <div class="showcase-highlight-text">
+              <strong>{% trans "Batch Drag-and-Drop" %}</strong>
+              <p>{% trans "Grab any selected row by its handle and drag the entire selected batch directly onto collection drop zones on the left." %}</p>
+            </div>
+          </div>
+          <div class="showcase-highlight-item">
+            <span class="showcase-highlight-icon">💬</span>
+            <div class="showcase-highlight-text">
+              <strong>{% trans "Unified Confirm & Toasts" %}</strong>
+              <p>{% trans "Batch actions prompt via GridView.confirm and notify operation results through GridView.notify toasts." %}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Split Workspace Layout: Collections Drop Zones (Left) + AG Grid Table (Right) -->
+    <div style="display: grid; grid-template-columns: 280px 1fr; gap: 1.25rem; align-items: start; margin-top: 1.5rem;">
+      <!-- Left: Collections Tree & Drop Targets -->
+      <div style="background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 12px; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--cm-border); padding-bottom: 0.5rem;">
+          <strong style="font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em;">{% trans "Collections" %}</strong>
+          <span style="font-size: 0.75rem; color: var(--cm-fg-muted);">Drop Targets</span>
+        </div>
+
+        <div id="demo-drop-zones" style="display: flex; flex-direction: column; gap: 0.5rem;">
+          <div class="demo-drop-zone" data-collection-id="none" style="border: 2px dashed #f59e0b; background: rgba(245, 158, 11, 0.06); border-radius: 8px; padding: 0.75rem; cursor: pointer; transition: all 0.15s;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span>📦</span>
+              <div>
+                <div style="font-size: 0.8125rem; font-weight: 600;">{% trans "Without Collection" %}</div>
+                <div style="font-size: 0.6875rem; color: var(--cm-fg-muted);">{% trans "Drop here to unassign" %}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-drop-zone" data-collection-id="headlamps" style="border: 1px solid var(--cm-border); background: var(--cm-bg); border-radius: 8px; padding: 0.75rem; cursor: pointer; transition: all 0.15s;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span>🏷️</span>
+              <div>
+                <div style="font-size: 0.8125rem; font-weight: 600;">Headlamps Series</div>
+                <div style="font-size: 0.6875rem; color: var(--cm-fg-muted);">Petzl Classic & Core</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-drop-zone" data-collection-id="climb" style="border: 1px solid var(--cm-border); background: var(--cm-bg); border-radius: 8px; padding: 0.75rem; cursor: pointer; transition: all 0.15s;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span>🏷️</span>
+              <div>
+                <div style="font-size: 0.8125rem; font-weight: 600;">Climbing & Mountaineering</div>
+                <div style="font-size: 0.6875rem; color: var(--cm-fg-muted);">Helmets, Carabiners, Belays</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-drop-zone" data-collection-id="harnesses" style="border: 1px solid var(--cm-border); background: var(--cm-bg); border-radius: 8px; padding: 0.75rem; cursor: pointer; transition: all 0.15s;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span>🏷️</span>
+              <div>
+                <div style="font-size: 0.8125rem; font-weight: 600;">Harnesses & Belts</div>
+                <div style="font-size: 0.6875rem; color: var(--cm-fg-muted);">Sit and full-body harnesses</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: GVS AG Grid Table -->
+      <section class="demo-render-wrapper">
+        {% render_grid_view_spec spec rows %}
+      </section>
+      <details class="contract">
+        <summary>{% trans "Rendered spec (exact wire contract)" %}</summary>
+        <pre class="code-block">{{ spec_wire }}</pre>
+      </details>
+    </div>
+  </article>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ block.super }}
+<script>
+  (function initCollectionsDemo() {
+    const gv = window.GridView;
+    const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value ?? '';
+    if (!gv || !gv.byId) {
+      setTimeout(initCollectionsDemo, 50);
+      return;
+    }
+
+    function setupDropZones() {
+      const handle = gv.byId.get('collections_grid_table');
+      const api = handle?.gridApi;
+      if (!api || typeof api.addRowDropZone !== 'function') {
+        setTimeout(setupDropZones, 100);
+        return;
+      }
+
+      document.querySelectorAll('.demo-drop-zone').forEach((zone) => {
+        if (zone._cmAttached) return;
+        zone._cmAttached = true;
+
+        const dropZone = {
+          getContainer: () => zone,
+          onDragEnter: () => {
+            zone.style.borderColor = '#6366f1';
+            zone.style.background = 'rgba(99, 102, 241, 0.1)';
+          },
+          onDragLeave: () => {
+            zone.style.borderColor = '';
+            zone.style.background = '';
+          },
+          onDragStop: async (params) => {
+            zone.style.borderColor = '';
+            zone.style.background = '';
+
+            const targetCollectionId = zone.dataset.collectionId || 'none';
+            const targetName = zone.querySelector(':scope > div > div > div')?.textContent?.trim() || 'Collection';
+
+            const selected = api.getSelectedRows();
+            const isCurrentSelected = selected.some((r) => r.id === params.node?.data?.id);
+            const rows = isCurrentSelected && selected.length ? selected : [params.node?.data];
+            const productIds = rows.map((r) => r.id).filter(Boolean);
+            if (!productIds.length) return;
+
+            const count = productIds.length;
+            const confirmed = await gv.confirm({
+              title: 'Assign to Collection',
+              message: `Assign ${count} selected product(s) to "${targetName}"?`,
+              tone: 'primary',
+              confirmText: 'Assign'
+            });
+
+            if (confirmed) {
+              const resp = await fetch('/collections/products/assign/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({
+                  product_ids: productIds,
+                  collection_id: targetCollectionId,
+                  collection_name: targetName
+                })
+              });
+              const res = await resp.json();
+              if (res.ok) {
+                gv.notify({
+                  message: `Successfully assigned ${count} product(s) to "${targetName}"`,
+                  tone: 'success'
+                });
+                api.refreshInfiniteCache();
+              }
+            }
+          }
+        };
+        api.addRowDropZone(dropZone);
+      });
+    }
+    setTimeout(setupDropZones, 150);
+
+    // Register Toolbar action
+    gv.registerAction('open_batch_assign', async () => {
+      const handle = gv.byId.get('collections_grid_table');
+      const api = handle?.gridApi;
+      const selectedRows = api ? api.getSelectedRows() : [];
+      if (!selectedRows.length) {
+        gv.notify({
+          message: 'Please select one or more products using the checkboxes.',
+          tone: 'warning'
+        });
+        return;
+      }
+      const ok = await gv.confirm({
+        title: 'Batch Assignment',
+        message: `You have selected ${selectedRows.length} product(s). Assign them to "Climbing & Mountaineering"?`,
+        tone: 'primary',
+        confirmText: 'Assign'
+      });
+      if (ok) {
+        const resp = await fetch('/collections/products/assign/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+          body: JSON.stringify({
+            product_ids: selectedRows.map((r) => r.id),
+            collection_id: 'climb',
+            collection_name: 'Climbing & Mountaineering'
+          })
+        });
+        const res = await resp.json();
+        if (res.ok) {
+          gv.notify({
+            message: `Batch updated ${selectedRows.length} products.`,
+            tone: 'success'
+          });
+          api.refreshInfiniteCache();
+        }
+      }
+    });
+  })();
+</script>
+{% endblock %}

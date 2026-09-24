@@ -31,7 +31,6 @@ from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewTable,
     GridViewTablePagination,
-    GridViewTableSettings,
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
@@ -219,7 +218,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         GridViewColumn(id="status", label=_("Trial Status"), field="status", renderer="badge"),
                         GridViewColumn(id="adverse_event", label=_("Adverse Events"), field="adverse_event"),
                     ),
-                    settings=GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True),
+                    settings=("modal",),
                     striped=True,
                 ),
             ),
@@ -231,7 +230,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "title": _("Column settings"),
             "description": _("The gear opens a portaled modal for visibility, pinning, ordering, and presets. Columns can be hidden, moved, and pinned left/right."),
             "how_it_works": _("Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend."),
-            "python_contract": "GridViewToolbar(target=\"patient_registry_table\") + GridViewTableSettings(columns=True, order=True, visibility=True, pinning=True)",
+            "python_contract": "GridViewToolbar(target=\"patient_registry_table\") + settings=(\"modal\",)",
             "spec": spec,
             "rows": rows,
         }
@@ -269,7 +268,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         GridViewColumn(id="ram", label="RAM (%)", field="ram", type="number", align="right"),
                         GridViewColumn(id="latency_ms", label="Latency (ms)", field="latency_ms", type="number", align="right"),
                     ),
-                    settings=GridViewTableSettings(columns=True, order=True),
+                    settings=("modal",),
                     striped=True,
                 ),
             ),
@@ -343,11 +342,11 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             {
                 "id": "column_settings",
                 "title": _("Column Settings Gear Modal (⚙️)"),
-                "tag": 'GridViewTableSettings(columns=True, order=True)',
+                "tag": 'settings=("modal",)',
                 "element_html": '<button type="button" class="cm-toolbar-btn" style="pointer-events: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>',
                 "description": _("Interactive settings trigger placed in the toolbar and table header. Enables user-level column management (drag & drop reordering via SortableJS, toggle column visibility, pin columns left/right)."),
                 "action": _("Opens the portaled column customizer modal dialog and saves preferences into browser localStorage."),
-                "spec_snippet": 'GridViewTableSettings(columns=True, order=True)',
+                "spec_snippet": 'settings=("modal",)',
             },
         )
 
@@ -678,6 +677,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         KpiSpec(label="Net MRR", column_key="mrr", aggregate="sum", format="currency", tone="positive"),
                         KpiSpec(label="Active Accounts", column_key="account_id", aggregate="count", format="number", tone="info"),
                         KpiSpec(label="Avg Seats / Account", column_key="seats", aggregate="avg", format="number", tone="default"),
+                        KpiSpec(label="Forecasted ARR", value=12300000, format="currency", tone="info"),
                     ),
                 ),
                 GridViewTable(
@@ -702,7 +702,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "title": _("KPI & Metrics"),
             "description": _("KPI values dynamically aggregate the current host row slice, or render explicit precalculated server metrics (e.g. from SQL stats)."),
             "how_it_works": _("The host supplies rows for dynamic aggregation or explicit values in KpiSpec. The spec declares label, format, tone, and placement."),
-            "python_contract": "GridViewKpi(items=(KpiSpec(label=\"Revenue\", aggregate=\"sum\", column_key=\"amount\", format=\"currency\"), KpiSpec(label=\"Catalog\", value=4797, icon=\"📦\")))",
+            "python_contract": "KpiSpec(label=\"Forecasted ARR\", value=12300000, format=\"currency\")",
             "spec": spec,
             "rows": get_saas_accounts()[:6],
         }
@@ -909,4 +909,3 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
         }
 
     return None
-

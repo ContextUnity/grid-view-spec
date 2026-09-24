@@ -103,7 +103,7 @@ SCHEMA_WIRE: dict[str, object] = {
             "type": "table",
             "backend": "simple",
             "striped": True,
-            "settings": {"columns": True, "order": True},
+            "settings": ["modal"],
             "columns": [
                 {"id": "channel", "label": "Channel", "field": "channel"},
                 {"id": "owner", "label": "Owner", "field": "owner"},

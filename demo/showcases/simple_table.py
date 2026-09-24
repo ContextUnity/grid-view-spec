@@ -26,7 +26,6 @@ from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewTable,
     GridViewTablePagination,
-    GridViewTableSettings,
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar, GridViewToolbarPresentation
 
@@ -119,7 +118,7 @@ def build_simple_table_spec(
                 ),
                 striped=True,
                 empty_message="No products found.",
-                settings=GridViewTableSettings(columns=True, order=True),
+        settings=("modal",),
                 pagination=GridViewTablePagination(
                     page=page,
                     page_size=page_size,

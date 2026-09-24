@@ -13,19 +13,16 @@ from demo.data import get_grid_sales, get_sales
 from demo.showcases.ag_grid import load_ag_grid_page
 from demo.showcases.catalog import (
     build_composition_spec,
-    build_home_spec,
     build_install_spec,
-    build_integration_spec,
 )
-from demo.showcases.dashboard import load_dashboard_page
 from demo.showcases.example_dashboard import load_example_dashboard
 from demo.showcases.filter_lab import load_filter_lab_page
 from demo.showcases.schema_renderer import load_schema_renderer_page
 from demo.showcases.simple_table import load_simple_table_page
-from demo.showcases.simple_table import build_simple_table_spec
 from demo.showcases.workflows import load_workflow_page
 from demo.showcases.element_specs import get_element_entry
-
+from demo.showcases.collections import build_collections_grid_spec
+from demo.showcases.collections_data import get_demo_collection_products
 
 _DEFAULTS_TO_STRIP = {
     "sortable": True,
@@ -401,6 +398,68 @@ def ag_grid_rows(request: HttpRequest) -> JsonResponse:
     except ValueError:
         start, end = 0, 100
     return JsonResponse({"data": rows[start:end], "lastRow": len(rows)})
+_DEMO_PRODUCTS = get_demo_collection_products()
+
+
+def collections_showcase(request: HttpRequest) -> HttpResponse:
+    spec = build_collections_grid_spec()
+    return render(
+        request,
+        "demo/collections.html",
+        {
+            "spec": spec,
+            "spec_wire": _spec_wire(spec),
+            "rows": (),
+            "page_title": _("Collections & Batch Drag-and-Drop"),
+            "page_subtitle": _(
+                "Assigning catalog products to collections via AG Grid multi-select checkboxes, "
+                "batch drag-and-drop into HTML drop targets, and unified feedback dialogs."
+            ),
+        },
+    )
+
+
+def collections_products_rows(request: HttpRequest) -> JsonResponse:
+    rows = list(_DEMO_PRODUCTS)
+    collection = request.GET.get("collection", "").strip()
+    if collection and collection != "all":
+        rows = [r for r in rows if r["collection_id"] == collection]
+    q = request.GET.get("q", "").casefold().strip()
+    if q:
+        rows = [r for r in rows if q in r["title"].casefold() or q in r["upc"].casefold()]
+
+    try:
+        start = max(0, int(request.GET.get("startRow", 0)))
+        end = max(start, int(request.GET.get("endRow", start + 50)))
+    except ValueError:
+        return JsonResponse({"error": "Invalid row range"}, status=400)
+    return JsonResponse({"data": rows[start:end], "lastRow": len(rows)})
+
+
+def collections_products_assign(request: HttpRequest) -> JsonResponse:
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+    try:
+        body = json.loads(request.body.decode("utf-8"))
+    except Exception:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+    p_ids = body.get("product_ids") if isinstance(body, dict) else None
+    target_id = body.get("collection_id") if isinstance(body, dict) else None
+    product_ids = {row["id"] for row in _DEMO_PRODUCTS}
+    target = next((p for p in get_demo_collection_products() if p["collection_id"] == target_id), None)
+    if not isinstance(p_ids, list) or target is None or any(
+        not isinstance(product_id, str) or product_id not in product_ids for product_id in p_ids
+    ):
+        return JsonResponse({"error": "Invalid assignment"}, status=400)
+    target_name = target["collection_name"]
+
+    for r in _DEMO_PRODUCTS:
+        if r["id"] in p_ids:
+            r["collection_id"] = target_id
+            r["collection_name"] = target_name
+
+    return JsonResponse({"ok": True, "updated": len(p_ids)})
+
 
 
 def filters(request: HttpRequest) -> HttpResponse:

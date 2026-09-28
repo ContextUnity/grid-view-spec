@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: grid-view-spec-demo 0.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-11 09:34+0000\n"
+"POT-Creation-Date: 2026-09-28 07:30+0000\n"
 "PO-Revision-Date: 2026-08-30 19:55+0300\n"
 "Last-Translator: AI Assistant\n"
 "Language-Team: Ukrainian\n"
@@ -15,19 +15,20 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: demo/showcases/element_specs.py:85 demo/showcases/element_specs.py:98
-#: demo/showcases/element_specs.py:133 demo/showcases/element_specs.py:146
-#: demo/showcases/element_specs.py:187 demo/showcases/element_specs.py:230
-#: demo/views.py:131 demo/views.py:132 demo/views.py:133 demo/views.py:134
-#: demo/views.py:135 demo/views.py:136
+#: demo/showcases/element_specs.py:83 demo/showcases/element_specs.py:96
+#: demo/showcases/element_specs.py:131 demo/showcases/element_specs.py:240
+#: demo/showcases/element_specs.py:264 demo/showcases/element_specs.py:305
+#: demo/showcases/element_specs.py:392 demo/views.py:136 demo/views.py:137
+#: demo/views.py:138 demo/views.py:139 demo/views.py:140 demo/views.py:141
+#: demo/views.py:142
 msgid "Tables"
 msgstr "Таблиці"
 
-#: demo/showcases/element_specs.py:86 demo/views.py:131
+#: demo/showcases/element_specs.py:84 demo/views.py:136
 msgid "Simple table"
 msgstr "Проста таблиця"
 
-#: demo/showcases/element_specs.py:87
+#: demo/showcases/element_specs.py:85
 msgid ""
 "The baseline server-rendered table: typed cells, sorting, renderers, empty "
 "state, pagination, and browser-local columns."
@@ -35,7 +36,7 @@ msgstr ""
 "Базова таблиця із серверним рендерингом: типізовані клітинки, сортування, "
 "рендерери, порожній стан, пагінація та налаштування колонок у браузері."
 
-#: demo/showcases/element_specs.py:88
+#: demo/showcases/element_specs.py:86
 msgid ""
 "The host supplies the current page of rows. The runtime adds sort, search, "
 "filter, and settings interaction without changing the structural spec."
@@ -44,12 +45,12 @@ msgstr ""
 "сортування, пошук, фільтрацію та налаштування без зміни структурної "
 "специфікації."
 
-#: demo/showcases/element_specs.py:99 demo/templates/demo/index.html:193
-#: demo/views.py:132
+#: demo/showcases/element_specs.py:97 demo/templates/demo/index.html:211
+#: demo/views.py:137
 msgid "AG Grid"
 msgstr "AG Grid"
 
-#: demo/showcases/element_specs.py:100
+#: demo/showcases/element_specs.py:98
 msgid ""
 "AG Grid uses a Django JSON datasource with infinite scrolling. Region uses a "
 "selectable set filter, not a free-text column search."
@@ -58,7 +59,7 @@ msgstr ""
 "Колонка Region використовує вибірковий Set-фільтр замість звичайного "
 "текстового пошуку."
 
-#: demo/showcases/element_specs.py:101
+#: demo/showcases/element_specs.py:99
 msgid ""
 "The host filters, sorts, and pages JSON blocks. The package provides config, "
 "assets, browser-local settings, and datasource lifecycle."
@@ -67,11 +68,11 @@ msgstr ""
 "конфігурацію, статичні асети, збереження налаштувань у браузері та життєвий "
 "цикл джерела даних."
 
-#: demo/showcases/element_specs.py:134 demo/views.py:133
+#: demo/showcases/element_specs.py:132 demo/views.py:138
 msgid "Columns & Formats"
 msgstr "Колонки та формати"
 
-#: demo/showcases/element_specs.py:135
+#: demo/showcases/element_specs.py:133
 msgid ""
 "A column maps a row field to a heading, formatter, alignment, width, sort "
 "behavior, and badge renderer. This showcase presents SaaS financial metrics, "
@@ -81,7 +82,7 @@ msgstr ""
 "сортування та бейдж-рендерер. Цей приклад демонструє фінансові показники "
 "SaaS, форматування валют, кількість ліцензій та бейджі статусу."
 
-#: demo/showcases/element_specs.py:136
+#: demo/showcases/element_specs.py:134
 msgid ""
 "Rows stay host-owned. GridViewColumn declares how the renderer exposes each "
 "field (currency, number, date, badge); the host chooses the query and the "
@@ -91,11 +92,75 @@ msgstr ""
 "представляє кожне поле (валюта, число, дата, бейдж); хост визначає запит до "
 "БД та структуру серіалізованих рядків."
 
-#: demo/showcases/element_specs.py:147
+#: demo/showcases/element_specs.py:156
+msgid "One amount, explicit display contracts"
+msgstr "Одна сума, явні правила відображення"
+
+#: demo/showcases/element_specs.py:162
+msgid "uk-UA"
+msgstr "uk-UA"
+
+#: demo/showcases/element_specs.py:170
+msgid "en-US"
+msgstr "en-US"
+
+#: demo/showcases/element_specs.py:178
+msgid "de-DE"
+msgstr "de-DE"
+
+#: demo/showcases/element_specs.py:186
+msgid "ja-JP"
+msgstr "ja-JP"
+
+#: demo/showcases/element_specs.py:196
+msgid "No symbol"
+msgstr "Без символу"
+
+#: demo/showcases/element_specs.py:204
+msgid "Localized"
+msgstr "Локалізоване"
+
+#: demo/showcases/element_specs.py:212
+msgid "Strict"
+msgstr "Строге"
+
+#: demo/showcases/element_specs.py:220
+msgid "Rejected text"
+msgstr "Текст відхилено"
+
+#: demo/showcases/element_specs.py:225
+msgid "Missing"
+msgstr "Немає даних"
+
+#: demo/showcases/element_specs.py:229
+msgid "Not supplied"
+msgstr "Не надано"
+
+#: demo/showcases/element_specs.py:241 demo/views.py:139
+msgid "Currency formatting"
+msgstr "Форматування валют"
+
+#: demo/showcases/element_specs.py:243
+msgid ""
+"The same numeric sample is formatted with explicit currency and locale "
+"rules. This is display formatting only; it does not convert exchange rates."
+msgstr ""
+"Та сама числова сума відображається за явно заданими правилами валюти й "
+"локалі. Це лише форматування: обмінні курси не перераховуються."
+
+#: demo/showcases/element_specs.py:246
+msgid ""
+"CurrencyFormatter defines currency, locale, precision, symbol visibility, "
+"empty-value text, and strict input handling for each currency column."
+msgstr ""
+"CurrencyFormatter задає валюту, локаль, точність, показ символу, текст для "
+"порожнього значення та строгу перевірку вводу для кожної валютної колонки."
+
+#: demo/showcases/element_specs.py:265
 msgid "Column search & Set filters"
 msgstr "Пошук у колонках та Set-фільтри"
 
-#: demo/showcases/element_specs.py:148
+#: demo/showcases/element_specs.py:266
 msgid ""
 "Column headers can expose a normal text search or a selectable set of "
 "values. The AG Grid Region header demonstrates the set variant; a normal "
@@ -105,7 +170,7 @@ msgstr ""
 "зі списку. Заголовок Region в AG Grid демонструє варіант множини (Set); "
 "звичайний фільтр приймає текстовий вираз."
 
-#: demo/showcases/element_specs.py:149
+#: demo/showcases/element_specs.py:267
 msgid ""
 "The spec selects the filter kind per column. The host receives the resulting "
 "model and translates it to SQL, an API query, or an in-memory predicate."
@@ -113,11 +178,11 @@ msgstr ""
 "Специфікація обирає тип фільтра для кожної колонки. Хост отримує сформовану "
 "модель фільтрації та транслює її в SQL, запит до API або предикат у пам’яті."
 
-#: demo/showcases/element_specs.py:188 demo/views.py:135
+#: demo/showcases/element_specs.py:306 demo/views.py:141
 msgid "Pagination"
 msgstr "Пагінація"
 
-#: demo/showcases/element_specs.py:189
+#: demo/showcases/element_specs.py:307
 msgid ""
 "The footer exposes page sizes and page navigation. This example demonstrates "
 "server-side slicing for an enterprise audit trail."
@@ -126,7 +191,7 @@ msgstr ""
 "Цей приклад демонструє серверне розбиття на сторінки для журналу аудиту "
 "безпеки."
 
-#: demo/showcases/element_specs.py:190
+#: demo/showcases/element_specs.py:308
 msgid ""
 "The host reads page and page_size, slices rows, then returns the same "
 "validated spec with fresh pagination metadata."
@@ -134,74 +199,92 @@ msgstr ""
 "Хост зчитує номер сторінки та page_size, робить вибірку рядків, а потім "
 "повертає валідовану специфікацію з оновленими метаданими пагінації."
 
-#: demo/showcases/element_specs.py:206
+#: demo/showcases/element_specs.py:324
 msgid "Search patient cohort..."
 msgstr ""
 
-#: demo/showcases/element_specs.py:210
-msgid "Clinical Trials Cohort — Click the Gear icon (⚙️) to customize columns"
-msgstr ""
+#: demo/showcases/element_specs.py:328
+#, fuzzy
+#| msgid "Catalog filters"
+msgid "Clinical filters"
+msgstr "Фільтри каталогу"
 
-#: demo/showcases/element_specs.py:213
-msgid "Patient ID"
-msgstr ""
-
-#: demo/showcases/element_specs.py:214
-msgid "Hospital Site"
-msgstr ""
-
-#: demo/showcases/element_specs.py:215
-msgid "Trial Arm"
-msgstr ""
-
-#: demo/showcases/element_specs.py:216
-msgid "Age"
-msgstr ""
-
-#: demo/showcases/element_specs.py:217
-msgid "Gender"
-msgstr ""
-
-#: demo/showcases/element_specs.py:218
-msgid "Biomarker (ng/mL)"
-msgstr ""
-
-#: demo/showcases/element_specs.py:219
+#: demo/showcases/element_specs.py:334 demo/showcases/element_specs.py:357
 #, fuzzy
 #| msgid "Cards & Status"
 msgid "Trial Status"
 msgstr "Картки та статус"
 
-#: demo/showcases/element_specs.py:220
+#: demo/showcases/element_specs.py:339
+msgid "Active"
+msgstr ""
+
+#: demo/showcases/element_specs.py:340
+msgid "Withdrawn"
+msgstr ""
+
+#: demo/showcases/element_specs.py:341
+msgid "Completed"
+msgstr ""
+
+#: demo/showcases/element_specs.py:348
+msgid "Clinical Trials Cohort - open Filters for column settings"
+msgstr ""
+
+#: demo/showcases/element_specs.py:351
+msgid "Patient ID"
+msgstr ""
+
+#: demo/showcases/element_specs.py:352
+msgid "Hospital Site"
+msgstr ""
+
+#: demo/showcases/element_specs.py:353
+msgid "Trial Arm"
+msgstr ""
+
+#: demo/showcases/element_specs.py:354
+msgid "Age"
+msgstr ""
+
+#: demo/showcases/element_specs.py:355
+msgid "Gender"
+msgstr ""
+
+#: demo/showcases/element_specs.py:356
+msgid "Biomarker (ng/mL)"
+msgstr ""
+
+#: demo/showcases/element_specs.py:358
 msgid "Adverse Events"
 msgstr ""
 
-#: demo/showcases/element_specs.py:231 demo/views.py:136
+#: demo/showcases/element_specs.py:393 demo/views.py:142
 msgid "Column settings"
 msgstr "Налаштування колонок"
 
-#: demo/showcases/element_specs.py:232
+#: demo/showcases/element_specs.py:394
 msgid ""
-"The gear opens a portaled modal for visibility, pinning, ordering, and "
-"presets. Columns can be hidden, moved, and pinned left/right."
+"The Filters drawer sits beside the table and includes a Settings tab for "
+"column visibility, pinning, ordering, and presets."
 msgstr ""
-"Іконка шестерні відкриває модальне вікно для зміни видимості, закріплення, "
-"порядку колонок та пресетів. Колонки можна приховувати, перетягувати та "
-"закріплювати ліворуч/праворуч."
+"Панель фільтрів розташована поруч із таблицею та містить вкладку налаштувань "
+"видимості, закріплення, порядку колонок і пресетів."
 
-#: demo/showcases/element_specs.py:233
+#: demo/showcases/element_specs.py:395
 msgid ""
-"Session layout state lives in localStorage. A host can opt into durable "
-"named presets through its preference backend."
+"GridViewFilters(presentation=\"drawer\") hosts the table's column controls "
+"in its Settings tab. Session layout state lives in localStorage."
 msgstr ""
-"Стан налаштувань сесії зберігається в localStorage. Хост-додаток може "
-"увімкнути збереження іменованих пресетів через бекенд преференцій."
+"GridViewFilters(presentation=\"drawer\") розміщує керування колонками "
+"таблиці у вкладці налаштувань. Стан розмітки сесії зберігається в "
+"localStorage."
 
-#: demo/showcases/element_specs.py:283
+#: demo/showcases/element_specs.py:445
 msgid "Smart Search Input & Evaluator"
 msgstr "Поле розумного пошуку та обчислення"
 
-#: demo/showcases/element_specs.py:286
+#: demo/showcases/element_specs.py:448
 msgid ""
 "Unified query field supporting plain text terms, column-scoped filters, "
 "numeric comparisons, and logical expressions across all table columns."
@@ -209,7 +292,7 @@ msgstr ""
 "Єдине поле запиту, що підтримує простий текст, прив'язку до конкретних "
 "колонок, числові порівняння та логічні вирази для всіх колонок таблиці."
 
-#: demo/showcases/element_specs.py:287
+#: demo/showcases/element_specs.py:449
 msgid ""
 "Live-filters visible rows in real time without page reload (or triggers "
 "debounced server requests)."
@@ -217,59 +300,59 @@ msgstr ""
 "Фільтрує видимі рядки в реальному часі без перезавантаження сторінки (або "
 "надсилає серверні запити із затримкою debounce)."
 
-#: demo/showcases/element_specs.py:290
+#: demo/showcases/element_specs.py:452
 msgid "Free text"
 msgstr "Довільний текст"
 
-#: demo/showcases/element_specs.py:290
+#: demo/showcases/element_specs.py:452
 msgid "Case-insensitive substring search across all searchable columns"
 msgstr "Пошук підрядка без урахування регістру в усіх доступних колонках"
 
-#: demo/showcases/element_specs.py:291
+#: demo/showcases/element_specs.py:453
 msgid "Field scoping"
 msgstr "Прив'язка до поля"
 
-#: demo/showcases/element_specs.py:291
+#: demo/showcases/element_specs.py:453
 msgid "Restricts match to a specific column key or header identifier"
 msgstr "Обмежує пошук збігів конкретним ключем колонки або її ідентифікатором"
 
-#: demo/showcases/element_specs.py:292
+#: demo/showcases/element_specs.py:454
 msgid "Numeric comparisons"
 msgstr "Числові порівняння"
 
-#: demo/showcases/element_specs.py:292
+#: demo/showcases/element_specs.py:454
 msgid "Evaluates numeric cell values mathematically"
 msgstr "Математично обчислює та порівнює числові значення клітинок"
 
-#: demo/showcases/element_specs.py:293
+#: demo/showcases/element_specs.py:455
 msgid "Negation / NOT"
 msgstr "Заперечення / NOT"
 
-#: demo/showcases/element_specs.py:293
+#: demo/showcases/element_specs.py:455
 msgid "Excludes rows matching the term or column value"
 msgstr "Виключає рядки, що відповідають вказаному терміну або значенню колонки"
 
-#: demo/showcases/element_specs.py:294
+#: demo/showcases/element_specs.py:456
 msgid "Exact phrase"
 msgstr "Точна фраза"
 
-#: demo/showcases/element_specs.py:294
+#: demo/showcases/element_specs.py:456
 msgid "Matches multi-word strings in exact sequential order"
 msgstr "Шукає фразу з кількох слів у точному порядку їх написання"
 
-#: demo/showcases/element_specs.py:295
+#: demo/showcases/element_specs.py:457
 msgid "OR branching"
 msgstr "Логічне АБО (розгалуження)"
 
-#: demo/showcases/element_specs.py:295
+#: demo/showcases/element_specs.py:457
 msgid "Matches records satisfying any of the specified values"
 msgstr "Шукає записи, які задовольняють будь-яке з перелічених значень"
 
-#: demo/showcases/element_specs.py:300
+#: demo/showcases/element_specs.py:462
 msgid "Search Syntax Guide (ℹ️)"
 msgstr "Довідка синтаксису пошуку (ℹ️)"
 
-#: demo/showcases/element_specs.py:303
+#: demo/showcases/element_specs.py:465
 msgid ""
 "Information trigger embedded inside the search field providing quick access "
 "to supported query syntax and available column identifiers."
@@ -277,19 +360,23 @@ msgstr ""
 "Інформаційна підказка всередині поля пошуку, що надає швидкий доступ до "
 "підтримуваного синтаксису запитів та доступних колонок."
 
-#: demo/showcases/element_specs.py:304
+#: demo/showcases/element_specs.py:466
+#, fuzzy
+#| msgid ""
+#| "Opens an interactive tooltip / modal explaining active column keys, "
+#| "comparison operators, and query examples."
 msgid ""
-"Opens an interactive tooltip / modal explaining active column keys, "
-"comparison operators, and query examples."
+"Shows a floating tooltip explaining active column keys, comparison "
+"operators, and query examples."
 msgstr ""
 "Відкриває модальне вікно або підказку з описом ключів колонок, операторів "
 "порівняння та прикладів запитів."
 
-#: demo/showcases/element_specs.py:309
+#: demo/showcases/element_specs.py:471
 msgid "Bookmark Query (🔖)"
 msgstr "Зберегти запит у закладки (🔖)"
 
-#: demo/showcases/element_specs.py:312
+#: demo/showcases/element_specs.py:474
 msgid ""
 "Bookmark icon allowing users to save the current search string and active "
 "filter criteria as a reusable named preset."
@@ -297,7 +384,7 @@ msgstr ""
 "Іконка закладки, що дозволяє зберегти поточний пошуковий рядок та критерії "
 "фільтрації як іменований пресет."
 
-#: demo/showcases/element_specs.py:313
+#: demo/showcases/element_specs.py:475
 msgid ""
 "Prompts for a preset title and persists the query to browser localStorage "
 "(or host user preferences)."
@@ -305,11 +392,11 @@ msgstr ""
 "Запитує назву пресету та зберігає запит у localStorage браузера (або у "
 "налаштуваннях користувача на хості)."
 
-#: demo/showcases/element_specs.py:318
+#: demo/showcases/element_specs.py:480
 msgid "Saved Searches Menu (📁)"
 msgstr "Меню збережених пошуків (📁)"
 
-#: demo/showcases/element_specs.py:321
+#: demo/showcases/element_specs.py:483
 msgid ""
 "Menu listing previously saved searches, allowing operators to quickly toggle "
 "between common operational views."
@@ -317,19 +404,15 @@ msgstr ""
 "Меню раніше збережених запитів, що дозволяє швидко перемикатися між типовими "
 "робочими вибірками."
 
-#: demo/showcases/element_specs.py:322
-msgid ""
-"Opens the presets drawer; clicking a preset instantly restores its query and "
-"applies the filter."
+#: demo/showcases/element_specs.py:484
+msgid "Opens the saved-search menu to select or manage stored query presets."
 msgstr ""
-"Відкриває панель пресетів; клік на пресет миттєво відновлює пошуковий запит "
-"та застосовує фільтрацію."
 
-#: demo/showcases/element_specs.py:327
+#: demo/showcases/element_specs.py:489
 msgid "PDF Document Export Action (📄)"
 msgstr "Експорт у документ PDF (📄)"
 
-#: demo/showcases/element_specs.py:330
+#: demo/showcases/element_specs.py:492
 msgid ""
 "Declared export button triggering formatted PDF document generation "
 "reflecting active filters, visible columns, and sorting."
@@ -337,7 +420,7 @@ msgstr ""
 "Кнопка експорту, яка запускає генерацію оформленого PDF-звіту з урахуванням "
 "активних фільтрів, видимих колонок та сортування."
 
-#: demo/showcases/element_specs.py:331
+#: demo/showcases/element_specs.py:493
 msgid ""
 "Calls the server-side export route with current request parameters and "
 "streams a printable PDF document."
@@ -345,11 +428,11 @@ msgstr ""
 "Звертається до серверного маршруту експорту з поточними параметрами запиту "
 "та повертає готовий PDF-документ."
 
-#: demo/showcases/element_specs.py:336
+#: demo/showcases/element_specs.py:498
 msgid "Excel Spreadsheet (.xlsx) Export Action (📊)"
 msgstr "Експорт у таблицю Excel (.xlsx) (📊)"
 
-#: demo/showcases/element_specs.py:339
+#: demo/showcases/element_specs.py:501
 msgid ""
 "Declared export button generating a clean Microsoft Excel workbook with "
 "typed cell formats (numbers, currencies, dates)."
@@ -357,7 +440,7 @@ msgstr ""
 "Кнопка експорту, що генерує книгу Microsoft Excel із типізованими форматами "
 "клітинок (числа, валюти, дати)."
 
-#: demo/showcases/element_specs.py:340
+#: demo/showcases/element_specs.py:502
 msgid ""
 "Generates and downloads an .xlsx spreadsheet adhering to active column order "
 "and visibility settings."
@@ -365,11 +448,11 @@ msgstr ""
 "Формує та завантажує таблицю .xlsx відповідно до активного порядку та "
 "видимості колонок."
 
-#: demo/showcases/element_specs.py:345
+#: demo/showcases/element_specs.py:507
 msgid "Column Settings Gear Modal (⚙️)"
 msgstr "Модальне вікно налаштування колонок (⚙️)"
 
-#: demo/showcases/element_specs.py:348
+#: demo/showcases/element_specs.py:510
 msgid ""
 "Interactive settings trigger placed in the toolbar and table header. Enables "
 "user-level column management (drag & drop reordering via SortableJS, toggle "
@@ -379,7 +462,7 @@ msgstr ""
 "Дозволяє керувати колонками на рівні користувача (перетягування через "
 "SortableJS, видимість, закріплення колонок ліворуч/праворуч)."
 
-#: demo/showcases/element_specs.py:349
+#: demo/showcases/element_specs.py:511
 msgid ""
 "Opens the portaled column customizer modal dialog and saves preferences into "
 "browser localStorage."
@@ -387,12 +470,12 @@ msgstr ""
 "Відкриває модальне вікно кастомізації колонок та зберігає налаштування у "
 "localStorage браузера."
 
-#: demo/showcases/element_specs.py:355 demo/showcases/element_specs.py:356
-#: demo/showcases/element_specs.py:424 demo/views.py:140 demo/views.py:141
+#: demo/showcases/element_specs.py:517 demo/showcases/element_specs.py:518
+#: demo/showcases/element_specs.py:588 demo/views.py:147 demo/views.py:148
 msgid "Toolbar & Actions"
 msgstr "Тулбар та дії"
 
-#: demo/showcases/element_specs.py:357
+#: demo/showcases/element_specs.py:519
 msgid ""
 "Unified operational bar: Smart Search, bookmarking, syntax guide, saved "
 "presets, PDF/Excel exports, and column settings."
@@ -400,7 +483,7 @@ msgstr ""
 "Єдина панель управління: Розумний пошук, закладки, довідка синтаксису, "
 "збережені пресети, експорт у PDF/Excel та налаштування колонок."
 
-#: demo/showcases/element_specs.py:358
+#: demo/showcases/element_specs.py:520
 msgid ""
 "GridViewToolbar binds every control to its target table by ID. All buttons, "
 "search fields, and modals are declared declaratively in the spec."
@@ -409,46 +492,58 @@ msgstr ""
 "ID. Усі кнопки, поля пошуку та модальні вікна оголошуються декларативно у "
 "специфікації."
 
-#: demo/showcases/element_specs.py:397
+#: demo/showcases/element_specs.py:535
+msgid "Export PDF Report"
+msgstr ""
+
+#: demo/showcases/element_specs.py:536
+msgid "Export Excel (.xlsx)"
+msgstr ""
+
+#: demo/showcases/element_specs.py:537
+msgid "Test alert interceptor"
+msgstr ""
+
+#: demo/showcases/element_specs.py:538
+msgid "Push toast"
+msgstr ""
+
+#: demo/showcases/element_specs.py:561
 msgid "Export Action Trigger"
 msgstr "Тригер експорту документів"
 
-#: demo/showcases/element_specs.py:398
+#: demo/showcases/element_specs.py:562
 msgid ""
-"Directly triggers formatted document downloads (PDF reports or Excel "
-"workbooks) reflecting active table columns and server-side filters."
+"Icon-only export links retain accessible labels and titles while downloading "
+"PDF reports or Excel workbooks."
 msgstr ""
-"Миттєво запускає завантаження оформлених документів (PDF-звітів або книг "
-"Excel) з урахуванням активних колонок та фільтрів."
 
-#: demo/showcases/element_specs.py:404
+#: demo/showcases/element_specs.py:568
 msgid "Custom Button Action"
 msgstr "Кастомна кнопка дії"
 
-#: demo/showcases/element_specs.py:405
+#: demo/showcases/element_specs.py:569
 msgid ""
-"Dispatches custom JavaScript events, triggers HTMX fragment updates, or "
-"executes client-side workflows bound to the parent table."
+"Registered action handlers can exercise system alert interception and toast "
+"notifications from the live preview."
 msgstr ""
-"Надсилає власні JavaScript-події, запускає HTMX-оновлення фрагментів або "
-"викликає клієнтські воркфлоу, прив'язані до таблиці."
 
-#: demo/showcases/element_specs.py:411
+#: demo/showcases/element_specs.py:575
 msgid "Dropdown Menu Action"
 msgstr "Випадаюче меню дій"
 
-#: demo/showcases/element_specs.py:412
+#: demo/showcases/element_specs.py:576
 msgid ""
 "Groups secondary and destructive actions inside an accessible dropdown menu "
 "button."
 msgstr ""
 "Групує другорядні та деструктивні дії всередині доступного випадаючого меню."
 
-#: demo/showcases/element_specs.py:418
+#: demo/showcases/element_specs.py:582
 msgid "Modal Dialog Trigger"
 msgstr "Тригер модального діалогу"
 
-#: demo/showcases/element_specs.py:419
+#: demo/showcases/element_specs.py:583
 msgid ""
 "Opens a portaled overlay dialog for complex operational workflows without "
 "leaving the grid view context."
@@ -456,11 +551,11 @@ msgstr ""
 "Відкриває модальне діалогове вікно для складних операційних дій без втрати "
 "контексту таблиці."
 
-#: demo/showcases/element_specs.py:425 demo/views.py:141
+#: demo/showcases/element_specs.py:589 demo/views.py:148
 msgid "Action bars & Modals"
 msgstr "Панелі дій та модальні вікна"
 
-#: demo/showcases/element_specs.py:426
+#: demo/showcases/element_specs.py:590
 msgid ""
 "Top-level action bars and table-bound triggers for PDF/Excel exports, "
 "operational workflows, and modal dialogs."
@@ -468,21 +563,43 @@ msgstr ""
 "Верхні панелі дій та прив'язані до таблиць тригери для експорту в PDF/Excel, "
 "операційних дій та модальних вікон."
 
-#: demo/showcases/element_specs.py:427
+#: demo/showcases/element_specs.py:591
 msgid ""
-"GridViewActions groups button and export triggers. Each item declares its "
-"target table and export format, routing requests to the appropriate Django "
-"endpoint."
+"GridViewActions renders compact export icons and registered test actions. "
+"The alert button exercises the global window.alert interceptor; the toast "
+"button calls GridView.notify."
 msgstr ""
-"GridViewActions групує кнопки та тригери експорту. Кожен елемент вказує "
-"цільову таблицю та формат експорту, направляючи запити до потрібного "
-"ендпоінту Django."
 
-#: demo/showcases/element_specs.py:494
+#: demo/showcases/element_specs.py:613 demo/showcases/element_specs.py:733
+#: demo/showcases/element_specs.py:783 demo/showcases/element_specs.py:838
+#: demo/views.py:143 demo/views.py:144 demo/views.py:145 demo/views.py:146
+msgid "Content & Info"
+msgstr "Контент та інфо-плашки"
+
+#: demo/showcases/element_specs.py:614
+msgid "Product tree"
+msgstr "Дерево товарів"
+
+#: demo/showcases/element_specs.py:616
+msgid ""
+"GridViewNav renders the shared sample products as a searchable category tree."
+msgstr ""
+"GridViewNav відображає товари зі спільного набору даних як дерево категорій "
+"із пошуком."
+
+#: demo/showcases/element_specs.py:619
+msgid ""
+"The host creates GridViewNavItem nodes from its products. GridViewSpec "
+"renders the tree and handles expand, collapse, search, and selection."
+msgstr ""
+"Застосунок створює вузли GridViewNavItem із товарів. GridViewSpec відображає "
+"дерево й обробляє розгортання, згортання, пошук і вибір."
+
+#: demo/showcases/element_specs.py:687
 msgid "Information Notice (info)"
 msgstr "Інформаційне повідомлення (info)"
 
-#: demo/showcases/element_specs.py:498
+#: demo/showcases/element_specs.py:691
 msgid ""
 "General system announcements, scheduled maintenance windows, feature "
 "highlights, and tips."
@@ -490,11 +607,11 @@ msgstr ""
 "Загальні системні оголошення, планові вікна обслуговування, огляди функцій "
 "та корисні підказки."
 
-#: demo/showcases/element_specs.py:503
+#: demo/showcases/element_specs.py:696
 msgid "Warning Advisory (warning)"
 msgstr "Попередження та застереження (warning)"
 
-#: demo/showcases/element_specs.py:507
+#: demo/showcases/element_specs.py:700
 msgid ""
 "Approaching resource limits, deprecation notices, uncommitted draft changes, "
 "or transient degradation."
@@ -502,11 +619,11 @@ msgstr ""
 "Наближення до лімітів ресурсів, повідомлення про застарілі функції, "
 "незбережені чернетки або тимчасове зниження швидкості."
 
-#: demo/showcases/element_specs.py:512
+#: demo/showcases/element_specs.py:705
 msgid "Critical Alert (danger)"
 msgstr "Критичне сповіщення (danger)"
 
-#: demo/showcases/element_specs.py:516
+#: demo/showcases/element_specs.py:709
 msgid ""
 "Service outages, validation errors, security alerts, and blocked "
 "transactional operations."
@@ -514,11 +631,11 @@ msgstr ""
 "Збої сервісів, помилки валідації, сповіщення безпеки та заблоковані "
 "транзакційні операції."
 
-#: demo/showcases/element_specs.py:521
+#: demo/showcases/element_specs.py:714
 msgid "Success Confirmation (success)"
 msgstr "Підтвердження успіху (success)"
 
-#: demo/showcases/element_specs.py:525
+#: demo/showcases/element_specs.py:718
 msgid ""
 "Successful batch commits, deployment completions, backup verifications, and "
 "resolved tasks."
@@ -526,26 +643,20 @@ msgstr ""
 "Успішні пакетні збереження, завершення розгортання, верифікація бекапів та "
 "виконані задачі."
 
-#: demo/showcases/element_specs.py:530
+#: demo/showcases/element_specs.py:723
 msgid "Neutral Banner (neutral / default)"
 msgstr "Нейтральний банер (neutral / default)"
 
-#: demo/showcases/element_specs.py:534
+#: demo/showcases/element_specs.py:727
 msgid ""
 "Standard documentation text, contextual hints, and instructional callouts."
 msgstr "Стандартний текст документації, контекстні підказки та інструкції."
 
-#: demo/showcases/element_specs.py:540 demo/showcases/element_specs.py:590
-#: demo/showcases/element_specs.py:645 demo/views.py:137 demo/views.py:138
-#: demo/views.py:139
-msgid "Content & Info"
-msgstr "Контент та інфо-плашки"
-
-#: demo/showcases/element_specs.py:541 demo/views.py:137
+#: demo/showcases/element_specs.py:734 demo/views.py:143
 msgid "Info blocks & Callouts"
 msgstr "Інфо-плашки та сповіщення"
 
-#: demo/showcases/element_specs.py:542
+#: demo/showcases/element_specs.py:735
 msgid ""
 "Contextual message banners, dismissible alerts, and status callouts with "
 "semantic tone tokens (info, warning, danger, success, neutral)."
@@ -553,7 +664,7 @@ msgstr ""
 "Контекстні банери повідомлень, сповіщення з можливістю закриття та статусні "
 "плашки з семантичними тонами (info, warning, danger, success, neutral)."
 
-#: demo/showcases/element_specs.py:543
+#: demo/showcases/element_specs.py:736
 msgid ""
 "Callout blocks are declared directly in Python with semantic tones and "
 "optional dismiss state. GridViewSpec compiles them into accessible alert/"
@@ -563,11 +674,11 @@ msgstr ""
 "та можливістю закриття. GridViewSpec компілює їх у доступні HTML-елементи "
 "alert/status."
 
-#: demo/showcases/element_specs.py:572
+#: demo/showcases/element_specs.py:765
 msgid "Responsive Card Grid (presentation='grid')"
 msgstr "Адаптивна сітка карток (presentation='grid')"
 
-#: demo/showcases/element_specs.py:573
+#: demo/showcases/element_specs.py:766
 msgid ""
 "Auto-fit multi-column grid displaying key entity metrics and operational "
 "status snapshots."
@@ -575,11 +686,11 @@ msgstr ""
 "Адаптивна багатоколонкова сітка, що відображає ключові метрики сутностей та "
 "оперативні статуси."
 
-#: demo/showcases/element_specs.py:578
+#: demo/showcases/element_specs.py:771
 msgid "Vertical Stack Cards (presentation='stack')"
 msgstr "Вертикальний стек карток (presentation='stack')"
 
-#: demo/showcases/element_specs.py:579
+#: demo/showcases/element_specs.py:772
 msgid ""
 "Vertical list of detailed summary cards ideal for narrow sidebars and modal "
 "drawers."
@@ -587,11 +698,11 @@ msgstr ""
 "Вертикальний список детальних підсумкових карток, ідеальний для вузьких "
 "бічних панелей та модальних вікон."
 
-#: demo/showcases/element_specs.py:584
+#: demo/showcases/element_specs.py:777
 msgid "Horizontal Scrollable Carousel"
 msgstr "Горизонтальна прокручувана карусель"
 
-#: demo/showcases/element_specs.py:585
+#: demo/showcases/element_specs.py:778
 msgid ""
 "Horizontal carousel of cards for compact mobile screens or extensive entity "
 "catalogs."
@@ -599,11 +710,11 @@ msgstr ""
 "Горизонтальна карусель карток для компактних мобільних екранів або великих "
 "каталогів сутностей."
 
-#: demo/showcases/element_specs.py:591 demo/views.py:138
+#: demo/showcases/element_specs.py:784 demo/views.py:144
 msgid "Cards & Status"
 msgstr "Картки та статус"
 
-#: demo/showcases/element_specs.py:592
+#: demo/showcases/element_specs.py:785
 msgid ""
 "Structured cards, metric panels, and status chips for displaying high-level "
 "entity overviews, cluster health, and workflow status."
@@ -611,7 +722,7 @@ msgstr ""
 "Структуровані картки, панелі метрик та статусні чіпи для відображення огляду "
 "сутностей, здоров'я кластера та статусу процесів."
 
-#: demo/showcases/element_specs.py:593
+#: demo/showcases/element_specs.py:786
 msgid ""
 "GridViewCards maps structured items (icon, title, subtitle, value, tone) "
 "into clean CSS grid panels with automatic light/dark theme adaptation."
@@ -620,59 +731,59 @@ msgstr ""
 "підзаголовок, значення, тон) у вигляді панелей CSS Grid з автоматичною "
 "адаптацією до світлої/темної теми."
 
-#: demo/showcases/element_specs.py:627
+#: demo/showcases/element_specs.py:820
 #, fuzzy
 #| msgid "Responsive Card Grid (presentation='grid')"
 msgid "Grid (presentation='grid')"
 msgstr "Адаптивна сітка карток (presentation='grid')"
 
-#: demo/showcases/element_specs.py:628
+#: demo/showcases/element_specs.py:821
 msgid "Default thumbnail grid. Click opens the package lightbox."
 msgstr ""
 
-#: demo/showcases/element_specs.py:633
+#: demo/showcases/element_specs.py:826
 msgid "Filmstrip"
 msgstr ""
 
-#: demo/showcases/element_specs.py:634
+#: demo/showcases/element_specs.py:827
 msgid "Horizontal strip of thumbs; same lightbox runtime."
 msgstr ""
 
-#: demo/showcases/element_specs.py:639
+#: demo/showcases/element_specs.py:832
 msgid "Package lightbox"
 msgstr ""
 
-#: demo/showcases/element_specs.py:640
+#: demo/showcases/element_specs.py:833
 msgid ""
 "No extra JS library. Overlay is created on first open; Escape and arrows "
 "navigate."
 msgstr ""
 
-#: demo/showcases/element_specs.py:646 demo/views.py:139
+#: demo/showcases/element_specs.py:839 demo/views.py:145
 msgid "Gallery & Lightbox"
 msgstr ""
 
-#: demo/showcases/element_specs.py:647
+#: demo/showcases/element_specs.py:840
 msgid ""
 "Resolved image URLs in GridViewGallery. The package runtime opens a "
 "lightbox; the host only supplies URLs."
 msgstr ""
 
-#: demo/showcases/element_specs.py:648
+#: demo/showcases/element_specs.py:841
 msgid ""
 "Declare GridViewGallery with lightbox=True. gridviewspec.min.js binds "
 "thumbs, fetches optional datasource JSON, and opens one document overlay."
 msgstr ""
 
-#: demo/showcases/element_specs.py:659 demo/views.py:142
+#: demo/showcases/element_specs.py:852 demo/views.py:149
 msgid "Filtering"
 msgstr "Фільтрація"
 
-#: demo/showcases/element_specs.py:660
+#: demo/showcases/element_specs.py:853
 msgid "Filters"
 msgstr "Фільтри"
 
-#: demo/showcases/element_specs.py:661
+#: demo/showcases/element_specs.py:854
 msgid ""
 "Single select closes immediately. Multiselect batches quick checkbox choices "
 "for 350 ms, then updates the server/faceted result and reopens the menu "
@@ -682,7 +793,7 @@ msgstr ""
 "чекбоксах із затримкою 350 мс, після чого оновлює серверні фасетні "
 "результати та відкриває меню після HTMX-свопу."
 
-#: demo/showcases/element_specs.py:662
+#: demo/showcases/element_specs.py:855
 msgid ""
 "The host owns filter parsing and facets; the spec describes options, scope, "
 "target, and current selection."
@@ -690,16 +801,16 @@ msgstr ""
 "Хост відповідає за обробку фільтрів та фасетів; специфікація описує опції, "
 "область дії, цільову таблицю та поточний вибір."
 
-#: demo/showcases/element_specs.py:701 demo/showcases/element_specs.py:714
-#: demo/views.py:143 demo/views.py:144
+#: demo/showcases/element_specs.py:895 demo/showcases/element_specs.py:908
+#: demo/views.py:150 demo/views.py:151
 msgid "Analytics"
 msgstr "Аналітика"
 
-#: demo/showcases/element_specs.py:702 demo/views.py:143
+#: demo/showcases/element_specs.py:896 demo/views.py:150
 msgid "KPI & Metrics"
 msgstr "KPI та метрики"
 
-#: demo/showcases/element_specs.py:703
+#: demo/showcases/element_specs.py:897
 #, fuzzy
 #| msgid ""
 #| "KPI values aggregate the current host row slice; cards summarize "
@@ -711,7 +822,7 @@ msgstr ""
 "Показники KPI агрегують поточну вибірку рядків хоста; картки підсумовують "
 "ключові робочі метрики."
 
-#: demo/showcases/element_specs.py:704
+#: demo/showcases/element_specs.py:898
 #, fuzzy
 #| msgid ""
 #| "The host supplies rows and aggregate inputs. The spec declares label, "
@@ -723,11 +834,11 @@ msgstr ""
 "Хост передає рядки та вхідні дані для агрегації. Специфікація оголошує "
 "підпис, тип агрегації, форматування, колірний тон та розташування."
 
-#: demo/showcases/element_specs.py:715 demo/views.py:144
+#: demo/showcases/element_specs.py:909 demo/views.py:151
 msgid "ECharts Visualization"
 msgstr "Візуалізація ECharts"
 
-#: demo/showcases/element_specs.py:716
+#: demo/showcases/element_specs.py:910
 msgid ""
 "Charts receive host-computed datasets and render after their scope exists. "
 "The example includes bar, line, and donut variants in the dashboard."
@@ -736,7 +847,7 @@ msgstr ""
 "створення їхньої області видимості. Приклад включає лінійні, стовпчикові та "
 "кільцеві діаграми."
 
-#: demo/showcases/element_specs.py:717
+#: demo/showcases/element_specs.py:911
 msgid ""
 "The host shapes chart points; the spec declares type, axes, series, and "
 "layout."
@@ -744,11 +855,11 @@ msgstr ""
 "Хост формує точки графіків; специфікація оголошує тип діаграми, осі, серії "
 "та розташування."
 
-#: demo/showcases/element_specs.py:730
+#: demo/showcases/element_specs.py:924
 msgid "Hierarchical Area Tree"
 msgstr "Ієрархічне дерево областей"
 
-#: demo/showcases/element_specs.py:732
+#: demo/showcases/element_specs.py:926
 msgid ""
 "Layout is defined as a tree of GridViewArea nodes rooted at GridViewLayout. "
 "Each node hosts assigned data/UI blocks, child sub-areas, or nested panes."
@@ -756,11 +867,11 @@ msgstr ""
 "Розмітка будується як дерево вузлів GridViewArea з коренем GridViewLayout. "
 "Кожен вузол містить призначені блоки даних/UI, дочірні підобласті або панелі."
 
-#: demo/showcases/element_specs.py:736 demo/views.py:548
+#: demo/showcases/element_specs.py:930 demo/views.py:634
 msgid "Asymmetric Split Panes"
 msgstr "Асиметричні розділені панелі (спліти)"
 
-#: demo/showcases/element_specs.py:738
+#: demo/showcases/element_specs.py:932
 msgid ""
 "Side-by-side columns (such as a 70% primary table and a 30% trend chart) "
 "with automatic responsive collapsing to a single column on mobile screens."
@@ -769,11 +880,11 @@ msgstr ""
 "тренду) з автоматичним адаптивним згортанням в одну колонку на мобільних "
 "пристроях."
 
-#: demo/showcases/element_specs.py:742
+#: demo/showcases/element_specs.py:936
 msgid "Surface Styling & Sizing"
 msgstr "Стилізація поверхонь та розміри"
 
-#: demo/showcases/element_specs.py:744
+#: demo/showcases/element_specs.py:938
 msgid ""
 "Configure container surfaces (card, panel, flat, tint), sizing rules (full, "
 "content), responsive gaps, inner padding, and sticky toolbar anchoring."
@@ -781,11 +892,11 @@ msgstr ""
 "Налаштування поверхонь контейнера (card, panel, flat, tint), правил ширини "
 "(full, content), відступів, внутрішніх полів та фіксації тулбара."
 
-#: demo/showcases/element_specs.py:748
+#: demo/showcases/element_specs.py:942
 msgid "Declarative Target Wiring"
 msgstr "Декларативне зв'язування цілей"
 
-#: demo/showcases/element_specs.py:750
+#: demo/showcases/element_specs.py:944
 msgid ""
 "Directly bind interactive components by ID: Toolbars and Filters point to "
 "target tables, Search queries bind to data tables, and Tabs toggle area "
@@ -795,34 +906,34 @@ msgstr ""
 "вказують на цільові таблиці, пошук прив'язується до таблиць, а вкладки "
 "перемикають видимість областей."
 
-#: demo/showcases/element_specs.py:756
+#: demo/showcases/element_specs.py:950
 msgid "Vertical Stack"
 msgstr "Вертикальний стек"
 
-#: demo/showcases/element_specs.py:757
+#: demo/showcases/element_specs.py:951
 msgid "Vertical 1-column sequence"
 msgstr "Вертикальна 1-колонкова послідовність"
 
-#: demo/showcases/element_specs.py:758
+#: demo/showcases/element_specs.py:952
 msgid ""
 "Standard full-width flow; maintains vertical spacing on all screen sizes."
 msgstr ""
 "Стандартний потік на повну ширину; зберігає вертикальні відступи на всіх "
 "екранах."
 
-#: demo/showcases/element_specs.py:759
+#: demo/showcases/element_specs.py:953
 msgid "Sequential page flow, headers, KPI rows, footers."
 msgstr "Послідовний потік сторінки, заголовки, рядки KPI, футери."
 
-#: demo/showcases/element_specs.py:764
+#: demo/showcases/element_specs.py:958
 msgid "Asymmetric Split"
 msgstr "Асиметричний спліт"
 
-#: demo/showcases/element_specs.py:765
+#: demo/showcases/element_specs.py:959
 msgid "Multi-column horizontal split"
 msgstr "Багатоколонковий горизонтальний поділ"
 
-#: demo/showcases/element_specs.py:766
+#: demo/showcases/element_specs.py:960
 msgid ""
 "Desktop 70%/30% or 50%/50%; automatically collapses into a 1-column vertical "
 "stack on mobile."
@@ -830,19 +941,19 @@ msgstr ""
 "70%/30% або 50%/50% на десктопі; автоматично згортається в 1 колонку на "
 "мобільних пристроях."
 
-#: demo/showcases/element_specs.py:767
+#: demo/showcases/element_specs.py:961
 msgid "Primary table + side trend chart, master table + detail panel."
 msgstr "Основна таблиця + графік збоку, майстер-таблиця + панель деталей."
 
-#: demo/showcases/element_specs.py:772
+#: demo/showcases/element_specs.py:966
 msgid "Tabbed Panes"
 msgstr "Панелі із вкладками"
 
-#: demo/showcases/element_specs.py:773
+#: demo/showcases/element_specs.py:967
 msgid "Tab-switched pane visibility"
 msgstr "Перемикання видимості панелей вкладками"
 
-#: demo/showcases/element_specs.py:774
+#: demo/showcases/element_specs.py:968
 msgid ""
 "Horizontal tab buttons with client-side area swapping without full-page "
 "navigation."
@@ -850,49 +961,49 @@ msgstr ""
 "Горизонтальні кнопки вкладок із клієнтським перемиканням областей без "
 "перезавантаження сторінки."
 
-#: demo/showcases/element_specs.py:775
+#: demo/showcases/element_specs.py:969
 msgid "Multi-view workspaces (Overview / Orders / Analytics / History)."
 msgstr ""
 "Робочі простори з кількома виглядами (Огляд / Замовлення / Аналітика / "
 "Історія)."
 
-#: demo/showcases/element_specs.py:780
+#: demo/showcases/element_specs.py:974
 msgid "CSS Grid Matrix"
 msgstr "Матриця CSS Grid"
 
-#: demo/showcases/element_specs.py:781
+#: demo/showcases/element_specs.py:975
 msgid "Multi-column responsive grid"
 msgstr "Багатоколонкова адаптивна сітка"
 
-#: demo/showcases/element_specs.py:782
+#: demo/showcases/element_specs.py:976
 msgid ""
 "Auto-fit columns adapting to available viewport width with configurable gap."
 msgstr ""
 "Колонки з автопідлаштуванням під ширину екрана з налаштовуваним відступом."
 
-#: demo/showcases/element_specs.py:783
+#: demo/showcases/element_specs.py:977
 msgid "Card galleries, status metric clusters, health boards."
 msgstr "Галереї карток, кластери статусних метрик, моніторингові панелі."
 
-#: demo/showcases/element_specs.py:788
+#: demo/showcases/element_specs.py:982
 msgid "Table Card Wrapper"
 msgstr "Карткова обгортка таблиці"
 
-#: demo/showcases/element_specs.py:789
+#: demo/showcases/element_specs.py:983
 msgid "Framed surface container"
 msgstr "Контейнер із рамкою та тінню"
 
-#: demo/showcases/element_specs.py:790
+#: demo/showcases/element_specs.py:984
 msgid ""
 "Elevated container with border, subtle shadow, and attached toolbar header."
 msgstr ""
 "Піднятий контейнер із рамкою, м'якою тінню та прикріпленою шапкою тулбара."
 
-#: demo/showcases/element_specs.py:791
+#: demo/showcases/element_specs.py:985
 msgid "Framing tables in complex SaaS admin portals."
 msgstr "Обрамлення таблиць у складних SaaS-адмінках."
 
-#: demo/showcases/element_specs.py:799
+#: demo/showcases/element_specs.py:993
 msgid ""
 "Directs toolbar actions, filter reloads, and export downloads to the "
 "specific table instance."
@@ -900,7 +1011,7 @@ msgstr ""
 "Спрямовує дії тулбара, перезавантаження фільтрів та експорт файлів до "
 "конкретної таблиці."
 
-#: demo/showcases/element_specs.py:804
+#: demo/showcases/element_specs.py:998
 msgid ""
 "Evaluates search query expressions (syntax, column scoping) directly against "
 "the bound table."
@@ -908,7 +1019,7 @@ msgstr ""
 "Виконує пошукові вирази (синтаксис, обмеження за колонками) безпосередньо "
 "щодо прив'язаної таблиці."
 
-#: demo/showcases/element_specs.py:809
+#: demo/showcases/element_specs.py:1003
 msgid ""
 "Activates and reveals the specified child GridViewArea when the tab is "
 "clicked by the user."
@@ -916,7 +1027,7 @@ msgstr ""
 "Активує та показує вказану дочірню GridViewArea при кліку користувача на "
 "вкладку."
 
-#: demo/showcases/element_specs.py:814
+#: demo/showcases/element_specs.py:1008
 msgid ""
 "Applies visual container styling ('card', 'panel', 'flat', 'tint') and "
 "responsive width rules."
@@ -924,15 +1035,15 @@ msgstr ""
 "Застосовує візуальний стиль контейнера ('card', 'panel', 'flat', 'tint') та "
 "правила ширини."
 
-#: demo/showcases/element_specs.py:819
+#: demo/showcases/element_specs.py:1013
 msgid "Executive Dashboard (KPI + Split Table/Chart)"
 msgstr "Управлінський дашборд (KPI + спліт таблиці/графіка)"
 
-#: demo/showcases/element_specs.py:820
+#: demo/showcases/element_specs.py:1014
 msgid "Executive Pattern"
 msgstr "Паттерн дашборду"
 
-#: demo/showcases/element_specs.py:821
+#: demo/showcases/element_specs.py:1015
 msgid ""
 "Full multi-area layout combining KPI cards at the top and a 2-column split "
 "(table + trend chart) below."
@@ -940,15 +1051,15 @@ msgstr ""
 "Повна багатопанельна розмітка, що поєднує картки KPI зверху та 2-колонковий "
 "спліт (таблиця + графік) знизу."
 
-#: demo/showcases/element_specs.py:852
+#: demo/showcases/element_specs.py:1046
 msgid "Multi-View Tabbed Workspace"
 msgstr "Багатопанельний простір із вкладками"
 
-#: demo/showcases/element_specs.py:853
+#: demo/showcases/element_specs.py:1047
 msgid "Workspace Pattern"
 msgstr "Паттерн робочого простору"
 
-#: demo/showcases/element_specs.py:854
+#: demo/showcases/element_specs.py:1048
 msgid ""
 "Single-page workspace switching between KPI Overview, Orders Table, and "
 "Analytics Charts without page reload."
@@ -956,15 +1067,15 @@ msgstr ""
 "Робочий простір на одній сторінці з перемиканням між оглядом KPI, таблицею "
 "замовлень та аналітикою без перезавантаження."
 
-#: demo/showcases/element_specs.py:888 demo/views.py:145
+#: demo/showcases/element_specs.py:1082 demo/views.py:152
 msgid "Layout & Composition"
 msgstr "Розмітка та композиція"
 
-#: demo/showcases/element_specs.py:889 demo/views.py:145
+#: demo/showcases/element_specs.py:1083 demo/views.py:152
 msgid "Layout engine & Area tree"
 msgstr "Двигун розмітки та дерево областей"
 
-#: demo/showcases/element_specs.py:890
+#: demo/showcases/element_specs.py:1084
 msgid ""
 "Declarative layout system: Area tree hierarchy, asymmetric split panes, "
 "tabbed views, surface styles, and cross-block target wiring."
@@ -972,7 +1083,7 @@ msgstr ""
 "Декларативна система розмітки: ієрархія дерева областей, асиметричні спліт-"
 "панелі, вкладки, стилі поверхонь та зв'язування цілей."
 
-#: demo/showcases/element_specs.py:891
+#: demo/showcases/element_specs.py:1085
 msgid ""
 "Layout is declared as a hierarchical tree of GridViewArea nodes. Pure Python "
 "spec controls columns, surfaces, tabs, and responsive collapsing without "
@@ -982,15 +1093,15 @@ msgstr ""
 "Python-код керує колонками, поверхнями, вкладками та адаптивністю без "
 "ручного CSS чи кастомних шаблонів."
 
-#: demo/showcases/element_specs.py:902 demo/views.py:146
+#: demo/showcases/element_specs.py:1096 demo/views.py:153
 msgid "Workflows"
 msgstr "Робочі процеси"
 
-#: demo/showcases/element_specs.py:903 demo/views.py:146
+#: demo/showcases/element_specs.py:1097 demo/views.py:153
 msgid "Inline editing"
 msgstr "Інлайн-редагування"
 
-#: demo/showcases/element_specs.py:904
+#: demo/showcases/element_specs.py:1098
 msgid ""
 "Edit status exposes a real POST JSON boundary and returns an explicit "
 "success/error result. Sample data resets on refresh."
@@ -999,13 +1110,173 @@ msgstr ""
 "чіткий результат успіху/помилки. Тестові дані скидаються при оновленні "
 "сторінки."
 
-#: demo/showcases/element_specs.py:905
+#: demo/showcases/element_specs.py:1099
 msgid ""
 "The host validates the edit endpoint and permissions. The spec declares "
 "editable fields, editor options, and commit endpoint."
 msgstr ""
 "Хост перевіряє права доступу та валідує збереження. Специфікація оголошує "
 "редаговані поля, опції редактора та ендпоінт фіксації змін."
+
+#: demo/showcases/product_catalog.py:59
+msgid "Product filters"
+msgstr "Фільтри товарів"
+
+#: demo/showcases/product_catalog.py:70 demo/showcases/product_catalog.py:101
+#: demo/showcases/tree.py:150 demo/templates/demo/_catalog_details.html:7
+#: demo/templates/demo/_product_tree_details_content.html:6
+msgid "Category"
+msgstr "Категорія"
+
+#: demo/showcases/product_catalog.py:78 demo/showcases/product_catalog.py:102
+#: demo/templates/demo/_catalog_details.html:8
+msgid "Availability"
+msgstr "Наявність"
+
+#: demo/showcases/product_catalog.py:81
+msgid "In stock"
+msgstr "У наявності"
+
+#: demo/showcases/product_catalog.py:82
+msgid "Low stock"
+msgstr "Мало на складі"
+
+#: demo/showcases/product_catalog.py:83
+msgid "Out of stock"
+msgstr "Немає на складі"
+
+#: demo/showcases/product_catalog.py:92
+msgid "Search products, categories, or SKUs"
+msgstr "Пошук товарів, категорій або артикулів"
+
+#: demo/showcases/product_catalog.py:96
+#: demo/templates/demo/_product_tree_details_content.html:7
+msgid "Products"
+msgstr "Товари"
+
+#: demo/showcases/product_catalog.py:99
+#: demo/templates/demo/_product_tree_details_content.html:5
+msgid "SKU"
+msgstr "Артикул"
+
+#: demo/showcases/product_catalog.py:100 demo/showcases/tree.py:157
+msgid "Product"
+msgstr "Товар"
+
+#: demo/showcases/product_catalog.py:103
+msgid "Stock"
+msgstr "Запас"
+
+#: demo/showcases/product_catalog.py:104
+#: demo/templates/demo/_catalog_details.html:10
+#: demo/templates/demo/_product_tree_details_content.html:9
+msgid "Price"
+msgstr "Ціна"
+
+#: demo/showcases/tree.py:172
+msgid "Search products"
+msgstr "Пошук товарів"
+
+#: demo/templates/demo/_catalog_details.html:3
+msgid "Product detail"
+msgstr "Деталі товару"
+
+#: demo/templates/demo/_catalog_details.html:9
+#: demo/templates/demo/_product_tree_details_content.html:8
+msgid "Units in stock"
+msgstr "Одиниці в наявності"
+
+#: demo/templates/demo/_catalog_details.html:11
+#: demo/templates/demo/_product_tree_details_content.html:10
+msgid "Updated"
+msgstr "Оновлено"
+
+#: demo/templates/demo/_catalog_details.html:13
+msgid "Select a product row to update these details."
+msgstr "Виберіть рядок товару, щоб оновити ці деталі."
+
+#: demo/templates/demo/_examples_nav.html:2
+#: demo/templates/demo/_examples_nav.html:7 demo/templates/demo/base.html:22
+#: demo/templates/demo/collections.html:8
+msgid "Examples"
+msgstr "Приклади"
+
+#: demo/templates/demo/_examples_nav.html:12
+msgid "Examples menu"
+msgstr "Меню прикладів"
+
+#: demo/templates/demo/_examples_nav.html:18
+#: demo/templates/demo/collections.html:11
+msgid "Showcase Examples"
+msgstr "Приклади рішень"
+
+#: demo/templates/demo/_examples_nav.html:21
+#: demo/templates/demo/collections.html:14
+msgid "Dashboards & Tables"
+msgstr "Дашборди та таблиці"
+
+#: demo/templates/demo/_examples_nav.html:23 demo/views.py:207
+msgid "SaaS Financial Dashboard"
+msgstr "Фінансовий SaaS дашборд"
+
+#: demo/templates/demo/_examples_nav.html:24 demo/views.py:309
+msgid "AG Grid (1,000+ Rows)"
+msgstr "AG Grid (1,000+ рядків)"
+
+#: demo/templates/demo/_examples_nav.html:25
+msgid "Simple Table & Search"
+msgstr "Проста таблиця та пошук"
+
+#: demo/templates/demo/_examples_nav.html:26 demo/templates/demo/index.html:164
+#: demo/views.py:673
+msgid "Product Catalog"
+msgstr "Каталог товарів"
+
+#: demo/templates/demo/_examples_nav.html:27 demo/templates/demo/index.html:170
+#: demo/views.py:720
+msgid "Product Tree"
+msgstr "Дерево товарів"
+
+#: demo/templates/demo/_examples_nav.html:31
+msgid "Interactions & Workflows"
+msgstr "Взаємодія та процеси"
+
+#: demo/templates/demo/_examples_nav.html:33 demo/templates/demo/index.html:146
+#: demo/views.py:502
+msgid "Faceted Filtering Lab"
+msgstr "Лабораторія фасетної фільтрації"
+
+#: demo/templates/demo/_examples_nav.html:34
+msgid "Split Panes & Tabs"
+msgstr "Розділені панелі та вкладки"
+
+#: demo/templates/demo/_examples_nav.html:35
+msgid "Inline Workflows"
+msgstr "Інлайн-редагування та воркфлоу"
+
+#: demo/templates/demo/_examples_nav.html:39 demo/templates/demo/base.html:84
+#: demo/templates/demo/components.html:40 demo/templates/demo/index.html:64
+#, fuzzy
+#| msgid "Atomic Mutation"
+msgid "Documentation"
+msgstr "Атомарна мутація"
+
+#: demo/templates/demo/_examples_nav.html:41
+#: demo/templates/demo/components.html:43
+msgid "Docs Website"
+msgstr ""
+
+#: demo/templates/demo/_product_tree_details.html:2
+msgid "Selected item details"
+msgstr "Деталі вибраного елемента"
+
+#: demo/templates/demo/_product_tree_details.html:3
+msgid "Product tree details"
+msgstr "Деталі дерева товарів"
+
+#: demo/templates/demo/_product_tree_details.html:4
+msgid "Select a category or product to see its details here."
+msgstr "Виберіть категорію або товар, щоб побачити деталі тут."
 
 #: demo/templates/demo/base.html:20
 msgid "Primary navigation"
@@ -1014,11 +1285,6 @@ msgstr "Головна навігація"
 #: demo/templates/demo/base.html:21
 msgid "Home"
 msgstr "Головна"
-
-#: demo/templates/demo/base.html:22 demo/templates/demo/info.html:8
-#: demo/templates/demo/info.html:13
-msgid "Examples"
-msgstr "Приклади"
 
 #: demo/templates/demo/base.html:23 demo/templates/demo/components.html:3
 #: demo/templates/demo/components.html:8
@@ -1062,8 +1328,9 @@ msgstr ""
 msgid "Toggle menu"
 msgstr "Меню елементів"
 
-#: demo/templates/demo/base.html:73 demo/templates/demo/components.html:3
-#: demo/templates/demo/info.html:3 demo/templates/demo/install.html:3
+#: demo/templates/demo/base.html:73 demo/templates/demo/collections.html:3
+#: demo/templates/demo/components.html:3 demo/templates/demo/info.html:3
+#: demo/templates/demo/install.html:3
 #: demo/templates/demo/schema_renderer.html:3
 #: demo/templates/demo/simple_table.html:3
 msgid "GridViewSpec demo"
@@ -1082,14 +1349,70 @@ msgstr ""
 "зберігаються у localStorage браузера. Демо не оптимізовано для мобільних "
 "пристроїв."
 
-#: demo/templates/demo/base.html:84 demo/templates/demo/components.html:40
-#: demo/templates/demo/index.html:64 demo/templates/demo/info.html:55
+#: demo/templates/demo/collections.html:18
 #, fuzzy
-#| msgid "Atomic Mutation"
-msgid "Documentation"
-msgstr "Атомарна мутація"
+#| msgid "Collection"
+msgid "Collections & Batch DND"
+msgstr "Колекція"
 
-#: demo/templates/demo/components.html:4 demo/templates/demo/index.html:218
+#: demo/templates/demo/collections.html:33
+#, fuzzy
+#| msgid "Key Features & Interactions in this Demo:"
+msgid "Key Interactions in this Demo:"
+msgstr "Ключові можливості та взаємодії в цьому демо:"
+
+#: demo/templates/demo/collections.html:39
+msgid "Checkbox Multi-Selection"
+msgstr ""
+
+#: demo/templates/demo/collections.html:40
+msgid ""
+"Select individual rows or use the header checkbox to select all visible "
+"products across the table."
+msgstr ""
+
+#: demo/templates/demo/collections.html:46
+msgid "Batch Drag-and-Drop"
+msgstr ""
+
+#: demo/templates/demo/collections.html:47
+msgid ""
+"Grab any selected row by its handle and drag the entire selected batch "
+"directly onto collection drop zones on the left."
+msgstr ""
+
+#: demo/templates/demo/collections.html:53
+msgid "Unified Confirm & Toasts"
+msgstr ""
+
+#: demo/templates/demo/collections.html:54
+msgid ""
+"Batch actions prompt via GridView.confirm and notify operation results "
+"through GridView.notify toasts."
+msgstr ""
+
+#: demo/templates/demo/collections.html:66
+#, fuzzy
+#| msgid "Collection"
+msgid "Collections"
+msgstr "Колекція"
+
+#: demo/templates/demo/collections.html:75
+#, fuzzy
+#| msgid "Collection"
+msgid "Without Collection"
+msgstr "Колекція"
+
+#: demo/templates/demo/collections.html:76
+msgid "Drop here to unassign"
+msgstr ""
+
+#: demo/templates/demo/collections.html:118 demo/templates/demo/info.html:107
+#: demo/templates/demo/install.html:13 demo/templates/demo/simple_table.html:60
+msgid "Rendered spec (exact wire contract)"
+msgstr "Згенерована специфікація (точний мережевий контракт)"
+
+#: demo/templates/demo/components.html:4 demo/templates/demo/index.html:236
 #: demo/templates/demo/mcp.html:144
 msgid "Elements Catalog"
 msgstr "Каталог елементів"
@@ -1109,10 +1432,6 @@ msgstr "Меню елементів"
 #: demo/templates/demo/components.html:24
 msgid "Building Blocks"
 msgstr "Будівельні блоки"
-
-#: demo/templates/demo/components.html:43 demo/templates/demo/info.html:58
-msgid "Docs Website"
-msgstr ""
 
 #: demo/templates/demo/components.html:58
 msgid "Read documentation for this component"
@@ -1134,19 +1453,23 @@ msgstr "Wire JSON"
 msgid "Contract Boundary"
 msgstr "Межі контракту"
 
-#: demo/templates/demo/components.html:81
+#: demo/templates/demo/components.html:78
+msgid "Scroll horizontally to see all eight currency examples."
+msgstr "Прокрутіть горизонтально, щоб побачити всі вісім прикладів валют."
+
+#: demo/templates/demo/components.html:84
 msgid "How it works"
 msgstr "Як це працює"
 
-#: demo/templates/demo/components.html:89
+#: demo/templates/demo/components.html:92
 msgid "Toolbar Controls & Actions Reference"
 msgstr "Довідник контролів та дій панелі інструментів"
 
-#: demo/templates/demo/components.html:90
+#: demo/templates/demo/components.html:93
 msgid "Interactive Controls & Visual Element Reference"
 msgstr "Інтерактивні контролі та візуальний довідник елементів"
 
-#: demo/templates/demo/components.html:94
+#: demo/templates/demo/components.html:97
 msgid ""
 "Detailed breakdown of every toolbar control rendered by GridViewSpec, its "
 "visual element, functional behavior, and user interactions."
@@ -1155,43 +1478,43 @@ msgstr ""
 "GridViewSpec: візуальний вигляд, функціональна поведінка та реакція на "
 "взаємодію."
 
-#: demo/templates/demo/components.html:111
+#: demo/templates/demo/components.html:114
 msgid "Overview"
 msgstr "Огляд"
 
-#: demo/templates/demo/components.html:114
+#: demo/templates/demo/components.html:117
 msgid "Triggered Action"
 msgstr "Дія при активації"
 
-#: demo/templates/demo/components.html:121
+#: demo/templates/demo/components.html:124
 msgid "Supported Search Operators & Evaluation Rules"
 msgstr "Підтримувані оператори пошуку та правила обчислення"
 
-#: demo/templates/demo/components.html:126
+#: demo/templates/demo/components.html:129
 msgid "Operator Mode"
 msgstr "Режим оператора"
 
-#: demo/templates/demo/components.html:127
+#: demo/templates/demo/components.html:130
 msgid "Syntax Pattern"
 msgstr "Шаблон синтаксису"
 
-#: demo/templates/demo/components.html:128
+#: demo/templates/demo/components.html:131
 msgid "Evaluation Rule"
 msgstr "Правило обчислення"
 
-#: demo/templates/demo/components.html:129
+#: demo/templates/demo/components.html:132
 msgid "Example Query"
 msgstr "Приклад запиту"
 
-#: demo/templates/demo/components.html:162
+#: demo/templates/demo/components.html:165
 msgid "Semantic Notice & Callout Tokens"
 msgstr "Семантичні плашки сповіщень та банери"
 
-#: demo/templates/demo/components.html:163
+#: demo/templates/demo/components.html:166
 msgid "Tones, Roles & Accessible Semantics Reference"
 msgstr "Довідник тонів, ролей та ARIA-семантики"
 
-#: demo/templates/demo/components.html:167
+#: demo/templates/demo/components.html:170
 msgid ""
 "GridViewContent supports semantic tone accents, dismiss states, and "
 "accessible ARIA attributes for contextual notifications."
@@ -1199,43 +1522,43 @@ msgstr ""
 "GridViewContent підтримує семантичні кольорові акценти, можливість закриття "
 "та доступні ARIA-атрибути для контекстних сповіщень."
 
-#: demo/templates/demo/components.html:181
+#: demo/templates/demo/components.html:184
 msgid "Supported Roles"
 msgstr "Підтримувані ролі"
 
-#: demo/templates/demo/components.html:181
+#: demo/templates/demo/components.html:184
 msgid "ARIA Semantics"
 msgstr "Семантика ARIA"
 
-#: demo/templates/demo/components.html:184
+#: demo/templates/demo/components.html:187
 msgid "Recommended Usage"
 msgstr "Рекомендоване використання"
 
-#: demo/templates/demo/components.html:201
+#: demo/templates/demo/components.html:204
 msgid "Card Presentation Styles"
 msgstr "Стилі представлення карток"
 
-#: demo/templates/demo/components.html:202
+#: demo/templates/demo/components.html:205
 msgid "Card Layouts & Entity Snapshot Reference"
 msgstr "Довідник розміток карток та зрізів сутностей"
 
-#: demo/templates/demo/components.html:230
+#: demo/templates/demo/components.html:233
 msgid "Action Types & Triggers"
 msgstr "Типи дій та тригери"
 
-#: demo/templates/demo/components.html:231
+#: demo/templates/demo/components.html:234
 msgid "Action Handlers & Modal Triggers Reference"
 msgstr "Довідник обробників дій та модальних тригерів"
 
-#: demo/templates/demo/components.html:259
+#: demo/templates/demo/components.html:262
 msgid "Layout Architecture & Assembly System"
 msgstr "Архітектура та система збирання розмітки"
 
-#: demo/templates/demo/components.html:260
+#: demo/templates/demo/components.html:263
 msgid "How Layout is Assembled in GridViewSpec"
 msgstr "Як збирається розмітка в GridViewSpec"
 
-#: demo/templates/demo/components.html:264
+#: demo/templates/demo/components.html:267
 msgid ""
 "In GridViewSpec, screens are constructed declaratively in pure Python. The "
 "specification engine compiles isolated blocks into a responsive hierarchical "
@@ -1245,166 +1568,166 @@ msgstr ""
 "транслює ізольовані блоки в адаптивне ієрархічне дерево областей DOM без "
 "ручного CSS чи шаблонів."
 
-#: demo/templates/demo/components.html:270
+#: demo/templates/demo/components.html:273
 msgid "Visual Hierarchy Diagram"
 msgstr "Візуальна діаграма ієрархії"
 
-#: demo/templates/demo/components.html:271
+#: demo/templates/demo/components.html:274
 msgid "Area Tree Structure"
 msgstr "Структура дерева областей"
 
-#: demo/templates/demo/components.html:359
+#: demo/templates/demo/components.html:362
 msgid "Core Principles of Area Composition"
 msgstr "Ключові принципи композиції областей"
 
-#: demo/templates/demo/components.html:378
+#: demo/templates/demo/components.html:381
 msgid "Comparison of the 5 Area Kinds (type='...')"
 msgstr "Порівняння 5 типів областей (type='...')"
 
-#: demo/templates/demo/components.html:384
+#: demo/templates/demo/components.html:387
 msgid "Area Kind"
 msgstr "Тип області"
 
-#: demo/templates/demo/components.html:385
+#: demo/templates/demo/components.html:388
 msgid "Visual Flow"
 msgstr "Візуальний потік"
 
-#: demo/templates/demo/components.html:386
+#: demo/templates/demo/components.html:389
 msgid "Responsive Behavior"
 msgstr "Адаптивна поведінка"
 
-#: demo/templates/demo/components.html:387
+#: demo/templates/demo/components.html:390
 msgid "Code Pattern"
 msgstr "Шаблон коду"
 
-#: demo/templates/demo/components.html:410
+#: demo/templates/demo/components.html:413
 msgid "Cross-Block Target Wiring Protocol"
 msgstr "Протокол міжблокового зв'язування цілей (Target Wiring)"
 
-#: demo/templates/demo/components.html:416
+#: demo/templates/demo/components.html:419
 msgid "Wiring Attribute"
 msgstr "Атрибут зв'язку"
 
-#: demo/templates/demo/components.html:417
+#: demo/templates/demo/components.html:420
 msgid "Owner Spec Class"
 msgstr "Клас специфікації"
 
-#: demo/templates/demo/components.html:418
+#: demo/templates/demo/components.html:421
 msgid "Functional Effect"
 msgstr "Функціональний результат"
 
-#: demo/templates/demo/components.html:435
+#: demo/templates/demo/components.html:438
 msgid "Complete Production Python Layout Recipes"
 msgstr "Готові продакшн-рецепти розмітки на Python"
 
-#: demo/templates/demo/components.html:451
-#: demo/templates/demo/components.html:470
-#: demo/templates/demo/components.html:482 demo/templates/demo/index.html:59
+#: demo/templates/demo/components.html:454
+#: demo/templates/demo/components.html:473
+#: demo/templates/demo/components.html:485 demo/templates/demo/index.html:59
 #: demo/templates/demo/schema_renderer.html:94
 #: demo/templates/demo/schema_renderer.html:118
 #: demo/templates/demo/schema_renderer.html:135
 msgid "Copied!"
 msgstr "Скопійовано!"
 
-#: demo/templates/demo/components.html:451
-#: demo/templates/demo/components.html:470
-#: demo/templates/demo/components.html:482 demo/templates/demo/index.html:59
+#: demo/templates/demo/components.html:454
+#: demo/templates/demo/components.html:473
+#: demo/templates/demo/components.html:485 demo/templates/demo/index.html:59
 #: demo/templates/demo/schema_renderer.html:94
 #: demo/templates/demo/schema_renderer.html:118
 #: demo/templates/demo/schema_renderer.html:135
 msgid "Copy"
 msgstr "Копіювати"
 
-#: demo/templates/demo/components.html:466
+#: demo/templates/demo/components.html:469
 msgid "Minimal Python contract"
 msgstr "Мінімальний контракт Python"
 
-#: demo/templates/demo/components.html:469
+#: demo/templates/demo/components.html:472
 msgid "Python Definition (GridViewSpec)"
 msgstr "Визначення Python (GridViewSpec)"
 
-#: demo/templates/demo/components.html:474
+#: demo/templates/demo/components.html:477
 msgid "Constructed in your Django view / ASGI route. Validated via"
 msgstr "Створюється у вашому Django view / ASGI route. Валідується через"
 
-#: demo/templates/demo/components.html:474
+#: demo/templates/demo/components.html:477
 msgid "before rendering."
 msgstr "перед рендерингом."
 
-#: demo/templates/demo/components.html:481
+#: demo/templates/demo/components.html:484
 msgid "Wire JSON Payload (Serialized Contract)"
 msgstr "Wire JSON Payload (Серіалізований контракт)"
 
-#: demo/templates/demo/components.html:492
+#: demo/templates/demo/components.html:495
 msgid "Host Application Owns"
 msgstr "Зона відповідальності хост-додатку"
 
-#: demo/templates/demo/components.html:494
+#: demo/templates/demo/components.html:497
 msgid "Data & Queries"
 msgstr "Дані та запити"
 
-#: demo/templates/demo/components.html:494
+#: demo/templates/demo/components.html:497
 msgid "ORM querysets, DB slicing, tenancy, filtering logic."
 msgstr "ORM querysets, пагінація в БД, мультитенантність, логіка вибірок."
 
-#: demo/templates/demo/components.html:495
+#: demo/templates/demo/components.html:498
 msgid "Security"
 msgstr "Безпека"
 
-#: demo/templates/demo/components.html:495
+#: demo/templates/demo/components.html:498
 msgid "User authentication, permission gates, row/column authorization."
 msgstr "Автентифікація, перевірка прав доступу, авторизація рядків/колонок."
 
-#: demo/templates/demo/components.html:496
+#: demo/templates/demo/components.html:499
 msgid "Endpoints"
 msgstr "Ендпоінти"
 
-#: demo/templates/demo/components.html:496
+#: demo/templates/demo/components.html:499
 msgid "HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX)."
 msgstr "HTTP маршрутизація, JSON джерела даних, генерація експорту (PDF/XLSX)."
 
-#: demo/templates/demo/components.html:497
+#: demo/templates/demo/components.html:500
 msgid "State"
 msgstr "Стан"
 
-#: demo/templates/demo/components.html:497
+#: demo/templates/demo/components.html:500
 msgid "Durable preferences, DB persistence."
 msgstr "Постійні преференції, збереження у базі даних."
 
-#: demo/templates/demo/components.html:501
+#: demo/templates/demo/components.html:504
 msgid "GridViewSpec Owns"
 msgstr "Зона відповідальності GridViewSpec"
 
-#: demo/templates/demo/components.html:503
+#: demo/templates/demo/components.html:506
 msgid "Contract Validation"
 msgstr "Валідація контрактів"
 
-#: demo/templates/demo/components.html:503
+#: demo/templates/demo/components.html:506
 msgid "Schema conformance (TypeScript & Python), diagnostics."
 msgstr "Відповідність схемі (TypeScript & Python), діагностика."
 
-#: demo/templates/demo/components.html:504
+#: demo/templates/demo/components.html:507
 msgid "Renderer Selection"
 msgstr "Вибір рендерера"
 
-#: demo/templates/demo/components.html:504
+#: demo/templates/demo/components.html:507
 msgid "Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts."
 msgstr "Прості HTML таблиці, AG-Grid нескінченний скрол, KPI картки, ECharts."
 
-#: demo/templates/demo/components.html:505
+#: demo/templates/demo/components.html:508
 msgid "Browser Runtime"
 msgstr "Клієнтський рантайм"
 
-#: demo/templates/demo/components.html:505
+#: demo/templates/demo/components.html:508
 msgid "Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps."
 msgstr ""
 "Сортування, підрахунок фасетів, батчінг фільтрів (350мс), HTMX оновлення."
 
-#: demo/templates/demo/components.html:506
+#: demo/templates/demo/components.html:509
 msgid "Settings UI"
 msgstr "Інтерфейс налаштувань"
 
-#: demo/templates/demo/components.html:506
+#: demo/templates/demo/components.html:509
 msgid "Column reordering, visibility drawer, localStorage persistence."
 msgstr "Зміна порядку колонок, видимість, збереження у localStorage."
 
@@ -1656,7 +1979,7 @@ msgstr "Відкрити Data Grid"
 msgid "Server-Rendered"
 msgstr "Серверний рендеринг"
 
-#: demo/templates/demo/index.html:140 demo/views.py:243
+#: demo/templates/demo/index.html:140 demo/views.py:250
 msgid "Simple Table & Smart Search"
 msgstr "Проста таблиця та розумний пошук"
 
@@ -1676,11 +1999,6 @@ msgstr "Відкрити просту таблицю"
 msgid "Live Facets"
 msgstr "Динамічні фасети"
 
-#: demo/templates/demo/index.html:146 demo/templates/demo/info.html:44
-#: demo/views.py:416
-msgid "Faceted Filtering Lab"
-msgstr "Лабораторія фасетної фільтрації"
-
 #: demo/templates/demo/index.html:147
 msgid ""
 "Server-side facet counters (exclude-own recomputation), single-select and "
@@ -1694,14 +2012,34 @@ msgid "Explore Filters"
 msgstr "Дослідити фільтри"
 
 #: demo/templates/demo/index.html:151
+msgid "Batch Assignment"
+msgstr ""
+
+#: demo/templates/demo/index.html:152
+msgid "Collections & Drag-and-Drop"
+msgstr ""
+
+#: demo/templates/demo/index.html:153
+msgid ""
+"Select multiple AG Grid rows or drag them to a collection, confirm the "
+"assignment, and inspect updated badges."
+msgstr ""
+
+#: demo/templates/demo/index.html:154
+#, fuzzy
+#| msgid "Collection"
+msgid "Explore Collections"
+msgstr "Колекція"
+
+#: demo/templates/demo/index.html:157
 msgid "Layout Engine"
 msgstr "Двигун розмітки"
 
-#: demo/templates/demo/index.html:152
+#: demo/templates/demo/index.html:158
 msgid "Split Panes & Tabbed Layout"
 msgstr "Розділені панелі та вкладки"
 
-#: demo/templates/demo/index.html:153
+#: demo/templates/demo/index.html:159
 msgid ""
 "Multi-area composition: tabs, asymmetric split panes, side-by-side "
 "worklists, and isolated KPI cards."
@@ -1709,19 +2047,41 @@ msgstr ""
 "Композиція кількох областей: вкладки, асиметричні спліт-панелі, паралельні "
 "списки та ізольовані картки KPI."
 
-#: demo/templates/demo/index.html:154
+#: demo/templates/demo/index.html:160
 msgid "Explore Layout"
 msgstr "Дослідити розмітку"
 
-#: demo/templates/demo/index.html:157
+#: demo/templates/demo/index.html:163 demo/templates/demo/index.html:169
+#: demo/templates/demo/index.html:175
 msgid "Interactive"
 msgstr "Інтерактивність"
 
-#: demo/templates/demo/index.html:158 demo/views.py:472
+#: demo/templates/demo/index.html:165
+msgid ""
+"Search and filter the shared sample products, then inspect a product beside "
+"the table."
+msgstr ""
+"Шукайте й фільтруйте товари зі спільного набору даних, а деталі переглядайте "
+"поруч із таблицею."
+
+#: demo/templates/demo/index.html:166
+msgid "Explore Product Catalog"
+msgstr "Переглянути каталог товарів"
+
+#: demo/templates/demo/index.html:171
+msgid "Browse products by category and open a right-side drawer with details."
+msgstr ""
+"Переглядайте товари за категоріями й відкривайте панель деталей праворуч."
+
+#: demo/templates/demo/index.html:172
+msgid "Explore Product Tree"
+msgstr "Переглянути дерево товарів"
+
+#: demo/templates/demo/index.html:176 demo/views.py:558
 msgid "Inline Editing & Workflows"
 msgstr "Інлайн-редагування та робочі процеси"
 
-#: demo/templates/demo/index.html:159
+#: demo/templates/demo/index.html:177
 msgid ""
 "Row-level and cell-level editing with optimistic UI, validation diagnostics, "
 "and validated POST commit endpoints."
@@ -1729,15 +2089,15 @@ msgstr ""
 "Редагування рядків та клітинок з оптимістичним інтерфейсом, діагностикою "
 "валідації та захищеними POST ендпоінтами."
 
-#: demo/templates/demo/index.html:160
+#: demo/templates/demo/index.html:178
 msgid "Explore Workflows"
 msgstr "Дослідити воркфлоу"
 
-#: demo/templates/demo/index.html:166
+#: demo/templates/demo/index.html:184
 msgid "Table Backends: Choose the right tool for the job"
 msgstr "Табличні бекенди: обирайте правильний інструмент під завдання"
 
-#: demo/templates/demo/index.html:167
+#: demo/templates/demo/index.html:185
 msgid ""
 "Both backends share unified CSS tokens (--cm-*) and toolbar interfaces, but "
 "serve distinct scaling profiles."
@@ -1745,15 +2105,15 @@ msgstr ""
 "Обидва бекенди використовують єдині токени стилів (--cm-*) та інтерфейс "
 "панелей, але мають різне цільове навантаження."
 
-#: demo/templates/demo/index.html:173
+#: demo/templates/demo/index.html:191
 msgid "HTML Server-Rendered"
 msgstr "HTML серверний рендеринг"
 
-#: demo/templates/demo/index.html:174
+#: demo/templates/demo/index.html:192
 msgid "Simple Table"
 msgstr "Проста таблиця"
 
-#: demo/templates/demo/index.html:175
+#: demo/templates/demo/index.html:193
 msgid ""
 "Lightweight, accessible standard HTML table with progressive JavaScript "
 "enhancements."
@@ -1761,57 +2121,57 @@ msgstr ""
 "Легка, доступна стандартна HTML-таблиця з прогресивним розширенням "
 "можливостей через JavaScript."
 
-#: demo/templates/demo/index.html:178 demo/templates/demo/index.html:197
+#: demo/templates/demo/index.html:196 demo/templates/demo/index.html:215
 msgid "Rendering Model"
 msgstr "Модель рендерингу"
 
-#: demo/templates/demo/index.html:178
+#: demo/templates/demo/index.html:196
 msgid "Standard semantic HTML with zero external JS dependencies"
 msgstr "Стандартний семантичний HTML без зовнішніх JS-залежностей"
 
-#: demo/templates/demo/index.html:179 demo/templates/demo/index.html:198
+#: demo/templates/demo/index.html:197 demo/templates/demo/index.html:216
 msgid "Dataset Scale"
 msgstr "Масштаб вибірки"
 
-#: demo/templates/demo/index.html:179
+#: demo/templates/demo/index.html:197
 msgid "10 – 100 rows per page with snappy server pagination"
 msgstr "10 – 100 рядків на сторінку зі швидкою серверною пагінацією"
 
-#: demo/templates/demo/index.html:180 demo/templates/demo/index.html:199
+#: demo/templates/demo/index.html:198 demo/templates/demo/index.html:217
 msgid "Search & Filters"
 msgstr "Пошук та фільтри"
 
-#: demo/templates/demo/index.html:180
+#: demo/templates/demo/index.html:198
 msgid "Smart query syntax, facet counts, and toolbar controls"
 msgstr "Розумний синтаксис запитів, підрахунок фасетів та контролі тулбару"
 
-#: demo/templates/demo/index.html:181 demo/templates/demo/index.html:200
+#: demo/templates/demo/index.html:199 demo/templates/demo/index.html:218
 msgid "Column Settings"
 msgstr "Налаштування колонок"
 
-#: demo/templates/demo/index.html:181
+#: demo/templates/demo/index.html:199
 msgid "Portaled modal to hide, reorder, and pin columns via localStorage"
 msgstr ""
 "Портальне модальне вікно для приховування, зміни порядку та закріплення "
 "колонок через localStorage"
 
-#: demo/templates/demo/index.html:182 demo/templates/demo/index.html:201
+#: demo/templates/demo/index.html:200 demo/templates/demo/index.html:219
 msgid "Built-in Exports"
 msgstr "Вбудований експорт"
 
-#: demo/templates/demo/index.html:182
+#: demo/templates/demo/index.html:200
 msgid "Direct PDF (WeasyPrint) & styled XLSX (XlsxWriter)"
 msgstr "Прямий експорт у PDF (WeasyPrint) та стилізований XLSX (XlsxWriter)"
 
-#: demo/templates/demo/index.html:185
+#: demo/templates/demo/index.html:203
 msgid "Open Simple Table Showcase"
 msgstr "Відкрити приклад простої таблиці"
 
-#: demo/templates/demo/index.html:192
+#: demo/templates/demo/index.html:210
 msgid "High-Throughput Canvas"
 msgstr "Високопродуктивне полотно"
 
-#: demo/templates/demo/index.html:194
+#: demo/templates/demo/index.html:212
 msgid ""
 "High-throughput virtualized data canvas designed for streaming and infinite "
 "data feeds."
@@ -1819,39 +2179,39 @@ msgstr ""
 "Високопродуктивне віртуалізоване полотно даних, створене для потокових та "
 "нескінченних наборів даних."
 
-#: demo/templates/demo/index.html:197
+#: demo/templates/demo/index.html:215
 msgid "Client-side DOM virtualization with infinite JSON datasource"
 msgstr "Клієнтська DOM-віртуалізація з нескінченним JSON джерелом даних"
 
-#: demo/templates/demo/index.html:198
+#: demo/templates/demo/index.html:216
 msgid "1,000 – 100,000+ records with smooth infinite scrolling"
 msgstr "1,000 – 100,000+ записів із плавним нескінченним прокручуванням"
 
-#: demo/templates/demo/index.html:199
+#: demo/templates/demo/index.html:217
 msgid "Column header text filters, Set filter checkboxes & toolbar sync"
 msgstr ""
 "Текстові фільтри у заголовках колонок, Set-фільтри та синхронізація з "
 "тулбаром"
 
-#: demo/templates/demo/index.html:200
+#: demo/templates/demo/index.html:218
 msgid "Integrated AG Grid column menu + localStorage persistence"
 msgstr "Інтегроване меню колонок AG Grid зі збереженням у localStorage"
 
-#: demo/templates/demo/index.html:201
+#: demo/templates/demo/index.html:219
 msgid "Current server-slice export matching active filters & sorting"
 msgstr ""
 "Експорт поточної серверної вибірки з урахуванням активних фільтрів та "
 "сортування"
 
-#: demo/templates/demo/index.html:204
+#: demo/templates/demo/index.html:222
 msgid "Open AG Grid (1,000+ rows)"
 msgstr "Відкрити AG Grid (1,000+ рядків)"
 
-#: demo/templates/demo/index.html:212
+#: demo/templates/demo/index.html:230
 msgid "Developer Resources & Documentation"
 msgstr "Ресурси для розробників та документація"
 
-#: demo/templates/demo/index.html:213
+#: demo/templates/demo/index.html:231
 msgid ""
 "Everything you need to integrate GridViewSpec into your Django applications "
 "or connect AI coding agents."
@@ -1859,11 +2219,11 @@ msgstr ""
 "Усе необхідне для інтеграції GridViewSpec у ваші додатки Django або "
 "підключення AI-агентів розробки."
 
-#: demo/templates/demo/index.html:217 demo/templates/demo/mcp.html:143
+#: demo/templates/demo/index.html:235 demo/templates/demo/mcp.html:143
 msgid "17 Components"
 msgstr "17 компонентів"
 
-#: demo/templates/demo/index.html:219
+#: demo/templates/demo/index.html:237
 msgid ""
 "Explore all 17 component block types with live previews, typed Python "
 "contracts, and domain datasets."
@@ -1871,19 +2231,19 @@ msgstr ""
 "Дослідіть усі 17 типів блоків компонентів з живим прев'ю, типізованими "
 "контрактами Python та реальними наборами даних."
 
-#: demo/templates/demo/index.html:220
+#: demo/templates/demo/index.html:238
 msgid "Browse Component Catalog"
 msgstr "Переглянути каталог компонентів"
 
-#: demo/templates/demo/index.html:224 demo/templates/demo/mcp.html:137
+#: demo/templates/demo/index.html:242 demo/templates/demo/mcp.html:137
 msgid "A2UI Compiler"
 msgstr "A2UI компілятор"
 
-#: demo/templates/demo/index.html:225 demo/templates/demo/mcp.html:138
+#: demo/templates/demo/index.html:243 demo/templates/demo/mcp.html:138
 msgid "Schema Renderer"
 msgstr "Рендерер схем"
 
-#: demo/templates/demo/index.html:226
+#: demo/templates/demo/index.html:244
 msgid ""
 "Direct compilation of raw JSON wire contracts into interactive live tables, "
 "ECharts visual trends, and tabbed layouts."
@@ -1891,19 +2251,19 @@ msgstr ""
 "Пряма компіляція необроблених JSON-контрактів в інтерактивні таблиці, "
 "графіки ECharts та вкладки."
 
-#: demo/templates/demo/index.html:227
+#: demo/templates/demo/index.html:245
 msgid "Explore Schema Engine"
 msgstr "Дослідити двигун схем"
 
-#: demo/templates/demo/index.html:231
+#: demo/templates/demo/index.html:249
 msgid "AI & IDE Tooling"
 msgstr "Інструменти для AI та IDE"
 
-#: demo/templates/demo/index.html:232
+#: demo/templates/demo/index.html:250
 msgid "Model Context Protocol (MCP)"
 msgstr "Model Context Protocol (MCP)"
 
-#: demo/templates/demo/index.html:233
+#: demo/templates/demo/index.html:251
 msgid ""
 "Headless UI specification, validation, and layout tools for Claude Code, "
 "Cursor, Windsurf, and autonomous agents."
@@ -1911,19 +2271,19 @@ msgstr ""
 "Інструменти безголового опису UI, валідації та розмітки для Claude Code, "
 "Cursor, Windsurf та автономних агентів."
 
-#: demo/templates/demo/index.html:234
+#: demo/templates/demo/index.html:252
 msgid "Explore MCP Tools"
 msgstr "Дослідити інструменти MCP"
 
-#: demo/templates/demo/index.html:238
+#: demo/templates/demo/index.html:256
 msgid "Quickstart"
 msgstr "Швидкий старт"
 
-#: demo/templates/demo/index.html:239 demo/templates/demo/mcp.html:150
+#: demo/templates/demo/index.html:257 demo/templates/demo/mcp.html:150
 msgid "Installation & Guide"
 msgstr "Встановлення та посібник"
 
-#: demo/templates/demo/index.html:240
+#: demo/templates/demo/index.html:258
 msgid ""
 "Step-by-step setup for Django backend registration, URL routing, asset "
 "bundling, and basic page templates."
@@ -1931,116 +2291,75 @@ msgstr ""
 "Покрокове налаштування реєстрації бекенду Django, маршрутизації URL, "
 "підключення асетів та шаблонів сторінок."
 
-#: demo/templates/demo/index.html:241 demo/templates/demo/mcp.html:152
+#: demo/templates/demo/index.html:259 demo/templates/demo/mcp.html:152
 msgid "View Setup Guide"
 msgstr "Переглянути посібник із налаштування"
 
-#: demo/templates/demo/info.html:18
-msgid "Examples menu"
-msgstr "Меню прикладів"
-
-#: demo/templates/demo/info.html:24
-msgid "Showcase Examples"
-msgstr "Приклади рішень"
-
-#: demo/templates/demo/info.html:27
-msgid "Dashboards & Tables"
-msgstr "Дашборди та таблиці"
-
-#: demo/templates/demo/info.html:30 demo/views.py:200
-msgid "SaaS Financial Dashboard"
-msgstr "Фінансовий SaaS дашборд"
-
-#: demo/templates/demo/info.html:33 demo/views.py:302
-msgid "AG Grid (1,000+ Rows)"
-msgstr "AG Grid (1,000+ рядків)"
-
-#: demo/templates/demo/info.html:36
-msgid "Simple Table & Search"
-msgstr "Проста таблиця та пошук"
-
-#: demo/templates/demo/info.html:41
-msgid "Interactions & Workflows"
-msgstr "Взаємодія та процеси"
-
-#: demo/templates/demo/info.html:47
-msgid "Split Panes & Tabs"
-msgstr "Розділені панелі та вкладки"
-
-#: demo/templates/demo/info.html:50
-msgid "Inline Workflows"
-msgstr "Інлайн-редагування та воркфлоу"
-
-#: demo/templates/demo/info.html:70
+#: demo/templates/demo/info.html:15
 msgid "View Documentation"
 msgstr ""
 
-#: demo/templates/demo/info.html:79 demo/templates/demo/simple_table.html:16
+#: demo/templates/demo/info.html:24 demo/templates/demo/simple_table.html:16
 msgid "Key Features & Interactions in this Demo:"
 msgstr "Ключові можливості та взаємодії в цьому демо:"
 
-#: demo/templates/demo/info.html:99 demo/templates/demo/simple_table.html:36
+#: demo/templates/demo/info.html:44 demo/templates/demo/simple_table.html:36
 msgid "Host Application (Your Django Backend)"
 msgstr "Хост-додаток (Ваш бекенд Django)"
 
-#: demo/templates/demo/info.html:105 demo/templates/demo/simple_table.html:42
+#: demo/templates/demo/info.html:50 demo/templates/demo/simple_table.html:42
 msgid "GridViewSpec (Declarative UI Layer)"
 msgstr "GridViewSpec (Декларативний шар UI)"
 
-#: demo/templates/demo/info.html:114 demo/templates/demo/simple_table.html:51
+#: demo/templates/demo/info.html:59 demo/templates/demo/simple_table.html:51
 msgid "Architectural Boundary"
 msgstr "Архітектурні межі"
 
-#: demo/templates/demo/info.html:133
+#: demo/templates/demo/info.html:79
 msgid "Host layout example"
 msgstr ""
 
-#: demo/templates/demo/info.html:134 demo/views.py:329
+#: demo/templates/demo/info.html:80 demo/views.py:336
 #, fuzzy
 #| msgid "Browser-Local Customization"
 msgid "Browser-local Page State"
 msgstr "Кастомізація у браузері користувача"
 
-#: demo/templates/demo/info.html:135
+#: demo/templates/demo/info.html:81
 msgid ""
 "This host-owned inspector persists independently of the table. Its state "
 "remains in this browser and is scoped to this GridViewSpec root."
 msgstr ""
 
-#: demo/templates/demo/info.html:138 demo/templates/demo/info.html:187
+#: demo/templates/demo/info.html:84 demo/templates/demo/info.html:133
 msgid "Open inspector"
 msgstr ""
 
-#: demo/templates/demo/info.html:140
+#: demo/templates/demo/info.html:86
 msgid "Inspector width"
 msgstr ""
 
-#: demo/templates/demo/info.html:143
+#: demo/templates/demo/info.html:89
 msgid "Reset local layout"
 msgstr ""
 
-#: demo/templates/demo/info.html:146
+#: demo/templates/demo/info.html:92
 msgid "Host inspector"
 msgstr ""
 
-#: demo/templates/demo/info.html:153
+#: demo/templates/demo/info.html:99
 msgid "Django connection checklist"
 msgstr "Чеклист підключення до Django"
 
-#: demo/templates/demo/info.html:161
+#: demo/templates/demo/info.html:107
 msgid "rendered spec (exact wire contract)"
 msgstr "згенерована специфікація (точний мережевий контракт)"
 
-#: demo/templates/demo/info.html:161 demo/templates/demo/install.html:13
-#: demo/templates/demo/simple_table.html:60
-msgid "Rendered spec (exact wire contract)"
-msgstr "Згенерована специфікація (точний мережевий контракт)"
-
-#: demo/templates/demo/info.html:161
+#: demo/templates/demo/info.html:107
 msgid "Implementation contract"
 msgstr "Контракт реалізації"
 
-#: demo/templates/demo/info.html:187
+#: demo/templates/demo/info.html:133
 msgid "Close inspector"
 msgstr ""
 
@@ -2350,6 +2669,20 @@ msgstr ""
 "Покрокові інструкції щодо встановлення Django-екстри, конфігурації маршрутів "
 "та підключення статичних файлів."
 
+#: demo/templates/demo/product_tree.html:4
+msgid ""
+"Drag a product onto a category or another product. You can also reorder "
+"categories. Changes last for this browser session."
+msgstr "Перетягніть товар на категорію або інший товар. Категорії також можна переставляти. Зміни зберігаються протягом сеансу браузера."
+
+#: demo/templates/demo/product_tree.html:19
+msgid "Saving tree move…"
+msgstr "Зберігаємо переміщення…"
+
+#: demo/templates/demo/product_tree.html:30
+msgid "Could not move this item. Try another target."
+msgstr "Не вдалося перемістити елемент. Спробуйте іншу ціль."
+
 #: demo/templates/demo/schema_renderer.html:3
 msgid "Schema renderer"
 msgstr "Рендерер схем"
@@ -2582,33 +2915,37 @@ msgstr "Усі значення за замовчуванням заповнен
 msgid "Expand full spec JSON to full screen"
 msgstr "Розгорнути повний JSON на весь екран"
 
-#: demo/views.py:134
+#: demo/views.py:140
 msgid "Column search"
 msgstr "Пошук по колонках"
 
-#: demo/views.py:140
+#: demo/views.py:146
+msgid "Product tree template"
+msgstr "Шаблон дерева товарів"
+
+#: demo/views.py:147
 msgid "Toolbar & Smart Search"
 msgstr "Тулбар та розумний пошук"
 
-#: demo/views.py:142
+#: demo/views.py:149
 msgid "Filters & Facets"
 msgstr "Фільтри та фасети"
 
-#: demo/views.py:196
+#: demo/views.py:203
 msgid "Orders section"
 msgstr "Секція замовлень"
 
-#: demo/views.py:197
+#: demo/views.py:204
 msgid "Analytics section"
 msgstr "Секція аналітики"
 
-#: demo/views.py:199
+#: demo/views.py:206
 #, fuzzy
 #| msgid "Full Showcase"
 msgid "📊 Full Enterprise Showcase"
 msgstr "Повний приклад"
 
-#: demo/views.py:202
+#: demo/views.py:209
 msgid ""
 "Multi-surface executive workspace combining local order tracking, filterable "
 "financial analytics, interactive ECharts visual trends, and PDF/XLSX export."
@@ -2617,11 +2954,11 @@ msgstr ""
 "фільтровану фінансову аналітику, інтерактивні візуальні тренди ECharts та "
 "експорт у PDF/XLSX."
 
-#: demo/views.py:207
+#: demo/views.py:214
 msgid "ECharts Visual Trends"
 msgstr "Візуальні тренди ECharts"
 
-#: demo/views.py:208
+#: demo/views.py:215
 msgid ""
 "Dynamic revenue MRR/ARR trends and active subscriber cohort visualizations "
 "that update with the dataset."
@@ -2629,11 +2966,11 @@ msgstr ""
 "Динамічні графіки виручки MRR/ARR та когорти активних підписників, що "
 "оновлюються разом із даними."
 
-#: demo/views.py:212
+#: demo/views.py:219
 msgid "Dual Operations Surfaces"
 msgstr "Дві робочі області"
 
-#: demo/views.py:213
+#: demo/views.py:220
 msgid ""
 "A local order overview side-by-side with an independently filterable "
 "financial analytics worklist."
@@ -2641,11 +2978,11 @@ msgstr ""
 "Огляд локальних замовлень поруч із незалежно фільтрованим робочим списком "
 "фінансової аналітики."
 
-#: demo/views.py:217
+#: demo/views.py:224
 msgid "PDF & Excel Exports"
 msgstr "Експорт у PDF та Excel"
 
-#: demo/views.py:218
+#: demo/views.py:225
 msgid ""
 "Instant document generation reflecting active column filters, formatting, "
 "and visible order status."
@@ -2653,11 +2990,11 @@ msgstr ""
 "Миттєва генерація документів з урахуванням активних фільтрів колонок, "
 "форматування та статусів замовлень."
 
-#: demo/views.py:222
+#: demo/views.py:229
 msgid "Per-Table Settings"
 msgstr "Налаштування для кожної таблиці"
 
-#: demo/views.py:223
+#: demo/views.py:230
 msgid ""
 "Independent column reordering, pinning, and visibility modals for each table "
 "on the dashboard."
@@ -2665,7 +3002,7 @@ msgstr ""
 "Незалежні модальні вікна зміни порядку, закріплення та видимості колонок для "
 "кожної таблиці на дашборді."
 
-#: demo/views.py:227
+#: demo/views.py:234
 msgid ""
 "Fetches DB querysets, computes financial metrics (MRR/ARR/churn), handles "
 "tenancy, and executes WeasyPrint/XlsxWriter export endpoints."
@@ -2673,7 +3010,7 @@ msgstr ""
 "Отримує вибірки з БД, обчислює фінансові метрики (MRR/ARR/відтік), контролює "
 "доступ та виконує ендпоінти експорту WeasyPrint/XlsxWriter."
 
-#: demo/views.py:230
+#: demo/views.py:237
 msgid ""
 "Declares the multi-area dashboard layout, links toolbar targets, binds "
 "ECharts options, and manages browser-local column state."
@@ -2681,11 +3018,11 @@ msgstr ""
 "Декларує багатообласну розмітку дашборду, зв'язує цілі тулбару, передає "
 "налаштування ECharts та керує станом колонок у браузері."
 
-#: demo/views.py:242
+#: demo/views.py:249
 msgid "⚡ Server-Rendered HTML (0 JS Dependencies)"
 msgstr ""
 
-#: demo/views.py:245
+#: demo/views.py:252
 msgid ""
 "Lightweight, accessible standard HTML table with progressive client "
 "enhancements: smart query syntax, column filters, and browser-local settings."
@@ -2694,11 +3031,11 @@ msgstr ""
 "розширеннями: розумний синтаксис запитів, фільтри колонок та налаштування у "
 "браузері."
 
-#: demo/views.py:251
+#: demo/views.py:258
 msgid "Smart Search Query"
 msgstr "Розумний пошуковий запит"
 
-#: demo/views.py:252
+#: demo/views.py:259
 msgid ""
 "Try typing 'category:Peripherals', 'price:>100', or '-desk' in the search "
 "bar for instant evaluated filtering."
@@ -2706,11 +3043,11 @@ msgstr ""
 "Спробуйте ввести 'category:Peripherals', 'price:>100' або '-desk' у "
 "пошуковий рядок для миттєвої фільтрації."
 
-#: demo/views.py:256
+#: demo/views.py:263
 msgid "Column Settings Modal"
 msgstr "Модальне вікно налаштування колонок"
 
-#: demo/views.py:257
+#: demo/views.py:264
 msgid ""
 "Click the gear icon to reorder columns with drag & drop (SortableJS), toggle "
 "visibility, and pin left/right."
@@ -2718,11 +3055,11 @@ msgstr ""
 "Натисніть іконку шестерні для зміни порядку колонок перетягуванням "
 "(SortableJS), зміни видимості та закріплення ліворуч/праворуч."
 
-#: demo/views.py:261
+#: demo/views.py:268
 msgid "Server-Side Pagination"
 msgstr "Серверна пагінація"
 
-#: demo/views.py:262
+#: demo/views.py:269
 msgid ""
 "Snappy page switching and page size selection (10, 25, 50) without "
 "transferring full database tables."
@@ -2730,11 +3067,11 @@ msgstr ""
 "Швидке перемикання сторінок та вибір розміру сторінки (10, 25, 50) без "
 "передачі всієї таблиці бази даних."
 
-#: demo/views.py:266
+#: demo/views.py:273
 msgid "Direct File Exports"
 msgstr "Прямий експорт файлів"
 
-#: demo/views.py:267
+#: demo/views.py:274
 msgid ""
 "Download formatted PDF reports or Excel spreadsheets that match active "
 "search terms and visible columns."
@@ -2742,7 +3079,7 @@ msgstr ""
 "Завантажуйте оформлені PDF-звіти або Excel-таблиці, що відповідають активним "
 "умовам пошуку та видимим колонкам."
 
-#: demo/views.py:271
+#: demo/views.py:278
 msgid ""
 "Queries database rows with pagination (LIMIT/OFFSET), validates permissions, "
 "and generates PDF/Excel binary files."
@@ -2750,7 +3087,7 @@ msgstr ""
 "Виконує запити до рядків БД з пагінацією (LIMIT/OFFSET), перевіряє права "
 "доступу та генерує бінарні файли PDF/Excel."
 
-#: demo/views.py:274
+#: demo/views.py:281
 msgid ""
 "Generates semantic HTML with typed cells, evaluates search operators, "
 "manages settings modal, and stores preferences in localStorage."
@@ -2759,11 +3096,11 @@ msgstr ""
 "пошуку, керує модальним вікном налаштувань та зберігає преференції в "
 "localStorage."
 
-#: demo/views.py:301
+#: demo/views.py:308
 msgid "🚀 High-Throughput Virtualized Grid"
 msgstr ""
 
-#: demo/views.py:304
+#: demo/views.py:311
 msgid ""
 "High-throughput virtualized data grid streaming a 1,000-order Django JSON "
 "datasource with infinite scrolling, server-side set filtering, and column "
@@ -2773,11 +3110,11 @@ msgstr ""
 "через Django JSON джерело даних із нескінченним скролом, серверною Set-"
 "фільтрацією та сортуванням колонок."
 
-#: demo/views.py:309
+#: demo/views.py:316
 msgid "Infinite Scrolling"
 msgstr "Нескінченний скрол"
 
-#: demo/views.py:310
+#: demo/views.py:317
 msgid ""
 "Scroll smoothly through 1,000+ records with on-demand chunk fetching from "
 "the Django JSON datasource."
@@ -2785,11 +3122,11 @@ msgstr ""
 "Плавно гортайте 1,000+ записів із підвантаженням блоків за вимогою з Django "
 "JSON джерела даних."
 
-#: demo/views.py:314
+#: demo/views.py:321
 msgid "Column Set Filters"
 msgstr "Set-фільтри в колонках"
 
-#: demo/views.py:315
+#: demo/views.py:322
 msgid ""
 "Click the filter icon on the 'Region' column header to filter rows by "
 "selectable checkboxes."
@@ -2797,11 +3134,11 @@ msgstr ""
 "Натисніть іконку фільтра в колонці 'Region' для вибору значень за допомогою "
 "чекбоксів."
 
-#: demo/views.py:319
+#: demo/views.py:326
 msgid "Server-Side Sorting"
 msgstr "Серверне сортування"
 
-#: demo/views.py:320
+#: demo/views.py:327
 msgid ""
 "Click any column header to sort ascending or descending directly through the "
 "Django backend API."
@@ -2809,11 +3146,11 @@ msgstr ""
 "Натисніть на будь-який заголовок колонки для сортування за зростанням або "
 "спаданням через бекенд-API Django."
 
-#: demo/views.py:324
+#: demo/views.py:331
 msgid "Live Slice Export"
 msgstr "Експорт активного зрізу даних"
 
-#: demo/views.py:325
+#: demo/views.py:332
 msgid ""
 "Export the current filtered and sorted data slice into a formatted "
 "spreadsheet."
@@ -2821,13 +3158,13 @@ msgstr ""
 "Експортуйте поточний відфільтрований та відсортований зріз даних у "
 "відформатовану таблицю."
 
-#: demo/views.py:330
+#: demo/views.py:337
 msgid ""
 "Reload the page to keep table settings and the host-owned inspector layout "
 "below."
 msgstr ""
 
-#: demo/views.py:334
+#: demo/views.py:341
 msgid ""
 "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow "
 "slicing, and executes SQL/Python filtering."
@@ -2835,7 +3172,7 @@ msgstr ""
 "Надає Django JSON ендпоінт (/grid/sales/rows/), обробляє зрізи startRow/"
 "endRow та виконує фільтрацію в SQL/Python."
 
-#: demo/views.py:337
+#: demo/views.py:344
 #, fuzzy
 #| msgid ""
 #| "Provides AG Grid Community integration, theme styling, Infinite "
@@ -2847,11 +3184,22 @@ msgstr ""
 "Забезпечує інтеграцію AG Grid Community, стилізацію теми, життєвий цикл "
 "Infinite Datasource та синхронізацію тулбару."
 
-#: demo/views.py:415
+#: demo/views.py:423
+msgid "Collections & Batch Drag-and-Drop"
+msgstr ""
+
+#: demo/views.py:425
+msgid ""
+"Assigning catalog products to collections via AG Grid multi-select "
+"checkboxes, batch drag-and-drop into HTML drop targets, and unified feedback "
+"dialogs."
+msgstr ""
+
+#: demo/views.py:501
 msgid "🔬 Server-Side Facets & Debounce"
 msgstr ""
 
-#: demo/views.py:418
+#: demo/views.py:504
 msgid ""
 "Interactive filtering laboratory demonstrating server-side facet "
 "recalculation (exclude-own model) and 350ms debounced multiselect menus."
@@ -2859,11 +3207,11 @@ msgstr ""
 "Інтерактивна лабораторія фільтрації, що демонструє серверний перерахунок "
 "фасетів (модель exclude-own) та меню мультивибору із затримкою 350мс."
 
-#: demo/views.py:423
+#: demo/views.py:509
 msgid "Dynamic Facet Counters"
 msgstr "Динамічні лічильники фасетів"
 
-#: demo/views.py:424
+#: demo/views.py:510
 msgid ""
 "Select a Region or Status to see remaining matching counts update "
 "dynamically using the exclude-own rule."
@@ -2871,11 +3219,11 @@ msgstr ""
 "Оберіть Region або Status, щоб побачити, як динамічно оновлюється кількість "
 "відповідних записів за правилом exclude-own."
 
-#: demo/views.py:428
+#: demo/views.py:514
 msgid "350ms Debounced Batching"
 msgstr "Пакетна обробка із затримкою 350мс"
 
-#: demo/views.py:429
+#: demo/views.py:515
 msgid ""
 "Click multiple checkboxes quickly; requests are batched to avoid "
 "overwhelming the server."
@@ -2883,11 +3231,11 @@ msgstr ""
 "Швидко обирайте кілька чекбоксів; запити групуються в один пакет, щоб "
 "уникнути перевантаження сервера."
 
-#: demo/views.py:433
+#: demo/views.py:519
 msgid "HTMX Partial Swaps"
 msgstr "Часткові оновлення через HTMX"
 
-#: demo/views.py:434
+#: demo/views.py:520
 msgid ""
 "Results and facet counts refresh seamlessly via lightweight HTML fragment "
 "swaps without full page reloads."
@@ -2895,11 +3243,11 @@ msgstr ""
 "Результати та лічильники фасетів оновлюються безшовно через заміну легких "
 "HTML-фрагментів без повного перезавантаження сторінки."
 
-#: demo/views.py:438
+#: demo/views.py:524
 msgid "KPI Result Cards"
 msgstr "Результуючі картки KPI"
 
-#: demo/views.py:439
+#: demo/views.py:525
 msgid ""
 "Summary cards update in real time to reflect the total revenue and order "
 "volume for current filter selections."
@@ -2907,7 +3255,7 @@ msgstr ""
 "Підсумкові картки оновлюються в реальному часі, відображаючи загальну "
 "виручку та обсяг замовлень для вибраних фільтрів."
 
-#: demo/views.py:443
+#: demo/views.py:529
 msgid ""
 "Reads active filter parameters, executes exclude-own facet aggregations, "
 "filters source records, and renders fragment HTML."
@@ -2915,7 +3263,7 @@ msgstr ""
 "Зчитує активні параметри фільтрів, виконує агрегацію фасетів exclude-own, "
 "фільтрує вихідні записи та рендерить HTML фрагменту."
 
-#: demo/views.py:446
+#: demo/views.py:532
 msgid ""
 "Renders dropdown menus, handles 350ms input debouncing, maintains menu open "
 "state across swaps, and binds target cards."
@@ -2923,11 +3271,11 @@ msgstr ""
 "Рендерить випадаючі меню, обробляє 350мс дебаунс вводу, зберігає відкритий "
 "стан меню між оновленнями та зв'язує цільові картки."
 
-#: demo/views.py:471
+#: demo/views.py:557
 msgid "✍️ Transactional UI & Optimistic Updates"
 msgstr ""
 
-#: demo/views.py:474
+#: demo/views.py:560
 msgid ""
 "Direct cell editing with optimistic client updates, validation error "
 "diagnostics, and secure POST commit endpoints."
@@ -2935,11 +3283,11 @@ msgstr ""
 "Пряме редагування клітинок з оптимістичним оновленням на клієнті, "
 "діагностикою помилок валідації та захищеними POST ендпоінтами."
 
-#: demo/views.py:479
+#: demo/views.py:565
 msgid "One-Click Status Change"
 msgstr "Зміна статусу в один клік"
 
-#: demo/views.py:480
+#: demo/views.py:566
 msgid ""
 "Click any order's status dropdown in the table to modify its state directly "
 "inline."
@@ -2947,11 +3295,11 @@ msgstr ""
 "Натисніть на випадаючий список статусу будь-якого замовлення в таблиці, щоб "
 "змінити його значення на місці."
 
-#: demo/views.py:484
+#: demo/views.py:570
 msgid "Server Validation & Commit"
 msgstr "Серверна валідація та збереження"
 
-#: demo/views.py:485
+#: demo/views.py:571
 msgid ""
 "Changes are submitted via POST JSON to a real Django endpoint with full "
 "validation and permission checks."
@@ -2959,11 +3307,11 @@ msgstr ""
 "Зміни надсилаються через POST JSON на реальний Django ендпоінт із повною "
 "перевіркою валідності та прав доступу."
 
-#: demo/views.py:489
+#: demo/views.py:575
 msgid "Optimistic UI & Diagnostics"
 msgstr "Оптимістичний інтерфейс та діагностика"
 
-#: demo/views.py:490
+#: demo/views.py:576
 msgid ""
 "UI updates immediately with subtle visual feedback; automatically reverts "
 "and shows an error banner if the server rejects."
@@ -2971,11 +3319,11 @@ msgstr ""
 "Інтерфейс оновлюється миттєво з візуальним зворотним зв'язком; автоматично "
 "повертає попереднє значення та показує помилку у разі відхилення сервером."
 
-#: demo/views.py:494
+#: demo/views.py:580
 msgid "Session Reset"
 msgstr "Скидання сесії"
 
-#: demo/views.py:495
+#: demo/views.py:581
 msgid ""
 "Sample data resets on page refresh so you can safely test different workflow "
 "transitions."
@@ -2983,7 +3331,7 @@ msgstr ""
 "Тестові дані скидаються при оновленні сторінки, тому ви можете безпечно "
 "тестувати різні переходи станів."
 
-#: demo/views.py:499
+#: demo/views.py:585
 msgid ""
 "Validates POST JSON payload, enforces allowed status transitions, checks "
 "permissions, and returns JSON success/error response."
@@ -2991,7 +3339,7 @@ msgstr ""
 "Валідує JSON корисне навантаження POST-запиту, контролює дозволені переходи "
 "статусів, перевіряє права та повертає JSON-відповідь."
 
-#: demo/views.py:502
+#: demo/views.py:588
 msgid ""
 "Declares editable columns, renders inline dropdown editor, manages "
 "optimistic UI state, and dispatches HTTP commit requests."
@@ -2999,17 +3347,17 @@ msgstr ""
 "Декларує редаговані колонки, рендерить інлайн-редактор, керує оптимістичним "
 "станом інтерфейсу та надсилає HTTP-запити на збереження."
 
-#: demo/views.py:535
+#: demo/views.py:621
 #, fuzzy
 #| msgid "Layout Engine"
 msgid "📑 Declarative Layout Engine"
 msgstr "Двигун розмітки"
 
-#: demo/views.py:536
+#: demo/views.py:622
 msgid "Split Panes & Tabbed Composition"
 msgstr "Розділені панелі та вкладки"
 
-#: demo/views.py:538
+#: demo/views.py:624
 msgid ""
 "Multi-area composition within a single declarative specification: tabs, "
 "asymmetric split panes, side-by-side worklists, and isolated KPI cards."
@@ -3018,11 +3366,11 @@ msgstr ""
 "вкладки, асиметричні спліт-панелі, паралельні списки та ізольовані картки "
 "KPI."
 
-#: demo/views.py:543
+#: demo/views.py:629
 msgid "Tabs Without Navigation"
 msgstr "Вкладки без перезавантаження"
 
-#: demo/views.py:544
+#: demo/views.py:630
 msgid ""
 "Switch between Overview, Charts, Tables, and Mixed views instantly within a "
 "single page specification."
@@ -3030,7 +3378,7 @@ msgstr ""
 "Миттєво перемикайтеся між оглядом, графіками, таблицями та змішаним виглядом "
 "у межах єдиної специфікації сторінки."
 
-#: demo/views.py:549
+#: demo/views.py:635
 msgid ""
 "Display complementary side-by-side worklists and charts with responsive "
 "stacking on narrower screens."
@@ -3038,11 +3386,11 @@ msgstr ""
 "Відображайте взаємодоповнюючі списки та графіки поруч із адаптивним "
 "розташуванням на вужчих екранах."
 
-#: demo/views.py:553
+#: demo/views.py:639
 msgid "Unified Area Tree"
 msgstr "Єдине дерево областей"
 
-#: demo/views.py:554
+#: demo/views.py:640
 msgid ""
 "Declare complex screen structures in pure Python without writing bespoke CSS "
 "grid layouts or custom HTML templates."
@@ -3050,11 +3398,11 @@ msgstr ""
 "Оголошуйте складні структури екранів на чистому Python без написання "
 "кастомних CSS-сіток чи ручних HTML-шаблонів."
 
-#: demo/views.py:558
+#: demo/views.py:644
 msgid "Context-Isolated KPIs"
 msgstr "Ізольовані за контекстом KPI"
 
-#: demo/views.py:559
+#: demo/views.py:645
 msgid ""
 "KPI metrics and charts render within their own isolated scopes without "
 "interfering with adjacent table states."
@@ -3062,7 +3410,7 @@ msgstr ""
 "Показники KPI та графіки рендеряться у власних ізольованих областях без "
 "впливу на стан сусідніх таблиць."
 
-#: demo/views.py:563
+#: demo/views.py:649
 msgid ""
 "Supplies datasets for all declared blocks, handles permissions, and "
 "processes individual block data requests."
@@ -3070,13 +3418,428 @@ msgstr ""
 "Надає набори даних для всіх оголошених блоків, контролює права доступу та "
 "обробляє запити даних для кожного блоку."
 
-#: demo/views.py:566
+#: demo/views.py:652
 msgid ""
 "Defines the complete area tree, tab activation state, responsive CSS Grid "
 "layout, and DOM block mounting."
 msgstr ""
 "Визначає повне дерево областей, стан активних вкладок, адаптивну сітку CSS "
 "Grid та монтування блоків у DOM."
+
+#: demo/views.py:674
+msgid "🧭 Search, Filters & Details"
+msgstr "🧭 Пошук, фільтри та деталі"
+
+#: demo/views.py:676
+msgid ""
+"Explore the shared sample products with smart search, category and "
+"availability filters, and a detail panel beside the table."
+msgstr ""
+"Переглядайте товари зі спільного набору даних за допомогою розумного пошуку, "
+"фільтрів категорії та наявності й панелі деталей поруч із таблицею."
+
+#: demo/views.py:681
+msgid "Smart Product Search"
+msgstr "Розумний пошук товарів"
+
+#: demo/views.py:683
+msgid "Search product names, categories, and SKUs from the toolbar."
+msgstr "Шукайте назви товарів, категорії й артикули на панелі інструментів."
+
+#: demo/views.py:688
+msgid "Category and Stock Filters"
+msgstr "Фільтри категорії та наявності"
+
+#: demo/views.py:690
+msgid "Narrow the table by category or availability in the filter drawer."
+msgstr "Відфільтруйте таблицю за категорією або наявністю на панелі фільтрів."
+
+#: demo/views.py:695
+msgid "Product Details"
+msgstr "Деталі товару"
+
+#: demo/views.py:697
+msgid "Select a product row to inspect its stock, price, and update date."
+msgstr "Виберіть рядок товару, щоб переглянути залишок, ціну й дату оновлення."
+
+#: demo/views.py:702
+msgid ""
+"Supplies the shared sample products and resolves the initially selected "
+"detail record."
+msgstr ""
+"Надає товари зі спільного набору даних і визначає товар, вибраний спочатку."
+
+#: demo/views.py:705
+msgid ""
+"Declares the filter drawer, smart-search toolbar, product table, and detail "
+"area."
+msgstr ""
+"Описує панель фільтрів, розумний пошук, таблицю товарів і область деталей."
+
+#: demo/views.py:721
+msgid "🌳 Categories & Products"
+msgstr "🌳 Категорії та товари"
+
+#: demo/views.py:723
+msgid ""
+"Browse the shared sample products by category and inspect details beside the "
+"tree."
+msgstr ""
+"Переглядайте товари зі спільного набору даних за категоріями та їхні деталі "
+"поруч із деревом."
+
+#: demo/views.py:728
+msgid "Searchable Product Tree"
+msgstr "Дерево товарів із пошуком"
+
+#: demo/views.py:729
+msgid ""
+"GridViewSpec handles tree search, category expansion, and active selection."
+msgstr ""
+"GridViewSpec обробляє пошук у дереві, розгортання категорій і вибір "
+"активного вузла."
+
+#: demo/views.py:733
+msgid "Details on Selection"
+msgstr "Деталі вибраного елемента"
+
+#: demo/views.py:734
+msgid ""
+"Select a category or product to load its details in the panel beside the "
+"tree."
+msgstr ""
+"Виберіть категорію або товар, щоб завантажити деталі на панелі поруч із "
+"деревом."
+
+#: demo/views.py:738
+msgid "Drag to Reorder"
+msgstr "Змінюйте порядок перетягуванням"
+
+#: demo/views.py:739
+msgid ""
+"Move products between categories or reorder categories. The host saves the "
+"tree for this browser session."
+msgstr "Переміщуйте товари між категоріями або змінюйте порядок категорій. Застосунок зберігає дерево на час сеансу браузера."
+
+#: demo/views.py:743
+msgid ""
+"Groups the shared sample products, serves each detail record, and saves tree "
+"moves in a signed browser cookie."
+msgstr ""
+"Групує товари зі спільного набору даних, надає деталі кожного елемента й "
+"зберігає переміщення в підписаному cookie браузера."
+
+#: demo/views.py:746
+msgid ""
+"Renders the native navigation tree and positions the detail area in the page "
+"layout."
+msgstr ""
+"Відображає штатне дерево навігації та розміщує область деталей у розмітці "
+"сторінки."
+
+#~ msgid ""
+#~ "Drag categories or reorder products within a category. Changes reset on "
+#~ "refresh."
+#~ msgstr ""
+#~ "Перетягуйте категорії або змінюйте порядок товарів у категорії. Після "
+#~ "оновлення сторінки зміни скидаються."
+
+#~ msgid ""
+#~ "Reorder products within their category; categories can be reordered at "
+#~ "the top level."
+#~ msgstr ""
+#~ "Товари можна переставляти в межах їхньої категорії, а категорії — на "
+#~ "верхньому рівні."
+
+#~ msgid "Tree order updated. Changes reset on refresh."
+#~ msgstr ""
+#~ "Порядок у дереві змінено. Після оновлення сторінки зміни скидаються."
+
+#~ msgid ""
+#~ "Drag categories or reorder products within a category. The host updates "
+#~ "the displayed order."
+#~ msgstr ""
+#~ "Перетягуйте категорії або змінюйте порядок товарів у категорії. "
+#~ "Застосунок оновлює порядок на екрані."
+
+#~ msgid ""
+#~ "A Django-owned template groups the shared sample products by category. "
+#~ "GridViewSpec supplies the validated template block; it does not define a "
+#~ "native tree component."
+#~ msgstr ""
+#~ "Шаблон Django групує товари зі спільного набору даних за категоріями. "
+#~ "GridViewSpec надає перевірений шаблонний блок, але не має окремого "
+#~ "компонента дерева."
+
+#~ msgid ""
+#~ "The host passes JSON-safe product groups to GridViewTemplate. Native "
+#~ "disclosure elements provide keyboard-operable expand and collapse "
+#~ "behavior."
+#~ msgstr ""
+#~ "Застосунок передає групи товарів у GridViewTemplate. Вбудовані елементи "
+#~ "HTML дають змогу розгортати та згортати категорії з клавіатури."
+
+#~ msgid "Host-owned template block"
+#~ msgstr "Шаблонний блок під керуванням хоста"
+
+#~ msgid "Products by category"
+#~ msgstr "Товари за категоріями"
+
+#~ msgid "Categories → Products"
+#~ msgstr "Категорії → Товари"
+
+#~ msgid "No products are available."
+#~ msgstr "Немає доступних товарів."
+
+#~ msgid "Close details"
+#~ msgstr "Закрити деталі"
+
+#~ msgid "Expandable Categories"
+#~ msgstr "Розгортання категорій"
+
+#~ msgid "Expand or collapse each category with a native disclosure control."
+#~ msgstr ""
+#~ "Розгортайте та згортайте кожну категорію вбудованим елементом керування."
+
+#~ msgid ""
+#~ "Validates and renders the host-owned tree template in the page layout."
+#~ msgstr ""
+#~ "Перевіряє та відображає шаблон дерева, яким керує застосунок, у розмітці "
+#~ "сторінки."
+
+#~ msgid "Tree areas"
+#~ msgstr "Дерево таксономії"
+
+#~ msgid "AG Grid · 1,000 rows"
+#~ msgstr "AG Grid · 1 000 рядків"
+
+#~ msgid "KPI dashboard"
+#~ msgstr "Дашборд KPI"
+
+#~ msgid "Catalog filters"
+#~ msgstr "Фільтри каталогу"
+
+#~ msgid "Brand"
+#~ msgstr "Бренд"
+
+#~ msgid "Catalog inventory"
+#~ msgstr "Товари каталогу"
+
+#~ msgid "Collection"
+#~ msgstr "Колекція"
+
+#~ msgid "Technology"
+#~ msgstr "Технологія"
+
+#~ msgid "Simple Table · catalog records"
+#~ msgstr "Simple Table · записи каталогу"
+
+#~ msgid "Region"
+#~ msgstr "Регіон"
+
+#~ msgid "Status"
+#~ msgstr "Статус"
+
+#~ msgid "Inventory value"
+#~ msgstr "Вартість запасів"
+
+#~ msgid "Catalog items"
+#~ msgstr "Позиції каталогу"
+
+#~ msgid "Inventory value by brand"
+#~ msgstr "Вартість запасів за брендом"
+
+#~ msgid "Stock by collection"
+#~ msgstr "Запаси за колекцією"
+
+#~ msgid "Catalog performance table"
+#~ msgstr "Показники каталогу"
+
+#~ msgid "Units"
+#~ msgstr "Одиниці"
+
+#~ msgid "PDF"
+#~ msgstr "PDF"
+
+#~ msgid "XLSX"
+#~ msgstr "XLSX"
+
+#~ msgid "Inventory detail"
+#~ msgstr "Дані позиції"
+
+#~ msgid "All-in Catalog Workspace"
+#~ msgstr "Робочий простір каталогу"
+
+#~ msgid "Brands → Collections → Technologies → Products"
+#~ msgstr "Бренди → Колекції → Технології → Товари"
+
+#~ msgid "Full Composition"
+#~ msgstr "Повна композиція"
+
+#~ msgid ""
+#~ "One validated spec combines a host-owned taxonomy tree, side-by-side "
+#~ "inventory drawers, two table backends, and a KPI dashboard."
+#~ msgstr ""
+#~ "Одна валідована специфікація поєднує дерево таксономії під керуванням "
+#~ "хоста, панелі запасів поруч із таблицею, два табличні рушії та дашборд "
+#~ "KPI."
+
+#~ msgid "Explore All-in Workspace"
+#~ msgstr "Відкрити робочий простір"
+
+#~ msgid ""
+#~ "One catalog workspace combines faceted filters, a selectable product "
+#~ "detail panel, taxonomy navigation, a large virtualized grid, and "
+#~ "inventory analytics."
+#~ msgstr ""
+#~ "Єдиний робочий простір каталогу поєднує фасетні фільтри, панель деталей "
+#~ "вибраного товару, навігацію таксономією, велику віртуалізовану таблицю та "
+#~ "аналітику запасів."
+
+#~ msgid ""
+#~ "Search product names, brands, and technologies from the inventory "
+#~ "toolbar; combine the query with the catalog filters."
+#~ msgstr ""
+#~ "Шукайте товари за назвою, брендом і технологією через панель інструментів "
+#~ "каталогу та поєднуйте запит із фільтрами."
+
+#~ msgid "Taxonomy and Table Views"
+#~ msgstr "Таксономія та таблиці"
+
+#~ msgid ""
+#~ "Switch between the taxonomy tree, a simple paginated table, and a "
+#~ "virtualized 1,000-row AG Grid."
+#~ msgstr ""
+#~ "Перемикайтеся між деревом таксономії, простою таблицею з пагінацією та "
+#~ "віртуалізованою таблицею AG Grid на 1 000 рядків."
+
+#~ msgid "Live Inventory Analytics"
+#~ msgstr "Актуальна аналітика запасів"
+
+#~ msgid ""
+#~ "Filter the dashboard by region and status to update inventory KPIs and "
+#~ "charts."
+#~ msgstr ""
+#~ "Фільтруйте дашборд за регіоном і статусом, щоб оновити KPI та графіки "
+#~ "запасів."
+
+#~ msgid ""
+#~ "Supplies catalog records, resolves the selected product from the active "
+#~ "filters, and provides the datasets for each tab."
+#~ msgstr ""
+#~ "Надає записи каталогу, визначає товар за активними фільтрами та формує "
+#~ "дані для кожної вкладки."
+
+#~ msgid ""
+#~ "The gear opens a portaled modal for visibility, pinning, ordering, and "
+#~ "presets. Columns can be hidden, moved, and pinned left/right."
+#~ msgstr ""
+#~ "Іконка шестерні відкриває модальне вікно для зміни видимості, "
+#~ "закріплення, порядку колонок та пресетів. Колонки можна приховувати, "
+#~ "перетягувати та закріплювати ліворуч/праворуч."
+
+#~ msgid ""
+#~ "Session layout state lives in localStorage. A host can opt into durable "
+#~ "named presets through its preference backend."
+#~ msgstr ""
+#~ "Стан налаштувань сесії зберігається в localStorage. Хост-додаток може "
+#~ "увімкнути збереження іменованих пресетів через бекенд преференцій."
+
+#~ msgid ""
+#~ "Opens the presets drawer; clicking a preset instantly restores its query "
+#~ "and applies the filter."
+#~ msgstr ""
+#~ "Відкриває панель пресетів; клік на пресет миттєво відновлює пошуковий "
+#~ "запит та застосовує фільтрацію."
+
+#~ msgid ""
+#~ "Directly triggers formatted document downloads (PDF reports or Excel "
+#~ "workbooks) reflecting active table columns and server-side filters."
+#~ msgstr ""
+#~ "Миттєво запускає завантаження оформлених документів (PDF-звітів або книг "
+#~ "Excel) з урахуванням активних колонок та фільтрів."
+
+#~ msgid ""
+#~ "Dispatches custom JavaScript events, triggers HTMX fragment updates, or "
+#~ "executes client-side workflows bound to the parent table."
+#~ msgstr ""
+#~ "Надсилає власні JavaScript-події, запускає HTMX-оновлення фрагментів або "
+#~ "викликає клієнтські воркфлоу, прив'язані до таблиці."
+
+#~ msgid ""
+#~ "GridViewActions groups button and export triggers. Each item declares its "
+#~ "target table and export format, routing requests to the appropriate "
+#~ "Django endpoint."
+#~ msgstr ""
+#~ "GridViewActions групує кнопки та тригери експорту. Кожен елемент вказує "
+#~ "цільову таблицю та формат експорту, направляючи запити до потрібного "
+#~ "ендпоінту Django."
+
+#~ msgid ""
+#~ "One validated page composes a filter-and-details workspace, a host-owned "
+#~ "taxonomy tree, infinite AG Grid, Simple Table, and a KPI dashboard."
+#~ msgstr ""
+#~ "Одна валідована сторінка поєднує робочу область із фільтрами та деталями, "
+#~ "дерево таксономії під керуванням хоста, AG Grid із нескінченним "
+#~ "завантаженням, Simple Table та дашборд KPI."
+
+#~ msgid "Catalog filters, product details, and live stock insights."
+#~ msgstr ""
+#~ "Фільтри каталогу, відомості про товари та актуальні дані про запаси."
+
+#~ msgid "One validated spec · five live surfaces"
+#~ msgstr "Одна валідована специфікація · п’ять робочих поверхонь"
+
+#~ msgid ""
+#~ "Explore inventory filters and details, a host-owned taxonomy tree, "
+#~ "infinite AG Grid, Simple Table, and a KPI dashboard."
+#~ msgstr ""
+#~ "Перегляньте фільтри й деталі запасів, дерево таксономії під керуванням "
+#~ "хоста, AG Grid із нескінченним завантаженням, Simple Table і дашборд KPI."
+
+#~ msgid "Host-owned taxonomy"
+#~ msgstr "Таксономія під керуванням хоста"
+
+#~ msgid ""
+#~ "Nested disclosures are rendered from a Django template and an explicit "
+#~ "JSON-safe context."
+#~ msgstr ""
+#~ "Вкладені вузли відображаються шаблоном Django з явно переданого JSON-"
+#~ "сумісного контексту."
+
+#~ msgid "Two table backends"
+#~ msgstr "Два табличні рушії"
+
+#~ msgid ""
+#~ "Switch between the inventory Simple Table and the existing infinite AG "
+#~ "Grid datasource."
+#~ msgstr ""
+#~ "Перемикайтеся між Simple Table із запасами та наявним джерелом даних "
+#~ "нескінченного AG Grid."
+
+#~ msgid "Bound dashboard data"
+#~ msgstr "Дашборд із прив’язаними даними"
+
+#~ msgid ""
+#~ "The dashboard tab binds catalog rows to KPI cards, charts, filters, and a "
+#~ "summary table."
+#~ msgstr ""
+#~ "Вкладка дашборда пов’язує рядки каталогу з картками KPI, графіками, "
+#~ "фільтрами та підсумковою таблицею."
+
+#~ msgid ""
+#~ "The Django host owns catalog data, the taxonomy template, and the details-"
+#~ "panel context."
+#~ msgstr ""
+#~ "Хост Django володіє даними каталогу, шаблоном таксономії та контекстом "
+#~ "панелі деталей."
+
+#~ msgid ""
+#~ "One validated GridViewSpec declares the tabs, filter targets, table "
+#~ "backends, dashboard blocks, and responsive area tree."
+#~ msgstr ""
+#~ "Одна валідована GridViewSpec оголошує вкладки, цілі фільтрів, табличні "
+#~ "рушії, блоки дашборда й адаптивне дерево областей."
 
 #~ msgid "View Full Dashboard"
 #~ msgstr "Переглянути повний дашборд"

@@ -1,0 +1,36 @@
+{% extends "demo/info.html" %}
+{% load i18n %}
+{% block showcase_after %}
+<p class="product-tree-hint" data-product-tree-status aria-live="polite">{% trans "Drag a product onto a category or another product. You can also reorder categories. Changes last for this browser session." %}</p>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+<script>
+  (() => {
+    const tree = document.querySelector('[data-cm-nav-tree="product_tree"]');
+    const status = document.querySelector('[data-product-tree-status]');
+    if (!tree || !status) return;
+    let saving = false;
+    tree.addEventListener('cm:nav-item-drop', async event => {
+      if (saving) return;
+      const { sourceId, targetId } = event.detail;
+      if (!sourceId || !targetId) return;
+      saving = true;
+      status.textContent = '{% trans "Saving tree move…" %}';
+      try {
+        const response = await fetch('{% url "demo_product_tree_move" %}', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '' },
+          body: new URLSearchParams({ source_id: sourceId, target_id: targetId }),
+        });
+        if (!response.ok) throw new Error(`Move failed: ${response.status}`);
+        window.location.reload();
+      } catch (_) {
+        status.textContent = '{% trans "Could not move this item. Try another target." %}';
+        saving = false;
+      }
+    });
+  })();
+</script>
+{% endblock %}

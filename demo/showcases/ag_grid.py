@@ -20,7 +20,6 @@ from grid_view_spec.types.table_v2 import (
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
-
 REGION_OPTIONS = (
     GridViewFilterOption(value="East", label="East"),
     GridViewFilterOption(value="North", label="North"),

@@ -54,7 +54,11 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
         GridViewFilterOption(
             value=region,
             label=region,
-            count=sum(row["region"] == region for row in all_rows),
+            count=sum(
+                row["region"] == region
+                and (not statuses or row["status"] in statuses)
+                for row in all_rows
+            ),
         )
         for region in ("West", "East", "South", "North")
     )
@@ -62,7 +66,11 @@ def load_filter_lab_page(request: HttpRequest) -> FilterLabPage:
         GridViewFilterOption(
             value=status,
             label=status.title(),
-            count=sum(row["status"] == status for row in all_rows),
+            count=sum(
+                row["status"] == status
+                and (not regions or row["region"] in regions)
+                for row in all_rows
+            ),
         )
         for status in ("shipped", "pending")
     )

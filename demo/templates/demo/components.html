@@ -74,6 +74,9 @@
 
     <!-- Tab 1: Live Preview -->
     <div id="tab-live" class="inspector-pane is-active" role="tabpanel">
+      {% if active_slug == "currency-formatting" %}
+      <p class="currency-scroll-hint" role="note">{% trans "Scroll horizontally to see all eight currency examples." %}</p>
+      {% endif %}
       <div class="demo-render-wrapper">
         {% render_grid_view_spec spec rows %}
       </div>
@@ -545,4 +548,26 @@
     }
   })();
 </script>
+{% if active_slug == "actions" %}
+<script>
+  (() => {
+    let attempts = 0;
+    const registerDemoActions = () => {
+      const gridView = window.GridView;
+      if (!gridView || typeof gridView.registerAction !== "function") {
+        if (attempts++ < 100) window.setTimeout(registerDemoActions, 30);
+        return;
+      }
+      if (gridView.__demoActionsRegistered) return;
+      gridView.__demoActionsRegistered = true;
+      gridView.registerAction("demo-alert-interceptor", () => window.alert("Alert intercepted by GridViewSpec."));
+      gridView.registerAction("demo-push-toast", () => gridView.notify({
+        message: "Toast sent through GridView.notify.",
+        tone: "success",
+      }));
+    };
+    registerDemoActions();
+  })();
+</script>
+{% endif %}
 {% endblock %}

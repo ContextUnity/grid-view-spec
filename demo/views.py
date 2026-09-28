@@ -4,25 +4,33 @@ from __future__ import annotations
 
 import json
 
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
 from grid_view_spec import GridViewSpec, spec_to_wire
 
 from demo.data import get_grid_sales, get_sales
 from demo.showcases.ag_grid import load_ag_grid_page
+from demo.showcases.product_catalog import build_product_catalog_spec
 from demo.showcases.catalog import (
     build_composition_spec,
     build_install_spec,
 )
+from demo.showcases.collections import build_collections_grid_spec
+from demo.showcases.collections_data import get_demo_collection_products
+from demo.showcases.element_specs import get_element_entry
 from demo.showcases.example_dashboard import load_example_dashboard
 from demo.showcases.filter_lab import load_filter_lab_page
 from demo.showcases.schema_renderer import load_schema_renderer_page
 from demo.showcases.simple_table import load_simple_table_page
+from demo.showcases.tree import (
+    build_product_tree_spec,
+    get_product_tree_detail,
+    move_product_tree_item,
+    save_product_tree_state,
+)
 from demo.showcases.workflows import load_workflow_page
-from demo.showcases.element_specs import get_element_entry
-from demo.showcases.collections import build_collections_grid_spec
-from demo.showcases.collections_data import get_demo_collection_products
 
 _DEFAULTS_TO_STRIP = {
     "sortable": True,
@@ -128,12 +136,14 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         ("tables", _("Tables"), _("Simple table"), "Tables"),
         ("ag-grid", _("Tables"), _("AG Grid"), "Tables"),
         ("columns", _("Tables"), _("Columns & Formats"), "Tables"),
+        ("currency-formatting", _("Tables"), _("Currency formatting"), "Tables"),
         ("column-filters", _("Tables"), _("Column search"), "Tables"),
         ("pagination", _("Tables"), _("Pagination"), "Tables"),
         ("column-settings", _("Tables"), _("Column settings"), "Tables"),
         ("info-blocks", _("Content & Info"), _("Info blocks & Callouts"), "Content"),
         ("cards", _("Content & Info"), _("Cards & Status"), "Content"),
         ("gallery", _("Content & Info"), _("Gallery & Lightbox"), "Content"),
+        ("tree", _("Content & Info"), _("Product tree template"), "Content"),
         ("toolbar", _("Toolbar & Actions"), _("Toolbar & Smart Search"), "Toolbar"),
         ("actions", _("Toolbar & Actions"), _("Action bars & Modals"), "Toolbar"),
         ("filters", _("Filtering"), _("Filters & Facets"), "Filtering"),
@@ -429,6 +439,23 @@ def collections_products_rows(request: HttpRequest) -> JsonResponse:
         rows = [r for r in rows if q in r["title"].casefold() or q in r["upc"].casefold()]
 
     try:
+        sort_model = json.loads(request.GET.get("sort", "[]"))
+    except json.JSONDecodeError:
+        sort_model = []
+    if (
+        rows
+        and isinstance(sort_model, list)
+        and sort_model
+        and isinstance(sort_model[0], dict)
+    ):
+        field = sort_model[0].get("colId")
+        if isinstance(field, str) and field in rows[0]:
+            rows.sort(
+                key=lambda row: row[field],
+                reverse=sort_model[0].get("sort") == "desc",
+            )
+
+    try:
         start = max(0, int(request.GET.get("startRow", 0)))
         end = max(start, int(request.GET.get("endRow", start + 50)))
     except ValueError:
@@ -441,7 +468,7 @@ def collections_products_assign(request: HttpRequest) -> JsonResponse:
         return JsonResponse({"error": "POST required"}, status=405)
     try:
         body = json.loads(request.body.decode("utf-8"))
-    except Exception:
+    except ValueError:
         return JsonResponse({"error": "Invalid JSON"}, status=400)
     p_ids = body.get("product_ids") if isinstance(body, dict) else None
     target_id = body.get("collection_id") if isinstance(body, dict) else None
@@ -631,6 +658,115 @@ def composition(request: HttpRequest) -> HttpResponse:
             ),
         },
     )
+
+
+def product_catalog(request: HttpRequest) -> HttpResponse:
+    spec, rows = build_product_catalog_spec(request)
+    return render(
+        request,
+        "demo/product_catalog.html",
+        {
+            "spec": spec,
+            "spec_wire": _spec_wire(spec),
+            "rows": rows,
+            "catalog_rows": rows,
+            "page_title": _("Product Catalog"),
+            "badge": _("🧭 Search, Filters & Details"),
+            "page_subtitle": _(
+                "Explore the shared sample products with smart search, category and availability filters, and a detail panel beside the table."
+            ),
+            "highlights": [
+                {
+                    "icon": "🔎",
+                    "title": _("Smart Product Search"),
+                    "desc": _(
+                        "Search product names, categories, and SKUs from the toolbar."
+                    ),
+                },
+                {
+                    "icon": "🎛️",
+                    "title": _("Category and Stock Filters"),
+                    "desc": _(
+                        "Narrow the table by category or availability in the filter drawer."
+                    ),
+                },
+                {
+                    "icon": "🧾",
+                    "title": _("Product Details"),
+                    "desc": _(
+                        "Select a product row to inspect its stock, price, and update date."
+                    ),
+                },
+            ],
+            "host_boundary": _(
+                "Supplies the shared sample products and resolves the initially selected detail record."
+            ),
+            "spec_boundary": _(
+                "Declares the filter drawer, smart-search toolbar, product table, and detail area."
+            ),
+        },
+    )
+
+
+def product_tree(request: HttpRequest) -> HttpResponse:
+    spec = build_product_tree_spec(request)
+    return render(
+        request,
+        "demo/product_tree.html",
+        {
+            "spec": spec,
+            "spec_wire": _spec_wire(spec),
+            "rows": (),
+            "page_title": _("Product Tree"),
+            "badge": _("🌳 Categories & Products"),
+            "page_subtitle": _(
+                "Browse the shared sample products by category and inspect details beside the tree."
+            ),
+            "highlights": [
+                {
+                    "icon": "🌿",
+                    "title": _("Searchable Product Tree"),
+                    "desc": _("GridViewSpec handles tree search, category expansion, and active selection."),
+                },
+                {
+                    "icon": "🧾",
+                    "title": _("Details on Selection"),
+                    "desc": _("Select a category or product to load its details in the panel beside the tree."),
+                },
+                {
+                    "icon": "↕",
+                    "title": _("Drag to Reorder"),
+                    "desc": _("Move products between categories or reorder categories. The host saves the tree for this browser session."),
+                },
+            ],
+            "host_boundary": _(
+                "Groups the shared sample products, serves each detail record, and saves tree moves in a signed browser cookie."
+            ),
+            "spec_boundary": _(
+                "Renders the native navigation tree and positions the detail area in the page layout."
+            ),
+        },
+    )
+
+
+def product_tree_details(request: HttpRequest, item_id: str) -> HttpResponse:
+    detail = get_product_tree_detail(item_id, request)
+    if detail is None:
+        raise Http404("Product tree item not found")
+    return render(request, "demo/_product_tree_details_content.html", {"detail": detail})
+
+
+@require_POST
+def product_tree_move(request: HttpRequest) -> HttpResponse:
+    source_id = request.POST.get("source_id", "")
+    target_id = request.POST.get("target_id", "")
+    try:
+        state = move_product_tree_item(request, source_id, target_id)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+    response = JsonResponse({"ok": True, "categories": state["categories"], "products": state["products"]})
+    save_product_tree_state(response, request, state)
+    return response
 
 
 def schema_renderer(request: HttpRequest) -> HttpResponse:

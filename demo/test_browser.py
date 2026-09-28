@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from selenium import webdriver
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.common.by import By
 from selenium.webdriver.common.keys import Keys
@@ -343,6 +344,59 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         heading = self.browser.find_element(By.CSS_SELECTOR, ".element-docs h2")
         self.assertEqual(heading.text, "AG Grid")
 
+    def test_client_search_clear_and_saved_empty_state(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/toolbar/")
+        search = self.browser.find_element(By.CSS_SELECTOR, "input[data-cm-search-backend=client]")
+        row_selector = "#block-fleet_table .cm-row:not([hidden])"
+        initial_count = len(self.browser.find_elements(By.CSS_SELECTOR, row_selector))
+        search.send_keys("zz-no-fleet-match")
+        filtered_count = len(self.browser.find_elements(By.CSS_SELECTOR, row_selector))
+        clear = self.browser.find_element(By.CSS_SELECTOR, ".cm-toolbar-search-clear")
+        x_was_visible = clear.is_displayed()
+        if x_was_visible:
+            clear.click()
+        query = search.get_attribute("value")
+        restored_count = len(self.browser.find_elements(By.CSS_SELECTOR, row_selector))
+        self.browser.find_element(By.ID, "cm-saved-searches-btn-fleet_toolbar").click()
+        empty = self.browser.find_element(By.CSS_SELECTOR, ".cm-toolbar-search-saved-empty")
+        empty_visible = self.wait.until(lambda _: empty.is_displayed())
+        font_size = float(empty.value_of_css_property("font-size").removesuffix("px"))
+        self.assertEqual(
+            (filtered_count, empty_visible and font_size <= 12,
+             x_was_visible, query, restored_count),
+            (0, True, True, "", initial_count),
+        )
+
+    def test_column_settings_drawer_tab_exposes_columns(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/column-settings/")
+        panel = self.browser.find_element(By.CSS_SELECTOR, "aside.cm-filter-drawer-panel")
+        self.wait.until(lambda _: panel.is_displayed())
+        tab = panel.find_element(By.CSS_SELECTOR, "[data-cm-filter-drawer-tab=settings]")
+        tab.click()
+        control = panel.find_element(By.CSS_SELECTOR, ".cm-col-settings-chip-label")
+        self.assertTrue(control.is_displayed())
+
+    def test_actions_alert_and_toast_buttons_emit_notices(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/actions/")
+        exports = self.browser.find_elements(By.CSS_SELECTOR, 'a[data-action-id="export_pdf"]')
+        icon = exports[0].find_elements(By.CSS_SELECTOR, "svg") if exports else []
+        observed = [bool(icon and icon[0].is_displayed()), bool(
+            exports and (exports[0].get_attribute("aria-label") or exports[0].get_attribute("title"))
+        )]
+        for action, tone in (("demo-alert-interceptor", "error"), ("demo-push-toast", "success")):
+            buttons = self.browser.find_elements(By.CSS_SELECTOR, f'[data-cm-action="{action}"]')
+            visible = False
+            if buttons:
+                buttons[0].click()
+                visible = self.wait.until(lambda browser, selected_tone=tone: any(
+                    toast.is_displayed()
+                    for toast in browser.find_elements(
+                        By.CSS_SELECTOR, f".cm-toast-{selected_tone}"
+                    )
+                ))
+            observed.append(visible)
+        self.assertEqual(observed, [True, True, True, True])
+
     def test_simple_table_smart_search_reloads_the_host_result_set(self) -> None:
         self.browser.get(f"{self.live_server_url}/simple/")
         search = self.browser.find_element(By.CSS_SELECTOR, "[data-cm-toolbar-search]")
@@ -545,6 +599,64 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             ).get_attribute("class")
         )
 
+    def test_filter_lab_facet_counts_exclude_their_own_filter(self) -> None:
+        self.browser.get(f"{self.live_server_url}/filters/")
+        status = self.browser.find_element(By.CSS_SELECTOR, '[data-filter-id="status"]')
+        status.find_element(By.CSS_SELECTOR, ".cm-multiselect-trigger").click()
+        status.find_element(By.CSS_SELECTOR, 'input[value="pending"]').find_element(
+            By.XPATH, ".."
+        ).click()
+        self.wait.until(lambda browser: "status=pending" in browser.current_url)
+        self.wait.until(
+            lambda browser: len(
+                browser.find_elements(
+                    By.CSS_SELECTOR, "#block-filter_lab_preview .cm-row:not([hidden])"
+                )
+            ) == 3
+        )
+        cases = (
+            ("status-only", None, 3, (2, 0, 0, 1), (7, 3)),
+            ("region-only", "region=West", 3, (3, 3, 2, 2), (1, 2)),
+            ("combined", "region=West&status=shipped", 1, (1, 3, 2, 1), (1, 2)),
+            ("zero-result", "region=South&status=pending", 0, (2, 0, 0, 1), (2, 0)),
+            ("multi-select", "region=West,East&status=pending", 2, (2, 0, 0, 1), (4, 2)),
+        )
+        for name, query, expected_rows, expected_regions, expected_statuses in cases:
+            with self.subTest(state=name):
+                if query is not None:
+                    self.browser.get(f"{self.live_server_url}/filters/?{query}")
+                rows = self.browser.find_elements(
+                    By.CSS_SELECTOR, "#block-filter_lab_preview .cm-row:not([hidden])"
+                )
+                self.assertEqual(len(rows), expected_rows)
+                for filter_id, values, expected in (
+                    ("region", ("West", "East", "South", "North"), expected_regions),
+                    ("status", ("shipped", "pending"), expected_statuses),
+                ):
+                    counts = tuple(
+                        int(
+                            self.browser.find_element(
+                                By.CSS_SELECTOR,
+                                f'[data-filter-id="{filter_id}"] input[value="{value}"]',
+                            ).get_attribute("data-cm-facet-count")
+                        )
+                        for value in values
+                    )
+                    self.assertEqual(counts, expected, f"{name}: {filter_id}")
+
+    def test_collections_upc_sort_changes_the_infinite_result_order(self) -> None:
+        self.browser.get(f"{self.live_server_url}/collections/")
+        first_upc = lambda browser: browser.execute_script(
+            "return document.querySelector("
+            "'.cm-ag-grid-root .ag-row [col-id=\"upc\"]')?.textContent?.trim() || '';"
+        )
+        self.wait.until(lambda browser: first_upc(browser) == "Z002AB01-001")
+        header_selector = '.cm-ag-grid-root .ag-header-cell[col-id="upc"] .ag-header-cell-text'
+        self.browser.find_element(By.CSS_SELECTOR, header_selector).click()
+        self.wait.until(lambda browser: first_upc(browser) == "A073AA00-007")
+        self.browser.find_element(By.CSS_SELECTOR, header_selector).click()
+        self.wait.until(lambda browser: first_upc(browser) == "Z002AB01-113")
+
     def test_workflow_exposes_an_edit_status_control(self) -> None:
         self.browser.get(f"{self.live_server_url}/workflows/")
         edit = self.wait.until(
@@ -568,6 +680,125 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
             == "true"
         )
         self.assertTrue(self.browser.find_element(By.ID, "block-composition_orders").is_displayed())
+
+    def test_column_settings_drawer_sits_beside_its_table(self) -> None:
+        self.browser.get(f"{self.live_server_url}/elements/column-settings/")
+        metrics = self.browser.execute_script(
+            "const drawer = document.querySelector('[data-area-id=\"patient_filters_area\"]').getBoundingClientRect();"
+            "const table = document.querySelector('[data-area-id=\"patient_table_area\"]').getBoundingClientRect();"
+            "return { drawerRight: drawer.right, tableLeft: table.left, tableWidth: table.width };"
+        )
+        self.assertLess(metrics["drawerRight"], metrics["tableLeft"])
+        self.assertGreater(metrics["tableWidth"], 300)
+
+    def test_product_tree_shows_selected_details_beside_native_tree(self) -> None:
+        self.browser.get(f"{self.live_server_url}/product-tree/")
+        self.browser.find_element(
+            By.CSS_SELECTOR, '[data-node-id="A-100-1"] button[hx-get]'
+        ).click()
+        details = self.browser.find_element(By.ID, "product-tree-details")
+        self.wait.until(lambda _: "Wireless Mouse 1" in details.text)
+        self.assertIn("A-100-1", details.text)
+        positions = self.browser.execute_script(
+            "const tree=document.querySelector('[data-cm-nav-tree=product_tree]').getBoundingClientRect();"
+            "const detail=document.querySelector('#product-tree-details').getBoundingClientRect();"
+            "const root=document.querySelector('[data-spec-id=product_tree_showcase] [data-area-id=root]').getBoundingClientRect();"
+            "return {treeRight:tree.right, detailLeft:detail.left, detailRight:detail.right, rootRight:root.right};"
+        )
+        self.assertLessEqual(positions["treeRight"], positions["detailLeft"])
+        self.assertLessEqual(positions["detailRight"], positions["rootRight"] + 1)
+        self.browser.find_element(
+            By.CSS_SELECTOR, '[data-node-id="category:Accessories"] button[hx-get]'
+        ).click()
+        self.wait.until(lambda _: "Accessories" in details.text and "9" in details.text)
+
+    def test_product_tree_has_visible_hierarchy_and_reorders_on_drop(self) -> None:
+        self.browser.get(f"{self.live_server_url}/product-tree/")
+        category = self.browser.find_element(By.CSS_SELECTOR, '[data-node-id="category:Accessories"]')
+        children = category.find_element(By.CSS_SELECTOR, ".cm-nav-tree-children")
+        self.assertGreater(float(children.value_of_css_property("margin-left").removesuffix("px")), 0)
+        self.assertEqual(children.value_of_css_property("border-left-style"), "solid")
+        category.find_element(By.CSS_SELECTOR, ".cm-nav-tree-toggle").click()
+        self.assertEqual(children.value_of_css_property("display"), "none")
+        category.find_element(By.CSS_SELECTOR, ".cm-nav-tree-toggle").click()
+        self.assertNotEqual(children.value_of_css_property("display"), "none")
+        source = category.find_element(By.CSS_SELECTOR, '[data-node-id="A-100-1"] > .cm-nav-tree-row')
+        target = self.browser.find_element(By.CSS_SELECTOR, '[data-node-id="category:Displays"] > .cm-nav-tree-row')
+        self.wait.until(lambda _: source.get_attribute("draggable") == "true")
+        self.browser.execute_script("arguments[0].scrollIntoView({block: 'center'});", target)
+        ActionChains(self.browser).drag_and_drop(source, target).perform()
+        moved = '[data-node-id="category:Displays"] > .cm-nav-tree-children > [data-node-id="A-100-1"]'
+        self.wait.until(lambda browser: bool(browser.find_elements(By.CSS_SELECTOR, moved)))
+        self.browser.find_element(By.CSS_SELECTOR, f'{moved} button[hx-get]').click()
+        self.wait.until(lambda browser: "Displays" in browser.find_element(By.ID, "product-tree-details").text)
+
+
+    def test_product_catalog_search_and_row_details(self) -> None:
+        self.browser.get(f"{self.live_server_url}/products/")
+        search = self.browser.find_element(
+            By.CSS_SELECTOR, "#block-catalog_toolbar [data-cm-toolbar-search]"
+        )
+        search.send_keys("Keyboard")
+        self.wait.until(
+            lambda browser: len(browser.find_elements(
+                By.CSS_SELECTOR, "#block-catalog_table .cm-row:not([hidden])"
+            )) == 3
+        )
+        self.browser.find_element(
+            By.CSS_SELECTOR, '#block-catalog_table [data-cm-row-id="C-301-2"]'
+        ).click()
+        self.assertEqual(
+            self.browser.find_element(By.ID, "catalog-details-title").text,
+            "Mechanical Keyboard 2",
+        )
+
+    def test_product_catalog_combined_filters_select_matching_details(self) -> None:
+        self.browser.get(
+            f"{self.live_server_url}/products/?category=Peripherals&availability=Out%20of%20stock"
+        )
+        rows = self.browser.find_elements(
+            By.CSS_SELECTOR, "#block-catalog_table .cm-row:not([hidden])"
+        )
+        self.assertEqual(len(rows), 3, [row.text for row in rows])
+        self.assertTrue(all("Mechanical Keyboard" in row.text for row in rows))
+        self.assertEqual(
+            self.browser.find_element(By.ID, "catalog-details-title").text,
+            "Mechanical Keyboard 1",
+        )
+
+
+    def test_currency_preview_fits_desktop_and_hints_horizontal_scroll_on_mobile(self) -> None:
+        self.browser.set_window_size(1440, 900)
+        self.browser.get(f"{self.live_server_url}/elements/currency-formatting/")
+        desktop = self.browser.execute_script(
+            "const view = document.querySelector('.cm-table-viewport');"
+            "return {client:view.clientWidth, scroll:view.scrollWidth, headers:[...view.querySelectorAll('th')].map(x=>x.innerText)};"
+        )
+        self.assertLessEqual(desktop["scroll"], desktop["client"] + 1)
+        self.assertEqual(len(desktop["headers"]), 8)
+
+        self.browser.set_window_size(390, 844)
+        self.browser.get(f"{self.live_server_url}/elements/currency-formatting/")
+        hint = self.browser.find_element(By.CSS_SELECTOR, ".currency-scroll-hint")
+        self.wait.until(lambda _: hint.is_displayed())
+        self.assertIn("horizontally", hint.text.lower())
+        visible_last_column = self.browser.execute_script(
+            "const view=document.querySelector('.cm-table-viewport');view.scrollLeft=view.scrollWidth;"
+            "const cell=view.querySelector('tbody td:last-child'), box=cell.getBoundingClientRect(), viewport=view.getBoundingClientRect();"
+            "return box.right <= viewport.right + 1;"
+        )
+        self.assertTrue(visible_last_column)
+
+    def test_product_examples_fit_mobile_viewport(self) -> None:
+        self.browser.set_window_size(390, 844)
+        for path in ("/products/", "/product-tree/"):
+            with self.subTest(path=path):
+                self.browser.get(f"{self.live_server_url}{path}")
+                metrics = self.browser.execute_script(
+                    "return {width:document.documentElement.scrollWidth, viewport:innerWidth};"
+                )
+                self.assertLessEqual(metrics["width"], metrics["viewport"] + 1, metrics)
+
 
     def test_schema_renderer_tabs_switch_between_live_schema_blocks(self) -> None:
         self.browser.get(f"{self.live_server_url}/schema/")

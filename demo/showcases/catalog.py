@@ -6,13 +6,13 @@ from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types.content import (
     GridViewCard,
     GridViewCards,
+    GridViewChart,
+    GridViewCharts,
     GridViewContent,
+    GridViewKpi,
     GridViewTab,
     GridViewTabs,
     GridViewTemplate,
-    GridViewChart,
-    GridViewCharts,
-    GridViewKpi,
     KpiSpec,
 )
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout, GridViewStyle

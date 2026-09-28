@@ -44,10 +44,16 @@ uv run python manage.py test demo.test_browser  # browser interactions
 - `/example/` — complete analytics dashboard example
 - `/workflows/` — inline cell/row editing with validated commit endpoints
 - `/composition/` — tabbed multi-area composition and asymmetric splits
+- `/products/` — product catalog with filters and adjacent row details
+- `/product-tree/` — product navigation tree with drag-and-drop category moves and adjacent details
 - `/schema/` — wire JSON → validation → renderer → runtime example
 - `/mcp/` — Model Context Protocol (MCP) server integration & tool references
 - `/install/` — package installation for Django and Starlette
 - `/integration/` — redirect to the `/install/` host integration guide
+
+The product tree stores its category assignments and order in a signed browser
+session cookie. The package emits `cm:nav-item-drop`; the Django host validates
+and saves each move. No database migration is needed for this example.
 
 Exports work through the mounted package routes and reuse the same page loader
 with `ctx.request`. Collections assignments change shared in-memory sample rows only;

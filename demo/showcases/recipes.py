@@ -8,11 +8,15 @@ Used to render live preview + the exact GridViewSpec contract.
 from __future__ import annotations
 
 from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.content import GridViewKpi, KpiSpec
-from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption, GridViewFilters
+from grid_view_spec.types.filters_v2 import (
+    GridViewFilter,
+    GridViewFilterOption,
+    GridViewFilters,
+)
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
-from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import get_products, get_sales

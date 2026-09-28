@@ -8,10 +8,10 @@ class DemoConfig(AppConfig):
     def ready(self) -> None:
         # Register export builders so /grid/export/xlsx/?builder=... works.
         # We import inside ready to avoid circular import issues at startup.
+        from grid_view_spec.backends.django.lazy import register_lazy_page_loader
+
         from demo.export import register_demo_exports  # type: ignore
         from demo.showcases.catalog import build_composition_spec
-
-        from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 
         register_demo_exports()
 

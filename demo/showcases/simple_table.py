@@ -27,7 +27,11 @@ from grid_view_spec.types.table_v2 import (
     GridViewTable,
     GridViewTablePagination,
 )
-from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar, GridViewToolbarPresentation
+from grid_view_spec.types.toolbar import (
+    GridViewSearch,
+    GridViewToolbar,
+    GridViewToolbarPresentation,
+)
 
 from demo.data import get_products
 

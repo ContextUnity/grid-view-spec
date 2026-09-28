@@ -8,13 +8,16 @@ the same accessory product catalog everywhere.
 from __future__ import annotations
 
 from django.http import HttpRequest
-from grid_view_spec import GridViewSpec, validate_spec
-from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
+from django.utils.translation import gettext as _
+from grid_view_spec import CurrencyFormatter, GridViewSpec, validate_spec
+from grid_view_spec.types.actions import (
+    GridViewActions,
+    GridViewButtonAction,
+    GridViewExportAction,
+)
 from grid_view_spec.types.content import (
     GridViewCard,
     GridViewCards,
-    GridViewChart,
-    GridViewCharts,
     GridViewContent,
     GridViewKpi,
     KpiSpec,
@@ -23,7 +26,6 @@ from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
     GridViewFilterOption,
     GridViewFilters,
-    GridViewFilterState,
 )
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout, GridViewStyle
 from grid_view_spec.types.media import GridViewGallery, GridViewImageSource
@@ -35,7 +37,6 @@ from grid_view_spec.types.table_v2 import (
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import (
-    SAMPLE_PRODUCTS,
     get_patient_registry,
     get_saas_accounts,
     get_sales,
@@ -46,8 +47,8 @@ from demo.showcases.catalog import build_composition_spec
 from demo.showcases.dashboard import load_dashboard_page
 from demo.showcases.filter_lab import load_filter_lab_page
 from demo.showcases.simple_table import load_simple_table_page
+from demo.showcases.tree import build_product_tree_nav
 from demo.showcases.workflows import load_workflow_page
-
 
 # ---------------------------------------------------------------------------
 # Incident Alerts dataset for Saved Searches
@@ -71,8 +72,6 @@ AUDIT_LOGS: tuple[dict, ...] = (
     {"event_id": "EVT-9045", "timestamp": "2026-08-30 18:29:58", "actor": "kenji.sato@corp.io", "action": "role.permissions_updated", "ip": "192.168.2.15", "status": "success"},
 )
 
-
-from django.utils.translation import gettext as _
 
 def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | None:
     """Build a distinct, validated spec and domain dataset for each element slug."""
@@ -134,6 +133,126 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "description": _("A column maps a row field to a heading, formatter, alignment, width, sort behavior, and badge renderer. This showcase presents SaaS financial metrics, currency formatting, seat counts, and status badges."),
             "how_it_works": _("Rows stay host-owned. GridViewColumn declares how the renderer exposes each field (currency, number, date, badge); the host chooses the query and the serialized row shape."),
             "python_contract": "GridViewColumn(id=\"mrr\", label=\"MRR\", field=\"mrr\", type=\"currency\", align=\"right\")\nGridViewColumn(id=\"health\", label=\"Health\", field=\"health\", renderer=\"badge\")",
+            "spec": spec,
+            "rows": rows,
+        }
+
+    # 3a. Currency formatting: explicit locale and input contracts
+    if slug == "currency-formatting":
+        rows = (
+            {
+                "id": "fractional",
+                "amount": 1234.5,
+                "imported_amount": "1 234,50 ₴",
+                "strict_text_amount": "1234.50",
+                "missing_amount": None,
+            },
+        )
+        spec = GridViewSpec(
+            id="currency_formatter_demo",
+            blocks=(
+                GridViewTable(
+                    id="currency_formatter_table",
+                    title=_("One amount, explicit display contracts"),
+                    backend="simple",
+                    striped=True,
+                    columns=(
+                        GridViewColumn(
+                            id="uah",
+                            label=_("uk-UA"),
+                            field="amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(currency="UAH", locale="uk-UA"),
+                        ),
+                        GridViewColumn(
+                            id="usd",
+                            label=_("en-US"),
+                            field="amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(currency="USD", locale="en-US"),
+                        ),
+                        GridViewColumn(
+                            id="eur",
+                            label=_("de-DE"),
+                            field="amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(currency="EUR", locale="de-DE"),
+                        ),
+                        GridViewColumn(
+                            id="jpy",
+                            label=_("ja-JP"),
+                            field="amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(
+                                currency="JPY", locale="ja-JP", precision=0
+                            ),
+                        ),
+                        GridViewColumn(
+                            id="without_symbol",
+                            label=_("No symbol"),
+                            field="amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(show_symbol=False),
+                        ),
+                        GridViewColumn(
+                            id="imported_amount",
+                            label=_("Localized"),
+                            field="imported_amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(),
+                        ),
+                        GridViewColumn(
+                            id="strict_text_amount",
+                            label=_("Strict"),
+                            field="strict_text_amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(
+                                currency="USD",
+                                locale="en-US",
+                                strict=True,
+                                empty_value=_("Rejected text"),
+                            ),
+                        ),
+                        GridViewColumn(
+                            id="missing_amount",
+                            label=_("Missing"),
+                            field="missing_amount",
+                            type="currency",
+                            align="right",
+                            currency_formatter=CurrencyFormatter(empty_value=_("Not supplied")),
+                        ),
+                    ),
+                ),
+            ),
+            layout=GridViewLayout(
+                root=GridViewArea(id="root", blocks=("currency_formatter_table",))
+            ),
+        )
+        assert validate_spec(spec).ok
+        return {
+            "group": _("Tables"),
+            "title": _("Currency formatting"),
+            "description": _(
+                "The same numeric sample is formatted with explicit currency and locale rules. This is display formatting only; it does not convert exchange rates."
+            ),
+            "how_it_works": _(
+                "CurrencyFormatter defines currency, locale, precision, symbol visibility, empty-value text, and strict input handling for each currency column."
+            ),
+            "python_contract": (
+                "GridViewColumn(\n"
+                "    type=\"currency\",\n"
+                "    currency_formatter=CurrencyFormatter(\n"
+                "        currency=\"USD\", locale=\"en-US\", precision=2\n"
+                "    ),\n"
+                ")"
+            ),
             "spec": spec,
             "rows": rows,
         }
@@ -204,9 +323,29 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                     presentation="default",
                     search=GridViewSearch(bind="patient_registry_table", mode="smart", placeholder=_("Search patient cohort...")),
                 ),
+                GridViewFilters(
+                    id="patient_filters",
+                    title=_("Clinical filters"),
+                    presentation="drawer",
+                    target="patient_registry_table",
+                    schema=(
+                        GridViewFilter(
+                            id="status",
+                            label=_("Trial Status"),
+                            param="status",
+                            type="select",
+                            scope="client",
+                            options=(
+                                GridViewFilterOption(value="Active", label=_("Active")),
+                                GridViewFilterOption(value="Withdrawn", label=_("Withdrawn")),
+                                GridViewFilterOption(value="Completed", label=_("Completed")),
+                            ),
+                        ),
+                    ),
+                ),
                 GridViewTable(
                     id="patient_registry_table",
-                    title=_("Clinical Trials Cohort — Click the Gear icon (⚙️) to customize columns"),
+                    title=_("Clinical Trials Cohort - open Filters for column settings"),
                     backend="simple",
                     columns=(
                         GridViewColumn(id="patient_id", label=_("Patient ID"), field="patient_id", pinned="left"),
@@ -218,19 +357,43 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                         GridViewColumn(id="status", label=_("Trial Status"), field="status", renderer="badge"),
                         GridViewColumn(id="adverse_event", label=_("Adverse Events"), field="adverse_event"),
                     ),
-                    settings=("modal",),
+                    settings=("drawer",),
                     striped=True,
                 ),
             ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("patient_toolbar", "patient_registry_table"))),
+            layout=GridViewLayout(
+                root=GridViewArea(
+                    id="root",
+                    blocks=("patient_toolbar",),
+                    areas=(
+                        GridViewArea(
+                            id="column_settings_workspace",
+                            type="split",
+                            areas=(
+                                GridViewArea(
+                                    id="patient_filters_area",
+                                    type="sidebar",
+                                    blocks=("patient_filters",),
+                                    style=GridViewStyle(width="content"),
+                                ),
+                                GridViewArea(
+                                    id="patient_table_area",
+                                    type="table-card",
+                                    blocks=("patient_registry_table",),
+                                ),
+                            ),
+                        ),
+                    ),
+                )
+            ),
         )
         assert validate_spec(spec).ok
         return {
             "group": _("Tables"),
             "title": _("Column settings"),
-            "description": _("The gear opens a portaled modal for visibility, pinning, ordering, and presets. Columns can be hidden, moved, and pinned left/right."),
-            "how_it_works": _("Session layout state lives in localStorage. A host can opt into durable named presets through its preference backend."),
-            "python_contract": "GridViewToolbar(target=\"patient_registry_table\") + settings=(\"modal\",)",
+            "description": _("The Filters drawer sits beside the table and includes a Settings tab for column visibility, pinning, ordering, and presets."),
+            "how_it_works": _("GridViewFilters(presentation=\"drawer\") hosts the table's column controls in its Settings tab. Session layout state lives in localStorage."),
+            "python_contract": "GridViewFilters(presentation=\"drawer\", target=\"patient_registry_table\") + GridViewTable(settings=(\"drawer\",))",
             "spec": spec,
             "rows": rows,
         }
@@ -300,7 +463,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 "tag": 'Automatic in mode="smart"',
                 "element_html": '<button type="button" class="cm-search-help-btn" style="pointer-events: none;"><svg class="cm-search-help-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.35" fill="currentColor"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>',
                 "description": _("Information trigger embedded inside the search field providing quick access to supported query syntax and available column identifiers."),
-                "action": _("Opens an interactive tooltip / modal explaining active column keys, comparison operators, and query examples."),
+                "action": _("Shows a floating tooltip explaining active column keys, comparison operators, and query examples."),
                 "spec_snippet": 'Emitted automatically whenever mode="smart" is declared on GridViewSearch',
             },
             {
@@ -318,7 +481,7 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 "tag": 'GridViewSearch(saved=True)',
                 "element_html": '<button type="button" class="cm-toolbar-search-action cm-toolbar-search-action--load" style="pointer-events: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>',
                 "description": _("Menu listing previously saved searches, allowing operators to quickly toggle between common operational views."),
-                "action": _("Opens the presets drawer; clicking a preset instantly restores its query and applies the filter."),
+                "action": _("Opens the saved-search menu to select or manage stored query presets."),
                 "spec_snippet": 'GridViewSearch(saved=True)',
             },
             {
@@ -369,8 +532,10 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 GridViewActions(
                     id="operations_action_bar",
                     items=(
-                        GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF Report"),
-                        GridViewExportAction(id="export_xlsx", format="xlsx", target="services_table", label="Export Excel (.xlsx)"),
+                        GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label=_("Export PDF Report"), icon="download"),
+                        GridViewExportAction(id="export_xlsx", format="xlsx", target="services_table", label=_("Export Excel (.xlsx)"), icon="download"),
+                        GridViewButtonAction(id="test_alert", action="demo-alert-interceptor", target="services_table", label=_("Test alert interceptor")),
+                        GridViewButtonAction(id="push_toast", action="demo-push-toast", target="services_table", label=_("Push toast")),
                     ),
                 ),
                 GridViewTable(
@@ -394,15 +559,15 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 "type": "GridViewExportAction",
                 "tag": 'format="pdf" | "xlsx"',
                 "title": _("Export Action Trigger"),
-                "desc": _("Directly triggers formatted document downloads (PDF reports or Excel workbooks) reflecting active table columns and server-side filters."),
-                "code": 'GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF")',
+                "desc": _("Icon-only export links retain accessible labels and titles while downloading PDF reports or Excel workbooks."),
+                "code": 'GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF", icon="download")',
             },
             {
                 "type": "GridViewButtonAction",
                 "tag": 'target="..."',
                 "title": _("Custom Button Action"),
-                "desc": _("Dispatches custom JavaScript events, triggers HTMX fragment updates, or executes client-side workflows bound to the parent table."),
-                "code": 'GridViewButtonAction(id="refresh_btn", label="Refresh State", icon="🔄")',
+                "desc": _("Registered action handlers can exercise system alert interception and toast notifications from the live preview."),
+                "code": 'GridViewButtonAction(id="test_alert", action="demo-alert-interceptor", label="Test alert")\nwindow.GridView.registerAction("demo-alert-interceptor", () => window.alert("Test"))\nwindow.GridView.notify({ message: "Saved", tone: "success" })',
             },
             {
                 "type": "GridViewMenuAction",
@@ -423,8 +588,8 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
             "group": _("Toolbar & Actions"),
             "title": _("Action bars & Modals"),
             "description": _("Top-level action bars and table-bound triggers for PDF/Excel exports, operational workflows, and modal dialogs."),
-            "how_it_works": _("GridViewActions groups button and export triggers. Each item declares its target table and export format, routing requests to the appropriate Django endpoint."),
-            "python_contract": "GridViewActions(\n    id=\"operations_action_bar\",\n    items=(\n        GridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"services_table\"),\n        GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"services_table\"),\n    ),\n)",
+            "how_it_works": _("GridViewActions renders compact export icons and registered test actions. The alert button exercises the global window.alert interceptor; the toast button calls GridView.notify."),
+            "python_contract": "GridViewActions(items=(GridViewExportAction(icon=\"download\"), GridViewButtonAction(action=\"demo-alert-interceptor\"), GridViewButtonAction(action=\"demo-push-toast\")))",
             "spec": spec,
             "rows": (
                 {"service": "auth-service", "endpoint": "/api/v1/auth/health", "status": "active", "latency": 12},
@@ -433,6 +598,35 @@ def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | No
                 {"service": "notification-gw", "endpoint": "/api/v1/notifications/health", "status": "active", "latency": 19},
             ),
             "actions_reference": actions_reference,
+        }
+
+    # 8a. Product tree navigation
+    if slug == "tree":
+        tree = build_product_tree_nav("taxonomy_tree", interactive=False)
+        spec = GridViewSpec(
+            id="taxonomy_tree_demo",
+            blocks=(tree,),
+            layout=GridViewLayout(root=GridViewArea(id="root", blocks=(tree.id,))),
+        )
+        assert validate_spec(spec).ok
+        return {
+            "group": _("Content & Info"),
+            "title": _("Product tree"),
+            "description": _(
+                "GridViewNav renders the shared sample products as a searchable category tree."
+            ),
+            "how_it_works": _(
+                "The host creates GridViewNavItem nodes from its products. GridViewSpec renders the tree and handles expand, collapse, search, and selection."
+            ),
+            "python_contract": (
+                "GridViewNav(\n"
+                "    id=\"taxonomy_tree\",\n"
+                "    presentation=\"tree\",\n"
+                "    items=load_product_tree(interactive=False),\n"
+                ")"
+            ),
+            "spec": spec,
+            "rows": (),
         }
 
     # 9. Info Blocks & Callouts

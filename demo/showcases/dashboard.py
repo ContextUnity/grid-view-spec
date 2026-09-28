@@ -14,7 +14,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from django.http import HttpRequest
-
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.content import (
@@ -26,8 +25,8 @@ from grid_view_spec.types.content import (
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
     GridViewFilterOption,
-    GridViewFilterState,
     GridViewFilters,
+    GridViewFilterState,
 )
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.table_v2 import (

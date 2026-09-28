@@ -12,9 +12,9 @@ from grid_view_spec.export.registry import (
 )
 from grid_view_spec.types.table_v2 import GridViewTable
 
+from demo.showcases.ag_grid import load_ag_grid_export_page
 from demo.showcases.dashboard import load_dashboard_page
 from demo.showcases.example_dashboard import load_example_dashboard
-from demo.showcases.ag_grid import load_ag_grid_export_page
 from demo.showcases.schema_renderer import load_schema_renderer_page
 from demo.showcases.simple_table import load_simple_table_page
 

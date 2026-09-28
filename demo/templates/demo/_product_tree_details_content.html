@@ -1,0 +1,11 @@
+{% load i18n %}
+<p class="catalog-details__eyebrow">{{ detail.kind }}</p>
+<h3>{{ detail.name }}</h3>
+<dl class="catalog-details">
+  {% if detail.sku %}<div><dt>{% trans "SKU" %}</dt><dd>{{ detail.sku }}</dd></div>{% endif %}
+  {% if detail.category %}<div><dt>{% trans "Category" %}</dt><dd>{{ detail.category }}</dd></div>{% endif %}
+  {% if detail.count is not None %}<div><dt>{% trans "Products" %}</dt><dd>{{ detail.count }}</dd></div>{% endif %}
+  {% if detail.stock is not None %}<div><dt>{% trans "Units in stock" %}</dt><dd>{{ detail.stock }}</dd></div>{% endif %}
+  {% if detail.price is not None %}<div><dt>{% trans "Price" %}</dt><dd>{{ detail.price }}</dd></div>{% endif %}
+  {% if detail.updated %}<div><dt>{% trans "Updated" %}</dt><dd>{{ detail.updated }}</dd></div>{% endif %}
+</dl>

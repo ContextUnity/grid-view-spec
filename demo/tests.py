@@ -34,6 +34,8 @@ class DemoRoutesTests(SimpleTestCase):
             "/collections/",
             "/workflows/",
             "/composition/",
+            "/products/",
+            "/product-tree/",
             "/schema/",
             "/mcp/",
             "/install/",
@@ -61,6 +63,68 @@ class DemoRoutesTests(SimpleTestCase):
                 "rendered spec (exact wire contract)" in html.lower() or "Full spec JSON" in html,
                 path,
             )
+
+    def test_product_examples_use_shared_shell_and_dataset(self) -> None:
+        catalog = self.client.get("/products/").content.decode()
+        tree = self.client.get("/product-tree/").content.decode()
+        for html, path in ((catalog, "/products/"), (tree, "/product-tree/")):
+            self.assertIn('data-cm-grid-view-spec', html)
+            self.assertIn('class="contract"', html)
+            self.assertIn('class="element-nav"', html)
+            self.assertIn(f'href="{path}" class="element-nav-link is-active"', html)
+            self.assertIn('class="showcase-highlights-block"', html)
+            self.assertIn('class="showcase-boundary-grid"', html)
+        self.assertIn('data-cm-search-mode="smart"', catalog)
+        self.assertIn('data-catalog-details', catalog)
+        self.assertNotIn('data-cm-tab-id=', catalog)
+        self.assertIn('data-cm-nav-tree="product_tree"', tree)
+        self.assertIn('data-cm-nav-draggable="1"', tree)
+        self.assertIn('id="product-tree-details"', tree)
+        self.assertNotIn('<dialog', tree)
+        self.assertIn('Wireless Mouse 1', catalog)
+        self.assertIn('Wireless Mouse 1', tree)
+        self.assertEqual(self.client.get("/all-in/").status_code, 404)
+
+    def test_product_tree_details_use_the_shared_dataset(self) -> None:
+        product = self.client.get("/product-tree/details/A-100-1/")
+        self.assertEqual(product.status_code, 200)
+        self.assertContains(product, "Wireless Mouse 1")
+        self.assertContains(product, "A-100-1")
+        self.assertContains(self.client.get("/product-tree/details/C-301-1/"), "<dd>0</dd>", html=True)
+        category = self.client.get("/product-tree/details/category:Accessories/")
+        self.assertEqual(category.status_code, 200)
+        self.assertContains(category, "Accessories")
+        self.assertContains(category, "9")
+        self.assertEqual(self.client.get("/product-tree/details/missing/").status_code, 404)
+
+    def test_product_tree_move_updates_category_counts_and_details(self) -> None:
+        response = self.client.post(
+            "/product-tree/move/",
+            {"source_id": "A-100-1", "target_id": "category:Displays"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("demo_product_tree", response.cookies)
+        self.assertContains(self.client.get("/product-tree/details/A-100-1/"), "Displays")
+        self.assertContains(self.client.get("/product-tree/details/category:Accessories/"), "<dd>8</dd>", html=True)
+        self.assertContains(self.client.get("/product-tree/details/category:Displays/"), "<dd>4</dd>", html=True)
+        self.assertIn('data-parent-id="category:Displays"', self.client.get("/product-tree/").content.decode())
+        after_product = self.client.post(
+            "/product-tree/move/",
+            {"source_id": "B-220-1", "target_id": "D-410-1"},
+        )
+        self.assertEqual(after_product.status_code, 200)
+        self.assertEqual(after_product.json()["products"]["Displays"][:3], ["D-410-1", "B-220-1", "D-410-2"])
+        category_move = self.client.post(
+            "/product-tree/move/",
+            {"source_id": "category:Accessories", "target_id": "category:Peripherals"},
+        )
+        self.assertEqual(category_move.status_code, 200)
+        self.assertEqual(category_move.json()["categories"][-1], "Accessories")
+        invalid = self.client.post(
+            "/product-tree/move/",
+            {"source_id": "category:Accessories", "target_id": "A-100-1"},
+        )
+        self.assertEqual(invalid.status_code, 400)
 
     def test_home_page_contains_developer_resources_hub(self) -> None:
         html = self.client.get("/").content.decode()
@@ -226,6 +290,8 @@ class DemoRoutesTests(SimpleTestCase):
             "/filters/": "page = load_filter_lab_page(request)",
             "/workflows/": "spec, rows = load_workflow_page()",
             "/composition/": "spec = build_composition_spec()",
+            "/products/": "spec, rows = build_product_catalog_spec(request)",
+            "/product-tree/": "spec, records = build_product_tree_spec()",
             "/example/": "&quot;id&quot;: &quot;example_orders_section&quot;",
         }
         for path, line in expected_contract_lines.items():
@@ -323,7 +389,7 @@ class DemoRoutesTests(SimpleTestCase):
     def test_components_catalogue_and_example_dashboard_render_distinct_live_surfaces(self) -> None:
         components = self.client.get("/").content.decode()
         for slug in (
-            "tables", "ag-grid", "columns", "column-filters", "pagination", "column-settings",
+            "tables", "ag-grid", "columns", "currency-formatting", "column-filters", "pagination", "column-settings", "tree",
             "toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons",
             "filters", "kpi-cards", "charts", "layout", "inline-edit", "gallery",
         ):
@@ -331,6 +397,43 @@ class DemoRoutesTests(SimpleTestCase):
             self.assertEqual(page.status_code, 200, slug)
             self.assertIn("How it works", page.content.decode())
             self.assertIn("Minimal Python contract", page.content.decode())
+
+        currency = self.client.get("/elements/currency-formatting/").content.decode()
+        for value in (
+            "1 234,50 ₴",
+            "$1,234.50",
+            "1.234,50 €",
+            "¥1,235",
+            "1 234,50",
+            "Rejected text",
+            "Not supplied",
+        ):
+            self.assertIn(value, currency)
+        self.assertIn("de-DE", currency)
+
+        localized_currency = self.client.get(
+            "/elements/currency-formatting/", HTTP_ACCEPT_LANGUAGE="uk"
+        ).content.decode()
+        self.assertIn("Форматування валют", localized_currency)
+        self.assertIn("de-DE", localized_currency)
+        self.assertIn("Прокрутіть горизонтально, щоб побачити всі вісім прикладів валют.", localized_currency)
+
+        tree = self.client.get("/elements/tree/").content.decode()
+        self.assertIn('data-cm-nav-tree="taxonomy_tree"', tree)
+        self.assertIn("Wireless Mouse 1", tree)
+        self.assertIn("GridViewNav renders", tree)
+
+        catalog = self.client.get("/products/").content.decode()
+        self.assertIn('data-area-id="catalog_filters_area"', catalog)
+        self.assertIn('data-area-id="catalog_details_area"', catalog)
+        localized_catalog = self.client.get("/products/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
+        self.assertIn("Каталог товарів", localized_catalog)
+        self.assertIn("Wireless Mouse 1", localized_catalog)
+        localized_product_tree = self.client.get("/product-tree/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
+        self.assertIn("Дерево товарів", localized_product_tree)
+
+        localized_tree = self.client.get("/elements/tree/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
+        self.assertIn("Дерево товарів", localized_tree)
         
         toolbar_page = self.client.get("/elements/toolbar/").content.decode()
         self.assertIn("controls-reference-section", toolbar_page)
@@ -347,6 +450,8 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn('/example/', components)
         self.assertIn('/schema/', components)
         self.assertIn('/install/', components)
+        self.assertIn('/products/', components)
+        self.assertIn('/product-tree/', components)
         example = self.client.get("/example/?region=West&status=shipped").content.decode()
         for block_id in (
             "orders_kpi",

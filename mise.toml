@@ -1,0 +1,11 @@
+[tools]
+python = "3.13"
+uv = "latest"
+
+[tasks.serve]
+description = "Run the demo server with the local GridViewSpec checkout"
+run = "make live"
+
+[tasks.serve-local]
+description = "Run the demo server with an explicit editable GridViewSpec checkout"
+run = "make live-local"

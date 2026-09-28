@@ -8,11 +8,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = "demo-only-not-for-production"
 DEBUG = True
-ALLOWED_HOSTS = ["127.0.0.1", "localhost", "testserver", "192.168.77.108", "gridviewspec.alpi.net.ua"]
+ALLOWED_HOSTS = [
+    "127.0.0.1",
+    "localhost",
+    "testserver",
+    "192.168.77.108",
+    "100.74.135.109",
+    "gridviewspec.alpi.net.ua",
+]
 CSRF_TRUSTED_ORIGINS = [
     "https://gridviewspec.alpi.net.ua",
     "http://gridviewspec.alpi.net.ua",
     "http://192.168.77.108",
+    "http://100.74.135.109:8383",
 ]
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 

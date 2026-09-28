@@ -1,0 +1,15 @@
+roots:
+  - .
+doc_roots:
+  - docs
+  - "*.md"
+linked_workspaces:
+  - name: gridviewspec
+    path: ../grid-view-spec
+    roots:
+      - src
+      - frontend
+      - schema
+      - tests
+    doc_roots:
+      - docs

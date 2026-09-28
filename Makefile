@@ -1,11 +1,15 @@
 UV ?= uv
-DJANGO = $(UV) run python manage.py
+UV_RUN_FLAGS ?=
+DJANGO = $(UV) run $(UV_RUN_FLAGS) python manage.py
 DEPLOY_PATH = /var/www/gridviewspec
 
-.PHONY: live build test sync deploy check-host
+.PHONY: live live-local build test sync deploy check-host
 
 live: build
-	$(DJANGO) runserver 8383
+	$(DJANGO) runserver 0.0.0.0:8383
+
+live-local: UV_RUN_FLAGS = --with-editable ../grid-view-spec
+live-local: live
 
 build:
 	$(DJANGO) check
@@ -35,4 +39,3 @@ sync: check-host
 
 deploy: sync
 	ssh $(HOST) "systemctl restart gridviewspec"
-

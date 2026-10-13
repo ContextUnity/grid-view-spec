@@ -13,7 +13,7 @@ from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types.content import GridViewTemplate
 from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
-from grid_view_spec.types.nav import GridViewNav, GridViewNavItem
+from grid_view_spec.types.nav import GridViewNav, GridViewNavItem, GridViewNavLevel
 
 from demo.data import get_products
 
@@ -73,13 +73,15 @@ def save_product_tree_state(response: HttpResponse, request: HttpRequest, state:
     )
 
 
-def move_product_tree_item(request: HttpRequest, source_id: str, target_id: str) -> TreeState:
+def move_product_tree_item(request: HttpRequest, source_id: str, target_id: str, position: str) -> TreeState:
     state = _tree_state(request)
     if source_id == target_id:
         raise ValueError("Cannot move an item onto itself")
     categories = state["categories"]
     groups = state["products"]
     if source_id.startswith("category:"):
+        if position != "after":
+            raise ValueError("Categories can only be reordered")
         source_category = source_id.partition(":")[2]
         target_category = target_id.partition(":")[2] if target_id.startswith("category:") else None
         if source_category not in categories or target_category not in categories:
@@ -91,11 +93,15 @@ def move_product_tree_item(request: HttpRequest, source_id: str, target_id: str)
     if source_category is None:
         raise ValueError("Unknown product")
     if target_id.startswith("category:"):
+        if position != "inside":
+            raise ValueError("Products must be dropped inside a category")
         target_category = target_id.partition(":")[2]
         if target_category not in groups:
             raise ValueError("Unknown category")
         target_index = len(groups[target_category])
     else:
+        if position != "after":
+            raise ValueError("Products can only be placed after another product")
         target_category = next((category for category, items in groups.items() if target_id in items), None)
         if target_category is None:
             raise ValueError("Unknown target product")
@@ -169,8 +175,14 @@ def build_product_tree_nav(block_id: str, *, interactive: bool = True, request: 
         id=block_id,
         presentation="tree",
         items=load_product_tree(request, interactive=interactive),
+        levels=(
+            GridViewNavLevel(level=0, type="category", draggable=True, droppable=True,
+                             accept_drop_types=("category", "product")),
+            GridViewNavLevel(level=1, type="product", can_have_children=False, draggable=True, droppable=True,
+                             accept_drop_types=("product",)),
+        ),
         search_placeholder=_("Search products"),
-        extra={"allow_drag": True} if interactive else {},
+        extra={"allow_drag": True, "drop_action": "demo.product_tree.move"} if interactive else {},
     )
 
 

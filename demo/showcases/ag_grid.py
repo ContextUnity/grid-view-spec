@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from django.http import HttpRequest
-from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec import DateTimeFormatter, GridViewSpec, validate_spec
 from grid_view_spec.types import GridViewConfig
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.filters_v2 import (
@@ -92,7 +92,18 @@ def build_ag_grid_spec(*, region: str = "", backend: str = "ag_grid") -> GridVie
         settings=("modal",),
                 columns=(
                     GridViewColumn(id="id", label="Order", field="id", type="number"),
-                    GridViewColumn(id="date", label="Date", field="date", type="date"),
+                    GridViewColumn(
+                        id="date",
+                        label="Date",
+                        field="date",
+                        type="date",
+                        date_time_formatter=DateTimeFormatter(
+                            format="date",
+                            locale="en-US",
+                            timezone="UTC",
+                            empty_value="<invalid date>",
+                        ),
+                    ),
                     GridViewColumn(
                         id="region",
                         label="Region",

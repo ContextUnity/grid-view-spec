@@ -57,6 +57,87 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         )
         return "is-off" in chip.get_attribute("class")
 
+    def test_ag_grid_date_formatter_uses_the_declared_locale(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        date_cell = self.wait.until(
+            lambda browser: next(
+                (
+                    cell
+                    for cell in browser.find_elements(By.CSS_SELECTOR, '.ag-cell[col-id="date"]')
+                    if cell.text.strip()
+                ),
+                False,
+            )
+        )
+        self.assertRegex(date_cell.text, r"^06/\d{2}/2026$")
+        self.browser.execute_script(
+            "const host = window.GridView.byId.get('sales_grid_table');"
+            "const rowIndex = Number(arguments[0].closest('.ag-row').getAttribute('row-index'));"
+            "const row = host.gridApi.getDisplayedRowAtIndex(rowIndex);"
+            "row.setDataValue('date', 'not-a-date');"
+            "host.gridApi.refreshCells({ rowNodes: [row], columns: ['date'], force: true });",
+            date_cell,
+        )
+        fallback_cell = self.wait.until(
+            lambda browser: next(
+                (
+                    cell
+                    for cell in browser.find_elements(By.CSS_SELECTOR, '.ag-cell[col-id="date"]')
+                    if cell.text.strip() == "<invalid date>"
+                ),
+                False,
+            )
+        )
+        self.assertFalse(fallback_cell.find_elements(By.CSS_SELECTOR, "invalid"))
+
+    def test_host_controls_meet_touch_targets_and_nav_disclosure_is_accessible(self) -> None:
+        self.browser.set_window_size(390, 844)
+        self.browser.get(f"{self.live_server_url}/")
+        home_sizes = self.browser.execute_script(
+            "const box = selector => { const r = document.querySelector(selector).getBoundingClientRect(); return [r.width, r.height]; };"
+            "return {theme: box('#theme-toggle'), copy: box('.copy-btn')};"
+        )
+        self.assertGreaterEqual(home_sizes["theme"][0], 44)
+        self.assertGreaterEqual(home_sizes["theme"][1], 44)
+        self.assertGreaterEqual(home_sizes["copy"][0], 44)
+        self.assertGreaterEqual(home_sizes["copy"][1], 44)
+
+        self.browser.get(f"{self.live_server_url}/schema/")
+        expand_size = self.browser.execute_script(
+            "const r = document.querySelector('.schema-json-expand').getBoundingClientRect();"
+            "return [r.width, r.height];"
+        )
+        self.assertGreaterEqual(expand_size[0], 44)
+        self.assertGreaterEqual(expand_size[1], 44)
+
+        self.browser.get(f"{self.live_server_url}/example/")
+        trigger = self.browser.find_element(
+            By.CSS_SELECTOR, 'button.element-nav-mobile-bar[aria-controls="examples-nav-content"]'
+        )
+        self.assertEqual(trigger.tag_name, "button")
+        self.assertEqual(trigger.get_attribute("aria-expanded"), "false")
+        trigger.send_keys(Keys.SPACE)
+        self.wait.until(lambda _: trigger.get_attribute("aria-expanded") == "true")
+        content = self.browser.find_element(By.ID, "examples-nav-content")
+        self.assertTrue(content.is_displayed())
+        trigger.send_keys(Keys.ENTER)
+        self.wait.until(lambda _: trigger.get_attribute("aria-expanded") == "false")
+        self.assertFalse(content.is_displayed())
+
+    def test_reduced_motion_keeps_host_state_changes_instant(self) -> None:
+        self.browser.execute_cdp_cmd(
+            "Emulation.setEmulatedMedia",
+            {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]},
+        )
+        try:
+            self.browser.get(f"{self.live_server_url}/elements/tables/")
+            durations = self.browser.execute_script(
+                "return getComputedStyle(document.querySelector('.inspector-tab')).transitionDuration;"
+            )
+            self.assertTrue(all(float(value.removesuffix("s")) == 0 for value in durations.split(",")))
+        finally:
+            self.browser.execute_cdp_cmd("Emulation.setEmulatedMedia", {"features": []})
+
     def _exercise_settings(
         self, path: str, table_id: str, column_id: str, column_label: str
     ) -> None:
@@ -162,6 +243,30 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(inspector.value_of_css_property("width"), "480px")
         self.browser.find_element(By.CSS_SELECTOR, "[data-page-state-reset]").click()
         self.assertFalse(inspector.is_displayed())
+
+    def test_ag_grid_named_preset_restores_host_inspector_state(self) -> None:
+        self.browser.get(f"{self.live_server_url}/data-grid/")
+        self.wait.until(
+            lambda browser: browser.find_element(By.ID, "col-selector-btn-sales_grid_table")
+        ).click()
+        self.wait.until(
+            lambda browser: "Preset layout hooks are ready"
+            in browser.find_element(By.CSS_SELECTOR, "[data-page-state-preset-status]").text
+        )
+        result = self.browser.execute_script(
+            "const toggle = document.querySelector('[data-page-state-toggle]');"
+            "const width = document.querySelector('[data-page-state-width]');"
+            "const changeWidth = value => { width.value = String(value); width.dispatchEvent(new Event('input', { bubbles: true })); };"
+            "toggle.click(); changeWidth(470);"
+            "const settings = window.GridView.byId.get('sales_grid_table')._colSettings;"
+            "settings.savePreset('Host inspector test');"
+            "toggle.click(); changeWidth(300);"
+            "settings.applyPreset('Host inspector test');"
+            "return { open: !document.querySelector('[data-page-state-inspector]').hidden,"
+            " width: document.querySelector('[data-page-state-inspector]').style.width };"
+        )
+        self.assertTrue(result["open"])
+        self.assertEqual(result["width"], "470px")
 
     def test_ag_grid_quick_filter_typing_reloads_without_error(self) -> None:
         self.browser.get(f"{self.live_server_url}/data-grid/")
@@ -731,6 +836,17 @@ class ColumnSettingsBrowserTests(StaticLiveServerTestCase):
         self.wait.until(lambda browser: bool(browser.find_elements(By.CSS_SELECTOR, moved)))
         self.browser.find_element(By.CSS_SELECTOR, f'{moved} button[hx-get]').click()
         self.wait.until(lambda browser: "Displays" in browser.find_element(By.ID, "product-tree-details").text)
+        rejected = self.browser.execute_script(
+            "const tree=document.querySelector('[data-cm-nav-tree=product_tree]');"
+            "const source=tree.querySelector('[data-node-id=\"category:Accessories\"] > .cm-nav-tree-row');"
+            "const target=tree.querySelector('[data-node-id=\"D-410-1\"] > .cm-nav-tree-row');"
+            "const transfer=new DataTransfer();"
+            "source.dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer:transfer}));"
+            "target.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer}));"
+            "source.dispatchEvent(new DragEvent('dragend',{bubbles:true,dataTransfer:transfer}));"
+            "return source.parentElement.parentElement.classList.contains('cm-nav-tree-items');"
+        )
+        self.assertTrue(rejected)
 
 
     def test_product_catalog_search_and_row_details(self) -> None:

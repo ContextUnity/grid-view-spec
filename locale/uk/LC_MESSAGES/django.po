@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: grid-view-spec-demo 0.2.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-09-28 07:30+0000\n"
+"POT-Creation-Date: 2026-09-28 08:14+0000\n"
 "PO-Revision-Date: 2026-08-30 19:55+0300\n"
 "Last-Translator: AI Assistant\n"
 "Language-Team: Ukrainian\n"
@@ -2673,13 +2673,19 @@ msgstr ""
 msgid ""
 "Drag a product onto a category or another product. You can also reorder "
 "categories. Changes last for this browser session."
-msgstr "Перетягніть товар на категорію або інший товар. Категорії також можна переставляти. Зміни зберігаються протягом сеансу браузера."
+msgstr ""
+"Перетягніть товар на категорію або інший товар. Категорії також можна "
+"переставляти. Зміни зберігаються протягом сеансу браузера."
 
-#: demo/templates/demo/product_tree.html:19
+#: demo/templates/demo/product_tree.html:31
+msgid "Categories can only be reordered with other categories."
+msgstr "Категорії можна переставляти лише серед інших категорій."
+
+#: demo/templates/demo/product_tree.html:35
 msgid "Saving tree move…"
 msgstr "Зберігаємо переміщення…"
 
-#: demo/templates/demo/product_tree.html:30
+#: demo/templates/demo/product_tree.html:46
 msgid "Could not move this item. Try another target."
 msgstr "Не вдалося перемістити елемент. Спробуйте іншу ціль."
 
@@ -3519,7 +3525,9 @@ msgstr "Змінюйте порядок перетягуванням"
 msgid ""
 "Move products between categories or reorder categories. The host saves the "
 "tree for this browser session."
-msgstr "Переміщуйте товари між категоріями або змінюйте порядок категорій. Застосунок зберігає дерево на час сеансу браузера."
+msgstr ""
+"Переміщуйте товари між категоріями або змінюйте порядок категорій. "
+"Застосунок зберігає дерево на час сеансу браузера."
 
 #: demo/views.py:743
 msgid ""
@@ -4154,3 +4162,90 @@ msgstr ""
 
 #~ msgid "column_settings.preset_default"
 #~ msgstr "За замовчуванням"
+
+msgid "Dates & Times"
+msgstr "Дати й час"
+
+msgid "Explicit locale and timezone"
+msgstr "Явні локаль і часовий пояс"
+
+msgid "Dates, times & locales"
+msgstr "Дати, час і локалі"
+
+msgid "Compare the same ISO instants in Ukrainian and US formats, show a time-only value, and format per-row currencies."
+msgstr "Порівнюйте ті самі моменти ISO в українському та американському форматах, переглядайте лише час і форматуйте валюту кожного рядка."
+
+msgid "Stable locale output"
+msgstr "Стабільний формат локалі"
+
+msgid "Each column declares its locale and timezone, independent of the visitor's browser settings."
+msgstr "Кожна колонка задає локаль і часовий пояс незалежно від налаштувань браузера відвідувача."
+
+msgid "Date, time, and ISO formats"
+msgstr "Формати дати, часу та ISO"
+
+msgid "DateTimeFormatter handles date/time values, UTC instants, and a time-only format."
+msgstr "DateTimeFormatter форматує дату й час, моменти UTC та значення лише часу."
+
+msgid "Per-row currencies"
+msgstr "Валюта кожного рядка"
+
+msgid "CurrencyFormatter uses row currency metadata for UAH, USD, and JPY precision."
+msgstr "CurrencyFormatter бере валюту з метаданих рядка й задає точність для UAH, USD та JPY."
+
+msgid "The host supplies JSON-safe ISO values and per-row currency codes; it keeps the original data unchanged."
+msgstr "Хост передає значення ISO у форматі JSON і коди валют у рядках, не змінюючи вихідні дані."
+
+msgid "Typed column formatters define display locale, timezone, output format, currency, and precision."
+msgstr "Типізовані форматтери колонок задають локаль показу, часовий пояс, формат, валюту й точність."
+
+msgid "Locale and date/time formatting"
+msgstr "Форматування локалі, дати й часу"
+
+msgid "No formatting examples."
+msgstr "Немає прикладів форматування."
+
+msgid "Event"
+msgstr "Подія"
+
+msgid "Kyiv · uk-UA"
+msgstr "Київ · uk-UA"
+
+msgid "New York · en-US"
+msgstr "Нью-Йорк · en-US"
+
+msgid "Time only"
+msgstr "Лише час"
+
+msgid "UTC ISO timestamp"
+msgstr "Часова мітка ISO у UTC"
+
+msgid "Amount · per-row currency"
+msgstr "Сума · валюта рядка"
+
+msgid "Named presets include host layout"
+msgstr "Іменовані пресети зберігають розмітку хоста"
+
+msgid "Locale-aware date cells"
+msgstr "Дати з урахуванням локалі"
+
+msgid "Dates use en-US in UTC. Invalid values fall back to the escaped text <invalid date>."
+msgstr "Дати показуються у форматі en-US та часовому поясі UTC. Для некоректних значень показується екранований текст <invalid date>."
+
+msgid "Provides AG Grid integration, localized dates with escaped invalid-value fallbacks, infinite data loading, column presets, and the PageState browser API."
+msgstr "Інтегрується з AG Grid, локалізує дати й екранує некоректні значення, завантажує дані частинами, підтримує пресети колонок і браузерний API PageState."
+
+msgid "Save a column preset to capture the inspector's open state and width, then restore them when the preset is applied."
+msgstr "Збережіть пресет колонок, щоб зафіксувати стан і ширину інспектора, а потім відновлюйте їх під час застосування пресета."
+
+msgid "Provides AG Grid integration, locale-aware date cells, infinite data loading, column presets, and the PageState browser API."
+msgstr "Інтегрується з AG Grid, форматує дати відповідно до локалі, завантажує дані частинами, підтримує пресети колонок і браузерний API PageState."
+
+msgid "Save a named view preset to pair its column layout with the inspector's open state and width."
+msgstr "Збережіть іменований пресет подання, щоб пов’язати набір колонок зі станом і шириною інспектора."
+
+msgid "Open Column Settings to connect inspector state to named presets."
+msgstr "Відкрийте налаштування колонок, щоб додати стан інспектора до іменованих пресетів."
+
+msgid "Preset layout hooks are ready. Save a column preset, change this inspector, then apply the preset to restore both."
+msgstr "Обробники стану пресетів готові. Збережіть пресет колонок, змініть цей інспектор і застосуйте пресет, щоб відновити обидва стани."

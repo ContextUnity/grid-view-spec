@@ -79,6 +79,7 @@
         <p class="page-state-demo-eyebrow">{% trans "Host layout example" %}</p>
         <h2 id="page-state-demo-title">{% trans "Browser-local Page State" %}</h2>
         <p>{% trans "This host-owned inspector persists independently of the table. Its state remains in this browser and is scoped to this GridViewSpec root." %}</p>
+        <p>{% trans "Save a named view preset to pair its column layout with the inspector's open state and width." %}</p>
       </div>
       <div class="page-state-demo-controls">
         <button type="button" class="btn-subtle" data-page-state-toggle aria-expanded="false">{% trans "Open inspector" %}</button>
@@ -92,6 +93,7 @@
         <strong>{% trans "Host inspector" %}</strong>
         <span data-page-state-summary></span>
       </aside>
+      <p class="page-state-demo-preset-status" data-page-state-preset-status role="status" aria-live="polite">{% trans "Open Column Settings to connect inspector state to named presets." %}</p>
     </section>
     {% endif %}
     {% if integration_steps %}
@@ -123,6 +125,7 @@
     const reset = demo.querySelector('[data-page-state-reset]');
     const inspector = demo.querySelector('[data-page-state-inspector]');
     const summary = demo.querySelector('[data-page-state-summary]');
+    const presetStatus = demo.querySelector('[data-page-state-preset-status]');
     const defaultValue = { open: false, width: 360 };
     let value = { ...defaultValue, ...state.get('layout.inspector') };
 
@@ -135,6 +138,28 @@
       summary.textContent = `${value.width}px`;
     };
     const persist = () => state.put('layout.inspector', value);
+
+    const registerPresetHooks = () => {
+      const settings = window.GridView?.byId?.get('sales_grid_table')?._colSettings;
+      if (!settings || typeof settings.setPageStateHooks !== 'function') return false;
+      settings.setPageStateHooks({
+        getPageState: () => ({ inspector: { ...value } }),
+        applyPageState: (pageState) => {
+          const saved = pageState?.inspector;
+          const widthValue = Number(saved?.width);
+          value = {
+            open: saved?.open === true,
+            width: Number.isFinite(widthValue)
+              ? Math.min(560, Math.max(280, widthValue))
+              : defaultValue.width,
+          };
+          persist();
+          render();
+        },
+      });
+      presetStatus.textContent = '{% translate "Preset layout hooks are ready. Save a column preset, change this inspector, then apply the preset to restore both." %}';
+      return true;
+    };
 
     toggle.addEventListener('click', () => {
       value = { ...value, open: !value.open };
@@ -152,6 +177,21 @@
       render();
     });
     render();
+    document.addEventListener('cm-grid-ready', (event) => {
+      if (event.detail?.gridId === 'sales_grid_table') registerPresetHooks();
+    });
+    document.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      const trigger = event.target.closest(
+        '#col-selector-btn-sales_grid_table, [data-cm-col-action][data-cm-grid-id="sales_grid_table"]'
+      );
+      if (trigger) window.setTimeout(registerPresetHooks, 0);
+    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', registerPresetHooks, { once: true });
+    } else {
+      registerPresetHooks();
+    }
   })();
 </script>
 {% endif %}

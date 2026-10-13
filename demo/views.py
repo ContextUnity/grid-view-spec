@@ -22,6 +22,7 @@ from demo.showcases.collections_data import get_demo_collection_products
 from demo.showcases.element_specs import get_element_entry
 from demo.showcases.example_dashboard import load_example_dashboard
 from demo.showcases.filter_lab import load_filter_lab_page
+from demo.showcases.formatters import build_formatter_showcase
 from demo.showcases.schema_renderer import load_schema_renderer_page
 from demo.showcases.simple_table import load_simple_table_page
 from demo.showcases.tree import (
@@ -296,6 +297,48 @@ def simple_table_fragment(request: HttpRequest) -> HttpResponse:
     return render(request, "demo/spec_fragment.html", _table_context(request))
 
 
+def formatters(request: HttpRequest) -> HttpResponse:
+    spec, rows = build_formatter_showcase()
+    return render(
+        request,
+        "demo/info.html",
+        {
+            "spec": spec,
+            "spec_wire": _spec_wire(spec),
+            "rows": rows,
+            "badge": _("Explicit locale and timezone"),
+            "page_title": _("Dates, times & locales"),
+            "page_subtitle": _(
+                "Compare the same ISO instants in Ukrainian and US formats, "
+                "show a time-only value, and format per-row currencies."
+            ),
+            "highlights": [
+                {
+                    "icon": "🌍",
+                    "title": _("Stable locale output"),
+                    "desc": _("Each column declares its locale and timezone, independent of the visitor's browser settings."),
+                },
+                {
+                    "icon": "🕒",
+                    "title": _("Date, time, and ISO formats"),
+                    "desc": _("DateTimeFormatter handles date/time values, UTC instants, and a time-only format."),
+                },
+                {
+                    "icon": "💱",
+                    "title": _("Per-row currencies"),
+                    "desc": _("CurrencyFormatter uses row currency metadata for UAH, USD, and JPY precision."),
+                },
+            ],
+            "host_boundary": _(
+                "The host supplies JSON-safe ISO values and per-row currency codes; it keeps the original data unchanged."
+            ),
+            "spec_boundary": _(
+                "Typed column formatters define display locale, timezone, output format, currency, and precision."
+            ),
+        },
+    )
+
+
 def ag_grid(request: HttpRequest) -> HttpResponse:
     spec, rows = load_ag_grid_page(request)
     return render(
@@ -322,6 +365,11 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
                     "desc": _("Click the filter icon on the 'Region' column header to filter rows by selectable checkboxes."),
                 },
                 {
+                    "icon": "🗓️",
+                    "title": _("Locale-aware date cells"),
+                    "desc": _("Dates use en-US in UTC. Invalid values fall back to the escaped text <invalid date>."),
+                },
+                {
                     "icon": "↕️",
                     "title": _("Server-Side Sorting"),
                     "desc": _("Click any column header to sort ascending or descending directly through the Django backend API."),
@@ -336,12 +384,17 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
                     "title": _("Browser-local Page State"),
                     "desc": _("Reload the page to keep table settings and the host-owned inspector layout below."),
                 },
+                {
+                    "icon": "🧩",
+                    "title": _("Named presets include host layout"),
+                    "desc": _("Save a column preset to capture the inspector's open state and width, then restore them when the preset is applied."),
+                },
             ],
             "host_boundary": _(
                 "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow slicing, and executes SQL/Python filtering."
             ),
             "spec_boundary": _(
-                "Provides AG Grid Community integration, theme styling, Infinite Datasource lifecycle, toolbar synchronization, and the PageState browser API."
+                "Provides AG Grid integration, localized dates with escaped invalid-value fallbacks, infinite data loading, column presets, and the PageState browser API."
             ),
             "page_state_demo": True,
             "contract": (
@@ -351,6 +404,11 @@ def ag_grid(request: HttpRequest) -> HttpResponse:
                 ")\n"
                 "state = GridView.PageState.forRoot(spec_root)\n"
                 "state.put('layout.inspector', {'open': True, 'width': 360})\n"
+                "settings = GridView.byId.get('sales_grid_table')._colSettings\n"
+                "settings.setPageStateHooks({\n"
+                "    getPageState: () => ({ inspector: readInspectorState() }),\n"
+                "    applyPageState: ({ inspector }) => applyInspectorState(inspector),\n"
+                "})\n"
                 "assert validate_spec(spec).ok\n"
                 "return render(request, 'demo/info.html', {'spec': spec, 'rows': rows})"
             ),
@@ -760,8 +818,9 @@ def product_tree_details(request: HttpRequest, item_id: str) -> HttpResponse:
 def product_tree_move(request: HttpRequest) -> HttpResponse:
     source_id = request.POST.get("source_id", "")
     target_id = request.POST.get("target_id", "")
+    position = request.POST.get("position", "")
     try:
-        state = move_product_tree_item(request, source_id, target_id)
+        state = move_product_tree_item(request, source_id, target_id, position)
     except ValueError as exc:
         return JsonResponse({"error": str(exc)}, status=400)
     response = JsonResponse({"ok": True, "categories": state["categories"], "products": state["products"]})

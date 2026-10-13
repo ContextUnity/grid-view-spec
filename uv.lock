@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
     "python_full_version >= '3.14'",
@@ -559,74 +559,15 @@ woff = [
 
 [[package]]
 name = "grid-view-spec"
-version = "2.1.0"
-source = { editable = "../grid-view-spec" }
+version = "2.1.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fastmcp" },
     { name = "jinja2" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "basedpyright", marker = "extra == 'dev'", specifier = ">=1.28.0" },
-    { name = "build", marker = "extra == 'dev'", specifier = ">=1.2.0" },
-    { name = "django", marker = "extra == 'dev'", specifier = ">=4.2,<6.0" },
-    { name = "django", marker = "extra == 'django'", specifier = ">=4.2,<6.0" },
-    { name = "django-stubs", marker = "extra == 'dev'", specifier = ">=5.1.0" },
-    { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115" },
-    { name = "fastmcp", specifier = ">=4.0.5" },
-    { name = "fastmcp", marker = "extra == 'mcp'", specifier = ">=2.0.0" },
-    { name = "jinja2", specifier = ">=3.1" },
-    { name = "jinja2", marker = "extra == 'dev'", specifier = ">=3.1" },
-    { name = "jinja2", marker = "extra == 'pdf'", specifier = ">=3.1" },
-    { name = "jsonschema", marker = "extra == 'dev'", specifier = ">=4.23.0" },
-    { name = "matplotlib", marker = "extra == 'dev'", specifier = ">=3.8" },
-    { name = "matplotlib", marker = "extra == 'static-charts'", specifier = ">=3.8" },
-    { name = "matplotlib-stubs", marker = "extra == 'dev'", specifier = ">=0.3.11" },
-    { name = "mkdocs", marker = "extra == 'dev'", specifier = ">=1.6" },
-    { name = "mkdocs", marker = "extra == 'docs'", specifier = ">=1.6" },
-    { name = "mkdocs-material", marker = "extra == 'dev'", specifier = ">=9.5" },
-    { name = "mkdocs-material", marker = "extra == 'docs'", specifier = ">=9.5" },
-    { name = "openpyxl", marker = "extra == 'dev'", specifier = ">=3.1" },
-    { name = "openpyxl", marker = "extra == 'xlsx-all'", specifier = ">=3.1" },
-    { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4.0.0" },
-    { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.0.0" },
-    { name = "pytest-django", marker = "extra == 'dev'", specifier = ">=4.8.0" },
-    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.8.0" },
-    { name = "starlette", marker = "extra == 'fastapi'", specifier = ">=0.40" },
-    { name = "starlette", marker = "extra == 'starlette'", specifier = ">=0.40" },
-    { name = "twine", marker = "extra == 'dev'", specifier = ">=5.0.0" },
-    { name = "typing-extensions", marker = "extra == 'dev'", specifier = ">=4.12.0" },
-    { name = "weasyprint", marker = "extra == 'dev'", specifier = ">=62" },
-    { name = "weasyprint", marker = "extra == 'pdf'", specifier = ">=62" },
-    { name = "xlsxwriter", marker = "extra == 'dev'", specifier = ">=3.2.0" },
-    { name = "xlsxwriter", marker = "extra == 'xlsx'", specifier = ">=3.2.0" },
-    { name = "xlsxwriter", marker = "extra == 'xlsx-all'", specifier = ">=3.2.0" },
-]
-provides-extras = ["django", "mcp", "starlette", "fastapi", "static-charts", "pdf", "xlsx", "xlsx-all", "docs", "dev"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "basedpyright", specifier = ">=1.28.0" },
-    { name = "build", specifier = ">=1.2.0" },
-    { name = "django", specifier = ">=4.2,<6.0" },
-    { name = "django-stubs", specifier = ">=5.1.0" },
-    { name = "fastmcp", specifier = ">=2.0.0" },
-    { name = "jinja2", specifier = ">=3.1" },
-    { name = "jsonschema", specifier = ">=4.23.0" },
-    { name = "matplotlib", specifier = ">=3.8" },
-    { name = "matplotlib-stubs", specifier = ">=0.3.11" },
-    { name = "mkdocs", specifier = ">=1.6" },
-    { name = "mkdocs-material", specifier = ">=9.5" },
-    { name = "openpyxl", specifier = ">=3.1" },
-    { name = "pre-commit", specifier = ">=4.0.0" },
-    { name = "pytest", specifier = ">=8.0.0" },
-    { name = "pytest-django", specifier = ">=4.8.0" },
-    { name = "ruff", specifier = ">=0.8.0" },
-    { name = "twine", specifier = ">=5.0.0" },
-    { name = "typing-extensions", specifier = ">=4.12.0" },
-    { name = "weasyprint", specifier = ">=62" },
-    { name = "xlsxwriter", specifier = ">=3.2.0" },
+sdist = { url = "https://files.pythonhosted.org/packages/fc/57/608c7f0d42c6bf548f5303b3edcea99eeb2f203c7b66d4a46a40e5bddf4c/grid_view_spec-2.1.1.tar.gz", hash = "sha256:ae69c02bdf297973ee6fa91d057acfcb3cf7d5893797086db40bc09aa5f150de", size = 903206, upload-time = "2026-10-13T12:35:36.319Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5e/12/d0ceae74b978bb164b051b2b20aee2a2e2f2664a415aa21b6c886106d952/grid_view_spec-2.1.1-py3-none-any.whl", hash = "sha256:da3bb8478b27bd7b6e2637ec906d3ef64d950e9aa4af7e56ec7cc09df5de74f1", size = 903394, upload-time = "2026-10-13T12:35:34.651Z" },
 ]
 
 [[package]]
@@ -649,7 +590,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=4.2,<6.0" },
-    { name = "grid-view-spec", editable = "../grid-view-spec" },
+    { name = "grid-view-spec", specifier = ">=2.1.1" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "weasyprint", specifier = ">=62" },
     { name = "xlsxwriter", specifier = ">=3.2" },
@@ -681,8 +622,8 @@ name = "httpcore2"
 version = "2.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "h11", marker = "python_full_version != '3.12.*' or sys_platform != 'emscripten'" },
-    { name = "truststore", marker = "python_full_version != '3.12.*' or sys_platform != 'emscripten'" },
+    { name = "h11" },
+    { name = "truststore" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/15/8c/e925b1c92018abb3a1863ce1549d76d2381e334d21d65d4ac8f65dabd78a/httpcore2-2.13.0.tar.gz", hash = "sha256:2adc8be4fb285fbcd6d894298db3b52c177e74b6674eda3a76bd36be3292a3db", size = 67740, upload-time = "2026-09-14T14:18:04.717Z" }
 wheels = [
@@ -729,7 +670,7 @@ name = "importlib-metadata"
 version = "9.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "zipp", marker = "(python_full_version < '3.13' and sys_platform != 'emscripten') or (python_full_version < '3.12' and sys_platform == 'emscripten')" },
+    { name = "zipp" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/6f/7e/1e7e8dc30634b93ebb3d58a3dea569ad146e656218d3960ab04f62047b29/importlib_metadata-9.0.1.tar.gz", hash = "sha256:ab830580bc0ef3db61ce8fae716389e5462b67e033018bab6d8f80ef17172f99", size = 59124, upload-time = "2026-08-28T15:30:34.646Z" }
 wheels = [
@@ -1665,8 +1606,8 @@ name = "secretstorage"
 version = "3.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cryptography", marker = "python_full_version != '3.12.*' or sys_platform != 'emscripten'" },
-    { name = "jeepney", marker = "python_full_version != '3.12.*' or sys_platform != 'emscripten'" },
+    { name = "cryptography" },
+    { name = "jeepney" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/1c/03/e834bcd866f2f8a49a85eaff47340affa3bfa391ee9912a952a1faa68c7b/secretstorage-3.5.0.tar.gz", hash = "sha256:f04b8e4689cbce351744d5537bf6b1329c6fc68f91fa666f60a380edddcd11be", size = 19884, upload-time = "2025-11-23T19:02:53.191Z" }
 wheels = [

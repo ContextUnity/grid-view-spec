@@ -8,6 +8,7 @@ from demo.showcases.ag_grid import build_ag_grid_spec
 from demo.showcases.catalog import build_composition_spec
 from demo.showcases.dashboard import build_dashboard_spec
 from demo.showcases.example_dashboard import load_example_dashboard
+from demo.showcases.formatters import build_formatter_showcase
 from demo.showcases.simple_table import build_simple_table_spec
 from demo.showcases.workflows import build_workflow_spec
 
@@ -25,10 +26,12 @@ class DemoRoutesTests(SimpleTestCase):
         ):
             self.assertTrue(builder().id)
         self.assertTrue(build_dashboard_spec().id)
+        self.assertTrue(build_formatter_showcase()[0].id)
         for path in (
             "/",
             "/example/",
             "/simple/",
+            "/formatters/",
             "/data-grid/",
             "/filters/",
             "/collections/",
@@ -46,10 +49,34 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn("data-cm-grid-view-spec", html)
         self.assertIn("gridviewspec", html)
 
+    def test_formatter_showcase_renders_locale_time_and_timezone_values(self) -> None:
+        response = self.client.get("/formatters/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn("13.10.2026 15:25:06", html)
+        self.assertIn("10/13/2026 08:25:06", html)
+        self.assertIn("14:05:06", html)
+        self.assertIn("2026-10-13T12:25:06Z", html)
+        self.assertIn("America/New_York", html)
+
+    def test_ag_grid_date_column_emits_the_formatter_runtime_config(self) -> None:
+        html = self.client.get("/data-grid/").content.decode()
+        self.assertIn('"dateTimeFormatter"', html)
+        self.assertIn('"locale": "en-US"', html)
+        self.assertIn(r'"emptyValue": "\u003cinvalid date\u003e"', html)
+
+    def test_ag_grid_page_registers_named_preset_hooks_for_host_layout(self) -> None:
+        html = self.client.get("/data-grid/").content.decode()
+        self.assertIn("setPageStateHooks", html)
+        self.assertIn("getPageState: () => ({ inspector:", html)
+        self.assertIn("applyPageState: (pageState)", html)
+        self.assertIn("sales_grid_table", html)
+
     def test_every_demo_page_exposes_the_exact_spec_that_renders_its_body(self) -> None:
         for path in (
             "/example/",
             "/simple/",
+            "/formatters/",
             "/data-grid/",
             "/filters/",
             "/collections/",
@@ -100,7 +127,7 @@ class DemoRoutesTests(SimpleTestCase):
     def test_product_tree_move_updates_category_counts_and_details(self) -> None:
         response = self.client.post(
             "/product-tree/move/",
-            {"source_id": "A-100-1", "target_id": "category:Displays"},
+            {"source_id": "A-100-1", "target_id": "category:Displays", "position": "inside"},
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("demo_product_tree", response.cookies)
@@ -110,19 +137,19 @@ class DemoRoutesTests(SimpleTestCase):
         self.assertIn('data-parent-id="category:Displays"', self.client.get("/product-tree/").content.decode())
         after_product = self.client.post(
             "/product-tree/move/",
-            {"source_id": "B-220-1", "target_id": "D-410-1"},
+            {"source_id": "B-220-1", "target_id": "D-410-1", "position": "after"},
         )
         self.assertEqual(after_product.status_code, 200)
         self.assertEqual(after_product.json()["products"]["Displays"][:3], ["D-410-1", "B-220-1", "D-410-2"])
         category_move = self.client.post(
             "/product-tree/move/",
-            {"source_id": "category:Accessories", "target_id": "category:Peripherals"},
+            {"source_id": "category:Accessories", "target_id": "category:Peripherals", "position": "after"},
         )
         self.assertEqual(category_move.status_code, 200)
         self.assertEqual(category_move.json()["categories"][-1], "Accessories")
         invalid = self.client.post(
             "/product-tree/move/",
-            {"source_id": "category:Accessories", "target_id": "A-100-1"},
+            {"source_id": "category:Accessories", "target_id": "A-100-1", "position": "after"},
         )
         self.assertEqual(invalid.status_code, 400)
 
@@ -143,6 +170,16 @@ class DemoRoutesTests(SimpleTestCase):
             'href="/collections/"',
         ):
             self.assertIn(text, html)
+
+    def test_home_mission_headings_follow_the_document_outline(self) -> None:
+        response = self.client.get("/")
+        for title in (
+            "Clean Architectural Boundary",
+            "Zero UI Boilerplate",
+            "Universal Wire Contract",
+        ):
+            self.assertContains(response, f"<h3>{title}</h3>", html=True)
+            self.assertNotContains(response, f"<h4>{title}</h4>", html=True)
 
     def test_mcp_page_renders_tools_and_agent_workflows(self) -> None:
         html = self.client.get("/mcp/").content.decode()

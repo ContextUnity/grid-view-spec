@@ -8,6 +8,7 @@ urlpatterns = [
     path("example/", views.example_dashboard, name="demo_example_dashboard"),
     path("simple/", views.simple_table, name="demo_simple_table"),
     path("simple/fragment/", views.simple_table_fragment, name="demo_simple_table_fragment"),
+    path("formatters/", views.formatters, name="demo_formatters"),
     path("data-grid/", views.ag_grid, name="demo_ag_grid"),
     path("data-grid/rows/", views.ag_grid_rows, name="demo_ag_grid_rows"),
     path("collections/", views.collections_showcase, name="demo_collections"),

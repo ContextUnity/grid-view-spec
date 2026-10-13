@@ -6,7 +6,7 @@
 {% block content %}
 <div class="element-docs-layout">
   <aside class="element-nav" aria-label="{% trans 'Elements' %}">
-    <div class="element-nav-mobile-bar" onclick="this.closest('.element-nav').classList.toggle('is-open')">
+    <button type="button" class="element-nav-mobile-bar" aria-controls="elements-nav-content" aria-expanded="false">
       <span class="element-nav-summary-left">
         <span class="element-nav-summary-icon">🧱</span>
         <span class="element-nav-summary-info">
@@ -18,8 +18,8 @@
         <span class="element-nav-summary-hint">{% trans "Catalog menu" %}</span>
         <span class="element-nav-summary-chevron">▾</span>
       </span>
-    </div>
-    <div class="element-nav-content">
+    </button>
+    <div class="element-nav-content" id="elements-nav-content">
       <div class="element-nav-title-row">
         <strong>{% trans "Building Blocks" %}</strong>
       </div>

@@ -7,7 +7,7 @@
   <title>{% block title %}GridViewSpec Django demo{% endblock %}</title>
   <script>try { document.documentElement.dataset.theme = localStorage.getItem("grid-view-spec-demo-theme") || "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
   {% grid_view_spec_assets part='css' %}
-  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=4.11">
+  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=4.12">
   <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{% sortable_cdn_url %}"></script>
   {% block extra_head %}{% endblock %}
@@ -128,6 +128,15 @@
         }
       });
     })();
+
+    document.addEventListener("click", (event) => {
+      if (!(event.target instanceof Element)) return;
+      const trigger = event.target.closest(".element-nav-mobile-bar");
+      const nav = trigger?.closest(".element-nav");
+      if (!trigger || !nav) return;
+      const isOpen = nav.classList.toggle("is-open");
+      trigger.setAttribute("aria-expanded", String(isOpen));
+    });
   </script>
   <script>
     (() => {

@@ -1,6 +1,6 @@
 roots:
   - .
-doc_roots:
+docs:
   - docs
   - "*.md"
 linked_workspaces:
@@ -11,5 +11,7 @@ linked_workspaces:
       - frontend
       - schema
       - tests
-    doc_roots:
+    docs:
       - docs
+    # Package static assets are built from frontend sources or copied vendors.
+    ignore: [static, vendor, vendors, dist, build]

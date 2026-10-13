@@ -10,25 +10,21 @@
     const tree = document.querySelector('[data-cm-nav-tree="product_tree"]');
     const status = document.querySelector('[data-product-tree-status]');
     if (!tree || !status) return;
-    let saving = false;
-    tree.addEventListener('cm:nav-item-drop', async event => {
-      if (saving) return;
-      const { sourceId, targetId } = event.detail;
-      if (!sourceId || !targetId) return;
-      saving = true;
+    window.GridView.registerDrop('demo.product_tree.move', async ({ sourceId, targetId, position }) => {
       status.textContent = '{% trans "Saving tree move…" %}';
       try {
         const response = await fetch('{% url "demo_product_tree_move" %}', {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '' },
-          body: new URLSearchParams({ source_id: sourceId, target_id: targetId }),
+          body: new URLSearchParams({ source_id: sourceId, target_id: targetId, position }),
         });
         if (!response.ok) throw new Error(`Move failed: ${response.status}`);
         window.location.reload();
+        return true;
       } catch (_) {
         status.textContent = '{% trans "Could not move this item. Try another target." %}';
-        saving = false;
+        return false;
       }
     });
   })();

@@ -1,6 +1,14 @@
+---
+id: PLAN-002
+title: "002 — Reserve shadows for actual layers"
+doc_type: plan
+profile: in_place
+status: completed
+---
+
 # 002 — Reserve shadows for actual layers
 
-**Status:** APPLIED (uncommitted)
+**Status:** APPLIED (committed in `bd776e6`)
 **Flags:** TOUCHES-DS — shared surface rules are in demo/static/demo/demo.css.
 **Finding:** E-3, severity orange; detector version UNSLOP 1.0.3. Manual canon judgement, not machine-checked.
 **Canon:** DEC-2/DEC-3/DEC-4, public-2026.10.11-1 interface topic checksum cb8c241c297362f5b6ef2d101fbc993a9a3f6fef15034ea7e0ab2b11a8d2b731; index checksum 9d6713e5b595a8aedf6dce9c51a020e3bd77d471d9723a8b3b8ca6ca7589cf68. Coverage: judgement.

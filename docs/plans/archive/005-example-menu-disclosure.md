@@ -1,6 +1,14 @@
+---
+id: PLAN-005
+title: "005 — Make the examples disclosure a real button"
+doc_type: plan
+profile: in_place
+status: completed
+---
+
 # 005 — Make the examples disclosure a real button
 
-**Status:** APPLIED (uncommitted)
+**Status:** APPLIED (committed in `bd776e6`)
 **Flags:** TOUCHES-DS — .element-nav-mobile-bar styling is shared in demo/static/demo/demo.css.
 **Finding:** B-8a, severity red; detector version UNSLOP 1.0.3.
 **Canon:** J-12, public-2026.10.11-1 interface topic checksum cb8c241c297362f5b6ef2d101fbc993a9a3f6fef15034ea7e0ab2b11a8d2b731; index checksum 9d6713e5b595a8aedf6dce9c51a020e3bd77d471d9723a8b3b8ca6ca7589cf68. B-8a is detector-derived; J-12 coverage is judgement.

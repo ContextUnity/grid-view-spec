@@ -1,6 +1,14 @@
+---
+id: PLAN-004
+title: "004 — Give compact actions 44 px hit areas"
+doc_type: plan
+profile: in_place
+status: completed
+---
+
 # 004 — Give compact actions 44 px hit areas
 
-**Status:** APPLIED (uncommitted)
+**Status:** APPLIED (committed in `bd776e6`)
 **Flags:** TOUCHES-DS — shared control sizes are in demo/static/demo/demo.css.
 **Finding:** KR-3, hard canon judgement (not machine-checked); corroborating detector signals do not measure target size.
 **Canon:** KR-3/KR-3d, public-2026.10.11-1 interface topic checksum cb8c241c297362f5b6ef2d101fbc993a9a3f6fef15034ea7e0ab2b11a8d2b731; index checksum 9d6713e5b595a8aedf6dce9c51a020e3bd77d471d9723a8b3b8ca6ca7589cf68. Coverage: judgement.

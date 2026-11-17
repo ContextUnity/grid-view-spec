@@ -1,6 +1,14 @@
+---
+id: PLAN-001
+title: "001 — Move status colors into host variants"
+doc_type: plan
+profile: in_place
+status: completed
+---
+
 # 001 — Move status colors into host variants
 
-**Status:** APPLIED (uncommitted)
+**Status:** APPLIED (committed in `bd776e6`)
 **Flags:** TOUCHES-DS — demo/static/demo/demo.css owns the host's shared --cm-* theme tokens and component variants.
 **Finding:** B-7, severity white; detector version UNSLOP 1.0.3.
 **Canon:** public-2026.10.11-1, index checksum 9d6713e5b595a8aedf6dce9c51a020e3bd77d471d9723a8b3b8ca6ca7589cf68. B-7 is detector-derived; canon coverage is judgement only.

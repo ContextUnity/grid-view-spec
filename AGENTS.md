@@ -13,7 +13,7 @@ Run commands from this repository. The demo owns Django host behavior; the
 - Host boundary and architecture: [docs/architecture/README.md](docs/architecture/README.md).
 - Testing and verification: [docs/testing/README.md](docs/testing/README.md).
 - Runbooks and operations: [docs/runbooks/README.md](docs/runbooks/README.md).
-- Code discovery and lifecycle: load `acdd` skill (`0.6.0`); prefer ACDD MCP tools (`code_map_*`, `acdd_read`, `search_docs`, `acdd_state`, `acdd_claim`, `acdd_verify`, `acdd_submit`, `acdd_blackboard`) or flat `acdd` CLI (`acdd start`, `acdd claim`, `acdd verify`, `acdd submit`, `acdd blackboard`).
+- Code discovery and lifecycle: load `acdd` skill (`0.6.1`); prefer ACDD MCP tools (`code_map_*`, `acdd_read`, `search_docs`, `acdd_state`, `acdd_claim`, `acdd_verify`, `acdd_submit`, `acdd_blackboard`) or flat `acdd` CLI (`acdd start`, `acdd claim`, `acdd verify`, `acdd submit`, `acdd blackboard`).
 - Defect or review closure: load `close-review-findings` first.
 - Commit work: load `commit-workflow` only after explicit authorization.
 - Agent guidance: load `agent-instructions`.

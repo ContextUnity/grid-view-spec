@@ -11,16 +11,12 @@ docs:
 specs:
   milestones:
     path: docs/milestones
-    profile: workspace
     prefixes:
       - GV
     digits: 3
   plans:
     path: docs/plans
-    profile: in_place
-    prefixes:
-      - PLAN
-    digits: 3
+    profile: spec_planning
 
 state_db: .acdd/state.sqlite
 retain_traces: 20
@@ -32,3 +28,8 @@ modules:
 
 # Package static assets are built from frontend sources or copied vendors.
 ignore: [static, vendor, vendors, dist, build]
+excluded_file_names:
+  - package-lock.json
+  - tsconfig.json
+  - tsconfig.strict.json
+  - uv.lock

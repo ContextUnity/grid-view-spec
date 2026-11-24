@@ -50,3 +50,4 @@ frontend/scripts/dist/
 .acdd/*.jsonl
 .acdd/run/
 .acdd/tmp/
+docs/memories/

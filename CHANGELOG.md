@@ -11,7 +11,7 @@ All notable changes to this project are documented here.
 - Declared `facet_params` and `facets_endpoint` on `GridViewFilters` (schemas, wire decoder,
   templates, and generated TypeScript types) so hosts can route in-place facet refreshes to a
   lightweight fragment endpoint and skip HTML fetches for non-facet controls.
-- Completed [GV-202](docs/milestones/GV-202-filter-and-grid-lifecycle-hardening.md) lifecycle
+- Completed [GV-202](docs/milestones/archive/GV-202-filter-and-grid-lifecycle-hardening.md) lifecycle
   hardening, including `replaceUrlPreservingState` across history updates and dynamic filter card
   add/remove reconciliation without losing card scroll or focus.
 

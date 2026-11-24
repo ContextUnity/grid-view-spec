@@ -16,11 +16,11 @@ GridViewSpec owns its proposals and admitted work in this repository.
 
 | Path | Holds |
 | --- | --- |
-| `docs/plans/` | Open proposals (`in_place` profile specs). |
+| `docs/plans/` | Open proposals (`spec_planning` profile via `acdd.yaml`). |
 | `docs/plans/archive/` | Finished proposals. |
 | `docs/milestones/` | Admitted contracts synced by ACDD. |
 
-Give every plan frontmatter with `id` (`PLAN-NNN`), `title`, `doc_type: plan`, `profile: in_place`, and `status` (`planned`, `active`, `completed`, or `cancelled`).
+Give every plan frontmatter with a descriptive slug `id` (matching the plan filename stem, no `PLAN-NNN` prefix), `title`, `doc_type: plan`, and `status` (`planned`, `active`, `completed`, or `cancelled`). Do not add unknown frontmatter keys (`repository`, `project`, `area`) or legacy statuses (`queued`, `deferred`, `idea`); ACDD 0.7.0 validates spec/plan frontmatter fail-closed.
 A finished proposal moves to `docs/plans/archive/` with `status: completed`.
 There is no `active` directory.
 
@@ -37,25 +37,24 @@ Set `status: planned` until the first accepted claim.
 Keep one to five tasks. Each task lists real files in `scope`.
 Record `depends_on` on the milestone and on each task that cannot start yet.
 
-Run GridViewSpec runs directly inside this repository with `acdd start <spec>`, which writes `<primary_worktree>/.acdd/state.sqlite` (and backs up to `<git_common_dir>/acdd/state.bak.sqlite`).
+Run GridViewSpec runs directly inside this repository with `acdd start <spec>`, which writes `<primary_worktree>/.acdd/state.sqlite`.
 
 ## Gates
 
-The profile in `.acdd/profile.yaml` (`version: 2`, `inherit: code`, `gates_merge: patch`) binds `test`, `build_check`, and `verify_all` commands alongside `architect`, author, builder, and reviewer models.
-Unspecified gates follow the embedded `code` lifecycle: `blueprint_synthesis` -> `tasks` (`contract`, `contract_review`, `build`, `review`, `deliver`) -> `verify` -> `polish` -> `integration_review` -> `handoff`.
+The profile in `.acdd/profile.yaml` (`version: 2`, `inherit: code`, using `gates_patch:`) binds `test`, `build_check`, and `verify_all` commands (`./scripts/ci-gate.sh`) alongside roles, UI/typing guidance, and `code.lint` checks. For localized bugfixes without a milestone spec, use `--profile hotfix` (`.acdd/profiles/hotfix.yaml`).
+ACDD 0.7.0 defines task gates (`build`, `review`, `deliver`, plus `rearchitect` on drift) and run stages (`blueprint_synthesis.synthesize`, `blueprint_synthesis.review`, `tasks`, `run_tests`, `polish`, `integration_review`, `handoff`).
 
 | Gate | Role | Proof |
 | --- | --- | --- |
-| `blueprint_synthesis` | `architect` / `independent_reviewer` | Architectural blueprint synthesis and independent review |
-| `contract` | `contract_author` | Failing `test` verification (`acdd verify <task>.contract --test <path>`) |
-| `contract_review` | `independent_reviewer` | Independent audit of contract seam and bounds |
-| `build` | `builder` | Passing `build_check` / `test` verification (`acdd verify <task>.build`) |
-| `review` | `independent_reviewer` | Review findings/decision across `paths`, `claims`, `concurrency`, `project_isolation`, `administration` |
-| `deliver` | `independent_reviewer` | Scoped delivery receipt (`acdd submit <task>.deliver --action pass`) |
+| `blueprint_synthesis` | `architect` / `independent_reviewer` | Architectural blueprint synthesis (`proof: blueprint`) and independent review |
+| `build` | `builder` | Passing `build_check` (`./scripts/ci-gate.sh`) with compiling, passing seam tests (`code.seam`, `exit_code == 0`) and clean `code.lint` |
+| `review` | `independent_reviewer` | Review findings/decision across `paths`, `claims`, `architecture`, `concurrency`, `project_isolation`, `administration` (`fail: build`, `fail_drift: rearchitect`) |
+| `deliver` | `independent_reviewer` | Scoped delivery commit and receipt (`save.immutable: true`, `save.post: commit`) |
+| `rearchitect` | `architect` | Architectural recovery after `architectural_drift`, routed back to `build` |
 
-Review and deliver use a `--worker` id distinct from the accepted builder.
-Follow the claim's `workflow_guidance`. Commands are in [docs/runbooks/acdd.md](runbooks/acdd.md).
-Frontend conformance stays an owner guard beside the registered pytest command: `npm run typecheck` and `npm run test:conformance` in `frontend/`.
+Review and deliver use a `--worker` id distinct from the accepted builder (`independent_from: [build]`).
+Follow `ClaimResp.contract` and `ClaimResp.guidance`. Commands are in [docs/runbooks/acdd.md](runbooks/acdd.md).
+Frontend conformance runs inside `./scripts/ci-gate.sh` (`npm run typecheck` and `npm run test:conformance` in `frontend/`).
 
 ## Documentation indexing
 
@@ -68,4 +67,4 @@ ACDD MCP splits Markdown into searchable sections and links those sections to co
 5. Link other documents with repository-relative paths.
 6. Check commands, paths, and public claims against live source and tests.
 
-Rebuild the index from this repository with `acdd build .`.
+Validate the workspace and rebuild the index from this repository with `acdd validate` and `acdd build`.

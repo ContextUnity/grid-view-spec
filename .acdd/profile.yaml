@@ -1,8 +1,15 @@
-# Workspace overlay (`v2`). Unspecified gates, commands, policies, and contours
-# inherit from the embedded `code` profile (`gates_merge: patch`).
 version: 2
 inherit: code
-gates_merge: patch
+tags:
+  - default
+  - docs
+
+protected_paths:
+  - "pyproject.toml"
+  - "uv.lock"
+  - "frontend/package.json"
+  - "frontend/package-lock.json"
+  - ".acdd/profile.yaml"
 
 commands:
   test:
@@ -21,32 +28,97 @@ roles:
     mode: subagent
     reuse_on_reject: true
     models:
-      - 'gpt-6.2-sol:xhigh'
-      - 'gpt-6.1-sol:xhigh'
-    guidance: "Lead architectural synthesis, ground decisions in repository invariants and extension seams, record the decision on acdd_blackboard, and define per-task slices before task execution."
-  contract_author:
-    mode: subagent
-    reuse_on_reject: true
-    models:
-      - 'gpt-6.1-sol:high'
-      - 'gpt-6.2-sol:high'
-    guidance: "Spawn a dedicated contract author subagent to define the sensitive failing seam test and contract bounds."
+      - gemini-4-neon-xhigh
+      - gemini-4-hydrogen-xhigh
+    guidance: "Synthesize minimal grounded architecture using ACDD MCP navigation, GridViewSpec schema/host contracts, and canonical owners before proposing changes."
   builder:
     mode: subagent
     reuse_on_reject: true
     models:
-      - 'gpt-6.1-terra:xhigh'
-      - 'gpt-6.2-sol:xhigh'
-    guidance: "Spawn a fresh builder subagent to implement the approved contract inside the declared allowed_write_scope and verify tests."
+      - gemini-4-hydrogen-high
+    guidance: "Implement the accepted slice minimally within `admitted_scope` along with focused seam tests and passing `./scripts/ci-gate.sh`; never self-approve `max_net_loc` overrides."
   independent_reviewer:
     mode: subagent
     reuse_on_reject: false
     models:
-      - 'gpt-6.2-sol:xhigh'
-      - 'gpt-6.1-sol:xhigh'
-    guidance: "Use a reviewer worker that is independent from the task builder. Submit review proof across contours, and upon pass claim and submit deliver in the same session."
+      - gemini-4-neon-xhigh
+      - gemini-4-neon-high
+    guidance: "Audit all contours independently with `code_map_impact` and `code_map_query` (`duplicates` & `dead_tails`; workspace-wide on `integration_review`). Reject new clones, `phantom_tested`, `dead_tails`, or `dangling_calls` with structured findings."
+  coordinator:
+    mode: inline
+    reuse_on_reject: true
+    guidance: "Execute inline as the main coordinator agent: orchestrate self-claiming workers with thin prompts, reconcile docs via `agent-instructions`, and synthesize milestone telemetry into gitignored `docs/memories/<spec.name>.md` before submitting `handoff`."
 
-gates:
-  - id: tasks.contract
-    expected_failure:
-      exit_codes: [1, 2]
+guidance:
+  code.tools:
+    description: "ACDD NAVIGATION & HYGIENE PROTOCOL"
+    criteria:
+      - "Mandatory ACDD navigation: use MCP (`code_map_*`, `ast_grep_search`, `acdd_read`, `search_docs`, `get_doc`) whenever available; if MCP is unavailable in your harness (e.g. `swarm` workers), you MUST use `acdd` CLI equivalents (`acdd read`, `acdd query search|inspect|impact|tests|overview`, `acdd ast grep`, `acdd docs search|get`, refreshing worktree index via `acdd build`/`acdd delta`)."
+      - "NEVER bypass ACDD with `read_file`, `cat`, `head`, `tail`, `sed`, or bare `grep`/`rg` on indexed code/docs; reserve `rg -n` strictly for unadmitted/gitignored paths or exact literals when indexed text search is insufficient."
+      - "Before deleting or changing public symbols, run `code_map_impact`/`tests`/`prove_removal` (CLI: `acdd query impact|tests|remove`); before submitting any `build`, `polish`, or `review`, run `code_map_lint` (`acdd lint`) and `code_map_query` (`duplicates`, `dead_tails`)."
+      - "When running `acdd lint` or `acdd verify` concurrently across multiple worktrees, pass relative `--root .worktrees/<name>` and an isolated `--db /tmp/acdd-<worktree>.sqlite` consistently across `claim`, `verify`, `lint`, and `submit`."
+  repo.gridviewspec_ui:
+    description: "GRIDVIEWSPEC WIRE CONTRACT, UI RUNTIME & TYPING INVARIANTS"
+    criteria:
+      - "Keep zero runtime `django.db` imports in core/MCP modules (`tests/test_gridviewspec_mcp.py::test_mcp_modules_have_no_django_imports`, export seam `tests/test_gridviewspec_export.py::test_pipeline_module_has_no_runtime_xlsx_report_binding`), zero `Any`/`cast`/pyright-ignore across boundaries, and keep `schema/grid-view-spec.v2.json`, `src/grid_view_spec/schema/grid-view-spec.v2.json`, and `frontend/src/types/generated/grid-view-spec.ts` synchronized."
+      - "Keep English-only gettext msgids and JavaScript i18n keys; preserve `window.history.state` on `replaceState` updates and generation checks (`isCurrent()`) across HTMX swaps."
+      - "Test observable HTTP, DOM, and wire behavior (no source-text assertions), verify explicit rejection of invalid page/block input, and ensure `./scripts/ci-gate.sh` (ruff format/check, basedpyright, pytest, frontend typecheck & conformance) passes cleanly."
+  repo.memory_synthesis:
+    description: "PRE-HANDOFF TELEMETRY & DOCS SYNTHESIS"
+    criteria:
+      - "Before submitting `handoff`, reconcile changed docs against live source/tests (using `agent-instructions`), analyze the milestone run via `acdd show --run <run>`, `.acdd/state.sqlite`, and `git log --stat <target_base_commit>..HEAD`, and write the retrospective to gitignored `docs/memories/<spec.name>.md`."
+
+gates_patch:
+  - id: blueprint_synthesis.synthesize
+    guidance: [milestone.synthesis, core.execution, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: blueprint_synthesis.review
+    guidance: [milestone.blueprint_review, core.review, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: tasks.build
+    checks:
+      - code.seam
+      - check: code.lint
+        with:
+          target: src
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+      - check: code.lint
+        with:
+          target: frontend/src
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+      - check: code.lint
+        with:
+          target: tests
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+    guidance: [task.code, core.execution, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: tasks.review
+    guidance: [task.review, core.review, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: tasks.rearchitect
+    guidance: [task.rearchitect, core.execution, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: run_tests
+    checks:
+      - check: code.lint
+        with:
+          target: src
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+      - check: code.lint
+        with:
+          target: frontend/src
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+      - check: code.lint
+        with:
+          target: tests
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+      - check: code.lint
+        with:
+          target: docs
+          categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
+  - id: integration_review
+    guidance: [milestone.review, core.review, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
+  - id: polish
+    scope:
+      - ".acdd/profile.yaml"
+      - ".acdd/profiles/**"
+      - "docs/**"
+      - "AGENTS.md"
+  - id: handoff
+    role: coordinator
+    guidance: [milestone.handoff, repo.memory_synthesis, core.execution, hitl.pro]

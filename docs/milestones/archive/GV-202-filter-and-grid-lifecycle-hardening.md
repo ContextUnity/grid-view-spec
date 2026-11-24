@@ -2,8 +2,6 @@
 id: GV-202
 title: In-place facet routing, parallel refresh, and grid lifecycle hardening
 doc_type: contract
-repository: grid-view-spec
-project: gridviewspec
 status: completed
 owners:
 - src/grid_view_spec/types/filters_v2.py
@@ -31,7 +29,7 @@ depends_on: []
 
 ## Outcome and purpose
 
-[GV-201](archive/GV-201-faceted-filter-refresh.md) introduced `facets_refresh_mode="in_place"`, but live integration on complex multi-panel workspaces surfaced eight concrete contract and runtime defects in `grid-view-spec`:
+[GV-201](GV-201-faceted-filter-refresh.md) introduced `facets_refresh_mode="in_place"`, but live integration on complex multi-panel workspaces surfaced eight concrete contract and runtime defects in `grid-view-spec`:
 
 1. **Unconditional facet HTML refreshes (`filter-bar.ts`, `types/filters_v2.py`)**: Every control inside a faceted workspace drawer — including display-settings controls (`panel="settings"`) and pure query filters (price bounds, stock/sale booleans, status) — triggers a full-page HTML `fetch(pageUrl)` and blocks the table reload until SSR finishes.
 2. **Double submission on `Enter` + `blur` (`filter-bar.ts`)**: `bindFilterControlListeners` binds both `keydown("Enter")` and `change` on `[data-cm-filter-input]` without tracking committed values, dispatching duplicate filter changes when a user presses `Enter` and blurs the input.

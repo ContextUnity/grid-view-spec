@@ -1,8 +1,8 @@
 ---
-id: PLAN-001
+id: product-editor-interactions
 title: "Declarative product editor host contract"
 doc_type: plan
-profile: in_place
+profile: spec_planning
 status: planned
 ---
 

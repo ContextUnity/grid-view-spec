@@ -14,7 +14,7 @@ Editable local dev:
 
 ```toml
 [tool.uv.sources]
-grid-view-spec = { path = "../../../ContextUnity/projects/grid-view-spec", editable = true }
+grid-view-spec = { path = "../grid-view-spec", editable = true }
 ```
 
 ## Upgrade workflow

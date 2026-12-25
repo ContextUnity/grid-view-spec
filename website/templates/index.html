@@ -102,7 +102,9 @@
     <div class="example-grid">
       <div class="code-frame">
         <div class="code-label">sales.py</div>
-        <pre><code>USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
+        {% filter markdown | safe %}
+```python
+USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
 
 spec = GridViewSpec(
     id="sales",
@@ -140,7 +142,9 @@ spec = GridViewSpec(
             blocks=("totals", "chart", "table"),
         ),
     ),
-)</code></pre>
+)
+```
+{% endfilter %}
       </div>
       <figure class="shot">
         <figcaption>Rendered page</figcaption>
@@ -281,7 +285,9 @@ spec = GridViewSpec(
           <button type="button" role="tab" aria-selected="false" class="code-tab-btn" data-code-tab="ag">AG Grid</button>
         </div>
         <div class="code-tab-panel active" data-code-panel="simple">
-          <pre><code># Server-rendered HTML table for a page of rows
+          {% filter markdown | safe %}
+```python
+# Server-rendered HTML table for a page of rows
 GridViewTable(
     id="products",
     backend="simple",
@@ -295,10 +301,14 @@ GridViewTable(
         GridViewColumn(id="price", label="Price", field="price",
                        type="currency"),
     ),
-)</code></pre>
+)
+```
+{% endfilter %}
         </div>
         <div class="code-tab-panel" data-code-panel="ag">
-          <pre><code># Virtual scrolling; rows load from your JSON endpoint
+          {% filter markdown | safe %}
+```python
+# Virtual scrolling; rows load from your JSON endpoint
 GridViewTable(
     id="orders",
     backend="ag_grid",
@@ -308,7 +318,9 @@ GridViewTable(
         GridViewColumn(id="total", label="Total", field="total",
                        type="currency"),
     ),
-)</code></pre>
+)
+```
+{% endfilter %}
         </div>
       </div>
     </div>
@@ -405,7 +417,9 @@ GridViewTable(
       </div>
       <div class="code-frame">
         <div class="code-label">exports.py</div>
-        <pre><code>def orders_export(host, ctx):
+        {% filter markdown | safe %}
+```python
+def orders_export(host, ctx):
     page = load_orders_page(ctx.request)
     return GridViewExportJob(
         spec=page.spec,
@@ -414,7 +428,9 @@ GridViewTable(
     )
 
 register_pdf_export("orders", orders_export)
-register_xlsx_export("orders", orders_export)</code></pre>
+register_xlsx_export("orders", orders_export)
+```
+{% endfilter %}
       </div>
     </article>
   </div>

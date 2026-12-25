@@ -6,7 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ ! -e themes/contextunity/theme.toml ]]; then
-  theme="${CU_THEME_ROOT:-../../../contextunity-website/themes/contextunity}"
+  theme="${CU_THEME_ROOT:-../../contextunity-website/themes/contextunity}"
   if [[ ! -e "$theme/theme.toml" ]]; then
     echo "Shared theme not found at $theme. Clone ContextUnity/contextunity-website or set CU_THEME_ROOT." >&2
     exit 1

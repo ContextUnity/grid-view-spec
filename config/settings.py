@@ -15,8 +15,10 @@ ALLOWED_HOSTS = [
     "192.168.77.108",
     "100.74.135.109",
     "gridviewspec.alpi.net.ua",
+    "gridviewspec-demo.contextunity.com",
 ]
 CSRF_TRUSTED_ORIGINS = [
+    "https://gridviewspec-demo.contextunity.com",
     "https://gridviewspec.alpi.net.ua",
     "http://gridviewspec.alpi.net.ua",
     "http://192.168.77.108",

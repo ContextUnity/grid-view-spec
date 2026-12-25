@@ -9,6 +9,8 @@ Read `AGENTS.md` at the repository root.
 Verify runtime claims against live source, configuration, and tests.
 Write documentation in English.
 Describe inputs, effects, results, and failure conditions in present tense.
+Add a new published page to `NAV` in `website/sync-docs.py`, then run `./website/build.sh check`.
+Change shared templates and styles in `themes/contextunity/` of the `contextunity-website` repository; keep only the landing page here.
 
 ## Plans and milestones
 

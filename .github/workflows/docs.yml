@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,22 +24,34 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
-      - run: uv sync --frozen --group dev
-      - run: uv run python scripts/build_llm_context.py
+      - run: uv run --no-project python scripts/build_llm_context.py
       - name: Verify committed LLM bundle matches generator
         run: git diff --exit-code docs/llm/grid-view-spec-llm-context.md
-      - run: uv run mkdocs build --strict
+      - name: Check out the shared site theme
+        uses: actions/checkout@v4
+        with:
+          repository: ContextUnity/contextunity-website
+          path: .site-theme
+          sparse-checkout: themes
+      - name: Install Zola
+        uses: taiki-e/install-action@v2
+        with:
+          tool: zola@0.23.6
+      - name: Build the site and check links
+        env:
+          CU_THEME_ROOT: ${{ github.workspace }}/.site-theme/themes/contextunity
+        run: ./website/build.sh check
       - name: Verify downloadable bundle in site output
-        run: test -f site/llm/grid-view-spec-llm-context.md
+        run: test -f website/public/llm/grid-view-spec-llm-context.md
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: website/public
 
   deploy:
     name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

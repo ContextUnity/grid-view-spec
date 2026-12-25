@@ -157,7 +157,7 @@ Every action needs an `id`.
 `format="csv"` has no package route, so a CSV action needs its own `endpoint`. `target`, when set, must be the id
 of a block in the spec; a `GridViewLinkAction`, also as a table row action, may instead use `_blank`,
 `_self`, `_parent`, or `_top`. `confirm` asks first; see
-[Dialogs and notifications](dialogs-notifications.md#23-declarative-confirmation-in-actions).
+[Dialogs and notifications](dialogs-notifications.md#declarative-confirmation-in-actions).
 
 `GridViewSelectAction` presents a native option selector and its submit button. Its inherited
 `disabled` flag disables both controls, so the host can keep a batch action unavailable until

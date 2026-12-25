@@ -53,7 +53,7 @@ Point your MCP client at the installed command. Example `.mcp.json`:
 ```
 
 If the client does not inherit your shell `PATH`, use the full path from `which gridviewspec-mcp`.
-Template: [`.mcp.json.example`](https://github.com/alpiua/grid-view-spec/blob/main/.mcp.json.example) in the repository root.
+Template: [`.mcp.json.example`](https://github.com/ContextUnity/grid-view-spec/blob/main/.mcp.json.example) in the repository root.
 
 Optional policy flags in `args`, described in the [policy reference](../grid-view-spec.mcp):
 

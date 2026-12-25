@@ -1,6 +1,6 @@
 # Interactive Demo Showcase
 
-The source of the demo application is at **[github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**.
+Open the live demo at **[gridviewspec-demo.contextunity.com](https://gridviewspec-demo.contextunity.com/)**. Its source is at **[github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**.
 
 It demonstrates the contract boundary between host applications and GridViewSpec:
 the host owns rows, database queries, business endpoints, and export handlers; GridViewSpec owns declarative specification validation, HTML/JSON rendering, and the client runtime.
@@ -12,7 +12,7 @@ the host owns rows, database queries, business endpoints, and export handlers; G
 Run the demo locally with `uv`:
 
 ```bash
-git clone https://github.com/alpiua/grid-view-spec.git
+git clone https://github.com/ContextUnity/grid-view-spec.git
 git clone https://github.com/alpiua/grid-view-spec-demo.git
 cd grid-view-spec-demo
 uv sync --all-groups

@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/grid-view-spec.svg?label=PyPI)](https://pypi.org/project/grid-view-spec/)
 [![Python](https://img.shields.io/pypi/pyversions/grid-view-spec.svg)](https://pypi.org/project/grid-view-spec/)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-2563eb)](https://alpiua.github.io/grid-view-spec/)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-2563eb)](https://gridviewspec.contextunity.com/)
 [![Live Demo](https://img.shields.io/badge/demo-Live%20Showcase-059669)](https://github.com/alpiua/grid-view-spec-demo)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -10,7 +10,7 @@
 
 Compose complex data interfaces — tables, filters, KPI metric strips, ECharts, forms, and PDF/XLSX export pipelines — from a single, strictly typed **`GridViewSpec`** Python contract. The host application keeps 100% ownership of database queries, permissions, and business logic; GridViewSpec validates and renders the structural layout tree.
 
-**[Documentation](https://alpiua.github.io/grid-view-spec/)** · **[Interactive Live Demo](https://github.com/alpiua/grid-view-spec-demo)** · **[MCP Server](https://alpiua.github.io/grid-view-spec/tools/mcp-server/)** · **[PyPI Package](https://pypi.org/project/grid-view-spec/)**
+**[Documentation](https://gridviewspec.contextunity.com/)** · **[Interactive Live Demo](https://gridviewspec-demo.contextunity.com/)** · **[MCP Server](https://gridviewspec.contextunity.com/docs/tools/mcp-server/)** · **[PyPI Package](https://pypi.org/project/grid-view-spec/)**
 
 ---
 
@@ -267,11 +267,11 @@ Available MCP Tools:
 
 ## Documentation Index
 
-* 📖 **Official Documentation Website:** **[https://alpiua.github.io/grid-view-spec/](https://alpiua.github.io/grid-view-spec/)**
+* 📖 **Official Documentation Website:** **[https://gridviewspec.contextunity.com/](https://gridviewspec.contextunity.com/)**
 * 🎮 **Interactive Live Demo Showcase:** **[https://github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**
 * 📦 **PyPI Package Repository:** **[https://pypi.org/project/grid-view-spec/](https://pypi.org/project/grid-view-spec/)**
 
-Comprehensive guides, references, and integration walkthroughs are available online at **[alpiua.github.io/grid-view-spec](https://alpiua.github.io/grid-view-spec/)** and in the local **[`docs/`](docs/)** directory:
+Comprehensive guides, references, and integration walkthroughs are available online at **[gridviewspec.contextunity.com](https://gridviewspec.contextunity.com/)** and in the local **[`docs/`](docs/)** directory:
 
 ### 🚀 Getting Started & Concepts
 * **[Getting Started Guide](docs/getting-started.md)** — Quick walkthrough for your first page.
@@ -329,8 +329,8 @@ uv run basedpyright --warnings src/grid_view_spec tests
 # Build and verify frontend assets
 cd frontend && npm run build && npm run typecheck
 
-# Build and verify local documentation
-uv run mkdocs build --strict
+# Build the documentation site and check its links (needs Zola and a contextunity-website checkout)
+./website/build.sh check
 
 # Full local gate (lint, types, tests, frontend conformance)
 ./scripts/ci-gate.sh

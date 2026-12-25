@@ -2,7 +2,7 @@
 
 Wire format for `GridViewSpec` v2:
 
-**Repository file:** [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-view-spec/blob/main/schema/grid-view-spec.v2.json)
+**Repository file:** [`schema/grid-view-spec.v2.json`](https://github.com/ContextUnity/grid-view-spec/blob/main/schema/grid-view-spec.v2.json)
 
 The installed package carries the same file at `grid_view_spec/schema/grid-view-spec.v2.json`.
 

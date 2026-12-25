@@ -6,13 +6,13 @@ Single markdown file with the core documentation pages of this package — suita
 
 | Source | Link |
 |--------|------|
-| **Bundle file (GitHub Pages)** | [grid-view-spec-llm-context.md](https://alpiua.github.io/grid-view-spec/llm/grid-view-spec-llm-context.md) |
+| **Bundle file (GitHub Pages)** | [grid-view-spec-llm-context.md](https://gridviewspec.contextunity.com/llm/grid-view-spec-llm-context.md) |
 | **Path in repository** | `docs/llm/grid-view-spec-llm-context.md` |
 
-Local preview (regenerates bundle + serves docs):
+Local preview of the documentation site:
 
 ```bash
-./scripts/docs_serve.sh
+./website/build.sh serve
 ```
 
 Regenerate bundle only:
@@ -45,7 +45,7 @@ uv run python scripts/build_llm_context.py
 git add docs/llm/grid-view-spec-llm-context.md
 ```
 
-CI runs the same script before `mkdocs build` and fails when the committed bundle differs.
+CI runs the same script before it builds the site and fails when the committed bundle differs.
 
 ## For agents
 

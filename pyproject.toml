@@ -27,11 +27,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/alpiua/grid-view-spec"
-Repository = "https://github.com/alpiua/grid-view-spec"
-Documentation = "https://alpiua.github.io/grid-view-spec/"
-Issues = "https://github.com/alpiua/grid-view-spec/issues"
-Changelog = "https://github.com/alpiua/grid-view-spec/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/ContextUnity/grid-view-spec"
+Repository = "https://github.com/ContextUnity/grid-view-spec"
+Documentation = "https://gridviewspec.contextunity.com/"
+Issues = "https://github.com/ContextUnity/grid-view-spec/issues"
+Changelog = "https://github.com/ContextUnity/grid-view-spec/blob/main/CHANGELOG.md"
 
 [project.scripts]
 gridviewspec-mcp = "grid_view_spec.mcp.server:main"
@@ -45,21 +45,15 @@ static-charts = ["matplotlib>=3.8"]
 pdf = ["weasyprint>=62", "jinja2>=3.1"]
 xlsx = ["xlsxwriter>=3.2.0"]
 xlsx-all = ["xlsxwriter>=3.2.0", "openpyxl>=3.1"]
-docs = [
-    "mkdocs>=1.6",
-    "mkdocs-material>=9.5",
-]
 # Mirror of [dependency-groups] dev — for pip install grid-view-spec[dev,mcp]
 dev = [
     "basedpyright>=1.28.0",
     "build>=1.2.0",
     "django>=4.2,<6.0",
-    "django-stubs>=5.1.0",
+    "django-stubs>=6.1.4",
     "jinja2>=3.1",
     "matplotlib>=3.8",
     "matplotlib-stubs>=0.3.11",
-    "mkdocs>=1.6",
-    "mkdocs-material>=9.5",
     "openpyxl>=3.1",
     "pre-commit>=4.0.0",
     "pytest>=8.0.0",
@@ -77,12 +71,10 @@ dev = [
     "basedpyright>=1.28.0",
     "build>=1.2.0",
     "django>=4.2,<6.0",
-    "django-stubs>=5.1.0",
+    "django-stubs>=6.1.4",
     "jinja2>=3.1",
     "matplotlib>=3.8",
     "matplotlib-stubs>=0.3.11",
-    "mkdocs>=1.6",
-    "mkdocs-material>=9.5",
     "openpyxl>=3.1",
     "pre-commit>=4.0.0",
     "pytest>=8.0.0",
@@ -132,7 +124,7 @@ django_settings_module = "tests.settings"
 
 [tool.basedpyright]
 include = ["src/grid_view_spec", "tests"]
-exclude = ["**/migrations/**", "**/__pycache__/**", "hooks/**"]
+exclude = ["**/migrations/**", "**/__pycache__/**"]
 typeCheckingMode = "strict"
 pythonVersion = "3.11"
 reportMissingTypeStubs = false

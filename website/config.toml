@@ -1,0 +1,43 @@
+base_url = "https://gridviewspec.contextunity.com"
+title = "GridViewSpec"
+description = "Describe dashboard pages in typed Python or JSON: tables, filters, KPIs, charts, forms, and PDF/XLSX exports for Django, FastAPI, and Starlette."
+compile_sass = true
+minify_html = true
+build_search_index = true
+generate_feeds = false
+theme = "contextunity"
+
+[markdown]
+external_links_target_blank = true
+external_links_no_referrer = true
+
+[markdown.highlighting]
+style = "class"
+light_theme = "catppuccin-latte"
+dark_theme = "catppuccin-mocha"
+
+[extra]
+project_id = "gridview"
+site_css = "main.css"
+brand_accent = "GridView"
+brand = "Spec"
+github_url = "https://github.com/ContextUnity/grid-view-spec"
+pypi_url = "https://pypi.org/project/grid-view-spec/"
+search_hint = "Type to search blocks, tables, filters, and integration guides…"
+footer_note = "Declarative dashboards for Python · MIT"
+nav = [
+  { label = "Concepts", path = "/", anchor = "concepts" },
+  { label = "Blocks", path = "/", anchor = "blocks" },
+  { label = "Tables", path = "/", anchor = "tables" },
+  { label = "Features", path = "/", anchor = "features" },
+  { label = "Hosts", path = "/", anchor = "hosts" },
+  { label = "AI agents", path = "/", anchor = "agents" },
+  { label = "Demo", url = "https://gridviewspec-demo.contextunity.com/" },
+]
+footer_links = [
+  { label = "Quickstart", path = "@/docs/getting-started/quickstart.md" },
+  { label = "Blocks", path = "@/docs/blocks/_index.md" },
+  { label = "MCP server", path = "@/docs/tools/mcp-server.md" },
+  { label = "Changelog", path = "@/docs/project/changelog.md" },
+  { label = "PyPI", url = "https://pypi.org/project/grid-view-spec/" },
+]

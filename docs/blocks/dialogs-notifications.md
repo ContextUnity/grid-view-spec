@@ -14,7 +14,7 @@ request.
 
 ---
 
-## 1. Architectural Overview
+## Architectural Overview
 
 GridViewSpec's feedback system operates across two complementary layers:
 
@@ -60,9 +60,9 @@ GridViewSpec's feedback system operates across two complementary layers:
 
 ---
 
-## 2. Confirmation Dialogs (`GridView.confirm`)
+## Confirmation Dialogs
 
-### 2.1 Programmatic Usage
+### Programmatic Usage
 
 Call `GridView.confirm` from any script or action handler:
 
@@ -80,7 +80,7 @@ if (confirmed) {
 }
 ```
 
-### 2.2 Configuration Options
+### Configuration Options
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -95,7 +95,7 @@ A string argument is the `message`. The default texts are translated (`dialog.ti
 `dialog.cancel`). Escape and the close button resolve to `false`. A `danger` dialog focuses the cancel
 button; other tones focus the confirm button. Opening a second dialog resolves the first one to `false`.
 
-### 2.3 Declarative Confirmation in Actions
+### Declarative Confirmation in Actions
 
 GridViewSpec actions (such as `GridViewButtonAction`, a table `row_action`, and
 `[data-cm-cell-action]`) support declarative confirmation:
@@ -135,9 +135,9 @@ When clicked, the delegated action dispatcher awaits `GridView.confirm` before i
 
 ---
 
-## 3. Toast Notifications (`GridView.notify`)
+## Toast Notifications
 
-### 3.1 Programmatic Usage
+### Programmatic Usage
 
 ```typescript
 // Simple notification
@@ -163,14 +163,14 @@ window.GridView.notify({
 
 `GridView.notify` returns `{ id, element, dismiss }`.
 
-### 3.2 Tones and Attention Levels
+### Tones and Attention Levels
 
 * `info` (default): Neutral information or general operational updates.
 * `success`: Operation completed successfully.
 * `warning`: Requires user attention or non-critical issue.
 * `danger` / `error`: Operation failed or critical error occurred.
 
-### 3.3 Event-Driven Channel (`cm:notify`)
+### Event-Driven Channel (`cm:notify`)
 
 Subsystems communicate with the notification system via standard DOM events:
 
@@ -189,7 +189,7 @@ window.dispatchEvent(
 );
 ```
 
-### 3.4 HTMX Server-Triggered Notifications
+### HTMX Server-Triggered Notifications
 
 Backend controllers trigger notifications through HTMX response headers:
 
@@ -204,7 +204,7 @@ event that you dispatch on an element needs `bubbles: true`.
 
 ---
 
-## 4. Stacking and Styling Tokens
+## Stacking and Styling Tokens
 
 `gridviewspec.css` defines these tokens. Override them in host CSS:
 

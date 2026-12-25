@@ -13,7 +13,7 @@ class GridViewSpec:
     layout: GridViewLayout = field(default_factory=GridViewLayout)
 ```
 
-Wire format: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-view-spec/blob/main/schema/grid-view-spec.v2.json)
+Wire format: [`schema/grid-view-spec.v2.json`](https://github.com/ContextUnity/grid-view-spec/blob/main/schema/grid-view-spec.v2.json)
 
 ## Authoring rules
 

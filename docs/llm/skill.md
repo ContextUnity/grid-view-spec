@@ -2,7 +2,7 @@
 
 Professional brief for coding agents working on **grid-view-spec** (PyPI `grid-view-spec`, Python `grid_view_spec`).
 
-**Human docs:** [alpiua.github.io/grid-view-spec](https://alpiua.github.io/grid-view-spec/)
+**Human docs:** [gridviewspec.contextunity.com](https://gridviewspec.contextunity.com/)
 
 ## What this pkg is
 

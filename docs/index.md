@@ -1,12 +1,14 @@
 ---
-template: home.html
 title: GridViewSpec documentation
-hide: [toc]
 ---
 
-<div class="doc-example" markdown>
-<div markdown>
-<p class="doc-example__label">You write this</p>
+# GridViewSpec documentation
+
+GridViewSpec is a typed specification for dashboard pages and a small browser runtime. Your
+application keeps the queries, permissions, and endpoints. The spec declares the structure, and the
+package renders it.
+
+You write this:
 
 ```python
 USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
@@ -48,17 +50,10 @@ spec = GridViewSpec(
 )
 ```
 
-</div>
-<div markdown>
-<p class="doc-example__label">The package renders this</p>
+The package renders this:
 
-![KPI cards, a bar chart, and a table rendered from the spec](assets/example-light.png){ .doc-shot--light }
-![The same page in the dark theme](assets/example-dark.png){ .doc-shot--dark }
-
-</div>
-</div>
-
-<!-- sections -->
+![KPI cards, a bar chart, and a table rendered from the spec](assets/example-light.png#gh-light-mode-only)
+![The same page in the dark theme](assets/example-dark.png#gh-dark-mode-only)
 
 ## What it is
 
@@ -121,6 +116,6 @@ KPI and chart **numbers** come from Python `rows` or host-computed values, never
 ## Links
 
 - [PyPI](https://pypi.org/project/grid-view-spec/)
-- [GitHub](https://github.com/alpiua/grid-view-spec)
+- [GitHub](https://github.com/ContextUnity/grid-view-spec)
 - [Changelog](changelog.md)
 - [Architecture reference](maintainers/gridviewspec-architecture.md) (maintainers)

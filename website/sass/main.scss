@@ -1,0 +1,202 @@
+/* Landing blocks that only the GridViewSpec site has. Shared styles live in the theme. */
+.shot {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-band);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  figcaption {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+}
+
+[data-theme="light"] .shot-dark,
+[data-theme="dark"] .shot-light {
+  display: none !important;
+}
+
+.example-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.code-label {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.matrix-cell .cell-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+
+/* A spec and the page it renders, tilted behind the content. */
+.spec-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at 55% 50%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse at 55% 50%, #000 25%, transparent 78%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(1250px, 105vw);
+    aspect-ratio: 1400 / 940;
+    transform: translate(-50%, -50%) perspective(1900px) rotateX(48deg) rotateZ(-24deg);
+    background: url("spec-backdrop.svg") center / contain no-repeat;
+    opacity: 0.2;
+  }
+}
+
+[data-theme="light"] .spec-backdrop::before {
+  opacity: 0.24;
+}
+
+/* Documentation text runs over the drawing, so it stays fainter there. */
+body:has(.docs-shell) .spec-backdrop::before {
+  opacity: 0.11;
+}
+
+.feature-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 24px 44px;
+  align-items: center;
+
+  & + & {
+    margin-top: 56px;
+  }
+
+  &:nth-of-type(even) .feature-copy {
+    order: 2;
+  }
+
+  &:nth-of-type(even) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  }
+
+  h3 {
+    margin: 6px 0 8px;
+    font-size: 1.3rem;
+  }
+
+  .check-list {
+    margin-top: 12px;
+  }
+
+  .cell-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: 14px;
+    font-size: 0.9rem;
+  }
+
+  @media (max-width: 960px) {
+    &,
+    &:nth-of-type(even) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &:nth-of-type(even) .feature-copy {
+      order: 0;
+    }
+  }
+}
+
+.feedback-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.feedback-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-elevated);
+
+  h3 {
+    margin: 6px 0 8px;
+  }
+
+  p {
+    color: var(--text-secondary);
+    font-size: 0.94rem;
+  }
+
+  .cell-links {
+    margin-top: 12px;
+    font-size: 0.9rem;
+  }
+}
+
+.feedback-media {
+  display: flex;
+  align-items: center;
+  height: 236px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+
+    &[src*="dialog-"] {
+      object-fit: cover;
+    }
+  }
+}
+
+.feedback-grid + .pipeline-note {
+  margin-top: 22px;
+}
+
+.feedback-copy {
+  padding: 18px 20px 20px;
+}
+
+.elements-grid {
+  margin-bottom: 20px;
+
+  .feedback-media img {
+    object-fit: cover;
+    object-position: left top;
+  }
+}

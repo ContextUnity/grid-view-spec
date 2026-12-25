@@ -50,7 +50,7 @@ to the `callout` and `banner` roles.
 ## Reveal a callout on click
 
 A hidden callout stays in the layout and a button reveals it. For floating messages use
-[`GridView.notify`](dialogs-notifications.md#3-toast-notifications-gridviewnotify).
+[`GridView.notify`](dialogs-notifications.md#toast-notifications).
 
 ```python
 GridViewContent(

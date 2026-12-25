@@ -30,7 +30,7 @@ KPI and chart **values** come from the Python `rows` or from numbers the host co
 | `hosts/` | `InMemoryHost` for tests and headless rendering |
 | `mcp/` | MCP tools — no framework imports |
 
-Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-view-spec/blob/main/schema/grid-view-spec.v2.json).
+Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/ContextUnity/grid-view-spec/blob/main/schema/grid-view-spec.v2.json).
 
 ## Host vs package
 

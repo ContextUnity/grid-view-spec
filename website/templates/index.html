@@ -1,0 +1,546 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="hero-status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>Python 3.11+ · Django · FastAPI · Starlette · MIT</span>
+      </div>
+
+      <h1 class="hero-title"><span class="acdd-init">G</span>rid<span class="acdd-init">V</span>iew<span class="acdd-init">S</span>pec</h1>
+
+      <p class="hero-lead">
+        Describe a dashboard page as <strong>one typed Python object</strong>: tables, filters, KPIs, charts, forms, and exports. The package validates it, renders the HTML, and runs it in the browser. Your application keeps the queries, permissions, and endpoints.
+      </p>
+
+      <div class="code-frame code-frame-tabs quickstart-box" data-code-tabs>
+        <div class="code-tabs-bar quickstart-bar" role="tablist" aria-label="Install for a framework">
+          <div class="quickstart-tabs">
+            <button type="button" role="tab" aria-selected="true" class="code-tab-btn active" data-code-tab="django">Django</button>
+            <button type="button" role="tab" aria-selected="false" class="code-tab-btn" data-code-tab="fastapi">FastAPI</button>
+            <button type="button" role="tab" aria-selected="false" class="code-tab-btn" data-code-tab="mcp">MCP server</button>
+          </div>
+          <button type="button" class="copy-btn" data-copy-active-panel aria-label="Copy command" title="Copy command">
+            <svg class="icon-copy" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <svg class="icon-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          </button>
+        </div>
+        <div class="code-tab-panel active" data-code-panel="django"><pre><code>pip install "grid-view-spec[django]"</code></pre></div>
+        <div class="code-tab-panel" data-code-panel="fastapi"><pre><code>pip install "grid-view-spec[fastapi]"</code></pre></div>
+        <div class="code-tab-panel" data-code-panel="mcp"><pre><code>pip install "grid-view-spec[mcp]"</code></pre></div>
+      </div>
+
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started/quickstart.md') }}">Quickstart</a>
+        <a class="btn btn-outline" href="{{ get_url(path='@/docs/_index.md') }}">Documentation</a>
+        <a class="btn btn-outline" href="https://gridviewspec-demo.contextunity.com/" target="_blank" rel="noopener">Live demo</a>
+      </div>
+    </div>
+
+    <aside class="arch-stack" aria-label="How a GridViewSpec page is built">
+      <div class="arch-block arch-clients">
+        <div class="arch-block-label">Your application</div>
+        <div class="arch-pills">
+          <span>Queries</span>
+          <span>Permissions</span>
+          <span>Rows</span>
+          <span>Endpoints</span>
+        </div>
+      </div>
+
+      <div class="arch-bridge">
+        <span class="arch-bridge-arrow" aria-hidden="true">↓</span>
+        <span>rows + GridViewSpec</span>
+      </div>
+
+      <div class="arch-block arch-core">
+        <div class="arch-block-label">GridViewSpec</div>
+        <div class="arch-rows">
+          <a class="arch-row" href="{{ get_url(path='@/docs/spec/_index.md') }}">
+            <span class="arch-row-dot dot-steel" aria-hidden="true"></span>
+            <div class="arch-row-body">
+              <div class="arch-row-head"><strong>Spec</strong><span class="arch-row-tag">Blocks + layout</span></div>
+              <p>Frozen dataclasses, or the same page as JSON.</p>
+            </div>
+          </a>
+          <a class="arch-row" href="{{ get_url(path='@/docs/spec/validation.md') }}">
+            <span class="arch-row-dot dot-sage" aria-hidden="true"></span>
+            <div class="arch-row-body">
+              <div class="arch-row-head"><strong>Validation</strong><span class="arch-row-tag">Diagnostics</span></div>
+              <p>Every problem has a code, a path, and a message.</p>
+            </div>
+          </a>
+          <a class="arch-row" href="{{ get_url(path='@/docs/concepts/backends.md') }}">
+            <span class="arch-row-dot dot-copper" aria-hidden="true"></span>
+            <div class="arch-row-body">
+              <div class="arch-row-head"><strong>Render</strong><span class="arch-row-tag">HTML + JS</span></div>
+              <p>Server-rendered HTML with light and dark themes.</p>
+            </div>
+          </a>
+          <a class="arch-row" href="{{ get_url(path='@/docs/export/page-pattern.md') }}">
+            <span class="arch-row-dot dot-steel" aria-hidden="true"></span>
+            <div class="arch-row-body">
+              <div class="arch-row-head"><strong>Export</strong><span class="arch-row-tag">PDF + XLSX</span></div>
+              <p>Files built by the loader that feeds the page.</p>
+            </div>
+          </a>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="section section-band" id="example">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Example</div>
+      <h2>Write the structure, get the page</h2>
+      <p>Three blocks and one layout area. Totals and chart values come from the rows you pass in.</p>
+    </div>
+    <div class="example-grid">
+      <div class="code-frame">
+        <div class="code-label">sales.py</div>
+        <pre><code>USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
+
+spec = GridViewSpec(
+    id="sales",
+    blocks=(
+        GridViewKpi(
+            id="totals",
+            presentation="cards",
+            items=(
+                KpiSpec(
+                    label="Revenue",
+                    column_key="revenue",
+                    aggregate="sum",
+                    format="currency",
+                    currency_formatter=USD,
+                ),
+            ),
+        ),
+        GridViewCharts(
+            id="chart",
+            charts=(
+                GridViewChart(
+                    id="revenue",
+                    type="bar",
+                    x="category",
+                    y=("revenue",),
+                    data=rows,
+                ),
+            ),
+        ),
+        GridViewTable(id="table", rows=rows, columns=columns),
+    ),
+    layout=GridViewLayout(
+        root=GridViewArea(
+            id="root",
+            blocks=("totals", "chart", "table"),
+        ),
+    ),
+)</code></pre>
+      </div>
+      <figure class="shot">
+        <figcaption>Rendered page</figcaption>
+        <img class="shot-light" src="{{ get_url(path='docs-assets/example-light.png') }}" width="1378" height="1264" alt="Two KPI cards, a bar chart of revenue by category, and a table" />
+        <img class="shot-dark" src="{{ get_url(path='docs-assets/example-dark.png') }}" width="1378" height="1264" alt="Two KPI cards, a bar chart of revenue by category, and a table" />
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="concepts">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Concepts</div>
+      <h2>Structure in the spec, data in your application</h2>
+      <p>The boundary is the main idea of the package. <a href="{{ get_url(path='@/docs/concepts/data-vs-spec.md') }}">Data vs spec →</a></p>
+    </div>
+    <div class="ledger-compare">
+      <div class="ledger-col">
+        <div class="ledger-label"><span class="ledger-dot dot-copper" aria-hidden="true"></span><span>Your application</span></div>
+        <h3>Owns the data and the rules</h3>
+        <ul>
+          <li><strong>Rows</strong>: plain dicts from any query or service.</li>
+          <li><strong>Access</strong>: who sees a page and what they may change.</li>
+          <li><strong>Endpoints</strong>: filtering, paging, and saving edits.</li>
+          <li><strong>Numbers</strong>: KPI and chart values come from your queries.</li>
+        </ul>
+      </div>
+      <div class="ledger-col">
+        <div class="ledger-label"><span class="ledger-dot dot-sage" aria-hidden="true"></span><span>GridViewSpec</span></div>
+        <h3>Owns the page and its behaviour</h3>
+        <ul>
+          <li><strong>Blocks</strong>: tables, toolbars, KPIs, charts, forms, tabs, overlays.</li>
+          <li><strong>Layout</strong>: a tree of areas, from a stack to split views and modals.</li>
+          <li><strong>Browser runtime</strong>: search, sorting, column settings, inline editing.</li>
+          <li><strong>Theme</strong>: light and dark CSS tokens that you can override.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-band" id="blocks">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Blocks</div>
+      <h2>Everything a data page needs</h2>
+      <p>Combine blocks in any layout area. <a href="{{ get_url(path='@/docs/blocks/_index.md') }}">Block catalog →</a></p>
+    </div>
+    <div class="feedback-grid elements-grid">
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/tabs-light.webp') }}" width="1050" height="672" loading="lazy" alt="Page with Overview, Tables, and Split tabs above KPI cards and charts" />
+        <img class="shot-dark" src="{{ get_url(path='landing/tabs-dark.webp') }}" width="1050" height="672" loading="lazy" alt="Page with Overview, Tables, and Split tabs above KPI cards and charts" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Tabs</div>
+          <h3>Several views on one page</h3>
+          <p>Put any blocks in a tab, show a counter on it, and link straight to the open tab.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/overlays-tabs.md') }}">Tabs and overlays →</a></div>
+        </div>
+      </article>
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/split-light.webp') }}" width="1050" height="672" loading="lazy" alt="Product table with the details of the selected tent beside it" />
+        <img class="shot-dark" src="{{ get_url(path='landing/split-dark.webp') }}" width="1050" height="672" loading="lazy" alt="Product table with the details of the selected tent beside it" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Split layout</div>
+          <h3>A list with details beside it</h3>
+          <p>Place areas side by side. On a narrow screen they stack in one column.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/spec/layout.md') }}">Layout →</a></div>
+        </div>
+      </article>
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/tree-light.webp') }}" width="1050" height="672" loading="lazy" alt="Tree of product categories beside the details of the Tents category" />
+        <img class="shot-dark" src="{{ get_url(path='landing/tree-dark.webp') }}" width="1050" height="672" loading="lazy" alt="Tree of product categories beside the details of the Tents category" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Tree navigation</div>
+          <h3>Categories you can search and move</h3>
+          <p>A collapsible tree with counters. Your server decides whether a dragged item may move.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/header-nav.md') }}">Navigation →</a></div>
+        </div>
+      </article>
+    </div>
+    <div class="hairline-matrix matrix-2x2">
+      <article class="matrix-cell">
+        <div class="cell-tag">Numbers</div>
+        <h3>KPIs and charts</h3>
+        <p>Metric cards and strips, with bar, line, area, pie, donut, and scatter charts drawn by ECharts.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/visualization/kpi-charts.md') }}">KPI and charts →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Navigation</div>
+        <h3>Headers and toolbars</h3>
+        <p>Titles with breadcrumbs and badges, section links, search, filters, and action buttons.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/header-nav.md') }}">Header and navigation →</a><a href="{{ get_url(path='@/docs/blocks/toolbar-filters-actions.md') }}">Toolbar →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Input</div>
+        <h3>Forms and dialogs</h3>
+        <p>Declared fields with validation, drawers and modals, confirmations, and notifications.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/forms.md') }}">Forms →</a><a href="{{ get_url(path='@/docs/blocks/overlays-tabs.md') }}">Overlays →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Content</div>
+        <h3>Cards and galleries</h3>
+        <p>Card grids, grouped cards, image galleries with a lightbox, callouts, and your own templates.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/visualization/cards-gallery.md') }}">Cards and gallery →</a><a href="{{ get_url(path='@/docs/blocks/template-content.md') }}">Templates →</a></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="tables">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Tables</div>
+      <h2>Two table engines, one column definition</h2>
+      <p>Change <code>backend</code> on the table and keep the same columns, renderers, and editors.</p>
+    </div>
+    <div class="split-2col">
+      <div class="panel panel-flex">
+        <div class="panel-kicker">Which one to choose</div>
+        <h3>By the number of rows</h3>
+        <ul class="check-list">
+          <li><strong>Simple table</strong>: server-rendered HTML for up to a few thousand rows. It needs no extra grid library.</li>
+          <li><strong>AG Grid</strong>: loads rows from your endpoint while the user scrolls, for large tables.</li>
+          <li><strong>Shared</strong>: column settings, typed editors, smart search, and the theme.</li>
+        </ul>
+        <p class="panel-footnote"><a href="{{ get_url(path='@/docs/tables/_index.md') }}">Tables overview →</a></p>
+      </div>
+      <div class="code-frame code-frame-tabs" data-code-tabs>
+        <div class="code-tabs-bar" role="tablist" aria-label="Table engines">
+          <button type="button" role="tab" aria-selected="true" class="code-tab-btn active" data-code-tab="simple">Simple table</button>
+          <button type="button" role="tab" aria-selected="false" class="code-tab-btn" data-code-tab="ag">AG Grid</button>
+        </div>
+        <div class="code-tab-panel active" data-code-panel="simple">
+          <pre><code># Server-rendered HTML table for a page of rows
+GridViewTable(
+    id="products",
+    backend="simple",
+    edit=GridViewTableEdit(
+        mode="cell",
+        commit_endpoint="/api/products/{id}/",
+    ),
+    columns=(
+        GridViewColumn(id="name", label="Name", field="name",
+                       editable=True),
+        GridViewColumn(id="price", label="Price", field="price",
+                       type="currency"),
+    ),
+)</code></pre>
+        </div>
+        <div class="code-tab-panel" data-code-panel="ag">
+          <pre><code># Virtual scrolling; rows load from your JSON endpoint
+GridViewTable(
+    id="orders",
+    backend="ag_grid",
+    datasource=GridViewDataSource(endpoint="/api/orders/"),
+    columns=(
+        GridViewColumn(id="number", label="Order", field="number"),
+        GridViewColumn(id="total", label="Total", field="total",
+                       type="currency"),
+    ),
+)</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-band" id="features">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Features</div>
+      <h2>Search, filter, arrange, edit, export</h2>
+      <p>You declare these in the spec. The screenshots come from the <a href="https://gridviewspec-demo.contextunity.com/" target="_blank" rel="noopener">demo application</a>.</p>
+    </div>
+    <article class="feature-row">
+      <div class="feature-copy">
+        <div class="cell-tag">Smart search</div>
+        <h3>One field that understands conditions</h3>
+        <p><code>category:tents+price:&gt;300</code> finds tents that cost more than 300. Column filters take most of the same syntax.</p>
+        <ul class="check-list">
+          <li><strong>Any or all</strong>: <code>tent,rope</code> finds either word, <code>tent+dome</code> needs both.</li>
+          <li><strong>Exclude</strong>: <code>-returned</code> hides rows with that word.</li>
+          <li><strong>Numbers</strong>: <code>&gt;100</code>, <code>&lt;=20</code>, or a range such as <code>10..20</code>.</li>
+          <li><strong>Start and end</strong>: <code>^north</code> and <code>bag$</code>.</li>
+        </ul>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/filtering/semantics.md') }}">Search syntax →</a><a href="{{ get_url(path='@/docs/persistence/preferences.md') }}">Saved searches →</a></div>
+      </div>
+      <figure class="shot">
+        <img class="shot-light" src="{{ get_url(path='landing/search-light.webp') }}" width="1100" height="425" loading="lazy" alt="Product table filtered by the query category:tents+price:&gt;300, with four matching tents" />
+        <img class="shot-dark" src="{{ get_url(path='landing/search-dark.webp') }}" width="1100" height="425" loading="lazy" alt="Product table filtered by the query category:tents+price:&gt;300, with four matching tents" />
+      </figure>
+    </article>
+    <article class="feature-row">
+      <div class="feature-copy">
+        <div class="cell-tag">Filters</div>
+        <h3>Filters that show what is left</h3>
+        <p>Every option carries the number of rows it would match, counted with the other filters applied.</p>
+        <ul class="check-list">
+          <li><strong>Several values</strong>: tick any number of options in one filter.</li>
+          <li><strong>Column filters</strong>: an expression or a checklist in the column header.</li>
+          <li><strong>Server filtering</strong>: the same search syntax runs as a Django query.</li>
+        </ul>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/filtering/facets.md') }}">Facets →</a><a href="{{ get_url(path='@/docs/filtering/server.md') }}">Server filtering →</a></div>
+      </div>
+      <figure class="shot">
+        <img class="shot-light" src="{{ get_url(path='landing/filters-light.webp') }}" width="1035" height="600" loading="lazy" alt="Status filter open, with the number of matching orders beside each option" />
+        <img class="shot-dark" src="{{ get_url(path='landing/filters-dark.webp') }}" width="1035" height="600" loading="lazy" alt="Status filter open, with the number of matching orders beside each option" />
+      </figure>
+    </article>
+    <article class="feature-row">
+      <div class="feature-copy">
+        <div class="cell-tag">Column settings</div>
+        <h3>Each user arranges their own table</h3>
+        <p>Set <code>settings=("modal",)</code> on a table to add the settings window.</p>
+        <ul class="check-list">
+          <li><strong>Order and visibility</strong>: drag columns, hide them one by one or in groups.</li>
+          <li><strong>Pinning</strong>: keep a column at the left or right edge.</li>
+          <li><strong>Presets</strong>: save layouts under a name and switch between them.</li>
+        </ul>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/tables/settings.md') }}">Column settings →</a><a href="{{ get_url(path='@/docs/persistence/preferences.md') }}">Saved preferences →</a></div>
+      </div>
+      <figure class="shot">
+        <img class="shot-light" src="{{ get_url(path='landing/set-light.webp') }}" width="1410" height="576" loading="lazy" alt="Column settings window with draggable columns, pin buttons, and saved presets" />
+        <img class="shot-dark" src="{{ get_url(path='landing/set-dark.webp') }}" width="1410" height="576" loading="lazy" alt="Column settings window with draggable columns, pin buttons, and saved presets" />
+      </figure>
+    </article>
+    <article class="feature-row">
+      <div class="feature-copy">
+        <div class="cell-tag">Editing</div>
+        <h3>Edit in the table, check on the server</h3>
+        <p>Mark a column as editable and point the table at one endpoint.</p>
+        <ul class="check-list">
+          <li><strong>Five editors</strong>: text, number, select, checkbox, and date.</li>
+          <li><strong>By cell or by row</strong>: save each value at once, or a whole row in one request.</li>
+          <li><strong>Rejected changes</strong>: the old value returns and the user sees your message.</li>
+        </ul>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/tables/editing.md') }}">Inline editing →</a></div>
+      </div>
+      <figure class="shot">
+        <img class="shot-light" src="{{ get_url(path='landing/edit-light.webp') }}" width="1416" height="450" loading="lazy" alt="Product table with open text, number, select, checkbox, and date editors" />
+        <img class="shot-dark" src="{{ get_url(path='landing/edit-dark.webp') }}" width="1416" height="450" loading="lazy" alt="Product table with open text, number, select, checkbox, and date editors" />
+      </figure>
+    </article>
+    <article class="feature-row">
+      <div class="feature-copy">
+        <div class="cell-tag">Export</div>
+        <h3>PDF and Excel from the same page data</h3>
+        <p>Register one function per page. It returns the spec and rows the page already uses.</p>
+        <ul class="check-list">
+          <li><strong>Current view</strong>: the search and the visible columns carry over to the file.</li>
+          <li><strong>Charts in PDF</strong>: drawn as static images with the <code>static-charts</code> extra.</li>
+          <li><strong>Custom workbooks</strong>: build several sheets yourself when one table is not enough.</li>
+        </ul>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/export/page-pattern.md') }}">Export pattern →</a><a href="{{ get_url(path='@/docs/export/pdf.md') }}">PDF →</a><a href="{{ get_url(path='@/docs/export/xlsx.md') }}">XLSX →</a></div>
+      </div>
+      <div class="code-frame">
+        <div class="code-label">exports.py</div>
+        <pre><code>def orders_export(host, ctx):
+    page = load_orders_page(ctx.request)
+    return GridViewExportJob(
+        spec=page.spec,
+        rows=page.rows,
+        table_id="orders_table",
+    )
+
+register_pdf_export("orders", orders_export)
+register_xlsx_export("orders", orders_export)</code></pre>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="section" id="feedback">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Messages and dialogs</div>
+      <h2>Notes, notifications, and confirmations in one style</h2>
+      <p>They use the colors of your theme and work in light and dark mode.</p>
+    </div>
+    <div class="feedback-grid">
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/tones-light.webp') }}" width="960" height="568" loading="lazy" alt="Four callouts in the info, success, warning, and danger tones" />
+        <img class="shot-dark" src="{{ get_url(path='landing/tones-dark.webp') }}" width="960" height="568" loading="lazy" alt="Four callouts in the info, success, warning, and danger tones" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Callouts and banners</div>
+          <h3>Notes inside the page</h3>
+          <p>Four tones: info, success, warning, and danger. A note can be closed, or stay hidden until a button shows it.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/content-callout.md') }}">Callouts →</a></div>
+        </div>
+      </article>
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/toast-light.webp') }}" width="600" height="417" loading="lazy" alt="Three notifications: an order shipped, low stock, and a failed export with a Try again button" />
+        <img class="shot-dark" src="{{ get_url(path='landing/toast-dark.webp') }}" width="600" height="417" loading="lazy" alt="Three notifications: an order shipped, low stock, and a failed export with a Try again button" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Notifications</div>
+          <h3>Short messages in the corner</h3>
+          <p>Send them from JavaScript or from the server with an HTMX response header. A message can have an action button.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/dialogs-notifications.md#toast-notifications') }}">Notifications →</a></div>
+        </div>
+      </article>
+      <article class="feedback-card">
+        <div class="feedback-media">
+        <img class="shot-light" src="{{ get_url(path='landing/dialog-light.webp') }}" width="888" height="592" loading="lazy" alt="Dialog that asks whether to delete an order, with Keep and Delete buttons" />
+        <img class="shot-dark" src="{{ get_url(path='landing/dialog-dark.webp') }}" width="888" height="592" loading="lazy" alt="Dialog that asks whether to delete an order, with Keep and Delete buttons" />
+        </div>
+        <div class="feedback-copy">
+          <div class="cell-tag">Confirmations</div>
+          <h3>Styled dialogs instead of browser windows</h3>
+          <p>HTMX <code>hx-confirm</code> questions open in this dialog, and browser <code>alert</code> messages become notifications.</p>
+          <div class="cell-links"><a href="{{ get_url(path='@/docs/blocks/dialogs-notifications.md#confirmation-dialogs') }}">Dialogs →</a></div>
+        </div>
+      </article>
+    </div>
+    <p class="pipeline-note">Table cells have their own marks: <a href="{{ get_url(path='@/docs/tables/columns.md') }}">status badges, tags, chips, and progress bars →</a></p>
+  </div>
+</section>
+
+<section class="section section-band" id="hosts">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">Hosts</div>
+      <h2>The same spec in every framework</h2>
+      <p>The core needs only Jinja2. <a href="{{ get_url(path='@/docs/concepts/backends.md') }}">Compare backends →</a></p>
+    </div>
+    <div class="hairline-matrix matrix-2x2">
+      <article class="matrix-cell">
+        <div class="cell-tag">Django</div>
+        <h3>Template tags and routes</h3>
+        <p>Assets and rendering through template tags, saved preferences in the ORM, and export views.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/integration/django.md') }}">Django integration →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">FastAPI · Starlette · Jinja2</div>
+        <h3>Page routes or plain HTML</h3>
+        <p>Mount a page with one call, or render to a string and place it in your own template.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/integration/host-contract.md') }}">Host contract →</a></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="agents">
+  <div class="container">
+    <div class="section-head">
+      <div class="section-kicker">AI agents</div>
+      <h2>Pages that an agent can write and your code can check</h2>
+      <p>A spec is also JSON with a published schema, so a model can propose a page without running code.</p>
+    </div>
+    <div class="hairline-matrix matrix-2x2">
+      <article class="matrix-cell">
+        <div class="cell-tag">MCP server</div>
+        <h3>Seven tools for coding agents</h3>
+        <p>Block catalog, schema, validation, normalization, examples, and patches, over a local process.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/tools/mcp-server.md') }}">MCP server →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Safety</div>
+        <h3>JSON specs are untrusted by default</h3>
+        <p>Raw HTML, extra scripts, and save addresses on other sites are refused unless you allow them.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/spec/validation.md') }}">Validation policy →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Context</div>
+        <h3>One file with the core docs</h3>
+        <p>Give a model the main documentation pages as a single Markdown file.</p>
+        <div class="cell-links"><a href="{{ get_url(path='llm/grid-view-spec-llm-context.md') }}" download>Download →</a><a href="{{ get_url(path='@/docs/tools/context.md') }}">What it contains →</a></div>
+      </article>
+      <article class="matrix-cell">
+        <div class="cell-tag">Schema</div>
+        <h3>JSON Schema and TypeScript types</h3>
+        <p>Check a spec in an editor, in CI, or in another language before it reaches Python.</p>
+        <div class="cell-links"><a href="{{ get_url(path='@/docs/reference/json-schema.md') }}">JSON Schema →</a></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-cta" id="get-started">
+  <div class="container">
+    <div class="cta-bar">
+      <div class="cta-bar-copy">
+        <h2>Render your first page</h2>
+        <p>The quickstart goes from installation to a working Django page.</p>
+      </div>
+      <div class="cta-bar-actions">
+        <a class="btn btn-primary" href="{{ get_url(path='@/docs/getting-started/quickstart.md') }}">Quickstart</a>
+        <a class="btn btn-outline" href="{{ config.extra.github_url }}" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock content %}

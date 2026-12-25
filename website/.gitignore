@@ -1,0 +1,7 @@
+public/
+content/docs/
+static/docs-assets/
+static/llm/
+themes/
+__pycache__/
+.site-theme/

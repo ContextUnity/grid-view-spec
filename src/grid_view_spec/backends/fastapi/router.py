@@ -20,7 +20,7 @@ class _RouteCapable(Protocol):
         endpoint: Callable[..., object],
         *,
         methods: list[str],
-        response_class: type | None = None,
+        response_class: type[HTMLResponse] = HTMLResponse,
     ) -> None: ...
 
 

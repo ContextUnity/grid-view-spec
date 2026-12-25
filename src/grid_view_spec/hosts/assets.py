@@ -6,7 +6,7 @@ Which bundles a spec needs is decided in :mod:`grid_view_spec.render.block_regis
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,11 +14,19 @@ from grid_view_spec.render.block_registry import (
     AG_GRID_PLUGINS_BUNDLE_ID,
     CHARTS_BUNDLE_ID,
     FILTER_WORKSPACE_BUNDLE_ID,
+    blocks_require_ag_grid,
+    blocks_require_charts,
+    blocks_require_filter_workspace,
 )
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.validate.refs import iter_all_blocks
 
 DEFAULT_AG_GRID_VERSION = "31.3.4"
 DEFAULT_SORTABLE_VERSION = "1.15.2"
 DEFAULT_ECHARTS_VERSION = "5.5.1"
+DEFAULT_ECHARTS_URL = (
+    f"https://cdn.jsdelivr.net/npm/echarts@{DEFAULT_ECHARTS_VERSION}/dist/echarts.min.js"
+)
 
 _CORE_JS = "gridviewspec.min.js"
 _CORE_CSS = "gridviewspec.min.css"
@@ -51,13 +59,24 @@ def grid_view_asset_version() -> str:
         return "1"
 
 
+def required_bundles(specs: Iterable[GridViewSpec]) -> frozenset[str]:
+    """Return the optional bundles that a page with ``specs`` loads next to the core bundle."""
+    blocks = [block for spec in specs for block in iter_all_blocks(spec)]
+    needed = {
+        AG_GRID_PLUGINS_BUNDLE_ID: blocks_require_ag_grid(blocks),
+        CHARTS_BUNDLE_ID: blocks_require_charts(blocks),
+        FILTER_WORKSPACE_BUNDLE_ID: blocks_require_filter_workspace(blocks),
+    }
+    return frozenset(bundle for bundle, wanted in needed.items() if wanted)
+
+
 @dataclass(frozen=True, slots=True)
 class AgGridUrls:
-    """Host-configured AG Grid URLs that replace the vendored files."""
+    """Host-configured AG Grid URLs; an empty one keeps the vendored file."""
 
-    script: str
-    stylesheet: str
-    theme: str
+    script: str = ""
+    stylesheet: str = ""
+    theme: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,10 +101,12 @@ class AssetTagPlan:
         return f"{url}?v={self.version}" if self.version else url
 
     def _ag_grid_urls(self) -> AgGridUrls:
-        return self.ag_grid or AgGridUrls(
-            script=self.static_url("grid_view_spec/vendor/ag-grid-community.min.js"),
-            stylesheet=self.static_url("grid_view_spec/vendor/ag-grid.css"),
-            theme=self.static_url("grid_view_spec/vendor/ag-theme-quartz.css"),
+        host = self.ag_grid or AgGridUrls()
+        vendor = "grid_view_spec/vendor"
+        return AgGridUrls(
+            script=host.script or self.static_url(f"{vendor}/ag-grid-community.min.js"),
+            stylesheet=host.stylesheet or self.static_url(f"{vendor}/ag-grid.css"),
+            theme=host.theme or self.static_url(f"{vendor}/ag-theme-quartz.css"),
         )
 
     @property

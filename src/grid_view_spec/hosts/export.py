@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Generic, Self, TypeVar
 
@@ -95,7 +95,9 @@ class ExportFile:
 
 
 def _sync_builder(
-    builder: Callable[[GridViewHost, ExportContextLike], GridViewExportJob],
+    builder: Callable[
+        [GridViewHost, ExportContextLike], GridViewExportJob | Awaitable[GridViewExportJob]
+    ],
 ) -> Callable[[GridViewHost, ExportContextLike], GridViewExportJob]:
     def build(host: GridViewHost, ctx: ExportContextLike) -> GridViewExportJob:
         return require_sync_result(builder(host, ctx), f"export builder {ctx.builder_key()!r}")

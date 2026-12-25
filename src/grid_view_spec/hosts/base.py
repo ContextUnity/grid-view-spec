@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+from collections.abc import Awaitable
 from typing import TypeVar
 
 from grid_view_spec.types.host import GridViewHostConfig
@@ -22,7 +23,7 @@ DEFAULT_HOST_CONFIG = GridViewHostConfig(
 )
 
 
-def require_sync_result(result: T, source: str) -> T:
+def require_sync_result(result: T | Awaitable[T], source: str) -> T:
     """Return a callback result; an asynchronous callback is an error, not a value to render."""
     if inspect.isawaitable(result):
         if inspect.iscoroutine(result):

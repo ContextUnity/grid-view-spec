@@ -31,7 +31,7 @@ depends_on: []
 Validation is mostly a set of repeated checks: unique values, references to a block of a given type,
 exactly one of two fields, a field that requires another one, allowed values, and compatibility tables.
 This milestone declares those checks and the default values as data and moves Python to that data, so
-that a second engine, such as the one in [GV-304](GV-304-rust-mcp-server.md), needs no copy of them.
+that a second engine, such as the one in GV-304, needs no copy of them.
 
 An illustrative rule:
 

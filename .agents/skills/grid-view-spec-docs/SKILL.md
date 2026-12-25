@@ -27,18 +27,18 @@ Framework-agnostic **GridViewSpec** renderer with optional Django backend: decla
 | Large/infinite grid, saved searches | `GridViewTable(backend="ag_grid")` + `GridPreference` | https://alpiua.github.io/grid-view-spec/tables/ag-grid/ |
 | KPI + charts + table, one spec | `GridViewSpec` blocks + layout | https://alpiua.github.io/grid-view-spec/spec/ |
 | Host app typing | `grid_view_spec.types` | https://alpiua.github.io/grid-view-spec/reference/python-types/ |
-| MCP authoring | `gridviewspec-mcp` skill + `gridview_validate` | https://alpiua.github.io/grid-view-spec/tools/mcp-server/ |
+| MCP authoring | `grid-view-spec-mcp` skill + `gridview_validate` | https://alpiua.github.io/grid-view-spec/tools/mcp-server/ |
 
 ---
 
 ## Connect (Django host, minimal)
 
 ```bash
-pip install grid-view-spec
+pip install "grid-view-spec[django]"
 ```
 
 ```python
-INSTALLED_APPS = ["grid_view_spec.backends.django"]
+INSTALLED_APPS += ["grid_view_spec.backends.django"]
 GRID_VIEW_SPEC_EXPORT_PDF_URL = "api_export_pdf"
 GRID_VIEW_SPEC_EXPORT_XLSX_URL = "api_export_xlsx"
 ```
@@ -65,11 +65,11 @@ https://alpiua.github.io/grid-view-spec/getting-started/
 ## Host wiring invariants
 
 1. **`GridViewHost`** supplies translate, url_for, prefs, filters — never embedded in spec JSON.
-2. **Prefs:** `migrate grid_view_spec.backends.django`; URL name `api_grid_preferences`.
+2. **Prefs:** `migrate grid_view_spec_django`; URL name `api_grid_preferences`.
 3. **Export:** register builders in host `AppConfig.ready()`; mount export routes with **host auth**.
 4. **Assets:** `{% grid_view_spec_assets %}` once per page (CSS + JS).
 5. KPI/chart values only from Python `rows`, not from layout JSON.
-6. AG Grid CDN via `part='ag_grid'` when page uses infinite datasource outside full spec render.
+6. AG Grid ships as a vendored static file; `GRID_VIEW_SPEC_AG_GRID_CDN_URL` overrides it. Use `part='ag_grid'` for a partial that brings an AG Grid table after the main JS ran.
 
 ---
 
@@ -77,7 +77,7 @@ https://alpiua.github.io/grid-view-spec/getting-started/
 
 ```python
 from grid_view_spec.types import GridViewSpec, RowDict
-from grid_view_spec.render import GridRenderer
+from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.backends.django.models import GridPreference
 ```
 

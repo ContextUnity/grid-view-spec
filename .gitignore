@@ -38,9 +38,10 @@ frontend/scripts/dist/
 # then leaves runtime state excluded by the final patterns.
 /.worktrees/
 !/.acdd/
-!/.acdd/profile.yaml
-!/.acdd/profiles/
-!/.acdd/profiles/**
+!/.acdd/workflows/
+!/.acdd/workflows/**
+!/.acdd/lint/
+!/.acdd/lint/**
 !/.acdd/frameworks/
 !/.acdd/frameworks/**
 .acdd/*.sqlite*

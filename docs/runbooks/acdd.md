@@ -5,7 +5,7 @@ doc_type: guide
 
 # ACDD local execution
 
-ACDD 0.7.0 executes runs directly inside this repository using flat CLI commands (`acdd start`, `acdd claim`, `acdd verify`, `acdd submit`, `acdd context`, `acdd blackboard`) or the five MCP state tools (`acdd_state`, `acdd_claim`, `acdd_verify`, `acdd_submit`, `acdd_blackboard`).
+ACDD 0.9.4 executes runs directly inside this repository using flat CLI commands (`acdd start`, `acdd claim`, `acdd verify`, `acdd submit`, `acdd context`, `acdd blackboard`) or the five MCP state tools (`acdd_state`, `acdd_claim`, `acdd_verify`, `acdd_submit`, `acdd_blackboard`).
 Task gates are `build`, `review`, `deliver` (plus `rearchitect` on drift), and run stages are `blueprint_synthesis.synthesize`, `blueprint_synthesis.review`, `tasks`, `run_tests`, `polish`, `integration_review`, and `handoff`.
 Plan taxonomy and gate rules are in [docs/AGENTS.md](../AGENTS.md).
 
@@ -13,7 +13,7 @@ Plan taxonomy and gate rules are in [docs/AGENTS.md](../AGENTS.md).
 
 ```sh
 acdd validate
-acdd validate .acdd/profiles/hotfix.yaml
+acdd validate .acdd/workflows/hotfix.yaml
 acdd status
 acdd next
 acdd show <node-cursor>
@@ -24,7 +24,7 @@ acdd context [<node-cursor>] [--run <run-name>] [--worker <worker-id>]
 
 ```sh
 acdd start docs/milestones/<GV-NNN-slug>.md --worktree
-acdd start --goal "<summary>" --profile hotfix --scope <path>
+acdd start --goal "<summary>" --workflow hotfix --scope <path>
 ```
 
 > [!NOTE]
@@ -34,7 +34,7 @@ acdd start --goal "<summary>" --profile hotfix --scope <path>
 
 Task gate cursors have the form `<task-ref>.<gate>` (for example, `facet-routing-and-parallel-refresh.build`). Use relative `--worktree .worktrees/<run-name>-<task-ref>` paths.
 
-For the `build` gate (runs `./scripts/ci-gate.sh`, `code.seam`, and scoped `code.lint`):
+For the `build` gate (runs `./scripts/ci-gate.sh`, `code.seam`, and scoped `lint.lint`):
 
 ```sh
 acdd claim <task-ref>.build --worker <builder-id> --worktree .worktrees/<run-name>-<task-ref>

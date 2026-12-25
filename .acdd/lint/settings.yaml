@@ -1,0 +1,4 @@
+settings:
+  # Rust `pub` narrowing; Python and TypeScript module exports are the package's public API.
+  arch.design_depth.over_wide_visibility:
+    enabled: false

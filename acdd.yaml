@@ -16,7 +16,7 @@ specs:
     digits: 3
   plans:
     path: docs/plans
-    profile: spec_planning
+    workflow: spec_planning
 
 state_db: .acdd/state.sqlite
 retain_traces: 20

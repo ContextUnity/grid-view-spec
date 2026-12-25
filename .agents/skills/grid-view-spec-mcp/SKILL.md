@@ -1,6 +1,6 @@
 ---
 name: grid-view-spec-mcp
-description: Use GridViewSpec MCP tools when authoring dashboard pages to grid-view-spec v2 (NSZU, Commerce, host apps). Start with gridview_catalog, then gridview_validate before any render change.
+description: Use GridViewSpec MCP tools when authoring dashboard pages to grid-view-spec v2. Start with gridview_catalog, then gridview_validate before any render change.
 ---
 
 # gridviewspec-mcp
@@ -17,13 +17,13 @@ Install: `pip install "grid-view-spec[mcp]"` or `./scripts/install-mcp-cli.sh` �
 
 ## Workflow (strict order)
 
-1. **`gridview_catalog`** — blocks, area types, rules, **`host_backends`**, **`host_protocol`**, **`http_routes`**
+1. **`gridview_catalog`** — blocks, area types, rules, **`enums`**, **`diagnostic_codes`**, **`host_backends`**, **`host_protocol`**, **`http_routes`**
 2. **`gridview_examples`** — `minimal_valid_spec` or rich fixture as a starting skeleton
-3. **`gridview_schema`** — field-level JSON Schema for a block type
+3. **`gridview_schema`** — field-level JSON Schema for a block or a nested shape (`GridViewColumn`, `GridViewEditor`, `GridViewTableEdit`, `KpiSpec`, `GridViewChart`)
 4. Build spec in host `page_data` (Python) or wire JSON
 5. **`gridview_validate`** — stop until `ok: true` (no error diagnostics)
 6. **`gridview_normalize`** — apply before committing wire JSON
-7. **`gridview_apply_patch`** — small incremental edits only; always re-validate
+7. **`gridview_apply_patch`** — small incremental edits only; `add_block` needs a following `place_block`; op shapes in [grid-view-spec.mcp](../../../docs/grid-view-spec.mcp)
 
 ## Host integration (from catalog)
 
@@ -43,19 +43,21 @@ Install: `pip install "grid-view-spec[mcp]"` or `./scripts/install-mcp-cli.sh` �
 
 ### Starlette / FastAPI
 
-- Bundled: GET page HTML only (`mount_page` / `page_route`)
+- Bundled: GET page HTML (`mount_page` / `page_route`) and static files (`grid_static_mount`)
 - Not bundled: prefs POST, export — implement `GridViewHost.save_grid_prefs` + routes if needed
-- Default prefs are in-memory (`MemoryPrefs`); lost on restart
+- Default prefs are a new `MemoryPrefs` per request; nothing persists between requests
 
 ## Do not
 
 - Render HTML via MCP (non-goal)
 - Skip validate because “it looks fine”
 - Use `action.target` as export builder key — use `params.builder` or `spec.id`
-- Assume `include("grid_view_spec.backends.django.urls")` mounts export — only prefs by default
+- Mount export views without host authorization
+- Rely on the server to reject template blocks — `--policy-allow-raw-html` and `--policy-disallow-template-file` do not affect tool results
+- Guess an enum value — an unknown `search_mode` or `editor.type` answers `invalid_wire`; read catalog `enums`
 - Put ORM, callables, or request objects in spec JSON
 
 ## Coexist with host MCP
 
-NSZU: **`contextmed-mcp`** for doctors/departments/EMZ reference data;
-**`gridviewspec-mcp`** for grid page structure and host HTTP contract only.
+Use the host application's own MCP server for its domain data;
+**`gridviewspec-mcp`** covers grid page structure and the host HTTP contract only.

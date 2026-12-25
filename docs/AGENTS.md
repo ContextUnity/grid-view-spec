@@ -16,11 +16,11 @@ GridViewSpec owns its proposals and admitted work in this repository.
 
 | Path | Holds |
 | --- | --- |
-| `docs/plans/` | Open proposals (`spec_planning` profile via `acdd.yaml`). |
+| `docs/plans/` | Open proposals (`spec_planning` workflow via `acdd.yaml`). |
 | `docs/plans/archive/` | Finished proposals. |
 | `docs/milestones/` | Admitted contracts synced by ACDD. |
 
-Give every plan frontmatter with a descriptive slug `id` (matching the plan filename stem, no `PLAN-NNN` prefix), `title`, `doc_type: plan`, and `status` (`planned`, `active`, `completed`, or `cancelled`). Do not add unknown frontmatter keys (`repository`, `project`, `area`) or legacy statuses (`queued`, `deferred`, `idea`); ACDD 0.7.0 validates spec/plan frontmatter fail-closed.
+Give every plan frontmatter with a descriptive slug `id` (matching the plan filename stem, no `PLAN-NNN` prefix), `title`, `doc_type: plan`, and `status` (`planned`, `active`, `completed`, or `cancelled`). Do not add unknown frontmatter keys (`repository`, `project`, `area`) or legacy statuses (`queued`, `deferred`, `idea`); ACDD 0.9.4 validates spec/plan frontmatter fail-closed.
 A finished proposal moves to `docs/plans/archive/` with `status: completed`.
 There is no `active` directory.
 
@@ -41,13 +41,13 @@ Run GridViewSpec runs directly inside this repository with `acdd start <spec>`, 
 
 ## Gates
 
-The profile in `.acdd/profile.yaml` (`version: 2`, `inherit: code`, using `gates_patch:`) binds `test`, `build_check`, and `verify_all` commands (`./scripts/ci-gate.sh`) alongside roles, UI/typing guidance, and `code.lint` checks. For localized bugfixes without a milestone spec, use `--profile hotfix` (`.acdd/profiles/hotfix.yaml`).
-ACDD 0.7.0 defines task gates (`build`, `review`, `deliver`, plus `rearchitect` on drift) and run stages (`blueprint_synthesis.synthesize`, `blueprint_synthesis.review`, `tasks`, `run_tests`, `polish`, `integration_review`, `handoff`).
+The workflow in `.acdd/workflows/default.yaml` (`version: 2`, `inherit: code`, using `gates_patch:`) binds `test`, `build_check`, and `verify_all` commands (`./scripts/ci-gate.sh`) alongside roles, UI/typing guidance, and `lint.lint` checks. For localized bugfixes without a milestone spec, use `--workflow hotfix` (`.acdd/workflows/hotfix.yaml`).
+ACDD 0.9.4 defines task gates (`build`, `review`, `deliver`, plus `rearchitect` on drift) and run stages (`blueprint_synthesis.synthesize`, `blueprint_synthesis.review`, `tasks`, `run_tests`, `polish`, `integration_review`, `handoff`).
 
 | Gate | Role | Proof |
 | --- | --- | --- |
 | `blueprint_synthesis` | `architect` / `independent_reviewer` | Architectural blueprint synthesis (`proof: blueprint`) and independent review |
-| `build` | `builder` | Passing `build_check` (`./scripts/ci-gate.sh`) with compiling, passing seam tests (`code.seam`, `exit_code == 0`) and clean `code.lint` |
+| `build` | `builder` | Passing `build_check` (`./scripts/ci-gate.sh`) with compiling, passing seam tests (`code.seam`, `exit_code == 0`) and clean `lint.lint` |
 | `review` | `independent_reviewer` | Review findings/decision across `paths`, `claims`, `architecture`, `concurrency`, `project_isolation`, `administration` (`fail: build`, `fail_drift: rearchitect`) |
 | `deliver` | `independent_reviewer` | Scoped delivery commit and receipt (`save.immutable: true`, `save.post: commit`) |
 | `rearchitect` | `architect` | Architectural recovery after `architectural_drift`, routed back to `build` |

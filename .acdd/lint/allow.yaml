@@ -1,0 +1,1398 @@
+version: 1
+entries:
+- rule_id: ARCH-GVS-MODULES-ACYCLIC
+  path: src/grid_view_spec/types/actions.py
+  reason: 'Baseline: existing module import loop; break it when the owning modules are next restructured.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/column-settings/dom-table-adapter.ts
+  symbol: ts:frontend/src/column-settings/dom-table-adapter.ts:68:isUnitVisible
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/column-settings/host.ts
+  symbol: ts:frontend/src/column-settings/host.ts:322:applyPreset
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/column-settings/host.ts
+  symbol: ts:frontend/src/column-settings/host.ts:323:savePreset
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/column-settings/host.ts
+  symbol: ts:frontend/src/column-settings/host.ts:324:deletePreset
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/charts-bridge.ts
+  symbol: ts:frontend/src/grid-view/charts-bridge.ts:23:installChartsApi
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/charts.ts
+  symbol: ts:frontend/src/grid-view/charts.ts:279:localized
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/simple-table-column-resize.ts
+  symbol: ts:frontend/src/grid-view/simple-table-column-resize.ts:52:visibleLeafHeaderCells
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/simple-table-column-resize.ts
+  symbol: ts:frontend/src/grid-view/simple-table-column-resize.ts:68:isColumnHidden
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/simple-table.ts
+  symbol: ts:frontend/src/grid-view/simple-table.ts:57:isChartRuntimeDict
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: frontend/src/grid-view/table-edit.ts
+  symbol: ts:frontend/src/grid-view/table-edit.ts:155:isChanged
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: py:src/grid_view_spec/backends/django/export.py:78:export_col_ids
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: py:src/grid_view_spec/backends/django/export.py:81:filter_param
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/hosts/memory.py
+  symbol: py:src/grid_view_spec/hosts/memory.py:22:get
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/render/bind.py
+  symbol: py:src/grid_view_spec/render/bind.py:24:format_currency
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/render/bind.py
+  symbol: py:src/grid_view_spec/render/bind.py:29:format_datetime
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/render/bind.py
+  symbol: py:src/grid_view_spec/render/bind.py:34:format_currency_parts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/render/row_template.py
+  symbol: py:src/grid_view_spec/render/row_template.py:26:row_link_url
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/types/formatters.py
+  symbol: py:src/grid_view_spec/types/formatters.py:404:format
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.pass_through
+  path: src/grid_view_spec/types/formatters.py
+  symbol: py:src/grid_view_spec/types/formatters.py:409:__call__
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: frontend/src/column-settings/page-state.ts
+  symbol: module:frontend/src/column-settings/page-state.ts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: frontend/src/grid-view/dom-utils.ts
+  symbol: module:frontend/src/grid-view/dom-utils.ts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: frontend/src/grid-view/search/contract.ts
+  symbol: module:frontend/src/grid-view/search/contract.ts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: frontend/src/grid-view/search/filter-engine.ts
+  symbol: module:frontend/src/grid-view/search/filter-engine.ts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: module:src/grid_view_spec/backends/django/conf.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: src/grid_view_spec/search/term_match.py
+  symbol: module:src/grid_view_spec/search/term_match.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: src/grid_view_spec/validate/refs.py
+  symbol: module:src/grid_view_spec/validate/refs.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.shallow_module
+  path: src/grid_view_spec/validate/wire.py
+  symbol: module:src/grid_view_spec/validate/wire.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.wide_directory
+  path: frontend/src/grid-view
+  symbol: frontend/src/grid-view
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.wide_directory
+  path: frontend/styles
+  symbol: frontend/styles
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.wide_directory
+  path: src/grid_view_spec/backends/django
+  symbol: src/grid_view_spec/backends/django
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.wide_directory
+  path: src/grid_view_spec/render
+  symbol: src/grid_view_spec/render
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: arch.design_depth.wide_directory
+  path: src/grid_view_spec/types
+  symbol: src/grid_view_spec/types
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: dead_tails.phantom_tested
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.clearAllFilters
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: frontend/src/column-settings/ag-grid-adapter.ts
+  symbol: frontend.src.column-settings.ag-grid-adapter.createAgGridColumnAdapter
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: frontend/src/column-settings/page-state.ts
+  symbol: frontend.src.column-settings.page-state.readPageColumnPresets
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server._text_lookup
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server.apply_grid_filters
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server.apply_grid_sort
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server.build_expr_q
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server.empty_field_q
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/ag_grid/server.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.server.parse_infinite_params
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.grid_view_asset_version
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.mark_ag_grid_needed
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.mark_assets_from_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.mark_charts_needed
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.mark_filter_workspace_needed
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf._optional_str_setting
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.ag_grid_cdn_url
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.ag_grid_stylesheet_urls
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.ag_grid_use_bundled_assets
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.ag_grid_version
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.echarts_cdn_url
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.echarts_version
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.sortable_cdn_url
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.sortable_version
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: src.grid_view_spec.backends.django.export.DjangoExportContext.export_col_ids
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: src.grid_view_spec.backends.django.export.DjangoExportContext.search_query
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/facets.py
+  symbol: src.grid_view_spec.backends.django.facets.compute_queryset_facets
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/i18n.py
+  symbol: src.grid_view_spec.backends.django.i18n.get_js_i18n_catalog
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/lazy.py
+  symbol: src.grid_view_spec.backends.django.lazy.clear_lazy_page_loaders
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/lazy.py
+  symbol: src.grid_view_spec.backends.django.lazy.register_lazy_page_loader
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/queryset_search.py
+  symbol: src.grid_view_spec.backends.django.queryset_search._term_or_fields
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/queryset_search.py
+  symbol: src.grid_view_spec.backends.django.queryset_search._term_or_fields_space_insensitive
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/queryset_search.py
+  symbol: src.grid_view_spec.backends.django.queryset_search._term_spaced_regex
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/queryset_search.py
+  symbol: src.grid_view_spec.backends.django.queryset_search.apply_simple_queryset_search
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/queryset_search.py
+  symbol: src.grid_view_spec.backends.django.queryset_search.apply_smart_queryset_search
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/search.py
+  symbol: src.grid_view_spec.backends.django.search.apply_queryset_search
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/search.py
+  symbol: src.grid_view_spec.backends.django.search.parse_column_filters_from_request
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/backends/django/templatetags.py
+  symbol: src.grid_view_spec.backends.django.templatetags.render_grid_view_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/export/registry.py
+  symbol: src.grid_view_spec.export.registry.clear_pdf_exports
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/export/registry.py
+  symbol: src.grid_view_spec.export.registry.clear_xlsx_exports
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/export/registry.py
+  symbol: src.grid_view_spec.export.registry.register_pdf_export
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/export/registry.py
+  symbol: src.grid_view_spec.export.registry.register_xlsx_export
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/examples.py
+  symbol: src.grid_view_spec.mcp.examples.load_fixture
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.header_with_template_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.minimal_valid_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.rich_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.semantic_ui_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.tabs_area_refs_spec
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/a2ui.py
+  symbol: src.grid_view_spec.render.a2ui._layout_from_intent
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/a2ui.py
+  symbol: src.grid_view_spec.render.a2ui._policy_check_block
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/a2ui.py
+  symbol: src.grid_view_spec.render.a2ui._policy_check_intent
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/a2ui.py
+  symbol: src.grid_view_spec.render.a2ui.from_a2ui_intent
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/a2ui.py
+  symbol: src.grid_view_spec.render.a2ui.to_a2ui_surface
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/block_registry.py
+  symbol: src.grid_view_spec.render.block_registry._template_context_needs_charts
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/block_registry.py
+  symbol: src.grid_view_spec.render.block_registry.blocks_require_charts
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/render/block_registry.py
+  symbol: src.grid_view_spec.render.block_registry.blocks_require_filter_workspace
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/column.py
+  symbol: src.grid_view_spec.search.column.parse_column_filters
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/engine.py
+  symbol: src.grid_view_spec.search.engine.is_empty_cell_value
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/engine.py
+  symbol: src.grid_view_spec.search.engine.normalize_filter_match
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/engine.py
+  symbol: src.grid_view_spec.search.engine.parse_column_filter_entry
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facet_registry.py
+  symbol: src.grid_view_spec.search.facet_registry.FacetSource.column_field
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facet_registry.py
+  symbol: src.grid_view_spec.search.facet_registry.clear_facet_sources
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facet_registry.py
+  symbol: src.grid_view_spec.search.facet_registry.register_facet_source
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.build_faceted_options
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.compute_facets
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.compute_row_facets
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.faceted_options_by_predicate
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.field_for_filter
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/types/json.py
+  symbol: src.grid_view_spec.types.json.is_json_value_list
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/types/json.py
+  symbol: src.grid_view_spec.types.json.json_object_list_from
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.phantom_tested
+  path: src/grid_view_spec/validate/__init__.py
+  symbol: src.grid_view_spec.validate.spec_from_wire
+  reason: 'Baseline: public library API exercised by tests and host applications, not by package-internal callers.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid-advanced-search.ts
+  symbol: frontend.src.ag-grid-advanced-search.anonymous@3:2
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid-cdn.ts
+  symbol: frontend.src.ag-grid-cdn.anonymous@2:2
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/expr-filter.ts
+  symbol: frontend.src.ag-grid.expr-filter.AgGridExprFilter.getGui
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost._colOp
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.applyUrlSearchFilter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.buildColCheckboxes
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.buildColOrderList
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.clearSearch
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.closeColSelectorModal
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.openColSelectorModal
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.reapplyPersistedState
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.resetColumnsToDefault
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.saveCurrentPreset
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.setQuickFilter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.setRowData
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/host.ts
+  symbol: frontend.src.ag-grid.host.AgGridHost.toggleColSelector
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/ag-grid/smart-filter.ts
+  symbol: frontend.src.ag-grid.smart-filter.AgGridSmartFilter.getGui
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/helpers.ts
+  symbol: frontend.src.column-settings.helpers.colPanelIsHidden
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost._applyInitialState
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost._bindModalDismiss
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.closeColSelectorModal
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.saveCurrentPreset
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.setPageStateHooks
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.toggleColSelector
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/host.ts
+  symbol: frontend.src.column-settings.host.ColumnSettingsHost.togglePresetsDropdown
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/column-settings/install.ts
+  symbol: frontend.src.column-settings.install.createColumnSettings
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/ag-grid.ts
+  symbol: frontend.src.grid-view.ag-grid.isColumnStateGetter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.axisValueFormatter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.buildBarOptionFromResolved
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.buildEchartsOption
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.buildPieOption
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.chartRowsHaveData
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.currentChartTheme
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.initAllCharts
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.initChart
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.observeAutomaticChartThemes
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.packagesTooltip
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.refreshChartWrap
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/charts.ts
+  symbol: frontend.src.grid-view.charts.setChartEmptyState
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/column-filters.ts
+  symbol: frontend.src.grid-view.column-filters.navigateWithTableFilters
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/expr-filter-panel.ts
+  symbol: frontend.src.grid-view.expr-filter-panel.ExprFilterPanel._cancelTimer
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/expr-filter-panel.ts
+  symbol: frontend.src.grid-view.expr-filter-panel.ExprFilterPanel._modeCheckbox
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/expr-filter-panel.ts
+  symbol: frontend.src.grid-view.expr-filter-panel.ExprFilterPanel._scheduleApply
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/expr-filter-panel.ts
+  symbol: frontend.src.grid-view.expr-filter-panel.ExprFilterPanel.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/expr-filter-panel.ts
+  symbol: frontend.src.grid-view.expr-filter-panel.requiredInput
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-bar.ts
+  symbol: frontend.src.grid-view.filter-bar.anonymous@1983:36
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-bar.ts
+  symbol: frontend.src.grid-view.filter-bar.applyFilterValues
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.activeControls
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.bindCardSearch
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.bindWorkspace
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.bindWorkspaceCards
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.bindWorkspaceSearch
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.dispatchFilterChange
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.initFilterDrawerWorkspaces
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.isDisplaySetting
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.isTreePreference
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.readCollapsedTreeNodes
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.resetControls
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.roots
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.treeNodes
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.treePreferenceKey
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.updateCardChrome
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.updateCardOptionVisibility
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.updateTreeVisibility
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/filter-drawer-workspace.ts
+  symbol: frontend.src.grid-view.filter-drawer-workspace.writeCollapsedTreeNodes
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/format.ts
+  symbol: frontend.src.grid-view.format.num
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/format.ts
+  symbol: frontend.src.grid-view.format.uiLocale
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/grid-adapter.ts
+  symbol: frontend.src.grid-view.grid-adapter.bindGridFilteredCharts
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/grid-adapter.ts
+  symbol: frontend.src.grid-view.grid-adapter.bindGridKpis
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/grid-adapter.ts
+  symbol: frontend.src.grid-view.grid-adapter.createAgGridAdapter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/grid-adapter.ts
+  symbol: frontend.src.grid-view.grid-adapter.initGridKpiStrip
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/grid-adapter.ts
+  symbol: frontend.src.grid-view.grid-adapter.staticRowsAdapter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/i18n.ts
+  symbol: frontend.src.grid-view.i18n.initI18n
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/init.ts
+  symbol: frontend.src.grid-view.init.init
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.aggregateKpi
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.formatKpiValue
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.initAllKpi
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.initKpiStrip
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.kpiCardHtml
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/kpi.ts
+  symbol: frontend.src.grid-view.kpi.resolveKpis
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry-api.ts
+  symbol: frontend.src.grid-view.registry-api.invokeCommit
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry-api.ts
+  symbol: frontend.src.grid-view.registry-api.registerAction
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry-api.ts
+  symbol: frontend.src.grid-view.registry-api.registerCommit
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry-api.ts
+  symbol: frontend.src.grid-view.registry-api.registerDrop
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry.ts
+  symbol: frontend.src.grid-view.registry.byId.boot
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/registry.ts
+  symbol: frontend.src.grid-view.registry.byId.register
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.aggregateGrouped
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.paletteColor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.parseNumber
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolveChartData
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolveChartDataFromRuntime
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolveGroupedChart
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolvePieOrDonut
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolveSeriesChart
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/resolve-chart.ts
+  symbol: frontend.src.grid-view.resolve-chart.resolveSimpleValueChart
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/contract.ts
+  symbol: frontend.src.grid-view.search.contract.columnFilterEnabledForHeader
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/contract.ts
+  symbol: frontend.src.grid-view.search.contract.columnFilterPlaceholderKey
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/contract.ts
+  symbol: frontend.src.grid-view.search.contract.enabledTokens
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/contract.ts
+  symbol: frontend.src.grid-view.search.contract.profileAllowsToken
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/filter-engine.ts
+  symbol: frontend.src.grid-view.search.filter-engine.matchAgGridQuickFilter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/query-commit.ts
+  symbol: frontend.src.grid-view.search.query-commit.isFilterQueryCommitReady
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/search/smart-query.ts
+  symbol: frontend.src.grid-view.search.smart-query.parseSmartQuery
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.SetFilterPanel._modeCheckbox
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.SetFilterPanel.applyListSearchToFilter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.SetFilterPanel.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.SetFilterPanel.scheduleSearchFilterApply
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.SetFilterPanel.setFilterMode
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/set-filter-panel.ts
+  symbol: frontend.src.grid-view.set-filter-panel.isPresetMode
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/simple-table-column-resize.ts
+  symbol: frontend.src.grid-view.simple-table-column-resize.setColumnWidthPx
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/simple-table.ts
+  symbol: frontend.src.grid-view.simple-table.SimpleTable.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/simple-table-boot.ts
+  symbol: frontend.src.grid-view.simple-table-boot.attachSimpleTableGlobals
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/simple-table.ts
+  symbol: frontend.src.grid-view.simple-table.ensureSimpleTableLayout
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/table-cell-ui.ts
+  symbol: frontend.src.grid-view.table-cell-ui.initTableCellLinkActions
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/grid-view/toolbar-search-input.ts
+  symbol: frontend.src.grid-view.toolbar-search-input.toolbarSearchScopeForTable
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/page-state/page-state.ts
+  symbol: frontend.src.page-state.page-state.LocalPageStateHandle.constructor
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/runtime/asset-loader.ts
+  symbol: frontend.src.runtime.asset-loader.ensureChartsAssetsLoaded
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/runtime/asset-loader.ts
+  symbol: frontend.src.runtime.asset-loader.ensureFilterDrawerWorkspaceAssetsLoaded
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/runtime/boot.ts
+  symbol: frontend.src.runtime.boot.boot
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/runtime/gallery.ts
+  symbol: frontend.src.runtime.gallery.closeGalleryLightbox
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: frontend/src/runtime/gallery.ts
+  symbol: frontend.src.runtime.gallery.openGalleryLightbox
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/ag_grid/export.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.export.parse_active_col_ids
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/ag_grid/export.py
+  symbol: src.grid_view_spec.backends.django.ag_grid.export.resolve_export_columns
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets._request_flag
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/assets.py
+  symbol: src.grid_view_spec.backends.django.assets.build_assets_context
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/conf.py
+  symbol: src.grid_view_spec.backends.django.conf.ag_grid_stylesheets_bundled
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: src.grid_view_spec.backends.django.export.DjangoExportContext.column_filters_raw
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/export.py
+  symbol: src.grid_view_spec.backends.django.export.DjangoExportContext.filter_param
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/grid_preferences.py
+  symbol: src.grid_view_spec.backends.django.grid_preferences.grid_preferences_url
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/i18n.py
+  symbol: src.grid_view_spec.backends.django.i18n.get_js_i18n_catalog_json
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/templatetags.py
+  symbol: src.grid_view_spec.backends.django.templatetags.ag_grid_cdn_url
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/templatetags.py
+  symbol: src.grid_view_spec.backends.django.templatetags.echarts_cdn_url
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/templatetags.py
+  symbol: src.grid_view_spec.backends.django.templatetags.grid_view_spec_assets
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/templatetags.py
+  symbol: src.grid_view_spec.backends.django.templatetags.sortable_cdn_url
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/views.py
+  symbol: src.grid_view_spec.backends.django.views.anonymous@152:12
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/django/views.py
+  symbol: src.grid_view_spec.backends.django.views.anonymous@182:12
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/fastapi/router.py
+  symbol: src.grid_view_spec.backends.fastapi.router.mount_page
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/fragment/html.py
+  symbol: src.grid_view_spec.backends.fragment.html.render_filter_bar_oob
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/starlette/routes.py
+  symbol: src.grid_view_spec.backends.starlette.routes.page_route
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/starlette/routes.py
+  symbol: src.grid_view_spec.backends.starlette.routes.render_page_html
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/starlette/static.py
+  symbol: src.grid_view_spec.backends.starlette.static.grid_static_directory
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/backends/starlette/static.py
+  symbol: src.grid_view_spec.backends.starlette.static.grid_static_mount
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/export/html.py
+  symbol: src.grid_view_spec.export.html.register_export_template_dir
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/export/registry.py
+  symbol: src.grid_view_spec.export.registry.GridViewExportJob.anonymous@33:57
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/i18n.py
+  symbol: src.grid_view_spec.i18n.get_js_i18n_catalog
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/i18n.py
+  symbol: src.grid_view_spec.i18n.get_js_i18n_catalog_json
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/examples.py
+  symbol: src.grid_view_spec.mcp.examples.list_example_cases
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.a2ui_patch_add_chart_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.ag_grid_table_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.cell_renderers_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.column_set_filter_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.declarative_form_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.department_summary_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.departments_list_filters_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.doctor_detail_overlay_template_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.dynamic_columns_table_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.inline_edit_table_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.lazy_gallery_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.lazy_overlay_template_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.lazy_table_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.product_gallery_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.standalone_image_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.table_card_fused_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.table_with_toolbar_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.template_file_block_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/mcp/fixtures.py
+  symbol: src.grid_view_spec.mcp.fixtures.template_raw_block_spec
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/render/bind.py
+  symbol: src.grid_view_spec.render.bind.table_rows
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/render/context.py
+  symbol: src.grid_view_spec.render.context.GridViewRenderContext.anonymous@43:67
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/render/refs.py
+  symbol: src.grid_view_spec.render.refs.table_block
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/render/table_edit.py
+  symbol: src.grid_view_spec.render.table_edit.ColumnEditorView.input_value
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/column_meta.py
+  symbol: src.grid_view_spec.search.column_meta.Column.get_filter_tokens
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/column_meta.py
+  symbol: src.grid_view_spec.search.column_meta.Column.get_sort_value
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/column_meta.py
+  symbol: src.grid_view_spec.search.column_meta.Column.get_value
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract._syntax_commit_ready
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract._term_is_complete
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.column_filter_wire_for_column
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.enabled_tokens
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.is_commit_ready_for_profile
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.profile_allows_token
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.resolve_column_filter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.resolve_search_profile
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/contract.py
+  symbol: src.grid_view_spec.search.contract.token_profile_for_column
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/engine.py
+  symbol: src.grid_view_spec.search.engine.cell_tokens_from_text
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/engine.py
+  symbol: src.grid_view_spec.search.engine.match_set_filter
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/facets.py
+  symbol: src.grid_view_spec.search.facets.apply_faceted_options
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/search/smart.py
+  symbol: src.grid_view_spec.search.smart.parse_smart_query
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/templates/grid_view/assets/js.html
+  symbol: src.grid_view_spec.templates.grid_view.assets.js.html.classic.anonymous@46:4
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/ag_grid.py
+  symbol: src.grid_view_spec.types.ag_grid.AgGridPageSpec.default_visible_export_ids
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/ag_grid.py
+  symbol: src.grid_view_spec.types.ag_grid.AgGridPageSpec.exportable_ids
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/ag_grid.py
+  symbol: src.grid_view_spec.types.ag_grid.AgGridPageSpec.label_for
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/ag_grid.py
+  symbol: src.grid_view_spec.types.ag_grid.AgGridPageSpec.resolve_export_columns
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/chart_palette.py
+  symbol: src.grid_view_spec.types.chart_palette.chart_palette_color
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/formatters.py
+  symbol: src.grid_view_spec.types.formatters.CurrencyFormatter.anonymous@361:74
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/formatters.py
+  symbol: src.grid_view_spec.types.formatters.CurrencyFormatter.anonymous@363:25
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: dead_tails.unreachable
+  path: src/grid_view_spec/types/layout.py
+  symbol: src.grid_view_spec.types.layout.GridViewLayout.anonymous@68:48
+  reason: 'Baseline: library API reached by host applications, templates, or window.GridView namespace objects that the index does not link.'
+- rule_id: duplicates.block
+  path: frontend/src/grid-view/search/smart-query.ts
+  symbol: splitOrGroups
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.block
+  path: tests/test_ag_grid_assets.py
+  symbol: test_grid_view_spec_assets_css_includes_ag_grid_when_flagged
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.block
+  path: tests/test_ag_grid_tooltip_browser.py
+  symbol: test_ag_grid_tooltip_keeps_its_skin_and_displays_falsey_scalars
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.block
+  path: tests/test_gridviewspec_django_views.py
+  symbol: test_load_lazy_block_renders_registered_page
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.block
+  path: tests/test_gridviewspec_export.py
+  symbol: test_spec_xlsx_pipeline_renders_filtered_rows
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.block
+  path: tests/test_gridviewspec_nav_browser.py
+  symbol: test_tree_drop_moves_dom_and_honors_host_cancellation
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.reuse_hint
+  path: src/grid_view_spec/render/action_urls.py
+  symbol: confirm_config_json
+  target: src/grid_view_spec/render/table_edit.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.reuse_hint
+  path: src/grid_view_spec/render/row_template.py
+  symbol: row_action_params
+  target: src/grid_view_spec/validate/wire.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.reuse_hint
+  path: src/grid_view_spec/types/semantic.py
+  symbol: wire_action_variant
+  target: src/grid_view_spec/validate/wire.py
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.similar
+  path: tests/test_gridviewspec_mcp.py
+  symbol: test_gridview_examples_minimal_valid_spec
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.similar
+  path: tests/test_gridviewspec_validate.py
+  symbol: test_toolbar_target_must_reference_a_table
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: docs/stylesheets/extra.css
+  symbol: docs.stylesheets.extra.:root
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/src/ag-grid/types.ts
+  symbol: frontend.src.ag-grid.types.AgGridSortState
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/src/grid-view/ag-grid.ts
+  symbol: frontend.src.grid-view.ag-grid.AgGridSortState
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/filters.css
+  symbol: frontend.styles.filters..cm-toolbar-filters-block
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/layout.css
+  symbol: frontend.styles.layout.:root
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/semantic-tones.css
+  symbol: frontend.styles.semantic-tones.:where(:root, [data-theme], .dark)
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/table-header-chrome.css
+  symbol: frontend.styles.table-header-chrome..cm-table thead th
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/table.css
+  symbol: frontend.styles.table..cm-table thead th
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/tokens.css
+  symbol: frontend.styles.tokens.:root
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/tokens.css
+  symbol: frontend.styles.tokens.:where(:root, [data-theme], .dark)
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.intra_crate_type_homonym
+  path: frontend/styles/toolbar.css
+  symbol: frontend.styles.toolbar..cm-toolbar-filters-block
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_ag_grid_tooltip_browser.py
+  symbol: tests.test_ag_grid_tooltip_browser.test_ag_grid_tooltip_keeps_its_skin_and_displays_falsey_scalars
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_grid_view_i18n.py
+  symbol: tests.test_grid_view_i18n.GridViewI18nTests.test_server_only_msgids_translated_in_all_locales
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_grid_view_spec_tag_library.py
+  symbol: tests.test_grid_view_spec_tag_library.test_tag_library_module_imports_and_registers_tags
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_grid_view_spec_urls.py
+  symbol: tests.test_grid_view_spec_urls.test_default_routes_reverse
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_browser_contracts.py
+  symbol: tests.test_gridviewspec_browser_contracts.test_auto_themed_donut_restyles_for_theme_and_width
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_browser_contracts.py
+  symbol: tests.test_gridviewspec_browser_contracts.test_custom_echarts_theme_name_reaches_echarts_init
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_browser_contracts.py
+  symbol: tests.test_gridviewspec_browser_contracts.test_static_chart_explicit_empty_dom_rows_do_not_fall_back_to_bind_rows
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_browser_contracts.py
+  symbol: tests.test_gridviewspec_browser_contracts.test_static_chart_initialization_passes_dom_rows_to_echarts
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_browser_contracts.py
+  symbol: tests.test_gridviewspec_browser_contracts.test_static_chart_without_dom_rows_attribute_uses_legacy_bind_rows
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_django_search.py
+  symbol: tests.test_gridviewspec_django_search.test_search_public_api_excludes_typevar
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_docs_contract.py
+  symbol: tests.test_gridviewspec_docs_contract.test_architecture_doc_points_mcp_to_grid_view_spec
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_docs_contract.py
+  symbol: tests.test_gridviewspec_docs_contract.test_mcp_doc_points_to_grid_view_spec_package
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_docs_contract.py
+  symbol: tests.test_gridviewspec_docs_contract.test_package_version_matches_distribution_metadata
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_docs_contract.py
+  symbol: tests.test_gridviewspec_docs_contract.test_primary_docs_document_unified_boot
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_export.py
+  symbol: tests.test_gridviewspec_export.test_pipeline_module_has_no_runtime_xlsx_report_binding
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_mcp.py
+  symbol: tests.test_gridviewspec_mcp.test_gridview_examples_lists_fixture_cases
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_mcp.py
+  symbol: tests.test_gridviewspec_mcp.test_gridview_schema_loads_package_resource
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_render_html.py
+  symbol: tests.test_gridviewspec_render_html.test_spec_template_files_exist
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_gridviewspec_schema_drift.py
+  symbol: tests.test_gridviewspec_schema_drift.test_packaged_schema_matches_repo_schema
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_llm_context_build.py
+  symbol: tests.test_llm_context_build.test_build_llm_context_produces_bundle
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_models.py
+  symbol: tests.test_models.test_grid_preference_is_unique_per_user_and_grid
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_models.py
+  symbol: tests.test_models.test_grid_preference_string_contains_user_and_grid_id
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_templates.py
+  symbol: tests.test_templates.test_grid_view_asset_templates_compile
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_templates.py
+  symbol: tests.test_templates.test_grid_view_spec_public_assets_exist
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: syntax.test_without_production_path
+  path: tests/test_ts_schema_parity.py
+  symbol: tests.test_ts_schema_parity.test_generated_ts_types_match_schema
+  reason: 'Baseline: existing finding recorded when the lint configuration was introduced.'
+- rule_id: duplicates.reuse_hint
+  path: frontend/src/grid-view/filter-bar.ts
+  symbol: render
+  target: frontend/src/runtime/nav.ts
+  reason: 'Surfaced once other hints were fixed: toolbar saved-search dropdown and nav-tree saved list are different widgets with different markup and actions.'
+- rule_id: duplicates.reuse_hint
+  path: src/grid_view_spec/validate/wire.py
+  symbol: wire_number
+  target: src/grid_view_spec/wire_decode.py
+  reason: 'Surfaced once other hints were fixed: wire_number accepts floats, wire_str_or_int is the integer-only select-value contract.'

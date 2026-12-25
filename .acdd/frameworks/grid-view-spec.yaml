@@ -1,0 +1,15 @@
+# grid-view-spec conventions the code index cannot infer from imports.
+# Pack identity is the filename stem; it merges with the bundled packs.
+enabled: true
+# Host and backend contracts: applications subclass these, the package calls
+# their methods through the protocol.
+subclass_entrypoints:
+  - GridViewHost
+  - XlsxBackend
+  - PdfBackend
+  # AG Grid calls a cell editor's methods.
+  - AgCellEditor
+# Build, type-generation and conformance scripts run from npm scripts and CI,
+# never from the shipped bundles.
+test_context_paths:
+  - frontend/scripts

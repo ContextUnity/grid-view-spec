@@ -1,5 +1,5 @@
 version: 2
-inherit: .acdd/profile.yaml
+inherit: .acdd/workflows/default.yaml
 
 gates_patch:
   - blueprint_synthesis: null
@@ -9,3 +9,11 @@ gates_patch:
   - id: handoff
     need: [run_tests]
     guidance: [milestone.handoff, core.execution, hitl.pro]
+
+agents:
+  builder:
+    models:
+      - sonnet
+  independent_reviewer:
+    models:
+      - opus

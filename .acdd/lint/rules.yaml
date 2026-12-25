@@ -1,0 +1,122 @@
+rules:
+  - id: ARCH-GVS-TYPES-LEAF
+    severity: error
+    kind: forbid_dependency
+    from: { zones: [py_types] }
+    to: { zones: [py_validate, py_search, py_render, py_export, py_hosts, py_mcp, py_backends] }
+    message: "types/ is the leaf layer: it must not import validate, search, render, export, hosts, mcp, or backends."
+
+  - id: ARCH-GVS-VALIDATE-BELOW-RENDER
+    severity: error
+    kind: forbid_dependency
+    from: { zones: [py_validate, py_search] }
+    to: { zones: [py_render, py_export, py_hosts, py_mcp, py_backends] }
+    message: "validate/ and search/ must not import render, export, hosts, mcp, or backends."
+
+  - id: ARCH-GVS-RENDER-NO-BACKENDS
+    severity: error
+    kind: forbid_dependency
+    from: { zones: [py_render, py_export, py_hosts] }
+    to: { zones: [py_backends, py_mcp] }
+    message: "render/, export/, and hosts/ must not import backends or mcp."
+
+  - id: ARCH-GVS-CORE-NO-DJANGO
+    severity: error
+    kind: forbid_dependency
+    from:
+      zones: [py_pkg]
+      exclude_paths: ["src/grid_view_spec/backends/django/**"]
+    to:
+      external_symbols: ["django"]
+    message: "Only backends/django may import Django; core, render, export, and mcp stay framework-free."
+
+  - id: ARCH-GVS-MCP-NO-DJANGO-BACKEND
+    severity: error
+    kind: forbid_dependency
+    from: { zones: [py_mcp] }
+    to:
+      zones: [py_backend_django]
+      external_symbols: ["django"]
+    message: "MCP modules run without a Django runtime."
+
+  - id: ARCH-GVS-NO-ANY-CAST
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+    ast_pattern:
+      any_of:
+        - "Any"
+        - "cast($$$ARGS)"
+    message: "No Any/cast at boundaries; use narrowing, TypeGuard, Protocol, TypedDict, or JsonValue."
+
+  - id: ARCH-GVS-TS-CORE-NO-AG-GRID
+    severity: error
+    kind: forbid_dependency
+    from: { zones: [ts_core, ts_runtime, ts_page_state] }
+    to: { zones: [ts_ag_grid] }
+    message: "The core bundle (grid-view/, runtime/, page-state/) must not import AG Grid bundle code."
+
+  - id: ARCH-GVS-TS-NO-ANY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths: ["frontend/src/types/generated/**"]
+    ast_pattern:
+      any_of:
+        - "$X as any"
+        - "$X as unknown as $T"
+    message: "No `as any` / double-cast escapes in the runtime; add a type guard."
+
+  - id: ARCH-GVS-TS-NO-CONSOLE-LOG
+    severity: warn
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+    ast_pattern:
+      any_of:
+        - "console.log($$$ARGS)"
+        - "console.debug($$$ARGS)"
+    message: "No debug console output in shipped bundles."
+
+  - id: ARCH-GVS-PY-ZONE-DAG
+    severity: warn
+    kind: forbid_cycles
+    zones: [py_types, py_validate, py_search, py_render, py_export, py_hosts, py_mcp, py_backends]
+    message: "Python layers must form an acyclic zone graph."
+
+  - id: ARCH-GVS-MODULES-ACYCLIC
+    severity: warn
+    kind: forbid_cycles
+    from:
+      zones: [py_pkg, ts_core, ts_runtime, ts_page_state, ts_column_settings, ts_ag_grid]
+    edge_kinds: [imports]
+    message: "Module import graph must stay acyclic."
+
+  - id: ARCH-GVS-NO-GENERIC-HELPERS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      paths: ["src/grid_view_spec/**/helpers.py", "src/grid_view_spec/**/utils.py"]
+    ast_pattern:
+      any_of:
+        - "def $F($$$P): $$$BODY"
+        - "def $F($$$P) -> $R: $$$BODY"
+        - "class $C: $$$BODY"
+    message: "No generic helpers.py/utils.py modules; put the function in the module that owns the concept."
+    examples:
+      fail:
+        - name: helper_module
+          files:
+            - path: src/grid_view_spec/render/helpers.py
+              code: "def f(x: int) -> int:\n    return x\n"
+      pass:
+        - name: owned_module
+          files:
+            - path: src/grid_view_spec/render/row_template.py
+              code: "def f(x: int) -> int:\n    return x\n"

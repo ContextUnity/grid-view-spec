@@ -9,7 +9,7 @@ protected_paths:
   - "uv.lock"
   - "frontend/package.json"
   - "frontend/package-lock.json"
-  - ".acdd/profile.yaml"
+  - ".acdd/workflows/default.yaml"
 
 commands:
   test:
@@ -23,30 +23,29 @@ commands:
     command: "./scripts/ci-gate.sh"
     description: "Repository CI gate script covering ruff format/check, basedpyright, pytest, and frontend conformance."
 
-roles:
+agents:
   architect:
     mode: subagent
-    reuse_on_reject: true
+    reuse: on_reject
     models:
       - gemini-4-neon-xhigh
       - gemini-4-hydrogen-xhigh
     guidance: "Synthesize minimal grounded architecture using ACDD MCP navigation, GridViewSpec schema/host contracts, and canonical owners before proposing changes."
   builder:
     mode: subagent
-    reuse_on_reject: true
+    reuse: on_reject
     models:
       - gemini-4-hydrogen-high
     guidance: "Implement the accepted slice minimally within `admitted_scope` along with focused seam tests and passing `./scripts/ci-gate.sh`; never self-approve `max_net_loc` overrides."
   independent_reviewer:
     mode: subagent
-    reuse_on_reject: false
     models:
       - gemini-4-neon-xhigh
       - gemini-4-neon-high
     guidance: "Audit all contours independently with `code_map_impact` and `code_map_query` (`duplicates` & `dead_tails`; workspace-wide on `integration_review`). Reject new clones, `phantom_tested`, `dead_tails`, or `dangling_calls` with structured findings."
   coordinator:
     mode: inline
-    reuse_on_reject: true
+    reuse: on_reject
     guidance: "Execute inline as the main coordinator agent: orchestrate self-claiming workers with thin prompts, reconcile docs via `agent-instructions`, and synthesize milestone telemetry into gitignored `docs/memories/<spec.name>.md` before submitting `handoff`."
 
 guidance:
@@ -76,15 +75,15 @@ gates_patch:
   - id: tasks.build
     checks:
       - code.seam
-      - check: code.lint
+      - check: lint.lint
         with:
           target: src
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
-      - check: code.lint
+      - check: lint.lint
         with:
           target: frontend/src
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
-      - check: code.lint
+      - check: lint.lint
         with:
           target: tests
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
@@ -95,19 +94,19 @@ gates_patch:
     guidance: [task.rearchitect, core.execution, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
   - id: run_tests
     checks:
-      - check: code.lint
+      - check: lint.lint
         with:
           target: src
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
-      - check: code.lint
+      - check: lint.lint
         with:
           target: frontend/src
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
-      - check: code.lint
+      - check: lint.lint
         with:
           target: tests
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
-      - check: code.lint
+      - check: lint.lint
         with:
           target: docs
           categories: [arch, syntax, docs, cycles, duplicates, dead_tails]
@@ -115,10 +114,12 @@ gates_patch:
     guidance: [milestone.review, core.review, code.principles, code.tools, repo.gridviewspec_ui, hitl.pro]
   - id: polish
     scope:
-      - ".acdd/profile.yaml"
-      - ".acdd/profiles/**"
+      - ".acdd/workflows/default.yaml"
+      - ".acdd/workflows/**"
+      - ".acdd/lint/**"
+      - ".acdd/frameworks/**"
       - "docs/**"
       - "AGENTS.md"
   - id: handoff
-    role: coordinator
+    agent: coordinator
     guidance: [milestone.handoff, repo.memory_synthesis, core.execution, hitl.pro]

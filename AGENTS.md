@@ -18,10 +18,10 @@ Load `acdd` before code discovery or task operations, then follow `ClaimResp.con
 - Behavior & tests: global `close-review-findings` and `test-suite-rules`.
 - Quality: [code-quality.md](../../contextunity/docs/architecture/code-quality.md).
 
-## ACDD 0.7.0 Workflow & Tool Routing
+## ACDD 0.9.4 Workflow & Tool Routing
 
-- Profiles: `.acdd/profile.yaml` (inheriting `code` for `blueprint_synthesis -> build -> review -> deliver` with `rearchitect`, then `run_tests -> integration_review -> handoff` and `polish`), `.acdd/profiles/hotfix.yaml` (`--profile hotfix`) for localized bugfixes, and `spec_planning` for `docs/plans/`.
-- Mandatory ACDD navigation: use ACDD MCP (`code_map_*`, `ast_grep_search`, `acdd_read`, `search_docs`/`get_doc`) or—when MCP is unavailable in a worker harness (e.g. `swarm` workers)—`acdd` CLI equivalents (`acdd read`, `acdd query ...`, `acdd ast grep`, `acdd docs ...`, `acdd lint`), never falling back to `read_file`/`cat`/`sed`/`rg` on indexed code/docs.
+- Workflows: `.acdd/workflows/default.yaml` (inheriting `code` for `blueprint_synthesis -> build -> review -> deliver` with `rearchitect`, then `run_tests -> integration_review -> handoff` and `polish`), `.acdd/workflows/hotfix.yaml` (`--workflow hotfix`) for localized bugfixes, and `spec_planning` for `docs/plans/`.
+- Mandatory ACDD navigation: use ACDD MCP (`code_map_*`, `ast_grep_search`, `acdd_read`, `acdd_search`/`get_doc`) or—when MCP is unavailable in a worker harness (e.g. `swarm` workers)—`acdd` CLI equivalents (`acdd read`, `acdd query ...`, `acdd ast grep`, `acdd docs ...`, `acdd lint`), never falling back to `read_file`/`cat`/`sed`/`rg` on indexed code/docs.
 - Worker self-claim & worktrees: develop concurrent tasks in dedicated worktrees (`.worktrees/<run_name>-<task_ref>`), pass relative `--root .worktrees/<name>` / `--worktree .worktrees/<name>` to `acdd` on `$PATH`, and pass an isolated `--db /tmp/acdd-<worktree>.sqlite` when running concurrent `lint`/`verify` across worktrees. Reload gate authority read-only after compaction via `acdd context`.
 - Hygiene & rejections: run `acdd lint` and `acdd query run duplicates|dead_tails` before submitting `build` or passing `review` / `integration_review`. Before rejecting a review, post structured `findings` to `acdd_blackboard` and reference `blackboard_message_id` (`kind: "defect"` or `"architectural_drift"`). Land delivered task branches via linear `rebase-ff` and write pre-handoff retrospectives to gitignored `docs/memories/<spec.name>.md`.
 
@@ -54,3 +54,8 @@ For architecture design, refactors, or component changes, read the [maintainer a
 | MCP migration | `grid-view-spec-mcp` + [MCP guide](docs/tools/mcp-server.md) |
 | Django/HTMX | `tests/test_gridviewspec_django_views.py` |
 | Public Python | [python-types.md](docs/reference/python-types.md) |
+
+## Lint configuration
+
+- `.acdd/lint/`: `zones.yaml`, `rules.yaml` (layer and typing boundaries), `settings.yaml` (built-in rule settings), `allow.yaml` (baseline; regenerate only with `acdd lint --categories all --write-allow` after owner approval).
+- `.acdd/frameworks/grid-view-spec.yaml`: host and backend protocols whose implementers are entry points. Bundle entry points are the `exports` of `frontend/package.json`; keep them equal to `frontend/asset-manifest.json` bundles.

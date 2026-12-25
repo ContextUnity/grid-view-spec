@@ -1,0 +1,131 @@
+version: 2
+# Release workflow: documentation review, version bump, changelog, full verification, independent
+# review, and handoff. `git push`, tagging (which publishes to PyPI), and the demo deploy always
+# need explicit user approval and are never run by a gate.
+inherit: base
+
+git:
+  isolation: worktree
+  worktrees: manual
+
+save: commit
+
+tags:
+  - default
+  - docs
+
+commands:
+  release_check:
+    command: "uv lock --check && uv run python scripts/build_llm_context.py && git diff --exit-code docs/llm && ./website/build.sh check && make -C demo build"
+    description: "Verify the lock file, the LLM context bundle, the documentation site and its links, and the demo configuration."
+    timeout_seconds: 900
+  release_full_check:
+    command: "./scripts/ci-gate.sh && make -C demo test TESTS=demo.test_browser && uv build --out-dir .acdd/tmp/dist"
+    description: "Run the repository gate, the demo browser tests, and the package build."
+    timeout_seconds: 1800
+
+agents:
+  release_engineer:
+    mode: subagent
+  independent_reviewer:
+    mode: subagent
+
+guidance:
+  release.prepare:
+    description: "REVIEW DOCS, BUMP VERSION, AND UPDATE CHANGELOG"
+    criteria:
+      - "Take the target version `X.Y.Z` from the goal. Collect shipped changes with `git log <latest_tag>..HEAD --oneline` (`git describe --tags --abbrev=0 --match 'v*'`)."
+      - "Confirm that `X.Y.Z` was never uploaded to PyPI. PyPI refuses a file name again after its release is deleted, so check the PyPI release list, `git ls-remote --tags origin`, and earlier `Publish to PyPI` runs in GitHub Actions. Stop and report when the number is used."
+      - "Set the version in `pyproject.toml`, the `__version__` fallback in `src/grid_view_spec/__init__.py`, and `docs/guides/host-dependency-policy.md`, then run `uv lock`."
+      - "Write the `## [X.Y.Z] — YYYY-MM-DD` section and its link in `CHANGELOG.md`. Copy the section to `docs/changelog.md` as `## X.Y.Z — YYYY-MM-DD`. List every breaking change with what the host must do."
+      - "Check `docs/`, `README.md`, and `website/templates/index.html` against the shipped changes in source and tests. Run the `README.md` examples. Use absolute links in `README.md`, because PyPI shows it without the repository."
+      - "Check that every new public feature has a demo page or a demo test. Keep the `grid-view-spec` version in `demo/uv.lock` until the new release is on PyPI."
+      - "Rebuild the frontend bundles after a change in `frontend/src`. Run `rg -n` for the previous version and for `Unreleased` across `README.md`, `CHANGELOG.md`, `docs/`, `src/`, and `website/`."
+  release.review:
+    description: "INDEPENDENT REVIEW OF RELEASE PREPARATION"
+    criteria:
+      - "Verify that `pyproject.toml`, `uv.lock`, `src/grid_view_spec/__init__.py`, `CHANGELOG.md`, and `docs/changelog.md` name the same version, and that both changelogs list the same changes."
+      - "Compare the changelog with `git log <latest_tag>..HEAD`. Reject a missing breaking change or a claim that source does not support."
+      - "Verify the evidence that the version is unused on PyPI. Verify that `release_check` and `release_full_check` pass."
+  release.handoff:
+    description: "FINALIZE RELEASE PREPARATION"
+    criteria:
+      - "Confirm that the working tree matches the reviewed `candidate_tree`, then submit to create the commit and prune the run."
+      - "Report the remaining steps to the user. Each needs explicit approval: push `main`; after CI passes on that commit, push the annotated tag `vX.Y.Z`, which publishes to PyPI; confirm that PyPI serves the version."
+      - "After publication, report the demo steps: set `grid-view-spec>=X.Y.Z` in `demo/pyproject.toml`, run `uv lock --upgrade-package grid-view-spec` in `demo/`, run the demo tests with `UV_RUN_FLAGS=` against the published package, commit, and run `make deploy`."
+
+gates:
+  - id: prepare
+    agent: release_engineer
+    command: release_check
+    scope:
+      - "pyproject.toml"
+      - "uv.lock"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "src/grid_view_spec/__init__.py"
+      - "src/grid_view_spec/static/**"
+      - "docs/**"
+      - "demo/**"
+      - "website/**"
+    guidance:
+      - release.prepare
+      - core.execution
+      - hitl.pro
+    context:
+      - paths.instructions
+    pass: verify
+
+  - id: verify
+    agent: release_engineer
+    command: release_full_check
+    need:
+      - prepare
+    guidance:
+      - core.execution
+      - hitl.pro
+    pass: review
+    fail: prepare
+
+  - id: review
+    agent: independent_reviewer
+    proof: review
+    contours:
+      - paths
+      - claims
+      - administration
+    independent_from:
+      - prepare
+    need:
+      - prepare
+      - verify
+    guidance:
+      - release.review
+      - core.review
+      - hitl.pro
+    context:
+      - paths.instructions
+    save:
+      readonly:
+        immutable: true
+    pass: handoff
+    fail: prepare
+
+  - id: handoff
+    agent: independent_reviewer
+    independent_from:
+      - prepare
+    need:
+      - prepare
+      - verify
+      - review
+    guidance:
+      - release.handoff
+      - hitl.pro
+    save:
+      handoff:
+        immutable: true
+        archive: false
+        prune: true
+        commit_scope: true
+    fail: prepare

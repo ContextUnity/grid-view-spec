@@ -18,7 +18,7 @@ test:
 
 check-host:
 ifndef HOST
-	$(error HOST is required. Example: make deploy HOST=root@192.168.77.108)
+	$(error HOST is required. Example: make deploy HOST=root@server)
 endif
 
 static: UV_RUN_FLAGS =
@@ -30,6 +30,8 @@ sync: check-host static
 		--chown=nginx:nginx \
 		--exclude='.git' \
 		--exclude='.venv' \
+		--exclude='/db.sqlite3' \
+		--exclude='/.secret_key' \
 		--exclude='venv' \
 		--exclude='.pytest_cache' \
 		--exclude='.ruff_cache' \

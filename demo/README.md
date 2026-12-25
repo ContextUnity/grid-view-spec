@@ -27,7 +27,7 @@ The demo has no database-backed sample data, so no migration command is needed.
 Debug mode is on only with `DEMO_DEBUG=1`; `make live` sets it. The first run creates the cookie
 signing key in `.secret_key`.
 
-`make deploy HOST=user@server` collects the static files, copies the project with its key, and restarts
+`make deploy HOST=user@server` collects the static files, copies the project, and restarts
 the service.
 
 ## Verification

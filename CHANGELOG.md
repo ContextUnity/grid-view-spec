@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [2.2.0] — Unreleased
+## [2.2.0] — 2026-12-25
 
 ### Added
 

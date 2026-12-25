@@ -118,7 +118,7 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
             "grid_view_spec.validate.spec_to_wire / validate_spec, "
             "grid_view_spec.wire_decode.decode_spec, MCP tools"
         ),
-        "install": 'pip install "grid-view-spec[mcp]" for gridviewspec-mcp CLI',
+        "install": "pip install grid-view-spec; the gridviewspec-mcp command is included",
         "prefs": "N/A at wire layer",
         "export_http": "N/A",
         "docs": "docs/tools/mcp-server.md",

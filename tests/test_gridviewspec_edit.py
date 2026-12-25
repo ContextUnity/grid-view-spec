@@ -31,7 +31,7 @@ from grid_view_spec.types.table_v2 import (
     GridViewTable,
     GridViewTableEdit,
 )
-from grid_view_spec.validate import codes, spec_to_wire, validate_spec
+from grid_view_spec.validate import spec_to_wire, validate_spec
 from grid_view_spec.wire_decode import decode_spec
 
 
@@ -357,4 +357,4 @@ def test_select_editor_without_options_is_rejected() -> None:
         ),
     )
     result = validate_spec(_spec(table))
-    assert [d.code for d in result.diagnostics] == [codes.EDITOR_SELECT_WITHOUT_OPTIONS]
+    assert [d.code for d in result.diagnostics] == ["EDITOR_SELECT_WITHOUT_OPTIONS"]

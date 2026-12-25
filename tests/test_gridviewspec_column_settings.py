@@ -20,7 +20,6 @@ from grid_view_spec.types.table_v2 import (
     GridViewTableSettings,
 )
 from grid_view_spec.types.toolbar import GridViewToolbar
-from grid_view_spec.validate import codes as c
 from grid_view_spec.validate import validate_spec
 
 
@@ -184,7 +183,7 @@ def test_invalid_table_settings_validate_and_do_not_render(invalid_settings: obj
     html = render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
 
     assert not result.ok
-    assert any(d.code == c.INVALID_TABLE_SETTINGS for d in result.diagnostics)
+    assert any(d.code == "INVALID_TABLE_SETTINGS" for d in result.diagnostics)
     assert 'data-cm-column-settings="1"' not in html
     assert "col-selector-panel-records" not in html
 

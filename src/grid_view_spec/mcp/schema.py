@@ -10,6 +10,7 @@ from grid_view_spec.mcp.envelope import McpDiagnostic, McpEnvelope, envelope
 from grid_view_spec.types.wire import is_wire_mapping
 
 TOOL_NAME = "gridview_schema"
+UNKNOWN_SCHEMA_TARGET = "unknown_schema_target"
 
 # Featured targets surfaced for discovery (catalog, error messages). Any key in
 # the schema's ``$defs`` resolves too — see :func:`available_targets`.
@@ -127,7 +128,7 @@ def run_schema(*, target: str = "GridViewSpec") -> McpEnvelope:
         available = available_targets()
         diagnostic: McpDiagnostic = {
             "severity": "error",
-            "code": "unknown_schema_target",
+            "code": UNKNOWN_SCHEMA_TARGET,
             "path": "target",
             "message": f"{exc}; available targets: {', '.join(available)}",
         }

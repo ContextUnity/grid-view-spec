@@ -5,10 +5,12 @@ import re
 from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.mcp.contracts import diagnostic_codes
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.types.actions import (
     GridViewActions,
@@ -34,7 +36,6 @@ from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTablePagination
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 from grid_view_spec.types.wire import is_object_list, is_wire_mapping
-from grid_view_spec.validate import codes as c
 from grid_view_spec.validate import normalize_spec, spec_from_wire, spec_to_wire, validate_spec
 from grid_view_spec.validate.rules import RuleDocumentError, RuleSet, read_rule_document
 from grid_view_spec.validate.validate import wire_policy_diagnostics
@@ -56,7 +57,7 @@ def test_duplicate_block_id_error() -> None:
     )
     result = validate_spec(duplicate)
     assert not result.ok
-    assert any(d.code == c.DUPLICATE_BLOCK_ID for d in result.diagnostics)
+    assert any(d.code == "DUPLICATE_BLOCK_ID" for d in result.diagnostics)
 
 
 def test_missing_layout_ref_error() -> None:
@@ -68,7 +69,7 @@ def test_missing_layout_ref_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.MISSING_LAYOUT_REF for d in result.diagnostics)
+    assert any(d.code == "MISSING_LAYOUT_REF" for d in result.diagnostics)
 
 
 def test_missing_block_ref_on_toolbar_filters() -> None:
@@ -86,7 +87,7 @@ def test_missing_block_ref_on_toolbar_filters() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.MISSING_BLOCK_REF for d in result.diagnostics)
+    assert any(d.code == "MISSING_BLOCK_REF" for d in result.diagnostics)
 
 
 def test_invalid_header_content_must_be_template() -> None:
@@ -99,7 +100,7 @@ def test_invalid_header_content_must_be_template() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.INVALID_HEADER_CONTENT for d in result.diagnostics)
+    assert any(d.code == "INVALID_HEADER_CONTENT" for d in result.diagnostics)
 
 
 def test_invalid_tab_target_xor() -> None:
@@ -122,7 +123,7 @@ def test_invalid_tab_target_xor() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.INVALID_TAB_TARGET for d in result.diagnostics)
+    assert any(d.code == "INVALID_TAB_TARGET" for d in result.diagnostics)
 
 
 def test_duplicate_table_search_error() -> None:
@@ -134,32 +135,26 @@ def test_duplicate_table_search_error() -> None:
     )
     result = validate_spec(replace(spec, blocks=spec.blocks + (extra_toolbar,)))
     assert not result.ok
-    assert any(d.code == c.DUPLICATE_TABLE_SEARCH for d in result.diagnostics)
+    assert any(d.code == "DUPLICATE_TABLE_SEARCH" for d in result.diagnostics)
 
 
-def test_filter_target_mismatch_error() -> None:
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"target": "other_table"}, "FILTER_TARGET_MISMATCH"),
+        # The filter is a multiselect, which takes a list.
+        ({"state": GridViewFilterState(values={"period": "2024-01"})}, "INVALID_FILTER_STATE"),
+    ],
+)
+def test_invalid_filters_block_error(change: dict[str, object], code: str) -> None:
     spec = minimal_valid_spec()
-    blocks = list(spec.blocks)
-    for index, block in enumerate(blocks):
-        if isinstance(block, GridViewFilters):
-            blocks[index] = replace(block, target="other_table")
+    blocks = [
+        replace(block, **change) if isinstance(block, GridViewFilters) else block
+        for block in spec.blocks
+    ]
     result = validate_spec(replace(spec, blocks=tuple(blocks)))
     assert not result.ok
-    assert any(d.code == c.FILTER_TARGET_MISMATCH for d in result.diagnostics)
-
-
-def test_invalid_filter_state_for_multiselect() -> None:
-    spec = minimal_valid_spec()
-    blocks = list(spec.blocks)
-    for index, block in enumerate(blocks):
-        if isinstance(block, GridViewFilters):
-            blocks[index] = replace(
-                block,
-                state=GridViewFilterState(values={"period": "2024-01"}),
-            )
-    result = validate_spec(replace(spec, blocks=tuple(blocks)))
-    assert not result.ok
-    assert any(d.code == c.INVALID_FILTER_STATE for d in result.diagnostics)
+    assert any(d.code == code for d in result.diagnostics)
 
 
 def test_unknown_chart_option_when_strict() -> None:
@@ -182,7 +177,7 @@ def test_unknown_chart_option_when_strict() -> None:
     )
     result = validate_spec(spec, policy=GridViewPolicy(strict_unknown_config=True))
     assert not result.ok
-    assert any(d.code == c.UNKNOWN_CHART_OPTION for d in result.diagnostics)
+    assert any(d.code == "UNKNOWN_CHART_OPTION" for d in result.diagnostics)
 
 
 def test_nested_overlay_duplicate_id_error() -> None:
@@ -201,7 +196,7 @@ def test_nested_overlay_duplicate_id_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.DUPLICATE_BLOCK_ID for d in result.diagnostics)
+    assert any(d.code == "DUPLICATE_BLOCK_ID" for d in result.diagnostics)
 
 
 def test_unknown_renderer_when_registry_set() -> None:
@@ -219,7 +214,7 @@ def test_unknown_renderer_when_registry_set() -> None:
         policy=GridViewPolicy(registered_renderers=("only_this",)),
     )
     assert not result.ok
-    assert any(d.code == c.UNKNOWN_RENDERER for d in result.diagnostics)
+    assert any(d.code == "UNKNOWN_RENDERER" for d in result.diagnostics)
 
 
 def test_simple_only_builtin_renderers_are_rejected_by_ag_grid() -> None:
@@ -241,7 +236,7 @@ def test_simple_only_builtin_renderers_are_rejected_by_ag_grid() -> None:
         )
         result = validate_spec(spec)
         assert not result.ok
-        assert any(d.code == c.UNKNOWN_RENDERER for d in result.diagnostics)
+        assert any(d.code == "UNKNOWN_RENDERER" for d in result.diagnostics)
 
 
 def test_custom_renderer_remains_allowed_without_registry_policy() -> None:
@@ -292,7 +287,7 @@ def test_toolbar_target_must_reference_a_table() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.INVALID_BLOCK_TARGET for d in result.diagnostics)
+    assert any(d.code == "INVALID_BLOCK_TARGET" for d in result.diagnostics)
 
     # target pointing at a non-table block is also invalid.
     spec2 = replace(
@@ -304,7 +299,7 @@ def test_toolbar_target_must_reference_a_table() -> None:
     )
     result2 = validate_spec(spec2)
     assert not result2.ok
-    assert any(d.code == c.INVALID_BLOCK_TARGET for d in result2.diagnostics)
+    assert any(d.code == "INVALID_BLOCK_TARGET" for d in result2.diagnostics)
 
 
 def test_filters_target_must_reference_table_or_chart() -> None:
@@ -318,7 +313,7 @@ def test_filters_target_must_reference_table_or_chart() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.INVALID_BLOCK_TARGET for d in result.diagnostics)
+    assert any(d.code == "INVALID_BLOCK_TARGET" for d in result.diagnostics)
 
     # target pointing at a header (not table/chart) is invalid.
     spec2 = replace(
@@ -330,7 +325,7 @@ def test_filters_target_must_reference_table_or_chart() -> None:
     )
     result2 = validate_spec(spec2)
     assert not result2.ok
-    assert any(d.code == c.INVALID_BLOCK_TARGET for d in result2.diagnostics)
+    assert any(d.code == "INVALID_BLOCK_TARGET" for d in result2.diagnostics)
 
 
 def test_chart_data_source_invalid_value_error() -> None:
@@ -349,7 +344,7 @@ def test_chart_data_source_invalid_value_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.INVALID_CHART_OPTION_VALUE for d in result.diagnostics)
+    assert any(d.code == "INVALID_CHART_OPTION_VALUE" for d in result.diagnostics)
 
     # Valid values pass without strict_unknown_config.
     spec_ok = GridViewSpec(
@@ -381,7 +376,7 @@ def test_editable_column_without_edit_config() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.EDITABLE_WITHOUT_EDIT for d in result.diagnostics)
+    assert any(d.code == "EDITABLE_WITHOUT_EDIT" for d in result.diagnostics)
 
 
 def test_edit_commit_xor_both_set() -> None:
@@ -403,7 +398,7 @@ def test_edit_commit_xor_both_set() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.EDIT_COMMIT_XOR for d in result.diagnostics)
+    assert any(d.code == "EDIT_COMMIT_XOR" for d in result.diagnostics)
 
 
 def test_edit_commit_xor_neither_set() -> None:
@@ -419,7 +414,7 @@ def test_edit_commit_xor_neither_set() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.EDIT_COMMIT_XOR for d in result.diagnostics)
+    assert any(d.code == "EDIT_COMMIT_XOR" for d in result.diagnostics)
 
 
 def test_gallery_no_source_warning() -> None:
@@ -438,7 +433,7 @@ def test_gallery_no_source_warning() -> None:
     )
     result = validate_spec(spec)
     assert result.ok
-    diag = next(d for d in result.diagnostics if d.code == c.GALLERY_NO_SOURCE)
+    diag = next(d for d in result.diagnostics if d.code == "GALLERY_NO_SOURCE")
     assert diag.severity == "warning"
 
 
@@ -454,7 +449,7 @@ def test_gallery_lazy_suppresses_no_source() -> None:
     )
     result = validate_spec(spec)
     assert result.ok
-    assert not any(d.code == c.GALLERY_NO_SOURCE for d in result.diagnostics)
+    assert not any(d.code == "GALLERY_NO_SOURCE" for d in result.diagnostics)
 
 
 def test_image_no_url_error() -> None:
@@ -468,7 +463,7 @@ def test_image_no_url_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.IMAGE_NO_URL for d in result.diagnostics)
+    assert any(d.code == "IMAGE_NO_URL" for d in result.diagnostics)
 
 
 def test_unknown_validator_kind_error() -> None:
@@ -501,11 +496,17 @@ def test_unknown_validator_kind_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.UNKNOWN_VALIDATOR_KIND for d in result.diagnostics)
+    assert any(d.code == "UNKNOWN_VALIDATOR_KIND" for d in result.diagnostics)
 
 
-def test_pattern_requires_value_error() -> None:
-    """PATTERN_REQUIRES_VALUE: pattern validator without a regex value."""
+@pytest.mark.parametrize(
+    ("kind", "code"),
+    [("pattern", "PATTERN_REQUIRES_VALUE"), ("custom", "CUSTOM_VALIDATOR_MISSING_NAME")],
+)
+def test_validator_without_its_required_argument_error(
+    kind: Literal["pattern", "custom"], code: str
+) -> None:
+    """A pattern validator needs a regex value and a custom validator needs a name."""
     from grid_view_spec.types.form import GridViewField, GridViewForm, GridViewValidator
 
     spec = GridViewSpec(
@@ -516,7 +517,7 @@ def test_pattern_requires_value_error() -> None:
                 fields=(
                     GridViewField(
                         name="x",
-                        validators=(GridViewValidator(kind="pattern"),),
+                        validators=(GridViewValidator(kind=kind),),
                     ),
                 ),
             ),
@@ -525,31 +526,7 @@ def test_pattern_requires_value_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.PATTERN_REQUIRES_VALUE for d in result.diagnostics)
-
-
-def test_custom_validator_missing_name_error() -> None:
-    """CUSTOM_VALIDATOR_MISSING_NAME: custom validator without a name."""
-    from grid_view_spec.types.form import GridViewField, GridViewForm, GridViewValidator
-
-    spec = GridViewSpec(
-        id="form_page",
-        blocks=(
-            GridViewForm(
-                id="frm1",
-                fields=(
-                    GridViewField(
-                        name="x",
-                        validators=(GridViewValidator(kind="custom"),),
-                    ),
-                ),
-            ),
-        ),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("frm1",))),
-    )
-    result = validate_spec(spec)
-    assert not result.ok
-    assert any(d.code == c.CUSTOM_VALIDATOR_MISSING_NAME for d in result.diagnostics)
+    assert any(d.code == code for d in result.diagnostics)
 
 
 def test_form_field_duplicate_name_error() -> None:
@@ -571,7 +548,7 @@ def test_form_field_duplicate_name_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.FORM_FIELD_DUPLICATE_NAME for d in result.diagnostics)
+    assert any(d.code == "FORM_FIELD_DUPLICATE_NAME" for d in result.diagnostics)
 
 
 def test_fieldset_unknown_field_error() -> None:
@@ -591,7 +568,7 @@ def test_fieldset_unknown_field_error() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.FIELDSET_UNKNOWN_FIELD for d in result.diagnostics)
+    assert any(d.code == "FIELDSET_UNKNOWN_FIELD" for d in result.diagnostics)
 
 
 def test_trusted_css_vars_denied_by_policy() -> None:
@@ -610,11 +587,11 @@ def test_trusted_css_vars_denied_by_policy() -> None:
     )
     result = validate_spec(spec, policy=GridViewPolicy(allow_trusted_css_vars=False))
     assert not result.ok
-    assert any(d.code == c.TRUSTED_CSS_VARS_DENIED for d in result.diagnostics)
+    assert any(d.code == "TRUSTED_CSS_VARS_DENIED" for d in result.diagnostics)
 
     # Allowed when policy permits.
     result_ok = validate_spec(spec, policy=GridViewPolicy(allow_trusted_css_vars=True))
-    assert not any(d.code == c.TRUSTED_CSS_VARS_DENIED for d in result_ok.diagnostics)
+    assert not any(d.code == "TRUSTED_CSS_VARS_DENIED" for d in result_ok.diagnostics)
 
 
 def test_no_callables_or_orm_in_spec() -> None:
@@ -628,11 +605,11 @@ def test_no_callables_or_orm_in_spec() -> None:
     )
     result = validate_spec(spec)
     assert not result.ok
-    assert any(d.code == c.NON_SERIALIZABLE_VALUE for d in result.diagnostics)
+    assert any(d.code == "NON_SERIALIZABLE_VALUE" for d in result.diagnostics)
 
     # A clean spec has no non-serializable diagnostics.
     clean = validate_spec(minimal_valid_spec())
-    assert not any(d.code == c.NON_SERIALIZABLE_VALUE for d in clean.diagnostics)
+    assert not any(d.code == "NON_SERIALIZABLE_VALUE" for d in clean.diagnostics)
 
     # An arbitrary object (stand-in for an ORM instance) is also rejected.
     class _FakeOrmRow:
@@ -655,7 +632,7 @@ def test_no_callables_or_orm_in_spec() -> None:
     )
     result_orm = validate_spec(spec_orm)
     assert not result_orm.ok
-    assert any(d.code == c.NON_SERIALIZABLE_VALUE for d in result_orm.diagnostics)
+    assert any(d.code == "NON_SERIALIZABLE_VALUE" for d in result_orm.diagnostics)
 
 
 _UNSAFE_URL = "javascript:alert(1)"
@@ -733,7 +710,7 @@ def test_unsafe_link_url_is_rejected_and_never_rendered(block: GridViewBlock, pa
     )
     for result in (validate_spec(spec), spec_from_wire(spec_to_wire(spec))):
         assert not result.ok
-        found = [item.path for item in result.diagnostics if item.code == c.UNSAFE_LINK_URL]
+        found = [item.path for item in result.diagnostics if item.code == "UNSAFE_LINK_URL"]
         assert found == [path]
     html = render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
     assert re.search(r'(href|action|data-href|data-cm-row-url)="javascript:', html) is None
@@ -742,10 +719,10 @@ def test_unsafe_link_url_is_rejected_and_never_rendered(block: GridViewBlock, pa
 _EXAMPLES = Path(__file__).parent / "fixtures/spec_rules_conformance.json"
 # A decoded spec cannot have these: the decoder rejects or drops the value first.
 _PYTHON_ONLY_CODES = {
-    c.INVALID_BLOCK_TYPE,
-    c.INVALID_TABLE_SETTINGS,
-    c.NON_SERIALIZABLE_VALUE,
-    c.UNKNOWN_VALIDATOR_KIND,
+    "INVALID_BLOCK_TYPE",
+    "INVALID_TABLE_SETTINGS",
+    "NON_SERIALIZABLE_VALUE",
+    "UNKNOWN_VALIDATOR_KIND",
 }
 
 
@@ -801,10 +778,10 @@ def test_shared_rule_example(name: str) -> None:
         assert normalized is not None and spec_to_wire(normalized) == case["normalized"]
 
 
-def test_every_code_is_declared_in_the_rules_and_has_an_example() -> None:
+def test_catalog_lists_every_declared_code_and_each_has_an_example() -> None:
     declared = set(re.findall(r'"code": "(\w+)"', json.dumps(read_rule_document())))
-    public = {value for name, value in vars(c).items() if name.isupper()}
-    assert declared | {c.NON_SERIALIZABLE_VALUE} == public
+    public = set(diagnostic_codes()["validate"])
+    assert declared | {"NON_SERIALIZABLE_VALUE"} == public
     shown = {
         str(row[1])
         for case in _examples().values()
@@ -820,7 +797,7 @@ def test_unknown_block_type_of_a_python_spec() -> None:
     block = GridViewCards(id="c", cards=())
     object.__setattr__(block, "type", "it's")
     result = validate_spec(GridViewSpec(id="page", blocks=(block,)))
-    expected = ["error", c.INVALID_BLOCK_TYPE, "blocks.c.type", 'unknown block type "it\'s"']
+    expected = ["error", "INVALID_BLOCK_TYPE", "blocks.c.type", 'unknown block type "it\'s"']
     assert _rows(result.diagnostics) == [expected]
 
 

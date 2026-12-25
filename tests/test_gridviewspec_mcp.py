@@ -2,17 +2,31 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import importlib
+import io
 import json
+import os
+import re
+import subprocess
+import sys
 from dataclasses import replace
 from importlib import resources
+from operator import attrgetter
+from pathlib import Path
 from typing import TypeGuard
 
 import pytest
-from fastmcp import Client, FastMCP
+from fastmcp import Client
+from fastmcp.client.transports import StdioTransport
+from fastmcp.exceptions import ToolError
+from mcp_types import TextContent
 from starlette.applications import Starlette
 from starlette.routing import Mount, Route
 
+import grid_view_spec
+from grid_view_spec import __version__
 from grid_view_spec.backends.starlette import GridView
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import (
@@ -21,16 +35,18 @@ from grid_view_spec.mcp.catalog import (
     HTTP_ROUTES,
     run_catalog,
 )
-from grid_view_spec.mcp.envelope import GridViewMcpPolicy, envelope
+from grid_view_spec.mcp.envelope import GridViewMcpPolicy, McpEnvelope, envelope
 from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS, load_fixture, run_examples
+from grid_view_spec.mcp.normalize import run_normalize
 from grid_view_spec.mcp.schema import SCHEMA_TARGETS, get_schema, run_schema
-from grid_view_spec.mcp.server import build_server
+from grid_view_spec.mcp.stdio import McpServer, McpTool
 from grid_view_spec.mcp.validate import run_validate
 from grid_view_spec.types.content import GridViewContent
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
+from grid_view_spec.validate.rules import read_rule_document
 from tests.gridviewspec_fixtures import minimal_valid_spec
 from tests.wire_helpers import as_str
 
@@ -63,8 +79,13 @@ def _list_or_tuple(value: object) -> list[object] | tuple[object, ...]:
     return value
 
 
-def _is_fastmcp(server: object) -> TypeGuard[FastMCP[object]]:
-    return isinstance(server, FastMCP)
+# The installed command, started as a process of its own, as an MCP client starts it.
+_COMMAND = str(Path(sys.executable).with_name("gridviewspec-mcp"))
+
+
+def _client(mode: str = "auto") -> Client[StdioTransport]:
+    """An MCP client that is not ours, so that other code checks the protocol."""
+    return Client(StdioTransport(_COMMAND, [], keep_alive=False), mode=mode)
 
 
 def _load_fixture(case: str) -> GridViewSpec:
@@ -504,27 +525,347 @@ def test_gridview_apply_patch_atomic_abort_returns_input_spec(
     assert result["diagnostics"][0]["path"] == "ops[0]"
 
 
-# Echoing 252 levels broke the server's answer; past 254 the Python client cannot send the request.
-@pytest.mark.parametrize("levels", [150, 252])
-@pytest.mark.parametrize(
-    "tool", ["gridview_validate", "gridview_normalize", "gridview_apply_patch"]
-)
-def test_mcp_client_gets_a_diagnostic_for_a_spec_nested_too_deeply(tool: str, levels: int) -> None:
-    server = build_server()
-    assert _is_fastmcp(server)
+# Past 251 levels this client cannot write the request; the raw table below goes deeper.
+@pytest.mark.parametrize("levels", [150, 251])
+def test_mcp_client_gets_a_diagnostic_for_a_spec_nested_too_deeply(levels: int) -> None:
     spec: dict[str, object] = {"id": "deep", "blocks": [{**_NOTE, "extra": _nested(levels)}]}
-    arguments: dict[str, object] = {"spec": spec}
-    if tool == "gridview_apply_patch":
-        arguments["patch"] = []
+    calls: list[tuple[str, dict[str, object]]] = [
+        ("gridview_validate", {"spec": spec}),
+        ("gridview_normalize", {"spec": spec}),
+        ("gridview_apply_patch", {"spec": spec, "patch": []}),
+    ]
 
-    async def call() -> object:
-        async with Client(server) as client:
-            return (await client.call_tool(tool, arguments)).structured_content
+    async def talk() -> list[object]:
+        async with _client() as client:
+            return [(await client.call_tool(*call)).structured_content for call in calls]
 
-    envelope = _obj(asyncio.run(call()))
-    assert envelope["ok"] is False
-    assert envelope["data"] == {}
-    assert _obj(_list_or_tuple(envelope["diagnostics"])[0])["code"] == "invalid_wire"
+    for answer in asyncio.run(talk()):
+        envelope = _obj(answer)
+        assert envelope["ok"] is False
+        assert envelope["data"] == {}
+        assert _obj(_list_or_tuple(envelope["diagnostics"])[0])["code"] == "invalid_wire"
+
+
+_OBJECT_SCHEMA = {"type": "object", "additionalProperties": True}
+# The arguments of every tool: their JSON Schema and which of them are required.
+_ARGUMENTS: dict[str, tuple[dict[str, object], list[str]]] = {
+    "gridview_catalog": ({}, []),
+    "gridview_schema": ({"target": {"type": "string", "default": "GridViewSpec"}}, []),
+    "gridview_validate": ({"spec": _OBJECT_SCHEMA}, ["spec"]),
+    "gridview_normalize": (
+        {
+            "spec": _OBJECT_SCHEMA,
+            "policy": {"anyOf": [_OBJECT_SCHEMA, {"type": "null"}], "default": None},
+        },
+        ["spec"],
+    ),
+    "gridview_examples": ({"case": {"type": "string"}}, ["case"]),
+    "gridview_a2ui_catalog": ({}, []),
+    "gridview_apply_patch": (
+        {"spec": _OBJECT_SCHEMA, "patch": {"type": "array", "items": {}}},
+        ["spec", "patch"],
+    ),
+}
+
+
+@pytest.mark.parametrize(("mode", "version"), [("legacy", "2025-11-25"), ("auto", "2026-07-28")])
+def test_independent_client_lists_and_calls_every_tool(mode: str, version: str) -> None:
+    spec: dict[str, object] = {
+        **spec_to_wire(minimal_valid_spec()),
+        "title": "\u041f\u0440\u0438\u0432\u0456\u0442 \u2028 \U0001f600",
+    }
+    policy: dict[str, object] = {"allow_raw_html": True}
+    calls: list[tuple[str, dict[str, object], object]] = [
+        ("gridview_catalog", {}, run_catalog()),
+        ("gridview_schema", {}, run_schema(target="GridViewSpec")),
+        ("gridview_schema", {"target": "Nope"}, run_schema(target="Nope")),
+        ("gridview_validate", {"spec": spec}, run_validate(spec)),
+        ("gridview_normalize", {"spec": spec}, run_normalize(spec)),
+        ("gridview_normalize", {"spec": spec, "policy": None}, run_normalize(spec)),
+        ("gridview_normalize", {"spec": spec, "policy": policy}, run_normalize(spec)),
+        ("gridview_examples", {"case": "rich_spec"}, run_examples(case="rich_spec")),
+        ("gridview_a2ui_catalog", {}, run_a2ui_catalog()),
+        ("gridview_apply_patch", {"spec": spec, "patch": [1]}, run_apply_patch(spec, [1])),
+    ]
+    refused: list[tuple[str, dict[str, object], str]] = [
+        ("gridview_validate", {}, "spec: missing required argument"),
+        ("gridview_validate", {"spec": "x"}, "spec: must be an object, not str"),
+        ("gridview_normalize", {"spec": spec, "policy": 3}, "policy: must be an object or null"),
+        ("gridview_schema", {"target": None}, "target: must be text"),
+        ("gridview_apply_patch", {"spec": spec, "patch": {}}, "patch: must be an array"),
+        ("gridview_catalog", {"x": 1}, "x: unexpected argument"),
+        ("nope", {}, "Unknown tool: 'nope'"),
+    ]
+
+    async def talk() -> None:
+        async with _client(mode) as client:
+            assert client.protocol_version == version
+            info = client.server_info
+            assert info is not None
+            assert (info.name, info.version) == ("gridviewspec-mcp", __version__)
+            tools = await client.list_tools()
+            assert {
+                tool.name: (tool.input_schema["properties"], tool.input_schema.get("required", []))
+                for tool in tools
+            } == _ARGUMENTS
+            assert all(tool.description for tool in tools)
+            for name, arguments, expected in calls:
+                answer = await client.call_tool(name, arguments)
+                wire: object = json.loads(json.dumps(expected))
+                assert answer.structured_content == wire
+                (item,) = answer.content
+                assert isinstance(item, TextContent)
+                assert json.loads(item.text) == wire
+            for name, arguments, message in refused:
+                with pytest.raises(ToolError, match=message):
+                    await client.call_tool(name, arguments)
+
+    asyncio.run(talk())
+
+
+def _exchange(
+    lines: list[bytes], *flags: str, command: tuple[str, ...] = (_COMMAND,)
+) -> list[dict[str, object]]:
+    """Send the lines, close the input, and return the answers of the finished server."""
+    done = subprocess.run(
+        [*command, *flags],
+        input=b"\n".join(lines),
+        capture_output=True,
+        env={**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONIOENCODING": "ascii"},
+        timeout=60,
+    )
+    assert done.returncode == 0, done.stderr
+    return [_obj(json.loads(line)) for line in done.stdout.split(b"\n") if line]
+
+
+def _request(method: str, params: object = None, **fields: object) -> bytes:
+    message: dict[str, object] = {"jsonrpc": "2.0", "id": 1, "method": method, **fields}
+    if params is not None:
+        message["params"] = params
+    return json.dumps(message, ensure_ascii=False).encode()
+
+
+def _meta(version: object) -> dict[str, object]:
+    prefix = "io.modelcontextprotocol/"
+    return {"_meta": {f"{prefix}protocolVersion": version, f"{prefix}clientCapabilities": {}}}
+
+
+def test_server_answers_every_malformed_line_and_stops_when_the_input_closes() -> None:
+    deep = b'{"n":' * 100_000 + b"{}" + b"}" * 100_000
+    no_capabilities = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}
+    nested = {"spec": _nested(900)}
+    # The id and the error code of each answer; None for a line without an answer.
+    table: list[tuple[bytes, tuple[object, object] | None]] = [
+        (b"hello", (None, -32700)),
+        (b"\xff\xfe\xfd", (None, -32700)),
+        (b'{"jsonrpc":"2.0","id":1,"method":"ping","params":' + deep + b"}", (None, -32700)),
+        (b"", None),
+        (b"[]", (None, -32600)),
+        (b"5", (None, -32600)),
+        (_request("ping", jsonrpc="1.0"), (1, -32600)),
+        (_request("ping", id=None), (None, -32600)),
+        (_request("ping", id=True), (None, -32600)),
+        (b'{"jsonrpc":"2.0","id":4}', (4, -32600)),
+        (_request("ping", []), (1, -32602)),
+        (_request("foo/bar", id="a"), ("a", -32601)),
+        (_request("server/discover"), (1, -32601)),
+        (_request("ping", _meta("2026-07-28")), (1, -32601)),
+        (_request("tools/list", _meta("1900-01-01"), id="old"), ("old", -32022)),
+        (_request("tools/list", _meta(5)), (1, -32602)),
+        (_request("tools/list", no_capabilities), (1, -32602)),
+        (_request("tools/call"), (1, -32602)),
+        (_request("tools/call", {"name": 5}), (1, -32602)),
+        (_request("tools/call", {"name": "gridview_catalog", "arguments": []}), (1, -32602)),
+        (_request("tools/call", {"name": "gridview_validate", "arguments": nested}), (1, None)),
+        (b'{"jsonrpc":"2.0","method":"notifications/initialized"}', None),
+        (b'{"jsonrpc":"2.0","method":"notifications/unknown"}', None),
+        (_request("ping", id="last"), ("last", None)),
+    ]
+    answers = _exchange([line for line, _ in table])
+    found = [(item.get("id"), _obj(item.get("error", {})).get("code")) for item in answers]
+    assert found == [expected for _, expected in table if expected is not None]
+    (old,) = (item for item in answers if item.get("id") == "old")
+    assert _obj(old["error"])["data"] == {"supported": ["2026-07-28"], "requested": "1900-01-01"}
+
+
+def test_a_batch_gets_one_array_with_the_answers_of_its_requests() -> None:
+    notification = b'{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    items = [_request("ping", id=11), notification, b"5", b"[]", _request("nope", id="b")]
+    done = subprocess.run(
+        [_COMMAND],
+        input=b"[%s]\n[%s]\n%s" % (b",".join(items), notification, _request("ping", id="last")),
+        capture_output=True,
+        timeout=60,
+    )
+    batch, last = (json.loads(line) for line in done.stdout.splitlines())
+    found = [(item.get("id"), _obj(item.get("error", {})).get("code")) for item in map(_obj, batch)]
+    assert found == [(11, None), (None, -32600), (None, -32600), ("b", -32601)]
+    assert last == {"jsonrpc": "2.0", "id": "last", "result": {}}
+
+
+def test_initialize_answers_the_requested_version_or_the_newest() -> None:
+    versions = {
+        "2024-11-05": "2024-11-05",
+        "2025-03-26": "2025-03-26",
+        "2025-06-18": "2025-06-18",
+        "2025-11-25": "2025-11-25",
+        "2099-01-01": "2025-11-25",
+    }
+    answers = _exchange([_request("initialize", {"protocolVersion": item}) for item in versions])
+    assert [_obj(item["result"])["protocolVersion"] for item in answers] == [*versions.values()]
+
+
+def _validate(**fields: object) -> bytes:
+    spec = {"id": "p", "layout": {"root": {"id": "root", "blocks": ["b"]}}, **fields}
+    return _request("tools/call", {"name": "gridview_validate", "arguments": {"spec": spec}})
+
+
+def test_each_policy_option_changes_its_own_check_and_no_other() -> None:
+    raw = {"id": "b", "type": "template", "mode": "raw", "html": "<b>x</b>"}
+    file = {"id": "f", "type": "template", "mode": "file", "template_name": "x.html"}
+    form = {"id": "b", "type": "form", "endpoint": "https://other.example/save"}
+    chart = {"id": "c", "type": "bar", "options": {"no_such_option": 1}}
+    patch = {
+        "spec": {"id": "p", "blocks": [_NOTE], "layout": {"root": {"id": "root"}}},
+        "patch": [{"op": "add_block", "block": file, "area_id": "root"}],
+    }
+    # A request, its answer without options, and the option that reverses the answer.
+    table: list[tuple[bytes, bool, str]] = [
+        (_validate(blocks=[raw]), False, "--policy-allow-raw-html"),
+        (
+            _validate(blocks=[{**_NOTE, "id": "b", "trusted_style": {"css_vars": {"--x": "1"}}}]),
+            False,
+            "--policy-allow-trusted-css-vars",
+        ),
+        (
+            _validate(
+                blocks=[{**_NOTE, "id": "b"}],
+                config={"assets": [{"id": "a", "kind": "script", "src": "/x.js"}]},
+            ),
+            False,
+            "--policy-allow-template-assets",
+        ),
+        (_validate(blocks=[form]), False, "--policy-allow-external-endpoints"),
+        (
+            _validate(blocks=[{"id": "b", "type": "charts", "charts": [chart]}]),
+            True,
+            "--policy-strict-unknown-config",
+        ),
+        (
+            _request("tools/call", {"name": "gridview_apply_patch", "arguments": patch}),
+            True,
+            "--policy-disallow-template-file",
+        ),
+    ]
+    lines = [line for line, _, _ in table]
+    module = (sys.executable, "-m", "grid_view_spec.mcp")
+    for flags in ([], *([flag] for _, _, flag in table)):
+        answers = [
+            _obj(_obj(answer["result"])["structuredContent"])
+            for answer in _exchange(lines, *flags, command=module)
+        ]
+        expected = [ok is not (flag in flags) for _, ok, flag in table]
+        assert [item["ok"] for item in answers] == expected, (flags, answers)
+
+
+def test_text_ignores_the_locale() -> None:
+    case = "\u043d\u0456"
+    (answer,) = _exchange(
+        [_request("tools/call", {"name": "gridview_examples", "arguments": {"case": case}})]
+    )
+    example = _obj(_obj(answer["result"])["structuredContent"])
+    assert _obj(example["data"])["case"] == case
+
+
+# The callables that take the code of a diagnostic, with its position among the arguments.
+_TAKES_CODE = {
+    "GridViewDiagnostic": 1,
+    "McpDiagnostic": None,
+    "error": 0,
+    "_patch_error": 0,
+    "_patch_diagnostic": None,
+    "replace": None,
+}
+
+
+def _passed_code(node: ast.AST) -> ast.expr | None:
+    """The code expression of a node that builds a diagnostic, or None for any other node."""
+    if isinstance(node, ast.Dict):
+        keys = [key.value if isinstance(key, ast.Constant) else None for key in node.keys]
+        return node.values[keys.index("code")] if {"severity", "code"} <= set(keys) else None
+    if not isinstance(node, ast.Call):
+        return None
+    name = ast.unparse(node.func).rpartition(".")[2]
+    keywords = {item.arg: item.value for item in node.keywords}
+    if name not in _TAKES_CODE and not {"severity", "code"} <= keywords.keys():
+        return None
+    position = _TAKES_CODE.get(name)
+    if "code" in keywords:
+        return keywords["code"]
+    if position is not None and len(node.args) > position:
+        return node.args[position]
+    assert name == "replace", f"no readable code: {ast.unparse(node)}"
+    return None
+
+
+def _codes_raised_in_python() -> set[str]:
+    """The codes at every place that builds a diagnostic; fails on a form that it cannot read."""
+    package = Path(grid_view_spec.__file__).parent
+    found: set[str] = set()
+    for path in package.rglob("*.py"):
+        module = ".".join(path.relative_to(package.parent).with_suffix("").parts)
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # The innermost function around each node.
+        owner: dict[ast.AST, str] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                owner.update(dict.fromkeys(ast.walk(node), node.name))
+            if isinstance(node, ast.alias):
+                assert node.asname is None or node.name not in _TAKES_CODE, f"{module}: alias"
+        for node in ast.walk(tree):
+            value = _passed_code(node)
+            if value is None or isinstance(value, ast.Dict):  # A dict is a JSON Schema.
+                continue
+            text, place = ast.unparse(value), f"{module}:{value.lineno}"
+            if text == "code":
+                # The callers are read instead; the rule engine takes its codes from the rules.
+                in_rules = module == "grid_view_spec.validate.rules"
+                assert in_rules or owner.get(node) in _TAKES_CODE, f"{place}: unknown helper"
+            elif not text.endswith((".code", "['code']")):  # Else another diagnostic's code.
+                assert isinstance(value, (ast.Name, ast.Attribute)), f"{place}: name the code"
+                found.add(as_str(attrgetter(text)(importlib.import_module(module))))
+    return found
+
+
+def test_catalog_lists_every_code_that_the_package_can_raise_and_no_other() -> None:
+    codes = _obj(_obj(run_catalog()["data"])["diagnostic_codes"])
+    listed = [*_list(codes["validate"]), *_obj(codes["tool"])]
+    in_rules = set(re.findall(r'"code": "(\w+)"', json.dumps(read_rule_document())))
+    assert sorted(map(as_str, listed)) == sorted(in_rules | _codes_raised_in_python())
+
+
+def test_a_tool_that_raises_or_prints_leaves_the_protocol_intact(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(_: object) -> McpEnvelope:
+        print("stray output")
+        raise RuntimeError("boom")
+
+    def not_json(_: object) -> McpEnvelope:
+        return envelope("not_json", {"value": float("nan")}, [])
+
+    tools = (McpTool("broken", "", {}, broken), McpTool("not_json", "", {}, not_json))
+    lines = [_request("tools/call", {"name": tool.name}) for tool in tools]
+    wire = io.BytesIO()
+    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(b"\n".join(lines))))
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(wire))
+    McpServer("t", "", tools).run()
+    results = [_obj(_obj(json.loads(line))["result"]) for line in wire.getvalue().splitlines()]
+    assert [result["isError"] for result in results] == [True, True]
+    texts = [as_str(_obj(_list(result["content"])[0])["text"]) for result in results]
+    assert texts[0] == "Error calling tool 'broken': boom"
+    assert texts[1].startswith("Error calling tool 'not_json': ")
+    assert "stray output" in capsys.readouterr().err
 
 
 def test_gridview_apply_patch_unknown_op() -> None:
@@ -536,12 +877,11 @@ def test_gridview_apply_patch_unknown_op() -> None:
 
 
 def test_mcp_modules_have_no_django_imports() -> None:
-    import ast
-
     import grid_view_spec.mcp.a2ui as mcp_a2ui
     import grid_view_spec.mcp.server as mcp_server
+    import grid_view_spec.mcp.stdio as mcp_stdio
 
-    for module in (mcp_a2ui, mcp_server):
+    for module in (mcp_a2ui, mcp_server, mcp_stdio):
         source = module.__file__
         assert source is not None
         tree = ast.parse(open(source, encoding="utf-8").read())

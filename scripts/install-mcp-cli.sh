@@ -7,9 +7,9 @@ PYTHON="${PYTHON:-python3}"
 EDITABLE="${EDITABLE:-1}"
 
 if [[ "${EDITABLE}" == "1" ]]; then
-  SPEC="-e ${ROOT}[mcp]"
+  SPEC="-e ${ROOT}"
 else
-  SPEC="grid-view-spec[mcp]"
+  SPEC="grid-view-spec"
 fi
 
 if command -v pipx >/dev/null 2>&1; then

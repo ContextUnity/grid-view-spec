@@ -341,7 +341,7 @@ async def sales(request: Request):
 | `fastapi`, `starlette` | Page routes and static files |
 | `pdf`, `static-charts` | PDF export with WeasyPrint, and charts inside the PDF |
 | `xlsx`, `xlsx-all` | Excel export with XlsxWriter, or with XlsxWriter and openpyxl |
-| `mcp` | MCP server for coding agents |
+| `mcp` | Nothing: the package contains the MCP server. Kept for existing installs |
 
 Combine them in one command: `pip install "grid-view-spec[django,pdf,xlsx]"`.
 
@@ -350,7 +350,7 @@ Combine them in one command: `pip install "grid-view-spec[django,pdf,xlsx]"`.
 A spec is also JSON with a published schema, so a model can propose a page without running code.
 
 - **[MCP server](https://gridviewspec.contextunity.com/docs/tools/mcp-server/):** seven tools for coding agents, from the block catalog and schema to
-  validation and patches. Install the `mcp` extra and set the command to `gridviewspec-mcp`.
+  validation and patches. The package contains the server: set the command to `gridviewspec-mcp`.
 - **[Safety](https://gridviewspec.contextunity.com/docs/spec/validation/):** raw HTML, extra scripts, and save addresses on other sites are refused
   in JSON specs unless you allow them.
 - **[Context file](https://gridviewspec.contextunity.com/docs/tools/context/):** the main documentation pages as a single Markdown file for a model.

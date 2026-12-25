@@ -120,7 +120,6 @@ Backends detail (see section: concepts/backends.md)
 |-------|---------|
 | `[django]` | Django template tags, URL routes, ORM preference model |
 | `[fastapi]` / `[starlette]` | ASGI page routes & helper middleware |
-| `[mcp]` | `gridviewspec-mcp` CLI & AI assistant tools |
 | `[pdf]` | WeasyPrint PDF export pipeline |
 | `[xlsx]` | XlsxWriter Excel export pipeline |
 | `[xlsx-all]` | XlsxWriter and openpyxl |
@@ -409,7 +408,7 @@ Two different “backend” concepts appear in docs — do not mix them.
 | **Jinja2** | `grid-view-spec` core | `grid_view_spec.backends.jinja2.renderer.render_html(spec, rows, host=…)` | Host `GridViewHost` | Host |
 | **Starlette / FastAPI** | `[starlette]` / `[fastapi]` | `GridView(app)` from `backends.starlette` or `backends.fastapi`, then `grid.page(request, spec=…, rows=…)` | Host store with `get` and `save`; save route included | Included + builder registry; protect it with `guard` |
 | **Fragment** | `grid-view-spec` core | `backends.fragment.html.render_block_fragment` (one block for a lazy or HTMX swap) | Host `GridViewHost` | N/A |
-| **Wire / MCP** | `[mcp]` | `spec_to_wire`, `gridview_validate` | N/A | N/A |
+| **Wire / MCP** | `grid-view-spec` core | `spec_to_wire`, `gridview_validate` | N/A | N/A |
 
 Django is one integration path. The spec contract is framework-agnostic.
 
@@ -437,7 +436,6 @@ See Tables overview (see section: tables/index.md).
 | `[xlsx]` | XlsxWriter Excel export |
 | `[xlsx-all]` | XlsxWriter and openpyxl |
 | `[static-charts]` | Matplotlib chart images for export |
-| `[mcp]` | `gridviewspec-mcp` CLI |
 | `[starlette]` / `[fastapi]` | `GridView` for ASGI applications |
 
 

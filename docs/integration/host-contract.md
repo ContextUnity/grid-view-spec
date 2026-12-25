@@ -370,7 +370,6 @@ See [Export page pattern](../export/page-pattern.md), [PDF](../export/pdf.md), [
 | `[xlsx]` | xlsxwriter |
 | `[xlsx-all]` | xlsxwriter and openpyxl |
 | `[static-charts]` | matplotlib, for charts in PDF exports |
-| `[mcp]` | `gridviewspec-mcp` CLI |
 | `[starlette]` / `[fastapi]` | `GridView` for ASGI applications |
 
 Import laziness: optional PDF/XLSX deps load only when export views run.

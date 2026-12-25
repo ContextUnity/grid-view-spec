@@ -35,6 +35,7 @@ from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.validate import spec_to_wire
 
 TOOL_NAME = "gridview_examples"
+UNKNOWN_EXAMPLE_CASE = "unknown_example_case"
 
 FIXTURE_CASE_IDS: tuple[str, ...] = (
     # Foundational / round-trip cases.
@@ -117,7 +118,7 @@ def run_examples(*, case: str) -> McpEnvelope:
         known = ", ".join(FIXTURE_CASE_IDS)
         diagnostic: McpDiagnostic = {
             "severity": "error",
-            "code": "unknown_example_case",
+            "code": UNKNOWN_EXAMPLE_CASE,
             "path": "case",
             "message": f"unknown example case: {case!r}; known cases: {known}",
         }

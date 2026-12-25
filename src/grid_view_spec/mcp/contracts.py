@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+from grid_view_spec.mcp.a2ui import UNKNOWN_PATCH_OP
+from grid_view_spec.mcp.envelope import INVALID_TOOL_WIRE
+from grid_view_spec.mcp.examples import UNKNOWN_EXAMPLE_CASE
+from grid_view_spec.mcp.schema import UNKNOWN_SCHEMA_TARGET
+from grid_view_spec.render.a2ui import PATCH_CODES
 from grid_view_spec.types.content import GRIDVIEW_CHART_TYPES
 from grid_view_spec.types.form import GRIDVIEW_FIELD_TYPES, GRIDVIEW_VALIDATOR_KINDS
 from grid_view_spec.types.table_v2 import (
@@ -10,17 +15,22 @@ from grid_view_spec.types.table_v2 import (
     GRIDVIEW_TABLE_EDIT_MODES,
     GRIDVIEW_TABLE_SEARCH_MODES,
 )
-from grid_view_spec.validate import codes
-from grid_view_spec.validate.validate import AG_GRID_RENDERERS, BUILTIN_RENDERERS
+from grid_view_spec.validate.rules import RULES
+from grid_view_spec.validate.validate import (
+    AG_GRID_RENDERERS,
+    BUILTIN_RENDERERS,
+    INVALID_WIRE,
+    NON_SERIALIZABLE_VALUE,
+)
 
-# Tool-level codes: the request never reached ``validate_spec``.
+# Codes outside ``validate_spec``, with their meaning.
 MCP_CODES: dict[str, str] = {
-    "invalid_wire": "the wire object could not be decoded; message names the field and value",
-    "unknown_schema_target": "gridview_schema target is not in schema_targets",
-    "unknown_example_case": "gridview_examples case is not in example_cases",
-    "unknown_patch_op": "gridview_apply_patch op is not a supported A2UI operation",
-    "PATCH_MISSING_BLOCK": "patch op addresses a block id absent from the spec",
-    "patch_failed": "patched spec has validation errors; the patch was not applied",
+    INVALID_TOOL_WIRE: "the wire object could not be decoded; message names the field and value",
+    UNKNOWN_SCHEMA_TARGET: "gridview_schema target is not in schema_targets",
+    UNKNOWN_EXAMPLE_CASE: "gridview_examples case is not in example_cases",
+    UNKNOWN_PATCH_OP: "gridview_apply_patch op is not a supported A2UI operation",
+    INVALID_WIRE: "the patched spec is nested too deeply, or spec_from_wire could not decode it",
+    **PATCH_CODES,
 }
 
 EDITOR_VALIDATOR_KINDS: tuple[str, ...] = (
@@ -97,9 +107,8 @@ def enums() -> dict[str, list[str]]:
 
 def diagnostic_codes() -> dict[str, list[str] | dict[str, str]]:
     """Every code a tool can answer with."""
-    spec_codes = sorted(
-        value
-        for name, value in vars(codes).items()
-        if name.isupper() and isinstance(value, str) and value == name
-    )
-    return {"validate": spec_codes, "tool": dict(MCP_CODES)}
+    declared = frozenset[str]().union(*RULES.codes.values())
+    return {
+        "validate": sorted({*declared, NON_SERIALIZABLE_VALUE}),
+        "tool": dict(MCP_CODES),
+    }

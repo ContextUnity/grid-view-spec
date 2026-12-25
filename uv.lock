@@ -909,9 +909,6 @@ fastapi = [
     { name = "fastapi" },
     { name = "starlette" },
 ]
-mcp = [
-    { name = "fastmcp" },
-]
 pdf = [
     { name = "jinja2" },
     { name = "weasyprint" },
@@ -962,7 +959,6 @@ requires-dist = [
     { name = "django-stubs", marker = "extra == 'dev'", specifier = ">=6.1.4" },
     { name = "fastapi", marker = "extra == 'dev'", specifier = ">=0.115" },
     { name = "fastapi", marker = "extra == 'fastapi'", specifier = ">=0.115" },
-    { name = "fastmcp", marker = "extra == 'mcp'", specifier = ">=4.0.5" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "jinja2", marker = "extra == 'dev'", specifier = ">=3.1" },
     { name = "jinja2", marker = "extra == 'pdf'", specifier = ">=3.1" },
@@ -987,7 +983,7 @@ requires-dist = [
     { name = "xlsxwriter", marker = "extra == 'xlsx'", specifier = ">=3.2.0" },
     { name = "xlsxwriter", marker = "extra == 'xlsx-all'", specifier = ">=3.2.0" },
 ]
-provides-extras = ["django", "mcp", "starlette", "fastapi", "static-charts", "pdf", "xlsx", "xlsx-all", "dev"]
+provides-extras = ["django", "starlette", "fastapi", "static-charts", "pdf", "xlsx", "xlsx-all", "dev"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -996,7 +992,7 @@ dev = [
     { name = "django", specifier = ">=4.2,<6.0" },
     { name = "django-stubs", specifier = ">=6.1.4" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "fastmcp", specifier = ">=2.0.0" },
+    { name = "fastmcp", specifier = ">=4.0.5" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "jsonschema", specifier = ">=4.23.0" },
     { name = "matplotlib", specifier = ">=3.8" },

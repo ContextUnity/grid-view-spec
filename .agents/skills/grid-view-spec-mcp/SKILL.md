@@ -7,7 +7,7 @@ description: Use GridViewSpec MCP tools when authoring dashboard pages to grid-v
 
 MCP server CLI: **`gridviewspec-mcp`** → `grid_view_spec.mcp` (no Django runtime).
 
-Install: `pip install "grid-view-spec[mcp]"` or `./scripts/install-mcp-cli.sh` — see [mcp-server.md](../../../docs/tools/mcp-server.md).
+Install: `pip install grid-view-spec` or `./scripts/install-mcp-cli.sh` — see [mcp-server.md](../../../docs/tools/mcp-server.md).
 
 ## When to use
 

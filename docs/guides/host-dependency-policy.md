@@ -29,6 +29,6 @@ First-time setup is in [Django integration](../integration/django.md).
 ## MCP
 
 ```bash
-pip install "grid-view-spec[mcp]"
+pip install grid-view-spec
 gridviewspec-mcp
 ```

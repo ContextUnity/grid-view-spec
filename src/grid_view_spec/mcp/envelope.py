@@ -13,8 +13,10 @@ from grid_view_spec.wire_decode import WireDepthError
 if sys.version_info >= (3, 12):
     from typing import TypedDict
 else:
-    # The MCP SDK reads these types at runtime and needs the backport before 3.12.
+    # An MCP SDK in a host reads these types at runtime and needs the backport before 3.12.
     from typing_extensions import TypedDict
+
+INVALID_TOOL_WIRE = "invalid_wire"
 
 McpDiagnosticSeverity = Literal["error", "warning", "info"]
 
@@ -31,6 +33,31 @@ class McpEnvelope(TypedDict):
     tool: str
     data: dict[str, object]
     diagnostics: list[McpDiagnostic]
+
+
+# ``McpEnvelope`` as JSON Schema: the ``outputSchema`` of every tool.
+ENVELOPE_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "ok": {"type": "boolean"},
+        "tool": {"type": "string"},
+        "data": {"type": "object", "additionalProperties": True},
+        "diagnostics": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "severity": {"type": "string", "enum": ["error", "warning", "info"]},
+                    "code": {"type": "string"},
+                    "path": {"type": "string"},
+                    "message": {"type": "string"},
+                },
+                "required": ["severity", "code", "path", "message"],
+            },
+        },
+    },
+    "required": ["ok", "tool", "data", "diagnostics"],
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +108,7 @@ def invalid_wire_envelope(tool: str, spec: Mapping[str, object], error: Exceptio
     """Envelope for a spec that cannot be decoded from its wire form."""
     diagnostic: McpDiagnostic = {
         "severity": "error",
-        "code": "invalid_wire",
+        "code": INVALID_TOOL_WIRE,
         "path": "",
         "message": str(error),
     }

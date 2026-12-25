@@ -155,6 +155,7 @@ class _Compiler:
         self.size = len(_ROOTS)
         self.uniques = 0
         self.used: set[str] = set()
+        self.codes: set[str] = set()
         # The "unique" rules to reset for each item of a slot.
         self.resets: dict[int, list[int]] = {}
         self.kinds: dict[str, tuple[set[str], set[str], Callable[[JsonMap], Test]]] = {
@@ -380,6 +381,7 @@ class _Compiler:
             self.text(report["path"]),
             self.text(report["message"]),
         )
+        self.codes.add(code)
         severity = _SEVERITIES.get(report.get("severity", "error"))
         if severity is None:
             raise RuleDocumentError(f"unknown severity {report['severity']!r}")
@@ -487,10 +489,12 @@ class RuleSet:
             _keys(_map(document[table], table), set(known), set(), table)
         phases = _map(document["phases"], "phases")
         _keys(phases, {"wire_policy", "spec"}, set(), "phases")
-        self._phases = {
-            name: [compiler.node(node, {}) for node in _list(nodes, name)]
-            for name, nodes in phases.items()
-        }
+        self._phases: dict[str, list[Node]] = {}
+        self.codes: dict[str, frozenset[str]] = {}  # What the rules of each phase can report.
+        for name, nodes in phases.items():
+            compiler.codes = set()
+            self._phases[name] = [compiler.node(node, {}) for node in _list(nodes, name)]
+            self.codes[name] = frozenset(compiler.codes)
         _keys(compiler.collections, compiler.used, set(), "collections that no rule uses")
         self._size, self._uniques = compiler.size, compiler.uniques
         self._sets = {name: _list(values, name) for name, values in compiler.sets.items()}

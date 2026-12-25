@@ -1,12 +1,12 @@
-"""MCP server bootstrap and CLI entry for grid-view-spec."""
+"""The gridview_* tools and the CLI entry of the MCP server."""
 
 from __future__ import annotations
 
 import argparse
-import importlib
 import sys
-from collections.abc import Mapping
-from typing import Protocol
+from collections.abc import Callable, Mapping
+from inspect import cleandoc
+from typing import TypeGuard, TypeVar
 
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import run_catalog
@@ -14,92 +14,129 @@ from grid_view_spec.mcp.envelope import GridViewMcpPolicy, McpEnvelope
 from grid_view_spec.mcp.examples import run_examples
 from grid_view_spec.mcp.normalize import run_normalize
 from grid_view_spec.mcp.schema import run_schema
+from grid_view_spec.mcp.stdio import McpServer, McpTool, ToolInputError
 from grid_view_spec.mcp.validate import run_validate
+from grid_view_spec.types.wire import is_object_list, is_wire_mapping
 
 DEFAULT_POLICY = GridViewMcpPolicy()
 
+_T = TypeVar("_T")
+_Arguments = Mapping[str, object]
+_TEXT: _Arguments = {"type": "string"}
+_OBJECT: _Arguments = {"type": "object", "additionalProperties": True}
 
-class McpServer(Protocol):
-    def run(self) -> None: ...
+
+def _is_text(value: object) -> TypeGuard[str]:
+    return isinstance(value, str)
+
+
+def _read(
+    arguments: _Arguments, name: str, accepts: Callable[[object], TypeGuard[_T]], kind: str
+) -> _T:
+    value = arguments[name]
+    if not accepts(value):
+        raise ToolInputError(f"{name}: must be {kind}, not {type(value).__name__}")
+    return value
+
+
+def _spec(arguments: _Arguments) -> _Arguments:
+    return _read(arguments, "spec", is_wire_mapping, "an object")
 
 
 def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
-    """Create a FastMCP server with all gridview_* tools registered."""
+    """Create the server with all gridview_* tools."""
 
-    def gridview_catalog() -> McpEnvelope:
-        """Return block types, registries, rules, and host integration contract.
+    def normalize(arguments: _Arguments) -> McpEnvelope:
+        given = arguments["policy"]
+        if given is not None:
+            given = _read(arguments, "policy", is_wire_mapping, "an object or null")
+        return run_normalize(_spec(arguments), policy=given)
 
-        Includes ``enums`` (accepted values), ``diagnostic_codes``,
-        host_backends, host_protocol (GridViewHost), http_routes
-        (prefs/export/lazy), and table_backends for Django vs Starlette wiring.
-        """
-        return run_catalog()
+    def apply_patch(arguments: _Arguments) -> McpEnvelope:
+        patch = _read(arguments, "patch", is_object_list, "an array")
+        return run_apply_patch(_spec(arguments), patch, policy=policy)
 
-    def gridview_schema(target: str = "GridViewSpec") -> McpEnvelope:
-        """Return JSON Schema for GridViewSpec or a $defs block target.
-
-        Use ``target`` (not ``path``). Resolves GridViewSpec root or any
-        ``$defs`` entry (e.g. GridViewToolbar, GridViewHeader, GridViewTable).
-        Nested shapes have their own targets: GridViewColumn, GridViewEditor,
-        GridViewTableEdit, GridViewDataSource, KpiSpec, GridViewChart,
-        CurrencyFormatter. Call gridview_catalog for the full ``schema_targets`` list.
-        """
-        return run_schema(target=target)
-
-    def gridview_validate(spec: Mapping[str, object]) -> McpEnvelope:
-        """Validate a GridViewSpec wire object and return structural diagnostics.
-
-        ``data.spec`` is the decoded spec re-encoded with defaults filled in, not
-        the input verbatim. An unknown block type or enum value answers
-        ``invalid_wire``; codes are listed in gridview_catalog ``diagnostic_codes``.
-        """
-        return run_validate(spec, policy=policy)
-
-    def gridview_normalize(
-        spec: Mapping[str, object],
-        policy: Mapping[str, object] | None = None,
-    ) -> McpEnvelope:
-        """Apply deterministic defaults and stable ordering to a GridViewSpec."""
-        return run_normalize(spec, policy=policy)
-
-    def gridview_examples(case: str) -> McpEnvelope:
-        """Return a fixture-backed example GridViewSpec for a known case id.
-
-        Case ids are listed in gridview_catalog ``example_cases``; e.g.
-        minimal_valid_spec, rich_spec, inline_edit_table (editor types and commit).
-        """
-        return run_examples(case=case)
-
-    def gridview_a2ui_catalog() -> McpEnvelope:
-        """Return A2UI projection catalog for GridViewSpec."""
-        return run_a2ui_catalog()
-
-    def gridview_apply_patch(
-        spec: Mapping[str, object],
-        patch: list[object],
-    ) -> McpEnvelope:
-        """Apply validated A2UI patch ops; delegates to apply_a2ui_patch."""
-        return run_apply_patch(spec, patch, policy=policy)
-
-    fastmcp_module = importlib.import_module("fastmcp")
-    fast_mcp = fastmcp_module.FastMCP(
-        "gridviewspec-mcp",
+    return McpServer(
+        name="gridviewspec-mcp",
         instructions=(
             "Read-mostly MCP server for GridViewSpec: catalog (includes host "
             "backends, GridViewHost protocol, HTTP routes for prefs/export), "
             "schema, validation, normalization, fixture examples, and A2UI "
             "patch/catalog. No Django runtime."
         ),
+        tools=(
+            McpTool(
+                "gridview_catalog",
+                cleandoc("""
+                Return block types, registries, rules, and host integration contract.
+
+                Includes ``enums`` (accepted values), ``diagnostic_codes``,
+                host_backends, host_protocol (GridViewHost), http_routes
+                (prefs/export/lazy), and table_backends for Django vs Starlette wiring.
+                """),
+                {},
+                lambda _: run_catalog(),
+            ),
+            McpTool(
+                "gridview_schema",
+                cleandoc("""
+                Return JSON Schema for GridViewSpec or a $defs block target.
+
+                Use ``target`` (not ``path``). Resolves GridViewSpec root or any
+                ``$defs`` entry (e.g. GridViewToolbar, GridViewHeader, GridViewTable).
+                Nested shapes have their own targets: GridViewColumn, GridViewEditor,
+                GridViewTableEdit, GridViewDataSource, KpiSpec, GridViewChart,
+                CurrencyFormatter. Call gridview_catalog for the full ``schema_targets`` list.
+                """),
+                {"target": {**_TEXT, "default": "GridViewSpec"}},
+                lambda given: run_schema(target=_read(given, "target", _is_text, "text")),
+            ),
+            McpTool(
+                "gridview_validate",
+                cleandoc("""
+                Validate a GridViewSpec wire object and return structural diagnostics.
+
+                ``data.spec`` is the decoded spec re-encoded with defaults filled in, not
+                the input verbatim. An unknown block type or enum value answers
+                ``invalid_wire``; codes are listed in gridview_catalog ``diagnostic_codes``.
+                """),
+                {"spec": _OBJECT},
+                lambda given: run_validate(_spec(given), policy=policy),
+            ),
+            McpTool(
+                "gridview_normalize",
+                "Apply deterministic defaults and stable ordering to a GridViewSpec.",
+                {
+                    "spec": _OBJECT,
+                    "policy": {"anyOf": [_OBJECT, {"type": "null"}], "default": None},
+                },
+                normalize,
+            ),
+            McpTool(
+                "gridview_examples",
+                cleandoc("""
+                Return a fixture-backed example GridViewSpec for a known case id.
+
+                Case ids are listed in gridview_catalog ``example_cases``; e.g.
+                minimal_valid_spec, rich_spec, inline_edit_table (editor types and commit).
+                """),
+                {"case": _TEXT},
+                lambda given: run_examples(case=_read(given, "case", _is_text, "text")),
+            ),
+            McpTool(
+                "gridview_a2ui_catalog",
+                "Return A2UI projection catalog for GridViewSpec.",
+                {},
+                lambda _: run_a2ui_catalog(),
+            ),
+            McpTool(
+                "gridview_apply_patch",
+                "Apply validated A2UI patch ops; delegates to apply_a2ui_patch.",
+                {"spec": _OBJECT, "patch": {"type": "array", "items": {}}},
+                apply_patch,
+            ),
+        ),
     )
-    tool = fast_mcp.tool
-    tool(gridview_catalog)
-    tool(gridview_schema)
-    tool(gridview_validate)
-    tool(gridview_normalize)
-    tool(gridview_examples)
-    tool(gridview_a2ui_catalog)
-    tool(gridview_apply_patch)
-    return fast_mcp
 
 
 def build_policy_from_args(args: argparse.Namespace) -> GridViewMcpPolicy:
@@ -116,7 +153,7 @@ def build_policy_from_args(args: argparse.Namespace) -> GridViewMcpPolicy:
 def _build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gridviewspec-mcp",
-        description="GridViewSpec MCP server (stdio transport via FastMCP).",
+        description="GridViewSpec MCP server (stdio transport).",
     )
     parser.add_argument(
         "--policy-allow-raw-html",
@@ -160,18 +197,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = _build_arg_parser()
     args = parser.parse_args(argv)
-    policy = build_policy_from_args(args)
-    try:
-        server = build_server(policy)
-    except ModuleNotFoundError as exc:
-        if exc.name == "fastmcp":
-            print(
-                "fastmcp is required; install with: pip install 'grid-view-spec[mcp]'",
-                file=sys.stderr,
-            )
-            return 1
-        raise
-    server.run()
+    build_server(build_policy_from_args(args)).run()
     return 0
 
 

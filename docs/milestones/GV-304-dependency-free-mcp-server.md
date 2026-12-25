@@ -40,8 +40,8 @@ implementation of the decoder, and its only further benefit is a machine without
 - stdio is the only transport.
 - `fastmcp` stays a development dependency, as an independent client for the tests.
 - The module `grid_view_spec.validate.codes` goes away; the changelog names it.
-- The `mcp` extra stays valid and becomes empty. The repository owner approves that change, because
-  `pyproject.toml` and `uv.lock` are protected paths.
+- The `mcp` extra goes away, because an empty extra is a second name for the plain package. The repository
+  owner approves that change: `pyproject.toml` and `uv.lock` are protected paths.
 
 ## Tasks in this milestone
 

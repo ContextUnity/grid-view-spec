@@ -17,7 +17,8 @@ Authoring tool / IDE
 
 ```text
 src/grid_view_spec/mcp/
-  server.py      # FastMCP bootstrap, tool registration, main()
+  server.py      # tool definitions, policy flags, main()
+  stdio.py       # MCP protocol: JSON-RPC lines on stdin and stdout
   envelope.py    # {ok, tool, data, diagnostics} + GridViewMcpPolicy
   catalog.py     # blocks, rules, host backends, host protocol, HTTP routes
   contracts.py   # enums, contract rules and diagnostic codes derived from the types
@@ -29,7 +30,25 @@ src/grid_view_spec/mcp/
 ```
 
 Entry point: `gridviewspec-mcp = grid_view_spec.mcp.server:main` (stdio transport).
-The `mcp` extra installs `fastmcp`; the modules themselves import no Django.
+The server uses only the standard library and this package, and imports no Django. The `mcp` extra
+still works but adds nothing.
+
+## Protocol
+
+| Client | Methods |
+|--------|---------|
+| Handshake versions `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25` | `initialize`, `ping`, `tools/list`, `tools/call` |
+| `2026-07-28`: the version is in the `_meta` of every request | `server/discover`, `tools/list`, `tools/call` |
+
+`initialize` answers the requested version, or `2025-11-25` for one that it does not know. Another
+version in `_meta` answers `-32022` with the supported versions. The server keeps no state between
+requests, so it does not wait for `initialize`. It ignores notifications and ends when its input closes.
+
+A line that is not JSON, or is nested too deeply to read, answers `-32700` without an `id`. A
+malformed message or an empty batch answers `-32600`. A batch (a JSON array of messages) answers one
+array, or nothing when it holds only notifications. An unknown tool, a missing, unexpected or wrongly
+typed argument, and a tool that fails answer a result with `isError: true` and one line of text. Logs
+go to stderr.
 
 ## Result envelope
 
@@ -56,7 +75,7 @@ Every tool answers `{ok, tool, data, diagnostics}`. `ok` is `false` when any dia
 | `registries` | `renderers`, `ag_grid_renderers`, `validators`, `editor_types`, `field_types` |
 | `rules` | Authoring rules, including search modes, inline editing and the commit contract |
 | `enums` | Accepted values per field, e.g. `GridViewTable.search_mode`, `GridViewEditor.type` |
-| `diagnostic_codes` | `validate`: every `validate_spec` code; `tool`: tool-level codes with their meaning |
+| `diagnostic_codes` | `validate`: every `validate_spec` code; `tool`: the other codes (decoding, tool arguments, patches) with their meaning |
 | `host_backends`, `host_protocol`, `http_routes` | Host wiring: render entry points, `GridViewHost` methods, prefs/export/lazy routes |
 | `integration_docs` | Links to the integration pages |
 | `table_backends`, `table_settings` | `simple` vs `ag_grid`, column-settings surfaces |
@@ -108,7 +127,7 @@ errors, the input spec comes back unchanged. A patched spec comes back normalize
 | `unplace_block` | `block_id`, `area_id` |
 
 Operation errors use the path `ops[i]` and one of these codes: `unknown_patch_op`, `invalid_wire`,
-`patch_failed`, `PATCH_MISSING_BLOCK`, `PATCH_MISSING_AREA`, `PATCH_DUPLICATE_BLOCK`,
+`INVALID_WIRE`, `PATCH_MISSING_BLOCK`, `PATCH_MISSING_AREA`, `PATCH_DUPLICATE_BLOCK`,
 `PATCH_INVALID_OP`. Errors of the patched spec use the `validate_spec` codes.
 
 ## Policies

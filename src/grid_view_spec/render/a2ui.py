@@ -13,17 +13,25 @@ from grid_view_spec.types.json import JsonObject, empty_json_map
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy, GridViewResult
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.validate import codes as c
 from grid_view_spec.validate import normalize_spec, spec_to_wire
 from grid_view_spec.validate.refs import build_block_index, iter_all_blocks
-from grid_view_spec.validate.validate import wire_policy_diagnostics
+from grid_view_spec.validate.rules import RULES
+from grid_view_spec.validate.validate import INVALID_WIRE, wire_policy_diagnostics
 from grid_view_spec.validate.wire import wire_json_object
 from grid_view_spec.wire_decode import WireDepthError, check_wire_depth, decode_area
 
-_PATCH_MISSING_BLOCK = "PATCH_MISSING_BLOCK"
-_PATCH_DUPLICATE_BLOCK = "PATCH_DUPLICATE_BLOCK"
-_PATCH_MISSING_AREA = "PATCH_MISSING_AREA"
-_PATCH_INVALID_OP = "PATCH_INVALID_OP"
+# The policy rules of the rule document report one code; the patch checks report the same.
+(_POLICY_DENIED,) = RULES.codes["wire_policy"]
+PATCH_MISSING_BLOCK = "PATCH_MISSING_BLOCK"
+PATCH_DUPLICATE_BLOCK = "PATCH_DUPLICATE_BLOCK"
+PATCH_MISSING_AREA = "PATCH_MISSING_AREA"
+PATCH_INVALID_OP = "PATCH_INVALID_OP"
+PATCH_CODES = {
+    PATCH_MISSING_BLOCK: "patch op addresses a block id absent from the spec",
+    PATCH_DUPLICATE_BLOCK: "add_block uses a block id that the spec already has",
+    PATCH_MISSING_AREA: "patch op addresses an area id absent from the layout",
+    PATCH_INVALID_OP: "patch op lacks a field that it needs, or its ids disagree",
+}
 
 
 def _patch_error(code: str, message: str) -> GridViewDiagnostic:
@@ -53,14 +61,14 @@ def _policy_check_block(block: GridViewBlock, policy: GridViewPolicy) -> list[Gr
         if block.mode == "file" and not policy.allow_template_file:
             diagnostics.append(
                 _patch_error(
-                    c.POLICY_DENIED,
+                    _POLICY_DENIED,
                     f"template file block {block.id!r} requires allow_template_file",
                 )
             )
     if block.trusted_style is not None and not policy.allow_trusted_css_vars:
         diagnostics.append(
             _patch_error(
-                c.POLICY_DENIED,
+                _POLICY_DENIED,
                 f"trusted css vars on block {block.id!r} require allow_trusted_css_vars",
             )
         )
@@ -83,7 +91,7 @@ def _depth_failure(value: object) -> GridViewResult | None:
     try:
         check_wire_depth(value)
     except WireDepthError as exc:
-        return GridViewResult.failure(_patch_error("INVALID_WIRE", str(exc)))
+        return GridViewResult.failure(_patch_error(INVALID_WIRE, str(exc)))
     return None
 
 
@@ -157,7 +165,7 @@ def _update_area(
     root = spec.layout.root
     if _find_area(root, area_id) is None:
         return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_AREA, f"unknown area id {area_id!r}")
+            _patch_error(PATCH_MISSING_AREA, f"unknown area id {area_id!r}")
         )
     layout = GridViewLayout(root=_map_area(root, area_id, update))
     return GridViewResult.success(replace(spec, layout=layout))
@@ -166,11 +174,11 @@ def _update_area(
 def _apply_place(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if not op.area_id:
         return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "place_block requires area_id")
+            _patch_error(PATCH_INVALID_OP, "place_block requires area_id")
         )
     if op.block_id not in build_block_index(spec):
         return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
+            _patch_error(PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
         )
     return _update_area(
         spec, op.area_id, lambda area: _place_block(area, op.block_id, index=op.index)
@@ -180,7 +188,7 @@ def _apply_place(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
 def _apply_unplace(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if not op.area_id:
         return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "unplace_block requires area_id")
+            _patch_error(PATCH_INVALID_OP, "unplace_block requires area_id")
         )
     return _update_area(
         spec,
@@ -193,9 +201,7 @@ def _apply_unplace(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
 
 def _apply_move(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if not op.area_id:
-        return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "move_block requires area_id")
-        )
+        return GridViewResult.failure(_patch_error(PATCH_INVALID_OP, "move_block requires area_id"))
     root = _remove_block_from_area(spec.layout.root, op.block_id)
     return _apply_place(replace(spec, layout=GridViewLayout(root=root)), op)
 
@@ -203,13 +209,13 @@ def _apply_move(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
 def _apply_add_block(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if op.block is None:
         return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "add_block requires block payload")
+            _patch_error(PATCH_INVALID_OP, "add_block requires block payload")
         )
     index = build_block_index(spec)
     if op.block_id in index or op.block.id != op.block_id:
         return GridViewResult.failure(
             _patch_error(
-                _PATCH_DUPLICATE_BLOCK,
+                PATCH_DUPLICATE_BLOCK,
                 f"cannot add block id {op.block_id!r}",
             )
         )
@@ -222,16 +228,16 @@ def _apply_add_block(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
 def _apply_update_block(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if op.block is None:
         return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "update_block requires block payload")
+            _patch_error(PATCH_INVALID_OP, "update_block requires block payload")
         )
     index = build_block_index(spec)
     if op.block_id not in index:
         return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
+            _patch_error(PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
         )
     if op.block.id != op.block_id:
         return GridViewResult.failure(
-            _patch_error(_PATCH_INVALID_OP, "update_block id must match block_id")
+            _patch_error(PATCH_INVALID_OP, "update_block id must match block_id")
         )
     blocks = tuple(op.block if block.id == op.block_id else block for block in spec.blocks)
     return GridViewResult.success(replace(spec, blocks=blocks))
@@ -241,7 +247,7 @@ def _apply_remove_block(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     index = build_block_index(spec)
     if op.block_id not in index:
         return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
+            _patch_error(PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
         )
     blocks = tuple(block for block in spec.blocks if block.id != op.block_id)
     updated_root = _remove_block_from_area(spec.layout.root, op.block_id)
@@ -263,7 +269,7 @@ def _apply_one_op(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
         return _apply_unplace(spec, op)
     if op.op == "move_block":
         return _apply_move(spec, op)
-    return GridViewResult.failure(_patch_error(_PATCH_INVALID_OP, f"unknown op {op.op!r}"))
+    return GridViewResult.failure(_patch_error(PATCH_INVALID_OP, f"unknown op {op.op!r}"))
 
 
 def apply_a2ui_patch(

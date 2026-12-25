@@ -107,7 +107,6 @@ KPI and chart **numbers** come from Python `rows` or host-computed values, never
 |-------|---------|
 | `[django]` | Django template tags, URL routes, ORM preference model |
 | `[fastapi]` / `[starlette]` | ASGI page routes & helper middleware |
-| `[mcp]` | `gridviewspec-mcp` CLI & AI assistant tools |
 | `[pdf]` | WeasyPrint PDF export pipeline |
 | `[xlsx]` | XlsxWriter Excel export pipeline |
 | `[xlsx-all]` | XlsxWriter and openpyxl |

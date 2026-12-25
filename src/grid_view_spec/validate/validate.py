@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import fields, is_dataclass
 
-import grid_view_spec.validate.codes as c
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy, GridViewResult
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_object_list, is_object_tuple, is_wire_mapping
@@ -13,6 +12,10 @@ BUILTIN_RENDERERS = RULES.names("builtin_renderers")
 # structured values that the AG Grid runtime cannot faithfully represent.
 SIMPLE_TABLE_RENDERERS = RULES.names("simple_table_renderers")
 AG_GRID_RENDERERS = BUILTIN_RENDERERS - SIMPLE_TABLE_RENDERERS
+
+# The codes that no rule reports.
+INVALID_WIRE = "INVALID_WIRE"
+NON_SERIALIZABLE_VALUE = "NON_SERIALIZABLE_VALUE"
 
 
 def error(code: str, message: str, path: str = "") -> GridViewDiagnostic:
@@ -33,7 +36,7 @@ def _serializable_leaves(value: object, path: str) -> list[GridViewDiagnostic]:
     if callable(value):
         diagnostics.append(
             error(
-                c.NON_SERIALIZABLE_VALUE,
+                NON_SERIALIZABLE_VALUE,
                 f"callable value at {path} is not JSON-serializable",
                 path,
             )
@@ -54,7 +57,7 @@ def _serializable_leaves(value: object, path: str) -> list[GridViewDiagnostic]:
     # Any other object (ORM instance, non-str-keyed dict, arbitrary class) is rejected.
     diagnostics.append(
         error(
-            c.NON_SERIALIZABLE_VALUE,
+            NON_SERIALIZABLE_VALUE,
             f"non-serializable {type(value).__name__} value at {path}",
             path,
         )

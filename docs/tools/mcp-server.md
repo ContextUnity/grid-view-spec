@@ -7,11 +7,11 @@ It runs as a separate process (stdio). It does not render HTML and does not need
 
 ## Install
 
-Installing the package with the **`[mcp]` extra** registers the **`gridviewspec-mcp`** command
-automatically — same `pip install`, no separate MCP step.
+The plain package contains the server and registers the **`gridviewspec-mcp`** command. It needs no
+other package and no extra.
 
 ```bash
-pip install "grid-view-spec[mcp]"
+pip install grid-view-spec
 gridviewspec-mcp --help
 ```
 
@@ -26,7 +26,7 @@ The script is placed in the **same bin directory as pip** for that install:
 Editable checkout:
 
 ```bash
-pip install --user -e "/path/to/grid-view-spec[mcp]"
+pip install --user -e /path/to/grid-view-spec
 # or
 ./scripts/install-mcp-cli.sh
 ```
@@ -71,6 +71,9 @@ Fallback when only a venv Python is available:
 ```
 
 Tool names are prefixed with `gridview_`.
+
+The server works with clients of both protocol generations: `2024-11-05` to `2025-11-25`, which open
+with `initialize`, and `2026-07-28`, which sends its version with every request.
 
 ## Typical workflow
 
@@ -134,7 +137,7 @@ Full request/response shapes: [grid-view-spec.mcp](../grid-view-spec.mcp) in the
 ## Upgrade
 
 ```bash
-pip install --upgrade "grid-view-spec[mcp]"
+pip install --upgrade grid-view-spec
 ```
 
 Editable installs pick up code changes immediately; re-run `./scripts/install-mcp-cli.sh` only after

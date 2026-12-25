@@ -32,7 +32,7 @@ adapter, not the architectural center. Any Python UI stack may render the same s
 
 **Package identity:** framework-agnostic **`grid-view-spec`** (dist) / `grid_view_spec` (import).
 Wire schema: `grid-view-spec.v2.json`. Django adapter: **`grid_view_spec.backends.django`**.
-Optional extras (`[django]`, `[starlette]`, `[fastapi]`, `[mcp]`, `[static-charts]`, `[pdf]`,
+Optional extras (`[django]`, `[starlette]`, `[fastapi]`, `[static-charts]`, `[pdf]`,
 `[xlsx]`, `[xlsx-all]`) gate install surfaces; core runtime depends on `jinja2` only.
 
 ## Root Contract
@@ -1641,7 +1641,7 @@ one, nothing is stored. An anonymous visitor has no subject (`current_subject_id
 ```toml
 [project.optional-dependencies]
 django = ["django>=4.2,<6.0"]
-mcp = ["fastmcp>=4.0.5"]
+mcp = []
 starlette = ["starlette>=0.40"]
 fastapi = ["fastapi>=0.115", "starlette>=0.40"]
 static-charts = ["matplotlib>=3.8"]
@@ -1957,7 +1957,7 @@ Top-level modules under `src/grid_view_spec/`:
 | Module | Responsibility |
 |---|---|
 | `types/` | The frozen dataclass contract. Spec: `spec`, `spec_meta`, `layout`, `blocks`, `block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `semantic`. Formatters: `formatters`, `date_time_formatter`, `numbers`. Charts: `chart_server`, `chart_wire`, `chart_palette`. AG Grid and settings payloads: `ag_grid`, `grid_settings`. Boundaries: `host`, `export_context` (`ExportRequestContext`), `result`, `a2ui`, `json`, `wire`. |
-| `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs` (traversals and rule collections), `rules` (compiles and runs the rule document), `checks` (its named checks), diagnostic `codes`. |
+| `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs` (traversals and rule collections), `rules` (compiles and runs the rule document, and lists its codes), `checks` (its named checks). |
 | `wire_decode.py` | Decode a JSON wire object back into the dataclass spec. |
 | `search/` | Framework-agnostic search: `engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, `syntax_tips`, `row_filter` (`q` + `col_q` over rows), `facets` (`compute_facets`, `compute_row_facets`), `facet_registry` (facet sources and `dictionary_values`). |
 | `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `context`, `context_wire` (JSON form of the context), `block_registry`, `bind`, `charts_bind`, `chart_runtime`, `chart_spec`, `table_chart`, `column_settings`, `table_edit`, `row_template`, `tab_panes`, `ag_grid`, `action_urls`, `refs`, `request_state`, `a2ui`, `jinja`. |
@@ -1965,7 +1965,7 @@ Top-level modules under `src/grid_view_spec/`:
 | `hosts/` | Default `GridViewHostConfig` and route names, `MemoryPrefs`, `InMemoryHost`. Services shared by the host adapters: `preferences` (payload parsing and merge), `lazy` (loader registry and block resolution), `export` (request context and PDF/XLSX files), `assets` (ordered tags and the runtime manifest). |
 | `i18n.py` | JavaScript i18n key list and host-resolved catalog. |
 | `backends/` | Host adapters: `jinja2/` (canonical HTML), `django/` (template tags, host, prefs, views, search, facets, lazy, export, AG Grid), `starlette/`, `fastapi/`, `json/` (context wire), `fragment/` (HTMX partials). |
-| `mcp/` | Read-mostly MCP server: `server`, `catalog`, `contracts`, `schema`, `validate`, `normalize`, `examples`, `fixtures`, `a2ui`, `envelope`. |
+| `mcp/` | Read-mostly MCP server: `server` (tools and flags), `stdio` (the protocol), `catalog`, `contracts`, `schema`, `validate`, `normalize`, `examples`, `fixtures`, `a2ui`, `envelope`. |
 | `templates/grid_view/` | `spec/` — Jinja2 block templates (`spec.html`, `block.html`, one per block type); `assets/` — asset-tag templates in the syntax that Django and Jinja2 share. |
 | `templates/export/` | Jinja2 templates of the PDF report. |
 | `static/grid_view_spec/` | Built JS/CSS bundles and vendored AG Grid; built from `frontend/`, not edited by hand. |

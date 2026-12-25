@@ -2381,10 +2381,6 @@ msgid "Charts drawn as images with matplotlib, for PDF export."
 msgstr ""
 "Діаграми, намальовані як зображення через matplotlib, для експорту в PDF."
 
-#: demo/templates/demo/install.html:132
-msgid "The MCP server for coding agents."
-msgstr "MCP-сервер для агентів-програмістів."
-
 #: demo/templates/demo/install.html:133
 msgid "Starlette or FastAPI, for the ASGI path below."
 msgstr "Starlette або FastAPI — для ASGI-варіанта нижче."
@@ -2434,10 +2430,6 @@ msgid ""
 msgstr ""
 "Сервер — окремий процес, що спілкується через stdio. Він не рендерить HTML і"
 " не потребує вебфреймворку."
-
-#: demo/templates/demo/mcp.html:24
-msgid "Install the package with the mcp extra"
-msgstr "Встановіть пакет з extra mcp"
 
 #: demo/templates/demo/mcp.html:29
 msgid ""

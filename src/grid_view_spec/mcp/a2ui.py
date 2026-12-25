@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from grid_view_spec.mcp.envelope import (
+    INVALID_TOOL_WIRE,
     GridViewMcpPolicy,
     McpDiagnostic,
     McpEnvelope,
@@ -12,7 +13,7 @@ from grid_view_spec.mcp.envelope import (
     envelope,
     invalid_wire_envelope,
 )
-from grid_view_spec.render.a2ui import apply_a2ui_patch, to_a2ui_catalog
+from grid_view_spec.render.a2ui import PATCH_MISSING_BLOCK, apply_a2ui_patch, to_a2ui_catalog
 from grid_view_spec.types.a2ui import A2UIPatch, A2UIPatchOp, A2UIPatchOpKind
 from grid_view_spec.types.result import GridViewDiagnostic
 from grid_view_spec.types.spec import GridViewSpec
@@ -23,6 +24,7 @@ from grid_view_spec.wire_decode import decode_block, decode_spec
 
 TOOL_CATALOG = "gridview_a2ui_catalog"
 TOOL_PATCH = "gridview_apply_patch"
+UNKNOWN_PATCH_OP = "unknown_patch_op"
 
 _PATCH_OPS: frozenset[A2UIPatchOpKind] = frozenset(
     (
@@ -175,7 +177,7 @@ def _decode_add_block(
     block_raw = raw.get("block")
     if not is_wire_mapping(block_raw):
         return None, _patch_diagnostic(
-            code="invalid_wire",
+            code=INVALID_TOOL_WIRE,
             message="add_block requires block object",
             path=path,
         )
@@ -183,14 +185,14 @@ def _decode_add_block(
         block = decode_block(block_raw)
     except (KeyError, TypeError, ValueError) as exc:
         return None, _patch_diagnostic(
-            code="invalid_wire",
+            code=INVALID_TOOL_WIRE,
             message=str(exc),
             path=path,
         )
     area_raw = raw.get("area_id")
     if area_raw is not None and not isinstance(area_raw, str):
         return None, _patch_diagnostic(
-            code="invalid_wire",
+            code=INVALID_TOOL_WIRE,
             message="add_block area_id must be a string",
             path=path,
         )
@@ -216,7 +218,7 @@ def _decode_patch_op(
         # Only a string is echoed: ``repr`` of a deeply nested value raises RecursionError.
         named = repr(op_raw) if isinstance(op_raw, str) else f"of type {type(op_raw).__name__}"
         return None, _patch_diagnostic(
-            code="unknown_patch_op",
+            code=UNKNOWN_PATCH_OP,
             message=f"unsupported patch op {named}",
             path=path,
         )
@@ -228,7 +230,7 @@ def _decode_patch_op(
     block_id_raw = raw.get("block_id")
     if not isinstance(block_id_raw, str) or not block_id_raw:
         return None, _patch_diagnostic(
-            code="invalid_wire",
+            code=INVALID_TOOL_WIRE,
             message=f"{op} requires block_id",
             path=path,
         )
@@ -238,7 +240,7 @@ def _decode_patch_op(
         set_raw = raw.get("set")
         if not is_wire_mapping(set_raw):
             return None, _patch_diagnostic(
-                code="invalid_wire",
+                code=INVALID_TOOL_WIRE,
                 message="update_block requires set object",
                 path=path,
             )
@@ -249,13 +251,13 @@ def _decode_patch_op(
             block = decode_block(merged)
         except KeyError:
             return None, _patch_diagnostic(
-                code="PATCH_MISSING_BLOCK",
+                code=PATCH_MISSING_BLOCK,
                 message=f"unknown block id {block_id!r}",
                 path=path,
             )
         except (TypeError, ValueError) as exc:
             return None, _patch_diagnostic(
-                code="invalid_wire",
+                code=INVALID_TOOL_WIRE,
                 message=str(exc),
                 path=path,
             )
@@ -267,7 +269,7 @@ def _decode_patch_op(
     area_id_raw = raw.get("area_id")
     if not isinstance(area_id_raw, str) or not area_id_raw:
         return None, _patch_diagnostic(
-            code="invalid_wire",
+            code=INVALID_TOOL_WIRE,
             message=f"{op} requires area_id",
             path=path,
         )
@@ -289,10 +291,6 @@ def _step_diagnostics(items: Sequence[GridViewDiagnostic], op_index: int) -> lis
         if mapped["severity"] == "error" and not mapped["path"]:
             mapped = _patch_diagnostic(code=mapped["code"], message=mapped["message"], path=path)
         diagnostics.append(mapped)
-    if not diagnostics:
-        diagnostics.append(
-            _patch_diagnostic(code="patch_failed", message="patch op failed", path=path)
-        )
     return diagnostics
 
 
@@ -319,7 +317,7 @@ def run_apply_patch(
                 {"spec": input_wire},
                 [
                     _patch_diagnostic(
-                        code="invalid_wire",
+                        code=INVALID_TOOL_WIRE,
                         message="patch op must be an object",
                         path=f"ops[{op_index}]",
                     )

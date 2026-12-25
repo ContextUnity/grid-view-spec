@@ -1,0 +1,87 @@
+{% extends "demo/base.html" %}
+{% load i18n static %}
+{% block title %}{% trans "Wire JSON renderer" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/reference.css' %}?v=3">{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
+    <div>
+      <p class="eyebrow">{% trans "Reference" %}</p>
+      <h1>{% trans "Wire JSON renderer" %}</h1>
+    </div>
+    <a class="btn btn--ghost" href="{{ docs_url_root }}spec/validation/" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>
+  </div>
+  <p class="page-head__lede">{% trans "A spec does not have to be written in Python. Edit the JSON document on the left; the server decodes it, validates it, and renders the result on the right." %}</p>
+</header>
+{% endblock %}
+{% block content %}
+<ol class="wire-flow" aria-label="{% trans 'Processing steps' %}">
+  <li>{% trans "JSON text" %}</li>
+  <li><code>json.loads</code></li>
+  <li><code>spec_from_wire(raw)</code> <span>{% trans "decode" %}</span></li>
+  <li><code>validate_spec(spec, policy=…)</code> <span>{% trans "validate" %}</span></li>
+  <li><code>{% templatetag openblock %} render_grid_view_spec spec {% templatetag closeblock %}</code> <span>{% trans "render" %}</span></li>
+</ol>
+
+<div class="wire-lab">
+  <section aria-labelledby="wire-editor-title">
+    <p class="wire-lab__label" id="wire-editor-title">{% trans "Wire JSON document" %}</p>
+    <form class="wire-editor" method="post" action="{% url 'demo_schema_render' %}" hx-post="{% url 'demo_schema_render' %}" hx-target="#wire-result" hx-swap="innerHTML" hx-indicator="#wire-result">
+      {% csrf_token %}
+      <textarea name="wire" id="wire-input" spellcheck="false" autocomplete="off" aria-labelledby="wire-editor-title">{{ wire_json }}</textarea>
+      <div class="wire-editor__actions">
+        <button type="submit" class="btn">{% trans "Validate & render" %}</button>
+        <button type="button" class="btn btn--ghost" data-copy="#wire-input-copy" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      </div>
+      <div class="wire-samples" aria-label="{% trans 'Sample documents' %}">
+        <span class="wire-lab__label">{% trans "Load a sample" %}</span>
+        <button type="button" data-wire-sample="valid">{% trans "Valid document" %}</button>
+        <button type="button" data-wire-sample="broken">{% trans "Layout names a missing block" %}</button>
+        <button type="button" data-wire-sample="malformed">{% trans "Truncated JSON" %}</button>
+      </div>
+      <p class="muted">{% trans "Try it: change a column label or an amount in the rows and render again; remove a block id from the layout; or type Europe into the search box of the rendered output and watch the chart follow the table." %}</p>
+    </form>
+  </section>
+  <section aria-labelledby="wire-result-title">
+    <p class="wire-lab__label" id="wire-result-title">{% trans "Validation result and rendered output" %}</p>
+    <div class="wire-result" id="wire-result" aria-live="polite">{{ result_html|safe }}</div>
+  </section>
+</div>
+
+<div class="panel boundary">
+  <div class="boundary__side boundary__side--host">
+    <h3>{% trans "Your application" %}</h3>
+    <p>{% trans "Decides where documents come from and which policy they are checked against. This page forbids template blocks, because the document is typed by a visitor." %}</p>
+  </div>
+  <div class="boundary__side boundary__side--spec">
+    <h3>GridViewSpec</h3>
+    <p>{% trans "Decodes the document into typed blocks, reports every problem as a diagnostic with a code and a path, and renders a valid spec with the same renderer as a spec written in Python." %}</p>
+  </div>
+</div>
+<pre id="wire-input-copy" hidden></pre>
+{{ samples|json_script:"wire-samples" }}
+{% endblock %}
+{% block scripts %}
+<script>
+  (() => {
+    const input = document.getElementById("wire-input");
+    const form = input.form;
+    const mirror = document.getElementById("wire-input-copy");
+    const samples = JSON.parse(document.getElementById("wire-samples").textContent);
+    const sync = () => { mirror.textContent = input.value; };
+    input.addEventListener("input", sync);
+    sync();
+    document.querySelectorAll("[data-wire-sample]").forEach((button) => {
+      button.addEventListener("click", () => {
+        input.value = samples[button.dataset.wireSample];
+        sync();
+        form.requestSubmit();
+      });
+    });
+    // Ctrl/Cmd+Enter submits.
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); form.requestSubmit(); }
+    });
+  })();
+</script>
+{% endblock %}

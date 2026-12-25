@@ -1,0 +1,23 @@
+{% extends "demo/info.html" %}
+{% load static %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/tables.css' %}?v=3"><link rel="stylesheet" href="{% static 'demo/pages/details.css' %}">{% endblock %}
+{% block scripts %}
+{{ block.super }}
+<script>
+  (() => {
+    const table = document.querySelector('#block-catalog_table');
+    const panel = document.getElementById('catalog-details');
+    if (!table || !panel || !window.GridView) return;
+    const mark = (rowId) => table.querySelectorAll('.cm-row[data-cm-row-id]').forEach((row) => {
+      row.classList.toggle('is-detail-selected', row.dataset.cmRowId === rowId);
+    });
+    // The table's row_action names this function; the host fetches its own detail fragment.
+    window.GridView.registerAction('{{ select_action }}', ({ rowId }) => {
+      if (!rowId) return;
+      mark(rowId);
+      htmx.ajax('GET', '{{ details_url }}'.replace('__id__', encodeURIComponent(rowId)), { target: '#catalog-details', swap: 'innerHTML' });
+    });
+    mark('{{ selected_id|escapejs }}');
+  })();
+</script>
+{% endblock %}

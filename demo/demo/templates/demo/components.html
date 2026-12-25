@@ -1,0 +1,130 @@
+{% extends "demo/base.html" %}
+{% load i18n static grid_view_spec %}
+{% block title %}{{ element.label }} · {% trans "Component catalog" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/reference.css' %}?v=3"><link rel="stylesheet" href="{% static 'demo/pages/details.css' %}">{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
+    <div>
+      <p class="eyebrow">{% trans "Component catalog" %} · {{ element.group }}</p>
+      <h1>{{ element.label }}</h1>
+    </div>
+    <div class="ref-head-links">
+      {% if element.showcase %}<a class="btn btn--ghost" href="{% url element.showcase.0 %}">{{ element.showcase.1 }} →</a>{% endif %}
+      <a class="btn btn--ghost" href="{{ docs_url }}" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>
+    </div>
+  </div>
+  <p class="page-head__lede">{{ element.description }}</p>
+</header>
+{% endblock %}
+{% block content %}
+<nav class="catalog-nav" aria-label="{% trans 'Components' %}">
+  <label class="catalog-nav__jump">
+    <span>{% trans "Component" %}</span>
+    <select data-catalog-jump>
+      {% for group, items in nav_groups %}
+      <optgroup label="{{ group }}">
+        {% for item in items %}<option value="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+      </optgroup>
+      {% endfor %}
+    </select>
+  </label>
+  <div class="catalog-nav__chips">
+    <div class="catalog-nav__groups">
+      {% for group, items in nav_groups %}
+      <a href="{% url 'demo_elements' items.0.slug %}"{% if group == active_group %} class="is-active" aria-current="true"{% endif %}>{{ group }}<span class="catalog-nav__count">{{ items|length }}</span></a>
+      {% endfor %}
+    </div>
+    <div class="subnav catalog-nav__items" aria-label="{{ active_group }}">
+      {% for group, items in nav_groups %}{% if group == active_group %}
+      {% for item in items %}<a href="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} class="is-active" aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+</nav>
+
+<section aria-label="{{ element.label }}">
+  {# data-tabs is on the tablist only, so the shell script does not also bind tabs rendered inside the preview #}
+  <div class="tabs" role="tablist" data-tabs>
+    <button type="button" role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">{% trans "Live preview" %}</button>
+    <button type="button" role="tab" id="tab-python" aria-controls="panel-python" aria-selected="false" tabindex="-1">{% trans "Python spec" %}</button>
+    <button type="button" role="tab" id="tab-wire" aria-controls="panel-wire" aria-selected="false" tabindex="-1">{% trans "Wire JSON" %}</button>
+    <button type="button" role="tab" id="tab-owns" aria-controls="panel-owns" aria-selected="false" tabindex="-1">{% trans "Who owns what" %}</button>
+  </div>
+
+  <div id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="ref-panel">
+    {% if element.variants %}
+    <div class="subnav ref-variants" aria-label="{% trans 'Variants' %}">
+      <span class="catalog-nav__label">{% trans "Presentation" %}</span>
+      {% for variant_slug, variant_label in element.variants %}<a href="{% url 'demo_elements' variant_slug %}"{% if variant_slug == element.slug %} class="is-active" aria-current="page"{% endif %}>{{ variant_label }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if element.try_it %}
+    <div class="ref-try">
+      <h2 class="ref-try__title">{% trans "Try it" %}</h2>
+      <ul>{% for hint in element.try_it %}<li>{{ hint }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="stage ref-stage ref-stage--{{ active_slug }}">{% render_grid_view_spec spec rows %}</div>
+    {% if element.reference %}
+    <div class="panel ref-reference">
+      <h2>{{ element.reference_title }}</h2>
+      <div class="ref-table-wrap">
+        <table class="ref-table">
+          <tbody>
+            {% for code, meaning in element.reference %}<tr><th scope="row"><code>{{ code }}</code></th><td>{{ meaning }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div id="panel-python" role="tabpanel" aria-labelledby="tab-python" class="ref-panel" hidden>
+    <p class="muted ref-panel__note">{% trans "The function that built this preview, read from the running demo with inspect.getsource." %}</p>
+    <div class="code-wrap">
+      <button type="button" class="btn btn--ghost" data-copy="#element-python" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      <pre class="code-block"><code class="language-python" id="element-python">{{ python_source }}</code></pre>
+    </div>
+  </div>
+
+  <div id="panel-wire" role="tabpanel" aria-labelledby="tab-wire" class="ref-panel" hidden>
+    <p class="muted ref-panel__note">{% trans "The same spec serialized with spec_to_wire, with default values and row data left out for readability." %}</p>
+    <div class="code-wrap">
+      <button type="button" class="btn btn--ghost" data-copy="#element-wire" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      <pre class="code-block" id="element-wire">{{ spec_wire }}</pre>
+    </div>
+  </div>
+
+  <div id="panel-owns" role="tabpanel" aria-labelledby="tab-owns" class="ref-panel" hidden>
+    <div class="panel boundary">
+      <div class="boundary__side boundary__side--host">
+        <h3>{% trans "Your application" %}</h3>
+        <p>{{ element.host_owns }}</p>
+      </div>
+      <div class="boundary__side boundary__side--spec">
+        <h3>GridViewSpec</h3>
+        <p>{{ element.spec_owns }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelector("[data-catalog-jump]")?.addEventListener("change", (event) => { window.location.href = event.target.value; });
+</script>
+{% if active_slug == "actions" %}
+<script>
+  // Host-side handlers for the GridViewButtonAction items in this preview.
+  window.GridView.registerAction("catalog.notify", () => window.GridView.notify({
+    message: "{% trans 'Handler catalog.notify ran.' %}",
+    tone: "success",
+  }));
+  window.GridView.registerAction("catalog.archive", () => window.GridView.notify({
+    message: "{% trans 'Confirmed: handler catalog.archive ran.' %}",
+    tone: "info",
+  }));
+</script>
+{% endif %}
+{% endblock %}

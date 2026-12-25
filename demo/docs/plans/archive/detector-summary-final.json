@@ -1,0 +1,33 @@
+{
+  "detector": "UNSLOP bundled detector",
+  "version": "1.0.3",
+  "checkedAt": "2026-10-13",
+  "command": "node <unslop skill>/scripts/detect.mjs /home/oleksii/ContextUnity/projects/grid-view-spec-demo --json",
+  "rawFindingCount": 157,
+  "findingsByRule": {
+    "C-4": 1,
+    "C-6": 1,
+    "DS-2a": 102,
+    "E-3": 3,
+    "J-10": 1,
+    "J-3a": 22,
+    "J-4": 4,
+    "J-5": 23
+  },
+  "plannedSignalsRemoved": {
+    "B-7": 2,
+    "B-8a": 2,
+    "E-3": 6,
+    "G-4": 10,
+    "G-9": 1,
+    "J-6": 1
+  },
+  "notes": [
+    "J-6 had one detector signal and was manually confirmed; KR-3 was a manual canon judgement.",
+    "The three remaining E-3 hits are sticky navigation and overlay shadows retained by scope.",
+    "DS-2a increased from 94 to 102 because the new semantic theme tokens are reported as raw hardcoded-value signals; this is not a canon-bound finding.",
+    "The routed canon has judgement coverage only; this report is not a clean/pass verdict."
+  ],
+  "testsRun": true,
+  "sourceChanged": true
+}

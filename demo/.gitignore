@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.venv/
+db.sqlite3
+demo/data/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# ACDD
+/.worktrees/
+!/.acdd/
+!/.acdd/profile.yaml
+!/.acdd/profiles/
+!/.acdd/profiles/**
+!/.acdd/frameworks/
+!/.acdd/frameworks/**
+.acdd/*.sqlite*
+.acdd/*.lock
+.acdd/*.log
+.acdd/*.json
+.acdd/*.jsonl
+.acdd/run/
+.acdd/tmp/
+.secret_key*
+/static/

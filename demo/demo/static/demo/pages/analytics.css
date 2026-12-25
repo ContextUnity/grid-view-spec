@@ -1,0 +1,22 @@
+/* Sales dashboard, faceted filters, tabs & split layouts.
+   The package lays split areas out as equal flex columns; these rules only set the ratios. */
+
+/* Sales dashboard: the trend gets more room than the donut beside it. */
+@media (min-width: 901px) {
+  [data-area-id="dashboard_trend_area"] { flex: 1.7 1 0; }
+  [data-area-id="dashboard_category_area"] { flex: 1 1 0; }
+
+  /* Tabs & split layouts: asymmetric table + chart pane. */
+  [data-area-id="composition_split_main"] { flex: 1.4 1 0; }
+}
+
+
+/* Narrow screens: let the pagination footer wrap instead of clipping its range label. */
+@media (max-width: 600px) {
+  #dashboard-orders .cm-table-pagination-footer,
+  #cm-spec-wrap-filter_lab .cm-table-pagination-footer {
+    flex-wrap: wrap;
+    gap: .4rem .75rem;
+    justify-content: center;
+  }
+}

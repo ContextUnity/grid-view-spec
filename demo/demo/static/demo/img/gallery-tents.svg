@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="Tents">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d9a8"/><stop offset="1" stop-color="#e9a86b"/></linearGradient></defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <path d="M0 560 L220 380 L420 520 L640 340 L860 500 L1040 400 L1200 520 V800 H0 Z" fill="#8f6a4d" opacity=".55"/>
+  <path d="M0 650 Q300 560 600 640 T1200 620 V800 H0 Z" fill="#3f5a4a"/>
+  <path fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M600 300 L400 560 H800 Z M600 300 L560 560 M600 300 L640 560 M360 560 H840"/>
+  <text x="600" y="725" text-anchor="middle" font-family="system-ui, sans-serif" font-size="44" font-weight="600" fill="#fff" opacity=".92">Tents</text>
+</svg>

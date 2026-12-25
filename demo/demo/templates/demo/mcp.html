@@ -1,0 +1,113 @@
+{% extends "demo/base.html" %}
+{% load i18n static %}
+{% block title %}{% trans "MCP server" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/reference.css' %}?v=3">{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
+    <div>
+      <p class="eyebrow">{% trans "Reference" %}</p>
+      <h1>{% trans "MCP server" %}</h1>
+    </div>
+    <a class="btn btn--ghost" href="{{ docs_url_root }}tools/mcp-server/" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>
+  </div>
+  <p class="page-head__lede">{% trans "gridviewspec-mcp gives a coding agent the schema, the block catalog, example specs, and a validator, so the specs it writes are checked before they reach your application." %}</p>
+</header>
+{% endblock %}
+{% block content %}
+<div class="guide">
+  <section class="panel" aria-labelledby="mcp-setup-title">
+    <h2 id="mcp-setup-title">{% trans "Set up" %}</h2>
+    <p>{% trans "The server is a separate process that talks over stdio. It does not render HTML and needs no web framework." %}</p>
+    <ol class="steps">
+      <li>
+        <h3>{% trans "Install the package with the mcp extra" %}</h3>
+        <div class="code-wrap">
+          <button type="button" class="btn btn--ghost" data-copy="#mcp-install" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+          <pre class="code-block"><code class="language-shell" id="mcp-install">pip install "grid-view-spec[mcp]"</code></pre>
+        </div>
+        <p>{% trans "This puts the gridviewspec-mcp command next to pip, for example in venv/bin." %}</p>
+      </li>
+      <li>
+        <h3>{% trans "Register it with your MCP client" %}</h3>
+        <p class="guide__file">.mcp.json</p>
+        <div class="code-wrap">
+          <button type="button" class="btn btn--ghost" data-copy="#mcp-config" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+          <pre class="code-block" id="mcp-config">{
+  "mcpServers": {
+    "gridviewspec-mcp": {
+      "command": "gridviewspec-mcp",
+      "args": []
+    }
+  }
+}</pre>
+        </div>
+        <p>{% trans "If the client does not inherit your shell PATH, give the full path to the command, or start the same server through Python:" %}</p>
+        <div class="code-wrap">
+          <button type="button" class="btn btn--ghost" data-copy="#mcp-config-python" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+          <pre class="code-block" id="mcp-config-python">{
+  "mcpServers": {
+    "gridviewspec-mcp": {
+      "command": "/path/to/venv/bin/python",
+      "args": ["-m", "grid_view_spec.mcp"]
+    }
+  }
+}</pre>
+        </div>
+      </li>
+      <li>
+        <h3>{% trans "Optional: change the validation policy" %}</h3>
+        <p>{% trans "Flags passed in args change what the validator accepts." %}</p>
+        <div class="ref-table-wrap">
+          <table class="ref-table">
+            <tbody>
+              <tr><th scope="row"><code>--policy-allow-raw-html</code></th><td>{% trans "Accept template blocks that carry raw HTML. Off by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-disallow-template-file</code></th><td>{% trans "Reject template blocks that name a template file. They are accepted by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-allow-trusted-css-vars</code></th><td>{% trans "Accept trusted CSS variables on blocks. Off by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-strict-unknown-config</code></th><td>{% trans "Report unknown configuration keys as errors." %}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section class="panel" aria-labelledby="mcp-tools-title">
+    <h2 id="mcp-tools-title">{% trans "Tools" %} <span class="guide__badge">{{ tools|length }}</span></h2>
+    <p>{% trans "Every tool returns the same envelope: ok, tool, data, and diagnostics." %}</p>
+    <div class="ref-table-wrap">
+      <table class="ref-table">
+        <thead><tr><th scope="col">{% trans "Tool" %}</th><th scope="col">{% trans "Arguments" %}</th><th scope="col">{% trans "What it returns" %}</th></tr></thead>
+        <tbody>
+          {% for name, arguments, purpose in tools %}
+          <tr><th scope="row"><code>{{ name }}</code></th><td>{% if arguments %}<code>{{ arguments }}</code>{% else %}—{% endif %}</td><td>{{ purpose }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p>{% blocktrans with count=example_cases|length %}gridview_examples knows {{ count }} cases:{% endblocktrans %} {% for case in example_cases %}<code>{{ case }}</code>{% if not forloop.last %} {% endif %}{% endfor %}</p>
+  </section>
+
+  <section class="panel" aria-labelledby="mcp-flow-title">
+    <h2 id="mcp-flow-title">{% trans "How an agent uses it" %}</h2>
+    <ol class="steps">
+      <li><h3><code>gridview_catalog</code></h3><p>{% trans "Learn which blocks and layout areas exist and how a host wires them." %}</p></li>
+      <li><h3><code>gridview_examples</code></h3><p>{% trans "Start from a valid example close to the task." %}</p></li>
+      <li><h3><code>gridview_validate</code></h3><p>{% trans "Check the draft and fix it until ok is true." %}</p></li>
+      <li><h3><code>gridview_normalize</code></h3><p>{% trans "Put the result in a stable shape before it is saved or sent to the application." %}</p></li>
+    </ol>
+  </section>
+
+  <section class="panel" aria-labelledby="mcp-envelope-title">
+    <h2 id="mcp-envelope-title">{% trans "What a failed validation looks like" %}</h2>
+    <p>{% blocktrans %}This is the output of the gridview_validate implementation, called by this page on a document whose layout names a block that does not exist. Only the echoed document in data is shortened.{% endblocktrans %}</p>
+    <div class="code-wrap">
+      <button type="button" class="btn btn--ghost" data-copy="#mcp-envelope" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      <pre class="code-block" id="mcp-envelope">{{ validate_envelope }}</pre>
+    </div>
+    <div class="guide__next">
+      <a class="btn btn--ghost" href="{% url 'demo_schema_renderer' %}">{% trans "Try the same document in the wire JSON renderer" %} →</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

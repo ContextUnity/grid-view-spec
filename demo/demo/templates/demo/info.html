@@ -1,0 +1,188 @@
+{% extends "demo/base.html" %}
+{% load i18n grid_view_spec %}
+{% block title %}{{ page_title }} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
+    <div>
+      {% if badge %}<p class="eyebrow">{{ badge }}</p>{% endif %}
+      <h1>{{ page_title }}</h1>
+    </div>
+    {% if docs_url %}<a class="btn btn--ghost" href="{{ docs_url }}" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>{% endif %}
+  </div>
+  {% if page_subtitle %}<p class="page-head__lede">{{ page_subtitle }}</p>{% endif %}
+</header>
+{% endblock %}
+{% block content %}
+{% if highlights %}
+<section class="try-list" aria-label="{% trans 'Things to try' %}">
+  <h2 class="try-list__title">{% trans "Try it" %}</h2>
+  <ul>
+    {% for item in highlights %}
+    <li><strong>{{ item.title }}</strong><span>{{ item.desc }}</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% block showcase_before %}{% endblock %}
+{% if orders_spec %}
+<section class="stage">{% render_grid_view_spec orders_spec orders_rows %}</section>
+<section class="stage">{% render_grid_view_spec analytics_spec analytics_rows %}</section>
+{% elif spec %}
+<section class="stage">{% render_grid_view_spec spec rows %}</section>
+{% endif %}
+{% block showcase_after %}{% endblock %}
+
+{% if page_state_demo %}
+<section class="panel page-state-demo" data-page-state-demo aria-labelledby="page-state-demo-title">
+  <div>
+    <p class="eyebrow">{% trans "Host layout example" %}</p>
+    <h2 id="page-state-demo-title">{% trans "Browser-local page state" %}</h2>
+    <p>{% trans "This host-owned inspector persists independently of the table. Its state stays in this browser, scoped to this spec root. Save a named view preset to pair the column layout with the inspector's open state and width." %}</p>
+  </div>
+  <div class="page-state-demo-controls">
+    <button type="button" class="btn" data-page-state-toggle aria-expanded="false">{% trans "Open inspector" %}</button>
+    <label>
+      <span>{% trans "Inspector width" %}</span>
+      <input type="range" data-page-state-width min="280" max="560" step="10" value="360">
+    </label>
+    <button type="button" class="btn btn--ghost" data-page-state-reset>{% trans "Reset local layout" %}</button>
+  </div>
+  <aside class="page-state-demo-inspector" data-page-state-inspector hidden>
+    <strong>{% trans "Host inspector" %}</strong>
+    <span data-page-state-summary></span>
+  </aside>
+  <p class="page-state-demo-preset-status" data-page-state-preset-status role="status" aria-live="polite">{% trans "Open Column Settings to connect inspector state to named presets." %}</p>
+</section>
+{% endif %}
+
+{% if integration_steps %}
+<section class="panel" aria-labelledby="django-setup-title">
+  <h2 id="django-setup-title">{% trans "Django connection checklist" %}</h2>
+  <ol class="steps">
+    {% for step in integration_steps %}
+    <li><strong>{{ step.title }}</strong><span>{{ step.detail }}</span>{% if step.code %}<code>{{ step.code }}</code>{% endif %}</li>
+    {% endfor %}
+  </ol>
+</section>
+{% endif %}
+
+<section class="panel behind" data-tabs aria-label="{% trans 'How this page is built' %}">
+  <div class="tabs" role="tablist">
+    {% if host_boundary or boundary %}<button type="button" role="tab" id="tab-boundary" aria-controls="panel-boundary" aria-selected="true">{% trans "Who owns what" %}</button>{% endif %}
+    {% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}<button type="button" role="tab" id="tab-wire-{{ forloop.counter }}" aria-controls="panel-wire-{{ forloop.counter }}" aria-selected="false" tabindex="-1">{{ label }} · JSON</button>{% endfor %}{% elif spec_wire %}<button type="button" role="tab" id="tab-wire" aria-controls="panel-wire" aria-selected="{% if host_boundary or boundary %}false{% else %}true{% endif %}"{% if host_boundary or boundary %} tabindex="-1"{% endif %}>{% trans "Spec as wire JSON" %}</button>{% endif %}
+    {% if contract %}<button type="button" role="tab" id="tab-contract" aria-controls="panel-contract" aria-selected="false" tabindex="-1">{% trans "View code" %}</button>{% endif %}
+  </div>
+  {% if host_boundary and spec_boundary %}
+  <div class="boundary" id="panel-boundary" role="tabpanel" aria-labelledby="tab-boundary">
+    <div class="boundary__side boundary__side--host">
+      <h3>{% trans "Your Django host" %}</h3>
+      <p>{{ host_boundary }}</p>
+    </div>
+    <div class="boundary__side boundary__side--spec">
+      <h3>GridViewSpec</h3>
+      <p>{{ spec_boundary }}</p>
+    </div>
+  </div>
+  {% elif boundary %}
+  <div class="boundary boundary--single" id="panel-boundary" role="tabpanel" aria-labelledby="tab-boundary">
+    <div class="boundary__side boundary__side--host"><h3>{% trans "Architectural boundary" %}</h3><p>{{ boundary }}</p></div>
+  </div>
+  {% endif %}
+  {% if dashboard_contracts %}{% for label, wire in dashboard_contracts %}
+  <div id="panel-wire-{{ forloop.counter }}" role="tabpanel" aria-labelledby="tab-wire-{{ forloop.counter }}" hidden><pre class="code-block contract-wire">{{ wire }}</pre></div>
+  {% endfor %}{% elif spec_wire %}
+  <div id="panel-wire" role="tabpanel" aria-labelledby="tab-wire"{% if host_boundary or boundary %} hidden{% endif %}><pre class="code-block contract-wire">{{ spec_wire }}</pre></div>
+  {% endif %}
+  {% if contract %}
+  <div id="panel-contract" role="tabpanel" aria-labelledby="tab-contract" hidden><pre class="code-block">{{ contract }}</pre></div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% if page_state_demo %}
+<script>
+  (() => {
+    const root = document.querySelector('[data-cm-grid-view-spec][data-spec-id="sales_grid"]');
+    const demo = document.querySelector('[data-page-state-demo]');
+    if (!root || !demo || !window.GridView?.PageState) return;
+
+    const state = window.GridView.PageState.forRoot(root);
+    const toggle = demo.querySelector('[data-page-state-toggle]');
+    const width = demo.querySelector('[data-page-state-width]');
+    const reset = demo.querySelector('[data-page-state-reset]');
+    const inspector = demo.querySelector('[data-page-state-inspector]');
+    const summary = demo.querySelector('[data-page-state-summary]');
+    const presetStatus = demo.querySelector('[data-page-state-preset-status]');
+    const defaultValue = { open: false, width: 360 };
+    let value = { ...defaultValue, ...state.get('layout.inspector') };
+
+    const render = () => {
+      inspector.hidden = !value.open;
+      inspector.style.width = `${value.width}px`;
+      toggle.setAttribute('aria-expanded', String(value.open));
+      toggle.textContent = value.open ? '{% translate "Close inspector" %}' : '{% translate "Open inspector" %}';
+      width.value = String(value.width);
+      summary.textContent = `${value.width}px`;
+    };
+    const persist = () => state.put('layout.inspector', value);
+
+    const registerPresetHooks = () => {
+      const settings = window.GridView?.byId?.get('sales_grid_table')?._colSettings;
+      if (!settings || typeof settings.setPageStateHooks !== 'function') return false;
+      settings.setPageStateHooks({
+        getPageState: () => ({ inspector: { ...value } }),
+        applyPageState: (pageState) => {
+          const saved = pageState?.inspector;
+          const widthValue = Number(saved?.width);
+          value = {
+            open: saved?.open === true,
+            width: Number.isFinite(widthValue)
+              ? Math.min(560, Math.max(280, widthValue))
+              : defaultValue.width,
+          };
+          persist();
+          render();
+        },
+      });
+      presetStatus.textContent = '{% translate "Preset layout hooks are ready. Save a column preset, change this inspector, then apply the preset to restore both." %}';
+      return true;
+    };
+
+    toggle.addEventListener('click', () => {
+      value = { ...value, open: !value.open };
+      persist();
+      render();
+    });
+    width.addEventListener('input', () => {
+      value = { ...value, width: Number(width.value) };
+      persist();
+      render();
+    });
+    reset.addEventListener('click', () => {
+      value = { ...defaultValue };
+      state.remove('layout.inspector');
+      render();
+    });
+    render();
+    document.addEventListener('cm-grid-ready', (event) => {
+      if (event.detail?.gridId === 'sales_grid_table') registerPresetHooks();
+    });
+    document.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      const trigger = event.target.closest(
+        '#col-selector-btn-sales_grid_table, [data-cm-col-action][data-cm-grid-id="sales_grid_table"]'
+      );
+      if (trigger) window.setTimeout(registerPresetHooks, 0);
+    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', registerPresetHooks, { once: true });
+    } else {
+      registerPresetHooks();
+    }
+  })();
+</script>
+{% endif %}
+{% endblock %}

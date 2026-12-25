@@ -1,0 +1,61 @@
+{% extends "demo/base.html" %}
+{% load i18n grid_view_spec %}
+{% block title %}GridViewSpec · {% trans "live demo" %}{% endblock %}
+{% block page_header %}
+<header class="hero">
+  <p class="eyebrow">{% trans "Declarative data UI for Python" %}</p>
+  <h1>{% trans "Describe the screen in Python. Ship tables, filters, charts, and exports." %}</h1>
+  <p class="hero__lede">{% blocktrans %}GridViewSpec is a typed specification and a small browser runtime. Your application keeps the queries, permissions, and endpoints; the spec declares the structure and the package renders it — as server HTML, AG Grid, or wire JSON.{% endblocktrans %}</p>
+  <div class="hero__actions">
+    <a class="btn" href="{% url 'demo_example_dashboard' %}">{% trans "Open the sales dashboard" %}</a>
+    <a class="btn btn--ghost" href="{% url 'demo_install' %}">{% trans "Install in 5 minutes" %}</a>
+    <span class="install-chip"><code id="pip-install">pip install "grid-view-spec[django]"</code><button type="button" class="install-chip__copy" data-copy="#pip-install" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button></span>
+  </div>
+</header>
+{% endblock %}
+{% block content %}
+<section class="home-example" aria-labelledby="home-example-title">
+  <div class="home-example__code">
+    <p class="home-example__label" id="home-example-title">{% trans "You write this" %}</p>
+    <pre class="code-block"><code class="language-python">{{ example_source }}</code></pre>
+  </div>
+  <div class="home-example__result">
+    <p class="home-example__label">{% trans "The package renders this" %} <span class="muted">— {% trans "live, from this page's rows" %}</span></p>
+    <div class="stage">{% render_grid_view_spec example_spec example_rows %}</div>
+  </div>
+</section>
+
+<h2 class="section-title">{% trans "See it on real screens" %}</h2>
+<p class="section-lede">{% blocktrans %}Every showcase reads the same sample business: {{ order_count }} orders, {{ product_count }} products, {{ customer_count }} customers of a fictional outdoor-gear wholesaler.{% endblocktrans %}</p>
+<div class="card-grid">
+  <a class="card" href="{% url 'demo_example_dashboard' %}"><span class="card__kicker">{% trans "Dashboard" %}</span><h3>{% trans "Sales dashboard" %}</h3><p>{% trans "KPI cards, monthly trend, category and status charts, and a filterable order list in one spec." %}</p></a>
+  <a class="card" href="{% url 'demo_ag_grid' %}"><span class="card__kicker">AG Grid</span><h3>{% trans "Orders grid" %}</h3><p>{% trans "Infinite scrolling over every order with server-side sorting, set filters, export, and saved views." %}</p></a>
+  <a class="card" href="{% url 'demo_simple_table' %}"><span class="card__kicker">{% trans "Server HTML" %}</span><h3>{% trans "Product table" %}</h3><p>{% trans "A plain HTML table with smart search, pagination, column settings, and PDF/XLSX export." %}</p></a>
+  <a class="card" href="{% url 'demo_filters' %}"><span class="card__kicker">HTMX</span><h3>{% trans "Faceted filters" %}</h3><p>{% trans "Multiselect filters with live counts recomputed on the server after every change." %}</p></a>
+  <a class="card" href="{% url 'demo_workflows' %}"><span class="card__kicker">{% trans "Editing" %}</span><h3>{% trans "Inline editing" %}</h3><p>{% trans "Edit order statuses in place; the host validates and commits each change." %}</p></a>
+  <a class="card" href="{% url 'demo_product_catalog' %}"><span class="card__kicker">{% trans "Layout" %}</span><h3>{% trans "Master–detail" %}</h3><p>{% trans "A filterable product list with a detail panel beside it." %}</p></a>
+  <a class="card" href="{% url 'demo_product_tree' %}"><span class="card__kicker">{% trans "Navigation" %}</span><h3>{% trans "Tree navigation" %}</h3><p>{% trans "A searchable category tree with drag-and-drop moves confirmed by the server." %}</p></a>
+  <a class="card" href="{% url 'demo_collections' %}"><span class="card__kicker">{% trans "Bulk actions" %}</span><h3>{% trans "Batch assignment" %}</h3><p>{% trans "Select many rows and drag them onto a collection, with confirmation and toasts." %}</p></a>
+  <a class="card" href="{% url 'demo_composition' %}"><span class="card__kicker">{% trans "Layout" %}</span><h3>{% trans "Tabs & split layouts" %}</h3><p>{% trans "Tabs, split panes, and nested areas declared as one layout tree." %}</p></a>
+</div>
+
+<h2 class="section-title">{% trans "Who owns what" %}</h2>
+<div class="panel boundary">
+  <div class="boundary__side boundary__side--host">
+    <h3>{% trans "Your application" %}</h3>
+    <p>{% trans "Database queries, permissions, tenancy, business endpoints, and what gets exported. Nothing in the package talks to your database." %}</p>
+  </div>
+  <div class="boundary__side boundary__side--spec">
+    <h3>GridViewSpec</h3>
+    <p>{% trans "Typed blocks and layout, validation with readable diagnostics, HTML and JSON rendering, and the browser runtime for search, filters, column settings, charts, and editing." %}</p>
+  </div>
+</div>
+
+<h2 class="section-title">{% trans "Go deeper" %}</h2>
+<div class="card-grid">
+  <a class="card" href="{% url 'demo_elements' 'tables' %}"><span class="card__kicker">{% trans "Reference" %}</span><h3>{% trans "Component catalog" %}</h3><p>{% trans "Every block type with a live preview, its Python spec, and its wire JSON." %}</p></a>
+  <a class="card" href="{% url 'demo_schema_renderer' %}"><span class="card__kicker">{% trans "Reference" %}</span><h3>{% trans "Wire JSON renderer" %}</h3><p>{% trans "Decode a JSON document, validate it, and render it — the path agents and non-Python hosts use." %}</p></a>
+  <a class="card" href="{% url 'demo_mcp' %}"><span class="card__kicker">{% trans "AI tooling" %}</span><h3>{% trans "MCP server" %}</h3><p>{% trans "Give coding agents the schema, the catalog, and a validator for the specs they write." %}</p></a>
+  <a class="card" href="{{ docs_url_root }}" target="_blank" rel="noreferrer"><span class="card__kicker">{% trans "Docs" %}</span><h3>{% trans "Documentation" %} ↗</h3><p>{% trans "Concepts, the full specification, integration guides, and the Python reference." %}</p></a>
+</div>
+{% endblock %}

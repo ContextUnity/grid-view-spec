@@ -1,0 +1,12 @@
+{% load i18n %}
+<aside class="drop-targets" aria-label="{% trans 'Collections' %}">
+  <p class="eyebrow">{% trans "Drop rows here" %}</p>
+  {% for target in targets %}
+  <div class="drop-target" data-collection-id="{{ target.id }}" data-collection-label="{{ target.label }}">
+    <span class="drop-target__name"><span class="badge {{ target.badge }}">{{ target.label }}</span></span>
+    <span class="drop-target__count" data-collection-count="{{ target.id }}">{{ target.count }}</span>
+    <span class="drop-target__blurb">{{ target.blurb }}</span>
+  </div>
+  {% endfor %}
+  <a class="btn btn--ghost drop-targets__reset" href="?reset=1">{% trans "Reset collections" %}</a>
+</aside>

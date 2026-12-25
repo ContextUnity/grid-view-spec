@@ -1,0 +1,66 @@
+/* Table showcases: orders grid, product table, inline editing, master-detail,
+   tree navigation, batch assignment, dates & currencies. */
+
+/* ── Split layouts: main block plus a host panel ────────────────────────── */
+[data-spec-id="product_catalog"] [data-area-id="root"],
+[data-spec-id="collections_grid"] [data-area-id="collections_root"] {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+[data-spec-id="product_catalog"] [data-area-id="root"] { grid-template-columns: minmax(0, 1fr) 20rem; }
+[data-spec-id="collections_grid"] [data-area-id="collections_root"] { grid-template-columns: 15rem minmax(0, 1fr); }
+[data-spec-id="product_catalog"] .cm-area,
+[data-spec-id="collections_grid"] .cm-area { min-width: 0; }
+
+@media (max-width: 900px) {
+  [data-spec-id="product_catalog"] [data-area-id="root"],
+  [data-spec-id="collections_grid"] [data-area-id="collections_root"] { grid-template-columns: minmax(0, 1fr); }
+  [data-area-id="catalog_details_area"] { order: -1; }
+}
+
+#block-catalog_table .cm-table-viewport { max-height: min(70vh, 38rem); overflow: auto; }
+#block-catalog_table .cm-row.is-detail-selected > td { background: var(--demo-accent-soft); }
+#block-catalog_table .cm-row.is-detail-selected > td:first-child { box-shadow: inset 3px 0 0 var(--cm-primary); }
+
+/* ── Tree navigation ────────────────────────────────────────────────────── */
+.tree-status { align-items: center; display: flex; flex-wrap: wrap; gap: .6rem 1rem; justify-content: space-between; }
+.tree-status p { font-size: .8125rem; }
+
+/* ── Batch assignment drop targets ──────────────────────────────────────── */
+.drop-targets { display: grid; gap: .5rem; }
+.drop-target {
+  align-items: center;
+  background: var(--cm-bg);
+  border: 1px dashed var(--cm-border);
+  border-radius: 10px;
+  display: grid;
+  gap: .15rem .5rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: .65rem .75rem;
+  transition: background-color .12s ease, border-color .12s ease;
+}
+.drop-target.is-over { background: var(--demo-accent-soft); border-color: var(--cm-primary); border-style: solid; }
+.drop-target__count { color: var(--cm-text); font-size: .95rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.drop-target__blurb { color: var(--cm-muted); font-size: .75rem; grid-column: 1 / -1; }
+.drop-targets__reset { justify-content: center; margin-top: .25rem; }
+.collections-pick { gap: .1rem; }
+@media (max-width: 900px) {
+  .drop-targets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drop-targets > .eyebrow, .drop-targets__reset { grid-column: 1 / -1; }
+}
+
+/* ── Inline editing ─────────────────────────────────────────────────────── */
+#block-workflow_orders .cm-cell-edit-input {
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
+  border-radius: 6px;
+  color: var(--cm-text);
+  font: inherit;
+  padding: .15rem .4rem;
+  width: 100%;
+}
+#block-workflow_orders .cm-table-edit-toolbar { align-items: center; }
+#block-workflow_orders .cm-table-edit-toolbar button { font: 600 .8125rem var(--demo-font); }
+#block-workflow_orders .cm-table-edit-done { background: var(--cm-primary); border-color: var(--cm-primary); color: var(--cm-primary-contrast); }

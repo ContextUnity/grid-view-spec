@@ -49,13 +49,7 @@ buttons and forms are not intercepted by this attribute. The runtime also answer
 with the same dialog and shows `window.alert` messages as error toasts. It does not replace
 `window.confirm`.
 
-### Globals from the host
-
-| Global | Required for |
-|--------|----------------|
-| `Sortable` | Column drag-reorder in the settings panel — `{% sortable_cdn_url %}` |
-
-ECharts and AG Grid load through the asset tag or on demand.
+Column drag-reorder is built in; it needs no SortableJS. ECharts and AG Grid load through the asset tag or on demand.
 
 ### AG Grid pages
 

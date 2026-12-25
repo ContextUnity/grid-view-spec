@@ -105,6 +105,24 @@ def blocks_require_charts(blocks: Iterable[object]) -> bool:
     return False
 
 
+def blocks_require_htmx(blocks: Iterable[object]) -> bool:
+    """True when a block declares fragment swaps or tree buttons, whose requests HTMX sends."""
+    from grid_view_spec.types.filters_v2 import GridViewFilters
+    from grid_view_spec.types.nav import GridViewNav
+    from grid_view_spec.types.table_v2 import GridViewTable
+
+    for block in blocks:
+        if isinstance(block, GridViewTable) and block.pagination is not None:
+            needed = block.pagination.mode == "fragment"
+        elif isinstance(block, GridViewFilters):
+            needed = block.facets or block.fragment_endpoint != ""
+        else:
+            needed = isinstance(block, GridViewNav) and block.presentation == "tree"
+        if needed:
+            return True
+    return False
+
+
 def blocks_require_filter_workspace(blocks: Iterable[object]) -> bool:
     """Return whether a page declares the optional workspace filter drawer."""
     from grid_view_spec.types.filters_v2 import GridViewFilters

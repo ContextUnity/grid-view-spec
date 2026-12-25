@@ -1,6 +1,6 @@
 {% if include_scripts %}
 {% with manifest=assets.manifest %}
-<script{% if nonce %} nonce="{{ nonce|escape }}"{% endif %}>
+<script>
   window.GridView = window.GridView || {};
   window.GridView.preferencesUrl = '{{ manifest.preferencesUrl|escape }}';
   window.GridViewI18n = {{ grid_view_i18n_catalog|safe }};
@@ -20,9 +20,9 @@
 </script>
 {% endwith %}
 {% for url in assets.scripts %}
-<script{% if nonce %} nonce="{{ nonce|escape }}"{% endif %} src="{{ url|escape }}"></script>
+<script src="{{ url|escape }}"></script>
 {% endfor %}
-<script{% if nonce %} nonce="{{ nonce|escape }}"{% endif %}>
+<script>
   (function () {
     function bootPage() {
       if (window.GridView && window.GridView.bootScope) {

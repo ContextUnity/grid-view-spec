@@ -140,12 +140,10 @@ Libraries and engines:
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `"31.3.4"` | Version in the default stylesheet URLs when a CDN script URL is set; does not change the script |
 | `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | jsDelivr | ECharts script URL |
 | `GRID_VIEW_SPEC_ECHARTS_VERSION` | `"5.5.1"` | Version in the default ECharts URL |
-| `GRID_VIEW_SPEC_SORTABLE_CDN_URL` | jsDelivr | SortableJS script URL |
-| `GRID_VIEW_SPEC_SORTABLE_VERSION` | `"1.15.2"` | Version in the default SortableJS URL |
 | `GRID_VIEW_PDF_BACKEND` | `"weasyprint"` | [PDF export](../export/pdf.md) backend |
 | `GRID_VIEW_XLSX_ENGINE` | `"xlsxwriter"` | [XLSX export](../export/xlsx.md) engine; `"openpyxl"` is the alternative |
 
-Python helpers: `grid_view_spec.backends.django.conf` — `ag_grid_cdn_url()`, `echarts_cdn_url()`, `sortable_cdn_url()`.
+Python helpers: `grid_view_spec.backends.django.conf` — `ag_grid_cdn_url()`, `echarts_cdn_url()`.
 
 Static assets ship under `grid_view_spec/static/grid_view_spec/` (`gridviewspec.min.js`, vendor AG-Grid, …).
 

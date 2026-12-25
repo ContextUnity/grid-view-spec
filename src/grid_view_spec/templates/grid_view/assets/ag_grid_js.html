@@ -1,5 +1,5 @@
 {% if include_scripts %}
 {% for url in assets.ag_grid_scripts %}
-<script{% if nonce %} nonce="{{ nonce|escape }}"{% endif %} src="{{ url|escape }}"></script>
+<script src="{{ url|escape }}"></script>
 {% endfor %}
 {% endif %}

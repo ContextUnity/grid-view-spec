@@ -138,42 +138,22 @@ def orders_list(request):
 
   <section class="panel" aria-labelledby="install-asgi-title">
     <h2 id="install-asgi-title">Starlette / FastAPI</h2>
-    <p>{% trans "The same spec renders without Django. The renderer returns an HTML fragment; your route puts it into a page that loads the packaged CSS and JavaScript. This example was run against the current package." %}</p>
+    <p>{% trans "The same spec renders without Django. GridView(app) serves the packaged CSS and JavaScript and returns complete pages." %}</p>
     <div class="code-wrap">
       <button type="button" class="btn btn--ghost" data-copy="#install-asgi" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
-      <pre class="code-block"><code class="language-python" id="install-asgi">from starlette.applications import Starlette
-from starlette.responses import HTMLResponse, JSONResponse
-from starlette.routing import Route
+      <pre class="code-block"><code class="language-python" id="install-asgi">from fastapi import FastAPI, Request
+from grid_view_spec.backends.fastapi import GridView
 
-from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette.host import StarletteGridViewHost
-from grid_view_spec.backends.starlette.static import GRID_STATIC_URL_PREFIX, grid_static_mount
-
-PAGE = """&lt;!doctype html&gt;
-&lt;html&gt;&lt;head&gt;&lt;link rel="stylesheet" href="{static}/gridviewspec.min.css"&gt;&lt;/head&gt;
-&lt;body&gt;{body}&lt;script src="{static}/gridviewspec.min.js"&gt;&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;"""
+app = FastAPI()
+grid = GridView(app)
 
 
-async def orders(request):
+@app.get("/orders")
+async def orders(request: Request):
     rows = [{"name": "Ada", "amount": 120}, {"name": "Bob", "amount": 85}]  # your query
-    body = render_html(spec, rows, host=StarletteGridViewHost(request))  # spec: as in step 5
-    return HTMLResponse(PAGE.format(static=GRID_STATIC_URL_PREFIX, body=body))
-
-
-async def save_prefs(request):
-    return JSONResponse({"ok": True})  # store column presets here if you want them kept
-
-
-app = Starlette(
-    routes=[
-        Route("/orders", orders),
-        # Tables look this route up by name, so it has to exist.
-        Route("/grid/prefs", save_prefs, methods=["POST"], name="grid_prefs"),
-        grid_static_mount(),  # serves the packaged JS and CSS under /static/grid_view_spec
-    ]
-)</code></pre>
+    return grid.page(request, spec=spec, rows=rows)  # spec: as in step 5</code></pre>
     </div>
-    <p>{% trans "A FastAPI application is a Starlette application, so the same three routes can be added to it. The FastAPI helper lives in grid_view_spec.backends.fastapi.router; in the current release its mount_page route answers 422, so use the route above instead." %}</p>
+    <p>{% trans "A Starlette application uses the same class. Exports, lazy blocks, and filter dictionaries stay closed until you pass a guard." %}</p>
   </section>
 
   <section class="panel" aria-labelledby="install-next-title">

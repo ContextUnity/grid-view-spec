@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 
 from grid_view_spec.export.context import ExportContextLike
@@ -12,9 +12,13 @@ from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 
-PdfBuilderFn = Callable[[GridViewHost, ExportContextLike], "GridViewExportJob"]
+# Only ASGI hosts accept an asynchronous builder.
+ExportBuilderFn = Callable[
+    [GridViewHost, ExportContextLike], "GridViewExportJob | Awaitable[GridViewExportJob]"
+]
+PdfBuilderFn = ExportBuilderFn
 PdfFilenameFn = Callable[[GridViewHost, ExportContextLike, GridViewExportPayload], str]
-XlsxBuilderFn = Callable[[GridViewHost, ExportContextLike], "GridViewExportJob"]
+XlsxBuilderFn = ExportBuilderFn
 XlsxFilenameFn = Callable[[GridViewHost, ExportContextLike, GridViewExportPayload], str]
 
 

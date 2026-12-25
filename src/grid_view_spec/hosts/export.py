@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Generic, Self, TypeVar
+from urllib.parse import quote
 
 from grid_view_spec.export.context import ExportContextLike, normalize_query_params
 from grid_view_spec.export.pdf.backends import get_pdf_backend
@@ -14,9 +16,8 @@ from grid_view_spec.export.pipeline import (
     render_pdf_html,
     render_xlsx_report,
 )
-from grid_view_spec.export.registry import GridViewExportJob, PdfExportEntry, XlsxExportEntry
+from grid_view_spec.export.registry import PdfExportEntry, XlsxExportEntry
 from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, render_xlsx_workbook
-from grid_view_spec.hosts.base import require_sync_result
 from grid_view_spec.types.export_context import EXPORT_COLS_PARAM, ExportRequestContext
 from grid_view_spec.types.host import GridViewHost
 
@@ -94,22 +95,20 @@ class ExportFile:
     filename: str
 
 
-def _sync_builder(
-    builder: Callable[
-        [GridViewHost, ExportContextLike], GridViewExportJob | Awaitable[GridViewExportJob]
-    ],
-) -> Callable[[GridViewHost, ExportContextLike], GridViewExportJob]:
-    def build(host: GridViewHost, ctx: ExportContextLike) -> GridViewExportJob:
-        return require_sync_result(builder(host, ctx), f"export builder {ctx.builder_key()!r}")
-
-    return build
+def content_disposition(kind: str, filename: str) -> str:
+    """Return the header value for any file name; ``kind`` is ``inline`` or ``attachment``."""
+    plain = re.sub(r'[^ -~]|["\\]', "_", filename)
+    header = f'{kind}; filename="{plain}"'
+    if plain == filename:
+        return header
+    return f"{header}; filename*=UTF-8''{quote(filename, safe='', errors='replace')}"
 
 
 def render_pdf_document(
     host: GridViewHost, ctx: ExportContextLike, entry: PdfExportEntry
 ) -> tuple[str, str]:
     """Run a PDF builder; return the report HTML and the file name for :func:`pdf_file`."""
-    html, payload = render_pdf_html(host, ctx, replace(entry, builder=_sync_builder(entry.builder)))
+    html, payload = render_pdf_html(host, ctx, entry)
     return html, (entry.filename_fn or default_pdf_filename)(host, ctx, payload)
 
 
@@ -121,8 +120,6 @@ def xlsx_file(
     host: GridViewHost, ctx: ExportContextLike, entry: XlsxExportEntry, *, engine: str
 ) -> ExportFile:
     """Run an XLSX builder; ``ExportTableNotFoundError`` means the spec has no simple table."""
-    report, payload = render_xlsx_report(
-        host, ctx, replace(entry, builder=_sync_builder(entry.builder))
-    )
+    report, payload = render_xlsx_report(host, ctx, entry)
     filename = (entry.filename_fn or default_xlsx_filename)(host, ctx, payload)
     return ExportFile(render_xlsx_workbook(report, engine=engine), XLSX_CONTENT_TYPE, filename)

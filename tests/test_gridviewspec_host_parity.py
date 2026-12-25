@@ -1,0 +1,375 @@
+"""One table of export, lazy, dictionary, and preference requests for every bundled host."""
+
+from __future__ import annotations
+
+import io
+import json
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
+
+import pytest
+from django.contrib.auth.models import AnonymousUser, User
+from django.core.cache import cache
+from django.http import HttpRequest, HttpResponseBase
+from django.test import Client
+from fastapi import FastAPI
+from jinja2 import Environment, PackageLoader
+from openpyxl import load_workbook
+from pytest_django.fixtures import SettingsWrapper
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.testclient import TestClient
+
+from grid_view_spec.backends.django.export import DjangoExportContext
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.export.context import ExportContextLike
+from grid_view_spec.export.payload import GridViewExportPayload
+from grid_view_spec.export.registry import (
+    GridViewExportJob,
+    clear_pdf_exports,
+    clear_xlsx_exports,
+    register_pdf_export,
+    register_xlsx_export,
+)
+from grid_view_spec.hosts.lazy import LazyPage, clear_lazy_page_loaders, register_lazy_page_loader
+from grid_view_spec.hosts.memory import MemoryPrefs
+from grid_view_spec.search.facet_registry import (
+    FacetSource,
+    clear_facet_sources,
+    register_facet_source,
+)
+from grid_view_spec.types.content import GridViewTemplate
+from grid_view_spec.types.filters_v2 import GridViewFilter
+from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
+from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
+
+pytestmark = pytest.mark.django_db
+
+COLUMNS = (GridViewColumn(id="name", label="Name", field="name"),)
+ORDERS = GridViewSpec(
+    id="orders",
+    blocks=(
+        GridViewToolbar(id="bar", search=GridViewSearch(bind="records")),
+        GridViewTable(id="records", columns=COLUMNS, settings=("drawer",)),
+        # A file that the Django and the Jinja2 environment both find.
+        GridViewTemplate(
+            id="file",
+            template="grid_view/assets/css.html",
+            context={"include": True, "assets": {"stylesheets": [{"url": "/a&b.css"}]}},
+        ),
+    ),
+)
+AG_GRID_ONLY = GridViewSpec(
+    id="ag",
+    blocks=(
+        GridViewTable(
+            id="records",
+            backend="ag_grid",
+            columns=COLUMNS,
+            datasource=GridViewDataSource(endpoint="/rows/"),
+        ),
+    ),
+)
+STATUS = GridViewFilter(id="status", label="Status", param="st", type="select")
+FACET_ROWS: tuple[RowDict, ...] = (
+    {"status": "paid", "city": "b"},
+    {"status": "new", "city": "A"},
+    {"status": "New", "city": "b"},
+)
+
+
+def _params(request: object, name: str) -> list[str]:
+    if isinstance(request, HttpRequest):
+        return request.GET.getlist(name)
+    assert isinstance(request, Request)
+    return request.query_params.getlist(name)
+
+
+def _build_orders(_host: GridViewHost, ctx: ExportContextLike) -> GridViewExportJob:
+    assert isinstance(ctx, (DjangoExportContext, StarletteExportContext))
+    if ctx.query.get("fail"):
+        raise ValueError("a builder error is not a bad request")
+    statuses = "+".join(_params(ctx.request, "status"))
+    return GridViewExportJob(ORDERS, ({"name": statuses}, {"name": ctx.query.get("status", "")}))
+
+
+def _build_ag_grid(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+    return GridViewExportJob(AG_GRID_ONLY, ())
+
+
+def _file_name(_host: GridViewHost, ctx: ExportContextLike, payload: GridViewExportPayload) -> str:
+    return f"{ctx.subtitle}-{payload.spec.id}.file"
+
+
+def _load_orders(_host: GridViewHost, request: object) -> LazyPage:
+    days = int((_params(request, "days") or ["1"])[0])
+    return ORDERS, ({"name": f"<day-{days}>"},), "records"
+
+
+def _load_bare(_host: GridViewHost, _request: object) -> LazyPage:
+    return ORDERS, (), ""
+
+
+def _facet_rows(request: object, exclude: str | None) -> Sequence[RowDict]:
+    wanted = [] if exclude == "st" else _params(request, "st")
+    return [row for row in FACET_ROWS if not wanted or row["status"] in wanted]
+
+
+def _register(asynchronous: bool) -> None:
+    """Register the host functions, or asynchronous versions of the same functions."""
+
+    async def orders_async(host: GridViewHost, ctx: ExportContextLike) -> GridViewExportJob:
+        return _build_orders(host, ctx)
+
+    async def ag_grid_async(host: GridViewHost, ctx: ExportContextLike) -> GridViewExportJob:
+        return _build_ag_grid(host, ctx)
+
+    async def load_async(host: GridViewHost, request: object) -> LazyPage:
+        return _load_orders(host, request)
+
+    orders = orders_async if asynchronous else _build_orders
+    register_pdf_export("orders", orders)
+    register_pdf_export("named", orders, filename_fn=_file_name)
+    register_xlsx_export("orders", orders)
+    register_xlsx_export("named", orders, filename_fn=_file_name)
+    register_xlsx_export("ag", ag_grid_async if asynchronous else _build_ag_grid)
+    register_lazy_page_loader("orders", load_async if asynchronous else _load_orders)
+    register_lazy_page_loader("bare", _load_bare)
+    register_facet_source(
+        "orders",
+        FacetSource[object](
+            schema=lambda _request: (STATUS,),
+            apply_filters=_facet_rows,
+            field_for=lambda filter_def: filter_def.id,
+            is_orm=False,
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class Call:
+    url: str
+    status: int
+    has: str = ""
+    json: object = None
+    cells: tuple[str, ...] = ()
+    disposition: str = ""
+    method: str = "GET"
+    body: bytes = b""
+    user: str = ""
+
+
+def _save(status: int, answer: object, *, user: str = "", **payload: object) -> Call:
+    body = json.dumps(payload).encode()
+    return Call("/grid/preferences/", status, json=answer, method="POST", body=body, user=user)
+
+
+SAVED = {"status": "ok"}
+LOCAL_ONLY = {
+    "status": "ok",
+    "local_only": True,
+    "message": "Anonymous user: preferences saved in browser localStorage",
+}
+BAR = "/grid/lazy/?page=orders&block_id=bar"
+VALUES = "/grid/filter-dictionary/?grid=orders"
+
+SCENARIOS: dict[str, list[Call]] = {
+    "xlsx": [
+        Call(
+            "/grid/export/xlsx/?builder=orders&status=new&status=paid",
+            200,
+            cells=("Name", "new+paid", "new"),
+            disposition='attachment; filename="orders_orders.xlsx"',
+        ),
+        Call(
+            "/grid/export/xlsx/?builder=named&subtitle=May",
+            200,
+            disposition='attachment; filename="May-orders.file"',
+        ),
+        Call("/grid/export/xlsx/?builder=ag", 400, has="simple table"),
+        Call("/grid/export/xlsx/?builder=orders&fail=1", 500),
+        Call("/grid/export/xlsx/?builder=unknown", 404),
+        Call("/grid/export/xlsx/", 404),
+        Call("/grid/export/xlsx/?builder=orders", 405, method="POST"),
+        Call("/grid/export/xlsx/?builder=orders", 405, method="HEAD"),
+    ],
+    "pdf": [
+        Call(
+            "/grid/export/pdf/?builder=orders",
+            200,
+            disposition='inline; filename="orders_orders.pdf"',
+        ),
+        Call(
+            "/grid/export/pdf/?builder=named&subtitle=May",
+            200,
+            disposition='inline; filename="May-orders.file"',
+        ),
+        Call("/grid/export/pdf/?builder=orders&fail=1", 500),
+        Call("/grid/export/pdf/?builder=ag", 404),
+    ],
+    "lazy": [
+        Call("/grid/lazy/?page=orders", 200, has="&lt;day-1&gt;"),
+        Call("/grid/lazy/?page=orders", 200, has='data-cm-preferences-url="/grid/preferences/"'),
+        Call("/grid/lazy/?page=orders&block_id=records&days=7", 200, has="&lt;day-7&gt;"),
+        Call("/grid/lazy/?page=orders&export_cols=name", 200, has='data-export-cols="name"'),
+        Call("/grid/lazy/?page=orders&block_id=file", 200, has='href="/a&amp;b.css"'),
+        # Every host keeps the last value of a repeated parameter for the search box.
+        Call(f"{BAR}&q=first&q=last", 200, has='value="last"'),
+        Call("/grid/lazy/", 400, has="missing page query parameter"),
+        Call("/grid/lazy/?page=%20", 400, has="missing page query parameter"),
+        Call("/grid/lazy/?page=unknown", 404),
+        Call("/grid/lazy/?page=orders&block_id=x", 400, has="unknown block_id: 'x'"),
+        Call("/grid/lazy/?page=bare", 400, has="lazy request requires block_id query parameter"),
+        Call("/grid/lazy/?page=orders&days=x", 400, has="invalid literal for int()"),
+        Call("/grid/lazy/?page=orders", 405, method="POST"),
+    ],
+    "filter-dictionary": [
+        Call(
+            f"{VALUES}&field=city",
+            200,
+            json={"values": [{"value": "A", "count": 1}, {"value": "b", "count": 2}]},
+        ),
+        Call(f"{VALUES}&field=city&st=new", 200, json={"values": [{"value": "A", "count": 1}]}),
+        Call(
+            "/grid/filter-dictionary/?grid_id=orders&field=status&st=paid",
+            200,
+            json={
+                "values": [
+                    {"value": "new", "count": 1},
+                    {"value": "New", "count": 1},
+                    {"value": "paid", "count": 1},
+                ]
+            },
+        ),
+        Call("/grid/filter-dictionary/?grid=other&field=city", 200, json={"values": []}),
+        Call(VALUES, 200, json={"values": []}),
+        Call(VALUES, 405, method="POST"),
+    ],
+    "preferences": [
+        _save(200, LOCAL_ONLY, grid_id="records", searches=["nobody"]),
+        _save(200, SAVED, user="ada", grid_id="records", searches=["alpha"]),
+        _save(200, SAVED, user="ada", grid_id="records", colPresets={"wide": {}}),
+        Call(BAR, 200, has="data-cm-saved-searches='[&#34;alpha&#34;]'", user="ada"),
+        Call(BAR, 200, has="data-cm-saved-searches='[]'", user="bob"),
+        Call(BAR, 200, has="data-cm-saved-searches='[]'"),
+        _save(400, {"status": "error", "message": "Missing grid_id parameter"}, user="ada"),
+        Call(
+            "/grid/preferences/",
+            400,
+            json={"status": "error", "message": "Invalid JSON"},
+            method="POST",
+            body=b"[" * 200_000,
+            user="ada",
+        ),
+        Call("/grid/preferences/", 405),
+    ],
+}
+
+
+@dataclass(frozen=True)
+class Answer:
+    status: int
+    disposition: str
+    content: object
+
+
+def _answer(status: int, content_type: str, disposition: str, body: bytes) -> Answer:
+    """The parts that must match; error pages belong to the framework."""
+    content: object = None
+    if "json" in content_type and status in (200, 400):
+        content = json.loads(body)
+    elif "spreadsheet" in content_type:
+        sheet = load_workbook(io.BytesIO(body)).worksheets[0]
+        content = [[cell.value for cell in row] for row in sheet.iter_rows()]
+    elif "pdf" in content_type:
+        content = body[:5]
+    elif status in (200, 400):
+        content = body.decode()
+    return Answer(status, disposition, content)
+
+
+def user_from_header(
+    get_response: Callable[[HttpRequest], HttpResponseBase],
+) -> Callable[[HttpRequest], HttpResponseBase]:
+    """Django middleware: the user that the ``X-User`` header names."""
+
+    def middleware(request: HttpRequest) -> HttpResponseBase:
+        name = request.headers.get("X-User")
+        request.user = User.objects.get(username=name) if name else AnonymousUser()
+        return get_response(request)
+
+    return middleware
+
+
+def _ask_django(call: Call) -> Answer:
+    client = Client(raise_request_exception=False)
+    headers = {"X-User": call.user} if call.user else {}
+    response = client.generic(
+        call.method, call.url, call.body, content_type="application/json", headers=headers
+    )
+    return _answer(
+        response.status_code,
+        response.headers["Content-Type"],
+        response.headers.get("Content-Disposition", ""),
+        response.content,
+    )
+
+
+def _asgi_client(app: Starlette) -> Callable[[Call], Answer]:
+    GridView(
+        app,
+        guard=allow_all,  # Django's routes are open by default
+        jinja_env=Environment(  # Django keeps the last line break of a file
+            loader=PackageLoader("grid_view_spec"), autoescape=True, keep_trailing_newline=True
+        ),
+        preferences=MemoryPrefs(),
+        current_user=lambda request: request.headers.get("x-user"),
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+
+    def ask(call: Call) -> Answer:
+        headers = {"x-user": call.user} if call.user else {}
+        response = client.request(call.method, call.url, content=call.body, headers=headers)
+        disposition = response.headers.get("content-disposition", "")
+        content_type = response.headers.get("content-type", "")
+        return _answer(response.status_code, content_type, disposition, response.content)
+
+    return ask
+
+
+@pytest.fixture
+def hosts(settings: SettingsWrapper) -> Iterator[None]:
+    settings.MIDDLEWARE = [f"{__name__}.user_from_header"]
+    settings.ALLOWED_HOSTS = ["*"]
+    for name in ("ada", "bob"):
+        User.objects.create_user(username=name, password="pass")
+    cache.clear()  # the Django export throttle
+    yield
+    clear_pdf_exports()
+    clear_xlsx_exports()
+    clear_lazy_page_loaders()
+    clear_facet_sources()
+    cache.clear()
+
+
+@pytest.mark.parametrize("name", SCENARIOS)
+def test_every_host_gives_the_same_answers(hosts: None, name: str) -> None:
+    calls = SCENARIOS[name]
+    _register(asynchronous=False)
+    expected = [_ask_django(call) for call in calls]
+    for call, answer in zip(calls, expected, strict=True):
+        assert answer.status == call.status, call.url
+        assert call.has in str(answer.content), call.url
+        assert call.json is None or answer.content == call.json, call.url
+        assert call.disposition in answer.disposition, call.url
+        assert all(cell in str(answer.content) for cell in call.cells), call.url
+
+    for app in (Starlette(), FastAPI()):
+        ask = _asgi_client(app)
+        assert [ask(call) for call in calls] == expected
+    _register(asynchronous=True)
+    ask = _asgi_client(Starlette())
+    assert [ask(call) for call in calls] == expected

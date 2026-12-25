@@ -407,11 +407,14 @@ Two different “backend” concepts appear in docs — do not mix them.
 |---------|---------|--------------|-------|-------------|
 | **Django** | `[django]` + `INSTALLED_APPS` | `{% render_grid_view_spec %}` | ORM `GridPreference`; save route in `backends.django.urls` | `export_pdf` / `export_xlsx` in `backends.django.urls` + builder registry |
 | **Jinja2** | `grid-view-spec` core | `grid_view_spec.backends.jinja2.renderer.render_html(spec, rows, host=…)` | Host `GridViewHost` | Host |
-| **Starlette / FastAPI** | `[starlette]` / `[fastapi]` | `backends.starlette.routes.page_route(spec, rows)` / `backends.fastapi.mount_page(router, path, spec=…, rows=…)` | `InMemoryHost` (in-process); no default POST | Host |
+| **Starlette / FastAPI** | `[starlette]` / `[fastapi]` | `GridView(app)` from `backends.starlette` or `backends.fastapi`, then `grid.page(request, spec=…, rows=…)` | Host store with `get` and `save`; save route included | Included + builder registry; protect it with `guard` |
 | **Fragment** | `grid-view-spec` core | `backends.fragment.html.render_block_fragment` (one block for a lazy or HTMX swap) | Host `GridViewHost` | N/A |
 | **Wire / MCP** | `[mcp]` | `spec_to_wire`, `gridview_validate` | N/A | N/A |
 
 Django is one integration path. The spec contract is framework-agnostic.
+
+`grid.page(…, template="page.html")` renders your own Jinja2 layout; see
+Host contract (see section: integration/host-contract.md).
 
 `render_grid_view_spec(spec, rows, host=…)` returns HTML by default. `backend="context"` returns the
 resolved `GridViewRenderContext`, and `backend="json"` returns that context as a JSON object.
@@ -435,7 +438,7 @@ See Tables overview (see section: tables/index.md).
 | `[xlsx-all]` | XlsxWriter and openpyxl |
 | `[static-charts]` | Matplotlib chart images for export |
 | `[mcp]` | `gridviewspec-mcp` CLI |
-| `[starlette]` / `[fastapi]` | ASGI page routes |
+| `[starlette]` / `[fastapi]` | `GridView` for ASGI applications |
 
 
 ---
@@ -2106,7 +2109,8 @@ from grid_view_spec.export.registry import (
 from grid_view_spec.export.xlsx import XlsxReport, XlsxSheet
 ```
 
-Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
+Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`. Under `GridView(app)`, a builder can
+also be asynchronous.
 
 `grid_view_spec.export` re-exports these names and adds:
 
@@ -2145,13 +2149,13 @@ the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_res
 ```python
 from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
 from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette.host import StarletteGridViewHost
-from grid_view_spec.backends.starlette.routes import page_route
-from grid_view_spec.backends.starlette.static import grid_static_mount
-from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.hosts.lazy import register_lazy_page_loader
 from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
 ```
 
+`GridView` serves pages and data routes for Starlette and FastAPI; `grid_view_spec.backends.fastapi`
+exports it too. Lazy loaders are `(GridViewHost, request) → (spec, rows, default_block_id)`.
 See Host contract (see section: integration/host-contract.md).
 
 ## Search (ORM)
@@ -2303,7 +2307,6 @@ Lazy blocks: `/grid/lazy/` — [Django integration](../integration/django.md#laz
 
 | Tag | Purpose |
 |-----|---------|
-| `{% sortable_cdn_url %}` | SortableJS (column settings) — the host adds this script |
 | `{% ag_grid_cdn_url %}` | AG Grid Community; the vendored static file unless a CDN URL is configured |
 | `{% echarts_cdn_url %}` | Apache ECharts |
 
@@ -2387,13 +2390,7 @@ buttons and forms are not intercepted by this attribute. The runtime also answer
 with the same dialog and shows `window.alert` messages as error toasts. It does not replace
 `window.confirm`.
 
-### Globals from the host
-
-| Global | Required for |
-|--------|----------------|
-| `Sortable` | Column drag-reorder in the settings panel — `{% sortable_cdn_url %}` |
-
-ECharts and AG Grid load through the asset tag or on demand.
+Column drag-reorder is built in; it needs no SortableJS. ECharts and AG Grid load through the asset tag or on demand.
 
 ### AG Grid pages
 
@@ -2669,8 +2666,9 @@ Optional host overrides: add the same msgids under the host `LOCALE_PATHS`.
 
 ## Other hosts
 
-`InMemoryHost` and `StarletteGridViewHost` have no catalog: `translate` returns the msgid
-itself. Implement `translate` in your host, or pass a mapping:
+`GridView` for Starlette and FastAPI shows the shipped text of `GridViewHostConfig.default_locale`; pass
+`translate=` for your own labels. `InMemoryHost` has no catalog: `translate` returns the msgid itself.
+Implement `translate` in your host, or pass a mapping:
 
 ```python
 from grid_view_spec.hosts import InMemoryHost

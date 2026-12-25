@@ -6,7 +6,6 @@ from django.conf import settings
 from grid_view_spec.hosts.assets import (
     DEFAULT_AG_GRID_VERSION,
     DEFAULT_ECHARTS_VERSION,
-    DEFAULT_SORTABLE_VERSION,
 )
 
 
@@ -88,20 +87,6 @@ def ag_grid_stylesheets_bundled() -> bool:
         ag_grid_use_bundled_assets()
         and _optional_str_setting("GRID_VIEW_SPEC_AG_GRID_CSS_URL") is None
     )
-
-
-def sortable_version() -> str:
-    """Pinned SortableJS semver for column-settings drag-reorder (default ``1.15.2``)."""
-    return _str_setting("GRID_VIEW_SPEC_SORTABLE_VERSION", DEFAULT_SORTABLE_VERSION)
-
-
-def sortable_cdn_url() -> str:
-    """Script URL for SortableJS (column settings modal)."""
-    override = _optional_str_setting("GRID_VIEW_SPEC_SORTABLE_CDN_URL")
-    if override:
-        return override
-    version = sortable_version()
-    return f"https://cdn.jsdelivr.net/npm/sortablejs@{version}/Sortable.min.js"
 
 
 def echarts_version() -> str:

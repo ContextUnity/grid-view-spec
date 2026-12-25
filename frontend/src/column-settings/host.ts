@@ -9,8 +9,6 @@ import type {
   ColumnSettingsOptions,
   ColumnStateItem,
   PageStateHooks,
-  SortableInstance,
-  SortableStatic,
   StoredColumnPreset,
 } from "./types";
 import {
@@ -35,7 +33,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
   activePresetName: string | null = null;
   pageStateHooks: PageStateHooks;
   drawerSettingsContainers = new Set<HTMLElement>();
-  drawerOrderSortables = new Map<HTMLElement, SortableInstance>();
+  drawerOrderSortables = new Map<HTMLElement, DragReorderHandle>();
 
   constructor(gridId: string, adapter: ColumnAdapter, options?: ColumnSettingsOptions) {
     const opts = options || {};

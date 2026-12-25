@@ -14,14 +14,6 @@ import type { ChartsApi } from "./grid-view/charts-bridge";
 import type { ByIdRegistry, FilterDrawerWorkspaceRuntime } from "./grid-view/types";
 import type { PageStateApi } from "./page-state/types";
 
-interface SortableInstance {
-  destroy: () => void;
-}
-
-interface SortableStatic {
-  new (el: HTMLElement, options?: Record<string, unknown>): SortableInstance;
-}
-
 interface HtmxStatic {
   ajax: (...args: unknown[]) => void;
   [key: string]: unknown;
@@ -118,7 +110,6 @@ declare global {
     agGrid?: AgGridNamespace;
     CMPeriodFilter?: CMPeriodFilterStatic;
     GridViewColumnLayout?: GridViewColumnLayoutStatic;
-    Sortable?: SortableStatic;
     htmx?: HtmxStatic;
     __cmChartResizeAttached?: boolean;
     __cmMultiSelectCloseBound?: boolean;

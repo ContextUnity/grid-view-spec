@@ -22,11 +22,11 @@ from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.validate.refs import iter_all_blocks
 
 DEFAULT_AG_GRID_VERSION = "31.3.4"
-DEFAULT_SORTABLE_VERSION = "1.15.2"
 DEFAULT_ECHARTS_VERSION = "5.5.1"
 DEFAULT_ECHARTS_URL = (
     f"https://cdn.jsdelivr.net/npm/echarts@{DEFAULT_ECHARTS_VERSION}/dist/echarts.min.js"
 )
+DEFAULT_HTMX_URL = "https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"
 
 _CORE_JS = "gridviewspec.min.js"
 _CORE_CSS = "gridviewspec.min.css"
@@ -95,6 +95,7 @@ class AssetTagPlan:
     preferences_url: str
     ag_grid: AgGridUrls | None = None
     version: str = ""
+    htmx_url: str = ""
 
     def _bundle_url(self, name: str) -> str:
         url = self.static_url(f"grid_view_spec/{name}")
@@ -130,6 +131,8 @@ class AssetTagPlan:
         """AG Grid itself loads before the core bundle, its plugins and the charts after it."""
         ag_grid = self.ag_grid_scripts if AG_GRID_PLUGINS_BUNDLE_ID in self.bundles else ()
         urls = [*ag_grid[:1], self._bundle_url(_CORE_JS)]
+        if self.htmx_url:
+            urls.insert(0, self.htmx_url)
         if FILTER_WORKSPACE_BUNDLE_ID in self.bundles:
             urls.append(self._bundle_url(_FILTER_WORKSPACE_JS))
         urls.extend(ag_grid[1:])

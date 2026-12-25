@@ -1,61 +1,48 @@
-"""``GridView(app)``: pages, fragments, bundles, and Jinja2 functions for Starlette and FastAPI."""
+"""``GridView(app)``: pages, bundles, and data routes for Starlette and FastAPI applications."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextvars import copy_context
-from dataclasses import dataclass, field
 from functools import partial
-from typing import TypeGuard
-from urllib.parse import quote
 
-from jinja2 import Environment, PackageLoader, pass_context
-from jinja2.runtime import Context
+from jinja2 import Environment, PackageLoader
 from markupsafe import Markup
 
 from grid_view_spec.backends.fragment.html import render_block_fragment
 from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette.static import grid_static_mount
+from grid_view_spec.backends.starlette.host import HostSettings, PreferenceStore, RequestHost
+from grid_view_spec.backends.starlette.services import (
+    Guard,
+    StarletteExportContext,
+    service_routes,
+)
 from grid_view_spec.hosts.assets import (
     DEFAULT_ECHARTS_URL,
+    DEFAULT_HTMX_URL,
     AgGridUrls,
     AssetTagPlan,
     grid_view_asset_version,
     required_bundles,
 )
-from grid_view_spec.hosts.base import (
-    ROUTE_EXPORT_PDF,
-    ROUTE_EXPORT_XLSX,
-    ROUTE_GRID_PREFS,
-    ROUTE_LAZY,
-    require_sync_result,
-)
-from grid_view_spec.hosts.export import RequestExportContext
-from grid_view_spec.hosts.i18n import shipped_text
-from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
 from grid_view_spec.i18n import get_js_i18n_catalog_json
+from grid_view_spec.render.block_registry import blocks_require_htmx
 from grid_view_spec.render.spec_renderer import build_render_context
 from grid_view_spec.types.content import GridViewTemplate
-from grid_view_spec.types.host import GridViewHostConfig, append_query
+from grid_view_spec.types.host import GridViewHostConfig
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.wire import is_object_dict
 from grid_view_spec.validate.refs import build_block_index, iter_all_blocks
 from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse
+from starlette.routing import Mount
+from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-_SCOPE_KEY = "grid_view_spec"
-# The paths of backends/django/urls.py under its default prefix.
-_ROUTE_PATHS = {
-    ROUTE_EXPORT_PDF: "/export/pdf/",
-    ROUTE_EXPORT_XLSX: "/export/xlsx/",
-    ROUTE_GRID_PREFS: "/preferences/",
-    ROUTE_LAZY: "/lazy/",
-}
 _ASSET_TEMPLATES = Environment(
     loader=PackageLoader("grid_view_spec", "templates/grid_view/assets"), autoescape=True
 )
@@ -75,34 +62,17 @@ _DOCUMENT = Markup("""<!DOCTYPE html>
 """)
 
 
-@dataclass(slots=True)
-class _Entry:
-    """One request inside the app of one :class:`GridView`; ``outer`` is the parent app's entry."""
-
-    grid: GridView
-    root_path: str
-    outer: _Entry | None
-    emitted: set[str] = field(default_factory=set[str])
-
-
-class _EntryMiddleware:
+class _RootPathMiddleware:
     """Record the app's own ``root_path``: mounts inside the app extend it later."""
 
-    def __init__(self, app: ASGIApp, grid: GridView) -> None:
+    def __init__(self, app: ASGIApp, key: str) -> None:
         self._app = app
-        self._grid = grid
+        self._key = key
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
-            scope[_SCOPE_KEY] = _Entry(
-                self._grid, scope.get("root_path", ""), _innermost_entry(scope)
-            )
+            scope[self._key] = scope.get("root_path", "")
         await self._app(scope, receive, send)
-
-
-def _innermost_entry(scope: Scope) -> _Entry | None:
-    entry: object = scope.get(_SCOPE_KEY)
-    return entry if isinstance(entry, _Entry) else None
 
 
 class _RenderedResponse(HTMLResponse):
@@ -111,105 +81,34 @@ class _RenderedResponse(HTMLResponse):
     The context variables are those of the call that created the response.
     """
 
-    def __init__(self, render: Callable[[], str]) -> None:
+    def __init__(
+        self, host: RequestHost, specs: Sequence[GridViewSpec], render: Callable[[], str]
+    ) -> None:
         super().__init__()
+        self._load = partial(host.load, *specs)
         self._render = partial(copy_context().run, render)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        await self._load()
         self.body = self.render(await run_in_threadpool(self._render))
         self.headers["content-length"] = str(len(self.body))
         await super().__call__(scope, receive, send)
-
-
-def _text_result(result: object, source: str) -> str:
-    """Return the text of a host callback; any other result would be shown on the page."""
-    text = require_sync_result(result, source)
-    if not isinstance(text, str):
-        raise TypeError(f"{source} must return a string, not {type(text).__name__}")
-    return text
-
-
-class _GridViewRequestHost(InMemoryHost):
-    """Host of one request: path-only URLs, the app's templates, and translated labels.
-
-    No preference store is configured, so the request has no subject and no saved preferences.
-    """
-
-    def __init__(self, request: Request, entry: _Entry) -> None:
-        super().__init__(
-            config=entry.grid.config, filter_state=dict(request.query_params), subject_id=None
-        )
-        self.request = request
-        self.entry = entry
-
-    def translate(self, key: str, /) -> str:
-        translate = self.entry.grid.translate
-        text = ""
-        if translate is not None:
-            text = _text_result(translate(self.request, key), "GridView translate")
-        return text if text and text != key else shipped_text(self.config.default_locale, key)
-
-    def script_nonce(self) -> str:
-        csp_nonce = self.entry.grid.csp_nonce
-        if csp_nonce is None:
-            return ""
-        nonce = _text_result(csp_nonce(self.request), "GridView csp_nonce")
-        if not nonce.strip():
-            raise ValueError("GridView csp_nonce returned an empty nonce")
-        return nonce
-
-    def path(self, path: str) -> str:
-        # One leading slash: "//name" would be the address of another host.
-        return "/" + quote(self.entry.root_path + path).lstrip("/")
-
-    def url_for(self, route: str, /, **params: str) -> str:
-        grid = self.entry.grid
-        if route in _ROUTE_PATHS:
-            return append_query(self.path(grid.prefix + _ROUTE_PATHS[route]), params)
-        return self.path(str(grid.app.url_path_for(route, **params)))
-
-    def template_exists(self, name: str, /) -> bool:
-        try:
-            self._jinja_env(name).get_template(name)
-        except LookupError:  # TemplateNotFound is one
-            return False
-        return True
-
-    def render_host_template(self, name: str, context: Mapping[str, object], /) -> str:
-        template = self._jinja_env(name).get_template(name)
-        # Bound to this host: the request may have entered a nested app with its own GridView.
-        own = {
-            "request": self.request,
-            "grid_view": self.grid_view,
-            "grid_view_assets": self.grid_view_assets,
-        }
-        # A NativeEnvironment returns Python values instead of text.
-        return _text_result(template.render({**context, **own}), f"template {name!r}")
-
-    def grid_view(self, spec: GridViewSpec, rows: Sequence[RowDict] = ()) -> Markup:
-        _require_template_names(spec)
-        return Markup(render_html(spec, rows, host=self))
-
-    def grid_view_assets(self, part: str, *specs: GridViewSpec) -> Markup:
-        return _asset_tags(self, part, specs, emitted=self.entry.emitted)
-
-    def _jinja_env(self, name: str) -> Environment:
-        env = self.entry.grid.jinja_env
-        if env is None:
-            raise LookupError(f"template {name!r} needs GridView(app, jinja_env=...)")
-        return env
 
 
 class GridView:
     """Serve GridViewSpec pages from one Starlette or FastAPI application.
 
     ``prefix`` holds everything that the package serves; the ``*_route`` names of ``config`` do not
-    apply. ``jinja_env`` is the application's own environment: it renders template blocks that
-    name a file, and gets the functions ``grid_view(spec, rows)`` and
-    ``grid_view_assets("css" | "js", *specs)``. ``translate`` receives the request and a label
-    key; a key that it returns unchanged shows the shipped text. ``csp_nonce`` returns the
-    Content-Security-Policy nonce of the request, which every emitted script tag then carries.
-    Both are synchronous and return a string; anything else, or an empty nonce, is an error.
+    apply. ``jinja_env`` renders page templates and template blocks that name a file.
+    ``translate`` receives the request and a label key, is synchronous, and returns a string; a key
+    that it returns unchanged shows the shipped text.
+
+    ``guard`` decides on every request to a data route: only the result ``True`` lets it through,
+    and a response is sent as the refusal. Without a guard, only the preference route is open;
+    ``guard=allow_all`` makes every registered builder, loader, and facet source public.
+    ``preferences`` stores saved searches and column presets. ``current_user`` returns the user id
+    of the request, or ``None``; without it, the user comes from ``AuthenticationMiddleware``.
+    All three may be asynchronous.
     """
 
     def __init__(
@@ -220,31 +119,37 @@ class GridView:
         config: GridViewHostConfig | None = None,
         jinja_env: Environment | None = None,
         translate: Callable[[Request, str], str] | None = None,
-        csp_nonce: Callable[[Request], str] | None = None,
+        guard: Guard | None = None,
+        preferences: PreferenceStore | None = None,
+        current_user: Callable[[Request], str | None | Awaitable[str | None]] | None = None,
     ) -> None:
         if not prefix.startswith("/") or not prefix.strip("/") or "{" in prefix:
             raise ValueError(f"GridView prefix must be a fixed path such as '/grid': {prefix!r}")
-        if any(middleware.cls is _EntryMiddleware for middleware in app.user_middleware):
+        if any(middleware.cls is _RootPathMiddleware for middleware in app.user_middleware):
             raise RuntimeError("this application already has a GridView")
         if app.middleware_stack is not None:
             raise RuntimeError("GridView must be created before the application starts")
+        prefix = prefix.rstrip("/")
         self.app = app
-        self.prefix = prefix.rstrip("/")
-        self.config = config or GridViewHostConfig()
-        self.jinja_env = jinja_env
-        self.translate = translate
-        self.csp_nonce = csp_nonce
-        # Innermost, so that it sees a root_path that the application's own middleware sets.
-        app.user_middleware.append(Middleware(_EntryMiddleware, grid=self))
-        # First, so that a catch-all route of the application does not hide the bundles.
-        app.router.routes.insert(
-            0, grid_static_mount(path=f"{self.prefix}/static", name="grid_view_spec:static")
+        self._settings = HostSettings(
+            app=app,
+            prefix=prefix,
+            config=config or GridViewHostConfig(),
+            jinja_env=jinja_env,
+            translate=translate,
+            preferences=preferences,
+            current_user=current_user,
         )
-        if jinja_env is not None:
-            # Jinja2 types its globals as the built-in ones only.
-            template_globals: object = jinja_env.globals
-            assert is_object_dict(template_globals)
-            template_globals.update(grid_view=_grid_view, grid_view_assets=_grid_view_assets)
+        # A key of its own: a mounted child application can have another GridView.
+        self._scope_key = f"grid_view_spec.root_path.{id(self)}"
+        # Innermost, so that it sees a root_path that the application's own middleware sets.
+        app.user_middleware.append(Middleware(_RootPathMiddleware, key=self._scope_key))
+        static = StaticFiles(packages=[("grid_view_spec", "static/grid_view_spec")])
+        # First, so that a catch-all route of the application does not hide them.
+        app.router.routes[:0] = [
+            Mount(f"{prefix}/static", static, name="grid_view_spec:static"),
+            *service_routes(prefix, guard=guard, open_host=self._host, fragment=_fragment),
+        ]
 
     def page(
         self,
@@ -256,61 +161,81 @@ class GridView:
         language: str | None = None,
         template: str | None = None,
         context: Mapping[str, object] | None = None,
+        more_specs: Sequence[GridViewSpec] = (),
     ) -> HTMLResponse:
         """Return a complete HTML document; ``rows`` are loaded rows, not a callable.
 
         ``template`` names a page template of ``jinja_env`` to render instead of the built-in
-        document. It gets ``spec``, ``rows``, ``title``, ``language``, and ``context``,
-        which cannot replace ``request``, ``grid_view``, or ``grid_view_assets``.
+        document. It gets ``spec``, ``rows``, ``title``, ``language``, ``context``, and two
+        functions: ``grid_view(spec, rows)`` renders ``spec`` or one of ``more_specs``, and
+        ``grid_view_assets("css" | "js")`` returns the tags that all of these specs need.
         """
-        if context is not None and template is None:
-            raise ValueError("GridView.page context needs a template")
+        if template is None and (context is not None or more_specs):
+            raise ValueError("GridView.page context and more_specs need a template")
         host = self._host(request)
+        specs = (spec, *more_specs)
         names = {
-            "language": language or self.config.default_locale,
+            "language": language or host.config.default_locale,
             "title": spec.title or spec.id if title is None else title,
         }
 
-        def render() -> str:
-            if template is not None:
-                host.entry.emitted.clear()  # a new document, also after one that failed
-                page = {"spec": spec, "rows": rows, **names, **(context or {})}
-                return host.render_host_template(template, page)
-            return _DOCUMENT.format(
-                **names,
-                css=_asset_tags(host, "css", (spec,), emitted=set()),
-                body=host.grid_view(spec, rows),
-                js=_asset_tags(host, "js", (spec,), emitted=set()),
-            )
+        def grid_view(wanted: GridViewSpec, rows: Sequence[RowDict] = ()) -> Markup:
+            if wanted not in specs:
+                raise ValueError(f"pass spec {wanted.id!r} to GridView.page in more_specs")
+            _require_template_names(wanted)
+            return Markup(render_html(wanted, rows, host=host))
 
-        return _RenderedResponse(render)
+        def render() -> str:
+            if template is None:
+                return _DOCUMENT.format(
+                    **names,
+                    css=_asset_tags(host, specs, "css"),
+                    body=grid_view(spec, rows),
+                    js=_asset_tags(host, specs, "js", with_htmx=True),
+                )
+            functions = {
+                "grid_view": grid_view,
+                "grid_view_assets": partial(_asset_tags, host, specs),
+            }
+            page = {"spec": spec, "rows": rows, **names, **(context or {}), **functions}
+            return host.render_host_template(template, page)
+
+        return _RenderedResponse(host, specs, render)
 
     def fragment(
         self, request: Request, *, spec: GridViewSpec, rows: Sequence[RowDict] = (), block_id: str
     ) -> HTMLResponse:
         """Return the markup of one block for an HTMX swap."""
-        if block_id not in build_block_index(spec):
-            raise LookupError(f"unknown block_id: {block_id!r}")
-        host = self._host(request)
-        query = request.query_params
-        export_ctx = RequestExportContext[Request].from_params(
-            request, {name: query.getlist(name) for name in query}, table_id=block_id
-        )
+        return _fragment(self._host(request), spec, rows, block_id)
 
-        def render() -> str:
-            _require_template_names(spec)
-            ctx = build_render_context(spec, rows, host=host)
-            return render_block_fragment(ctx, block_id, host=host, export_ctx=export_ctx)
+    def url_for(self, request: Request, route: str, /, **params: str) -> str:
+        """Return the path of a package route or of a named route of the application.
 
-        return _RenderedResponse(render)
+        The package routes are ``export_pdf``, ``export_xlsx``, ``lazy``, ``grid_prefs``, and
+        ``filter_dictionary``; ``params`` become their query.
+        """
+        return self._host(request).url_for(route, **params)
 
-    def _host(self, request: Request) -> _GridViewRequestHost:
-        entry = _innermost_entry(request.scope)
-        while entry is not None and entry.grid is not self:
-            entry = entry.outer
-        if entry is None:
+    def _host(self, request: Request) -> RequestHost:
+        root_path: object = request.scope.get(self._scope_key)
+        if not isinstance(root_path, str):
             raise RuntimeError("the request did not come through the application of this GridView")
-        return _GridViewRequestHost(request, entry)
+        return RequestHost(request, self._settings, root_path)
+
+
+def _fragment(
+    host: RequestHost, spec: GridViewSpec, rows: Sequence[RowDict], block_id: str
+) -> HTMLResponse:
+    if block_id not in build_block_index(spec):
+        raise LookupError(f"unknown block_id: {block_id!r}")
+    export_ctx = StarletteExportContext.from_request(host.request, table_id=block_id)
+
+    def render() -> str:
+        _require_template_names(spec)
+        ctx = build_render_context(spec, rows, host=host)
+        return render_block_fragment(ctx, block_id, host=host, export_ctx=export_ctx)
+
+    return _RenderedResponse(host, (spec,), render)
 
 
 def _require_template_names(spec: GridViewSpec) -> None:
@@ -321,63 +246,27 @@ def _require_template_names(spec: GridViewSpec) -> None:
 
 
 def _asset_tags(
-    host: _GridViewRequestHost, part: str, specs: Sequence[GridViewSpec], *, emitted: set[str]
+    host: RequestHost, specs: Sequence[GridViewSpec], part: str, *, with_htmx: bool = False
 ) -> Markup:
-    """Render the tags of ``part`` whose URLs are not in ``emitted``, and add them to it."""
-    grid = host.entry.grid
-    config = grid.config
+    """Render the tags of ``part``; a host template loads its own HTMX."""
+    prefix = host.settings.prefix
+    needs_htmx = with_htmx and any(blocks_require_htmx(iter_all_blocks(spec)) for spec in specs)
     plan = AssetTagPlan(
         bundles=required_bundles(specs),
         static_url=lambda path: host.path(
-            f"{grid.prefix}/static/{path.removeprefix('grid_view_spec/')}"
+            f"{prefix}/static/{path.removeprefix('grid_view_spec/')}"
         ),
-        echarts_url=config.echarts_cdn_url or DEFAULT_ECHARTS_URL,
+        echarts_url=host.config.echarts_cdn_url or DEFAULT_ECHARTS_URL,
         preferences_url=host.url_for(ROUTE_GRID_PREFS),
-        ag_grid=AgGridUrls(script=config.ag_grid_cdn_url),
+        ag_grid=AgGridUrls(script=host.config.ag_grid_cdn_url),
         version=grid_view_asset_version(),
+        htmx_url=(host.config.htmx_cdn_url or DEFAULT_HTMX_URL) if needs_htmx else "",
     )
-    context: dict[str, object] = {}
+    context: dict[str, object] = {"assets": plan}
     if part == "css":
-        sheets = [sheet for sheet in plan.stylesheets if sheet.url not in emitted]
-        emitted.update(sheet.url for sheet in sheets)
-        name = "css.html"
-        context.update(include=bool(sheets), assets={"stylesheets": sheets})
+        context["include"] = True
     elif part == "js":
-        scripts = [url for url in plan.scripts if url not in emitted]
-        context.update(include_scripts=bool(scripts), nonce=host.script_nonce())
-        if len(scripts) == len(plan.scripts):
-            name = "js.html"
-            context.update(assets=plan, grid_view_i18n_catalog=get_js_i18n_catalog_json(host))
-        else:
-            # The runtime is on the page already: add script tags only.
-            name = "ag_grid_js.html"
-            context.update(assets={"ag_grid_scripts": scripts})
-        emitted.update(scripts)
+        context.update(include_scripts=True, grid_view_i18n_catalog=get_js_i18n_catalog_json(host))
     else:
         raise ValueError(f"grid_view_assets part must be 'css' or 'js': {part!r}")
-    return Markup(_ASSET_TEMPLATES.get_template(name).render(context))
-
-
-def _is_request(value: object) -> TypeGuard[Request]:
-    return isinstance(value, Request)
-
-
-def _template_host(context: Context) -> _GridViewRequestHost:
-    request: object = context.get("request")
-    entry = _innermost_entry(request.scope) if _is_request(request) else None
-    if not _is_request(request) or entry is None:
-        raise RuntimeError(
-            "grid_view and grid_view_assets need the 'request' of a GridView application "
-            "in the template context"
-        )
-    return _GridViewRequestHost(request, entry)
-
-
-@pass_context
-def _grid_view(context: Context, spec: GridViewSpec, rows: Sequence[RowDict] = ()) -> Markup:
-    return _template_host(context).grid_view(spec, rows)
-
-
-@pass_context
-def _grid_view_assets(context: Context, part: str, *specs: GridViewSpec) -> Markup:
-    return _template_host(context).grid_view_assets(part, *specs)
+    return Markup(_ASSET_TEMPLATES.get_template(f"{part}.html").render(context))

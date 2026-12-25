@@ -32,7 +32,7 @@ class GridViewHostConfig:
     lazy_route: str = "lazy"
     ag_grid_cdn_url: str = ""
     echarts_cdn_url: str = ""
-    sortable_cdn_url: str = ""
+    htmx_cdn_url: str = ""
 
 
 class GridViewHost(Protocol):

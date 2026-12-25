@@ -1,54 +1,181 @@
-"""Starlette host adapter."""
+"""Host of one request of an ASGI application, and the host functions that it calls."""
 
 from __future__ import annotations
 
-from grid_view_spec.hosts.memory import InMemoryHost, MemoryPrefs
-from grid_view_spec.types.host import GridViewHostConfig
-from grid_view_spec.types.wire import is_object_dict
+import inspect
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from typing import ParamSpec, Protocol, TypeVar
+from urllib.parse import quote
 
-# Outlives the per-request host: preferences saved on one request are read on the next.
-_PROCESS_PREFS = MemoryPrefs()
+from jinja2 import Environment
+
+from grid_view_spec.hosts.base import (
+    ROUTE_EXPORT_PDF,
+    ROUTE_EXPORT_XLSX,
+    ROUTE_GRID_PREFS,
+    ROUTE_LAZY,
+    require_sync_result,
+)
+from grid_view_spec.hosts.i18n import shipped_text
+from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.render.spec_renderer import preference_grid_ids
+from grid_view_spec.types.host import GridPrefs, GridViewHostConfig, append_query
+from grid_view_spec.types.spec import GridViewSpec
+from starlette.applications import Starlette
+from starlette.authentication import BaseUser, SimpleUser
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import Request
+
+P = ParamSpec("P")
+T = TypeVar("T")
+
+ROUTE_FILTER_DICTIONARY = "filter_dictionary"
+# The paths of backends/django/urls.py under its default prefix.
+ROUTE_PATHS = {
+    ROUTE_EXPORT_PDF: "/export/pdf/",
+    ROUTE_EXPORT_XLSX: "/export/xlsx/",
+    ROUTE_GRID_PREFS: "/preferences/",
+    ROUTE_LAZY: "/lazy/",
+    ROUTE_FILTER_DICTIONARY: "/filter-dictionary/",
+}
 
 
-class StarletteGridViewHost(InMemoryHost):
-    """Starlette request-backed host with process-local preference storage.
+class PreferenceStore(Protocol):
+    """Preference storage of the host.
 
-    The subject is the user that ``AuthenticationMiddleware`` put on the request.
-    A request without an authenticated user has no subject and no saved preferences.
+    Asynchronous methods run on the event loop, synchronous ones in worker threads.
     """
 
-    def __init__(self, request: object, *, config: GridViewHostConfig | None = None) -> None:
-        query = getattr(request, "query_params", {})
-        filter_state = dict(query) if hasattr(query, "items") else {}
+    def get(self, subject_id: str, grid_id: str, /) -> GridPrefs | Awaitable[GridPrefs]: ...
+
+    def save(
+        self, subject_id: str, grid_id: str, prefs: GridPrefs, /
+    ) -> None | Awaitable[None]: ...
+
+
+@dataclass(frozen=True, slots=True)
+class HostSettings:
+    """What the application gave to its ``GridView``."""
+
+    app: Starlette
+    prefix: str
+    config: GridViewHostConfig
+    jinja_env: Environment | None
+    translate: Callable[[Request, str], str] | None
+    preferences: PreferenceStore | None
+    current_user: Callable[[Request], str | None | Awaitable[str | None]] | None
+
+
+async def call_host(
+    callback: Callable[P, T | Awaitable[T]], *args: P.args, **kwargs: P.kwargs
+) -> T:
+    """Await an asynchronous host function; call any other one off the event loop."""
+    if inspect.iscoroutinefunction(callback):
+        return await callback(*args, **kwargs)
+    result = await run_in_threadpool(callback, *args, **kwargs)
+    if not inspect.isawaitable(result):
+        return result
+    return await result
+
+
+def _authenticated_user_id(request: Request) -> str | None:
+    """Return the id of the user that ``AuthenticationMiddleware`` put on the request."""
+    user: object = request.scope.get("user")
+    if not isinstance(user, BaseUser) or not user.is_authenticated:
+        return None
+    if isinstance(user, SimpleUser):
+        return user.username or None
+    try:
+        return user.identity or None
+    except NotImplementedError:
+        return None
+
+
+def _text_result(result: object, source: str) -> str:
+    """Return the text of a host callback; any other result would be shown on the page."""
+    text = require_sync_result(result, source)
+    if not isinstance(text, str):
+        raise TypeError(f"{source} must return a string, not {type(text).__name__}")
+    return text
+
+
+class RequestHost(InMemoryHost):
+    """Host of one request: path-only URLs, the app's templates, labels, and preferences.
+
+    ``get_grid_prefs`` returns the values that :meth:`load` read for the specs of the response.
+    """
+
+    def __init__(self, request: Request, settings: HostSettings, root_path: str) -> None:
         super().__init__(
-            config=config, prefs=_PROCESS_PREFS, filter_state=filter_state, subject_id=None
+            config=settings.config, filter_state=dict(request.query_params), subject_id=None
         )
-        self._request = request
+        self.request = request
+        self.settings = settings
+        self._root_path = root_path
+        self._identified = False
+        self._loaded: dict[tuple[str, str], GridPrefs] = {}
 
-    def current_subject_id(self) -> str | None:
-        scope: object = getattr(self._request, "scope", None)
-        if not is_object_dict(scope) or "user" not in scope:
-            return None
-        from starlette.authentication import BaseUser, SimpleUser
+    async def load(self, *specs: GridViewSpec) -> None:
+        """Load the user and the preferences of ``specs``, so that no render thread waits."""
+        store = self.settings.preferences
+        if store is None:
+            return
+        if not self._identified:
+            self._subject_id = await self._current_user()
+            self._identified = True
+        if self._subject_id is None:
+            return
+        for grid_id in frozenset[str]().union(*map(preference_grid_ids, specs)):
+            prefs = await call_host(store.get, self._subject_id, grid_id)
+            self._loaded[self._subject_id, grid_id] = prefs
 
-        user = scope["user"]
-        if not isinstance(user, BaseUser) or not user.is_authenticated:
-            return None
-        if isinstance(user, SimpleUser):
-            return user.username or None
+    async def _current_user(self) -> str | None:
+        if self.settings.current_user is None:
+            return _authenticated_user_id(self.request)
+        user = await call_host(self.settings.current_user, self.request)
+        # An empty id is no user; any other type is an error of the host function.
+        return _text_result(user, "GridView current_user") or None if user is not None else None
+
+    def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs:
         try:
-            return user.identity or None
-        except NotImplementedError:
-            return None
+            return self._loaded[subject_id, grid_id]
+        except KeyError:  # an empty answer would hide the saved values
+            raise LookupError(f"{grid_id!r}: read from the preference store") from None
+
+    def save_grid_prefs(self, subject_id: str, grid_id: str, prefs: GridPrefs, /) -> None:
+        raise NotImplementedError("save with the preference store of the application")
+
+    def translate(self, key: str, /) -> str:
+        translate = self.settings.translate
+        text = ""
+        if translate is not None:
+            text = _text_result(translate(self.request, key), "GridView translate")
+        return text if text and text != key else shipped_text(self.config.default_locale, key)
+
+    def path(self, path: str) -> str:
+        """Return the public path of ``path`` in the application."""
+        # One leading slash: "//name" would be the address of another host.
+        return "/" + quote(self._root_path + path).lstrip("/")
 
     def url_for(self, route: str, /, **params: str) -> str:
-        url_for = getattr(self._request, "url_for", None)
-        if url_for is None:
-            return super().url_for(route, **params)
-        from starlette.routing import NoMatchFound
+        if route in ROUTE_PATHS:
+            return append_query(self.path(self.settings.prefix + ROUTE_PATHS[route]), params)
+        return self.path(str(self.settings.app.url_path_for(route, **params)))
 
+    def template_exists(self, name: str, /) -> bool:
         try:
-            return str(url_for(route, **params))
-        except NoMatchFound:
-            # Optional endpoints (prefs, export) the app did not mount keep the default path.
-            return super().url_for(route, **params)
+            self._jinja_env(name).get_template(name)
+        except LookupError:  # TemplateNotFound is one
+            return False
+        return True
+
+    def render_host_template(self, name: str, context: Mapping[str, object], /) -> str:
+        html = self._jinja_env(name).get_template(name).render({**context, "request": self.request})
+        # A NativeEnvironment returns Python values instead of text.
+        return _text_result(html, f"template {name!r}")
+
+    def _jinja_env(self, name: str) -> Environment:
+        if self.settings.jinja_env is None:
+            raise LookupError(f"template {name!r} needs GridView(app, jinja_env=...)")
+        return self.settings.jinja_env

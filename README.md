@@ -317,15 +317,18 @@ def sales_page(request):
 
 ```python
 # main.py
-from fastapi import FastAPI
-from grid_view_spec.backends.fastapi import mount_page
-from grid_view_spec.backends.starlette.static import grid_static_mount
+from fastapi import FastAPI, Request
+from grid_view_spec.backends.fastapi import GridView
 
 from sales import rows, spec
 
 app = FastAPI()
-mount_page(app, "/sales", spec=spec, rows=rows)  # returns the rendered block; place it in your page
-app.router.routes.append(grid_static_mount())  # serves the CSS and JavaScript
+grid = GridView(app)  # serves the CSS and JavaScript
+
+
+@app.get("/sales")
+async def sales(request: Request):
+    return grid.page(request, spec=spec, rows=rows)
 ```
 
 [Compare backends →](https://gridviewspec.contextunity.com/docs/concepts/backends/)

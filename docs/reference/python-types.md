@@ -94,7 +94,8 @@ from grid_view_spec.export.registry import (
 from grid_view_spec.export.xlsx import XlsxReport, XlsxSheet
 ```
 
-Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
+Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`. Under `GridView(app)`, a builder can
+also be asynchronous.
 
 `grid_view_spec.export` re-exports these names and adds:
 
@@ -133,13 +134,13 @@ the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_res
 ```python
 from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
 from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette.host import StarletteGridViewHost
-from grid_view_spec.backends.starlette.routes import page_route
-from grid_view_spec.backends.starlette.static import grid_static_mount
-from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.hosts.lazy import register_lazy_page_loader
 from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
 ```
 
+`GridView` serves pages and data routes for Starlette and FastAPI; `grid_view_spec.backends.fastapi`
+exports it too. Lazy loaders are `(GridViewHost, request) → (spec, rows, default_block_id)`.
 See [Host contract](../integration/host-contract.md).
 
 ## Search (ORM)

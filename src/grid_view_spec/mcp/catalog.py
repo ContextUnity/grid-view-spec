@@ -77,26 +77,28 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
     {
         "id": "starlette",
         "render_entry": (
-            "grid_view_spec.backends.starlette.host.StarletteGridViewHost, "
-            "grid_view_spec.backends.starlette.routes.page_route(); static files via "
-            "grid_view_spec.backends.starlette.static.grid_static_mount()"
+            "grid_view_spec.backends.starlette.GridView(app) — page(), also with the host's own "
+            "Jinja2 template, fragment(), url_for(); serves its own static files"
         ),
         "install": 'pip install "grid-view-spec[starlette]"',
         "prefs": (
-            "grid_view_spec.hosts.memory MemoryPrefs shared per process, lost on restart; "
-            "no default POST route"
+            "GridView(app, preferences=store, current_user=fn): host store with sync or async "
+            "get and save; without a store or a user, POST <prefix>/preferences/ answers local_only"
         ),
-        "export_http": "No bundled ASGI export routes",
+        "export_http": (
+            "GridView serves both export routes; register_pdf_export / register_xlsx_export "
+            "before the first request; builders may be async"
+        ),
         "docs": "docs/integration/host-contract.md",
     },
     {
         "id": "fastapi",
         "render_entry": (
-            "grid_view_spec.backends.fastapi — mount_page(router, path, spec=…, rows=…)"
+            "grid_view_spec.backends.fastapi.GridView(app) — the same class as for Starlette"
         ),
         "install": 'pip install "grid-view-spec[fastapi]"',
-        "prefs": "Same as starlette (InMemoryHost default)",
-        "export_http": "Host responsibility",
+        "prefs": "Same as starlette",
+        "export_http": "Same as starlette",
         "docs": "docs/integration/host-contract.md",
     },
     {
@@ -200,6 +202,7 @@ HTTP_ROUTES: dict[str, object] = {
         "export_pdf": "GET PDF via ?builder=<registry_key>",
         "export_xlsx": "GET XLSX via ?builder=<registry_key>",
         "lazy": "GET HTMX lazy block fragment",
+        "filter_dictionary": "GET distinct values + counts of one column (GridView.url_for only)",
     },
     "django_defaults": {
         "module": "grid_view_spec.backends.django.urls",
@@ -249,9 +252,20 @@ HTTP_ROUTES: dict[str, object] = {
         ],
     },
     "starlette_fastapi": {
-        "bundled": "GET page HTML via page_route / mount_page only",
-        "not_bundled": "POST prefs, export PDF/XLSX — host implements if needed",
-        "default_prefs": "MemoryPrefs in-process; lost on restart unless host overrides",
+        "entry": "GridView(app, prefix='/grid')",
+        "included_routes": [
+            {"path": "<prefix>/static/", "auth": "public; the guard does not apply"},
+            {"path": "<prefix>/export/pdf/", "auth": "guard"},
+            {"path": "<prefix>/export/xlsx/", "auth": "guard"},
+            {"path": "<prefix>/lazy/", "auth": "guard"},
+            {"path": "<prefix>/filter-dictionary/", "auth": "guard"},
+            {"path": "<prefix>/preferences/", "auth": "guard if set; same-origin only"},
+        ],
+        "guard": (
+            "GridView(app, guard=fn): only the result True lets a request through; without a "
+            "guard only the preference route is open; guard=allow_all opens all of them"
+        ),
+        "not_bundled": "Export throttling, database search, preference tables",
     },
     "export_registry": {
         "register": "register_pdf_export(key, fn), register_xlsx_export(key, fn) at startup",
@@ -358,8 +372,8 @@ RULES: tuple[str, ...] = (
         "register builders in AppConfig.ready()"
     ),
     (
-        "Starlette/FastAPI: no default prefs POST or export — "
-        "implement GridViewHost + routes if needed"
+        "Starlette/FastAPI: GridView(app) serves pages, export, lazy blocks, the filter "
+        "dictionary, and preferences; pass guard=, preferences=, and current_user="
     ),
     (
         "AG Grid column.renderer uses the package builtins listed in "

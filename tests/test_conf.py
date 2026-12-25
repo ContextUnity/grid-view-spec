@@ -8,14 +8,11 @@ from pytest_django.fixtures import SettingsWrapper
 
 from grid_view_spec.backends.django.conf import (
     DEFAULT_AG_GRID_VERSION,
-    DEFAULT_SORTABLE_VERSION,
     ag_grid_cdn_url,
     ag_grid_stylesheet_urls,
     ag_grid_use_bundled_assets,
     ag_grid_version,
     export_pdf_url_name,
-    sortable_cdn_url,
-    sortable_version,
 )
 
 _PKG_TEMPLATES = Path(__file__).resolve().parents[1] / "src/grid_view_spec/templates"
@@ -28,13 +25,6 @@ def test_ag_grid_cdn_url_default():
     css, theme = ag_grid_stylesheet_urls()
     assert css == "grid_view_spec/vendor/ag-grid.css"
     assert theme == "grid_view_spec/vendor/ag-theme-quartz.css"
-
-
-def test_sortable_cdn_url_default():
-    assert sortable_version() == DEFAULT_SORTABLE_VERSION
-    assert sortable_cdn_url() == (
-        f"https://cdn.jsdelivr.net/npm/sortablejs@{DEFAULT_SORTABLE_VERSION}/Sortable.min.js"
-    )
 
 
 def test_echarts_cdn_url_default():

@@ -1593,8 +1593,8 @@ references are its diagnostics.
 |---|---|---|
 | **Jinja2** | `backends/jinja2/` | Canonical HTML renderer; `Environment` + package templates |
 | **Django** | `backends/django/` | `{% render_grid_view_spec %}` shim over Jinja2/core; ORM prefs adapter; prefs, export, lazy, and facet views |
-| **Starlette** | `backends/starlette/` | `page_route` for the page fragment and `grid_static_mount` for the bundles |
-| **FastAPI** | `backends/fastapi/` | `mount_page` over the Starlette helper |
+| **Starlette** | `backends/starlette/` | `GridView(app)`: pages, bundles, and data routes; `host.py` is the host of one request |
+| **FastAPI** | `backends/fastapi/` | Re-exports `GridView` |
 | **JSON** | `backends/json/` | Re-exports `render_context_to_wire` (`render/context_wire.py`) for agents and SPA shells |
 | **Fragment** | `backends/fragment/` | HTMX partial HTML (one block/area, no full shell) |
 
@@ -1631,12 +1631,10 @@ wire = render_grid_view_spec(spec, rows, host=host, backend="json")
 | Adapter | Module | Use case |
 |---|---|---|
 | `DjangoOrmPrefs` | `backends/django/prefs.py` | `GridPreference` rows of the authenticated user |
-| `MemoryPrefs` | `hosts/memory.py` | tests, scripts, and the default Starlette/FastAPI host |
+| `MemoryPrefs` | `hosts/memory.py` | tests and scripts |
 
-All `StarletteGridViewHost` instances share one `MemoryPrefs` per process, keyed by the authenticated
-user and grid; it is lost on restart and not shared between workers. An anonymous visitor has no
-subject (`current_subject_id()` returns `None`). A host that needs durable preferences implements the
-two methods over its own storage.
+A Starlette or FastAPI application passes its own store to `GridView(app, preferences=…)`; without
+one, nothing is stored. An anonymous visitor has no subject (`current_subject_id()` returns `None`).
 
 ### Optional install extras
 

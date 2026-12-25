@@ -8,7 +8,6 @@
 | `{% grid_view_spec_assets part='js' force_core=True %}` | Before `</body>`, once per page |
 | ECharts | The JS tag on chart pages, or the runtime on demand. The host adds nothing. |
 | AG Grid scripts and styles | The JS and CSS tags when the page needs them, or the runtime on demand |
-| SortableJS (`{% sortable_cdn_url %}`) | **The host.** Required for column drag reorder in the settings panel |
 
 `{% render_grid_view_spec %}` marks which optional bundles a page needs, so the JS tag must
 come after it. When a swapped fragment brings the first chart or AG Grid table to a page, the

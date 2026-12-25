@@ -2391,25 +2391,19 @@ msgstr "Starlette або FastAPI — для ASGI-варіанта нижче."
 
 #: demo/templates/demo/install.html:141
 msgid ""
-"The same spec renders without Django. The renderer returns an HTML fragment;"
-" your route puts it into a page that loads the packaged CSS and JavaScript. "
-"This example was run against the current package."
+"The same spec renders without Django. GridView(app) serves the packaged CSS "
+"and JavaScript and returns complete pages."
 msgstr ""
-"Та сама специфікація рендериться без Django. Рендерер повертає HTML-"
-"фрагмент; ваш маршрут вставляє його в сторінку, яка завантажує CSS і "
-"JavaScript із пакета. Цей приклад виконано на поточній версії пакета."
+"Та сама специфікація рендериться без Django. GridView(app) віддає CSS і "
+"JavaScript із пакета й повертає готові сторінки."
 
 #: demo/templates/demo/install.html:176
 msgid ""
-"A FastAPI application is a Starlette application, so the same three routes "
-"can be added to it. The FastAPI helper lives in "
-"grid_view_spec.backends.fastapi.router; in the current release its "
-"mount_page route answers 422, so use the route above instead."
+"A Starlette application uses the same class. Exports, lazy blocks, and "
+"filter dictionaries stay closed until you pass a guard."
 msgstr ""
-"Застосунок FastAPI є застосунком Starlette, тож до нього можна додати ті "
-"самі три маршрути. Допоміжна функція для FastAPI міститься в "
-"grid_view_spec.backends.fastapi.router; у поточному релізі її маршрут "
-"mount_page відповідає 422, тому використовуйте натомість маршрут вище."
+"Застосунок Starlette використовує той самий клас. Експорт, відкладені блоки "
+"та словники фільтрів закриті, доки ви не передасте guard."
 
 #: demo/templates/demo/install.html:180
 msgid "Next"

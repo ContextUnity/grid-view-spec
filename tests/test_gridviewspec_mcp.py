@@ -10,7 +10,10 @@ from typing import TypeGuard
 
 import pytest
 from fastmcp import Client, FastMCP
+from starlette.applications import Starlette
+from starlette.routing import Mount, Route
 
+from grid_view_spec.backends.starlette import GridView
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import (
     BLOCKS,
@@ -269,6 +272,17 @@ def test_gridview_catalog_exposes_host_integration() -> None:
     assert any(_obj(route)["name"] == "lazy" for route in included)
     backend_ids = [_obj(item)["id"] for item in _list(data["host_backends"])]
     assert backend_ids == ["django", "jinja2", "starlette", "fastapi", "fragment", "wire"]
+
+
+def test_gridview_catalog_lists_the_routes_of_an_asgi_application() -> None:
+    app = Starlette()
+    GridView(app, prefix="/ui")
+    registered = {
+        route.path.rstrip("/") for route in app.routes if isinstance(route, (Mount, Route))
+    }
+    asgi = _obj(_obj(run_catalog()["data"])["http_routes"])["starlette_fastapi"]
+    listed = {str(_obj(route)["path"]) for route in _list(_obj(asgi)["included_routes"])}
+    assert {path.replace("<prefix>", "/ui").rstrip("/") for path in listed} == registered
 
 
 def test_gridview_catalog_exposes_facet_dictionary_route_and_rules() -> None:

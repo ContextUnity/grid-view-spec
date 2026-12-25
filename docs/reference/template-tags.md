@@ -50,7 +50,6 @@ Lazy blocks: `/grid/lazy/` — [Django integration](../integration/django.md#laz
 
 | Tag | Purpose |
 |-----|---------|
-| `{% sortable_cdn_url %}` | SortableJS (column settings) — the host adds this script |
 | `{% ag_grid_cdn_url %}` | AG Grid Community; the vendored static file unless a CDN URL is configured |
 | `{% echarts_cdn_url %}` | Apache ECharts |
 

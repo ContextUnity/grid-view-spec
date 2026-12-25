@@ -79,6 +79,7 @@ from grid_view_spec.types.toolbar import GridViewToolbar
 from grid_view_spec.types.wire import WireObject
 from grid_view_spec.validate.refs import (
     build_block_index,
+    iter_all_blocks,
     iter_nested_specs,
     search_bind_target,
 )
@@ -94,6 +95,17 @@ def _saved_preferences_for_grid(
     prefs = host.get_grid_prefs(subject_id, grid_id)
     searches = tuple(item for item in prefs.searches if isinstance(item, str) and item.strip())
     return prefs.col_presets, searches
+
+
+def preference_grid_ids(spec: GridViewSpec) -> frozenset[str]:
+    """Grid ids whose saved preferences :func:`build_render_context` asks the host for."""
+    ids: set[str] = set()
+    for block in iter_all_blocks(spec):
+        if isinstance(block, GridViewTable) and block.backend == "ag_grid":
+            ids.add(block.id)
+        elif isinstance(block, GridViewToolbar) and block.search and block.search.saved:
+            ids.add(search_bind_target(block) or block.id)
+    return frozenset(ids)
 
 
 def build_render_context(

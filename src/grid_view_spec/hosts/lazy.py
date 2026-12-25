@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 
 from grid_view_spec.hosts.base import require_sync_result
 from grid_view_spec.types.host import GridViewHost
@@ -12,7 +12,8 @@ from grid_view_spec.validate.refs import build_block_index
 
 LazyPage = tuple[GridViewSpec, Sequence[RowDict], str]
 # The registry is shared by every host, so a loader receives the request as ``object``.
-LazyPageLoaderFn = Callable[[GridViewHost, object], LazyPage]
+# Only ASGI hosts accept an asynchronous loader.
+LazyPageLoaderFn = Callable[[GridViewHost, object], LazyPage | Awaitable[LazyPage]]
 
 
 class LazyPageLoaderNotFoundError(LookupError):
@@ -40,22 +41,33 @@ def clear_lazy_page_loaders() -> None:
     _LOADERS.clear()
 
 
-def resolve_lazy_block(
-    host: GridViewHost, request: object, *, page_id: str, block_id: str
-) -> LazyPage:
-    """Resolve spec, rows, and target block id; an empty ``block_id`` takes the loader's default."""
+def requested_lazy_page_loader(page_id: str) -> LazyPageLoaderFn:
+    """Return the loader that a request names."""
     page_id = page_id.strip()
     if not page_id:
         raise LazyRequestError("missing page query parameter")
-    loader = get_lazy_page_loader(page_id)
-    try:
-        page = loader(host, request)
-    except ValueError as exc:
-        raise LazyRequestError(str(exc)) from exc
-    spec, rows, default_block_id = require_sync_result(page, f"lazy page loader {page_id!r}")
+    return get_lazy_page_loader(page_id)
+
+
+def select_lazy_block(page: LazyPage, block_id: str) -> LazyPage:
+    """Check the target block id; an empty ``block_id`` takes the loader's default."""
+    spec, rows, default_block_id = page
     target_block_id = block_id.strip() or default_block_id
     if not target_block_id:
         raise LazyRequestError("lazy request requires block_id query parameter")
     if target_block_id not in build_block_index(spec):
         raise LazyRequestError(f"unknown block_id: {target_block_id!r}")
     return spec, rows, target_block_id
+
+
+def resolve_lazy_block(
+    host: GridViewHost, request: object, *, page_id: str, block_id: str
+) -> LazyPage:
+    """Resolve spec, rows, and target block id with a synchronous loader."""
+    loader = requested_lazy_page_loader(page_id)
+    try:
+        page = loader(host, request)
+    except ValueError as exc:
+        raise LazyRequestError(str(exc)) from exc
+    page = require_sync_result(page, f"lazy page loader {page_id.strip()!r}")
+    return select_lazy_block(page, block_id)

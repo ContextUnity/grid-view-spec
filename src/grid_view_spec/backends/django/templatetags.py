@@ -21,9 +21,6 @@ from grid_view_spec.backends.django.conf import (
 from grid_view_spec.backends.django.conf import (
     echarts_cdn_url as conf_echarts_cdn_url,
 )
-from grid_view_spec.backends.django.conf import (
-    sortable_cdn_url as conf_sortable_cdn_url,
-)
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.hrefs import (
     export_pdf_href,
@@ -87,12 +84,6 @@ def grid_view_spec_assets(
 # ``{% export_pdf_href builder %}`` / ``{% export_xlsx_href builder %}`` download links.
 register.simple_tag(export_pdf_href)
 register.simple_tag(export_xlsx_href)
-
-
-@register.simple_tag
-def sortable_cdn_url() -> str:
-    """SortableJS script URL for column-settings drag-reorder."""
-    return conf_sortable_cdn_url()
 
 
 @register.simple_tag

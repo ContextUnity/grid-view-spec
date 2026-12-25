@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Coroutine
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -9,6 +10,7 @@ from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.html import spec_to_html
 from grid_view_spec.export.payload import GridViewExportPayload, build_export_payload
 from grid_view_spec.export.registry import (
+    ExportBuilderFn,
     ExportTableNotFoundError,
     GridViewExportJob,
     PdfExportEntry,
@@ -60,12 +62,26 @@ def build_export_job_payload(
     return replace(payload, **changes)
 
 
+def _build_job(
+    builder: ExportBuilderFn, host: GridViewHost, ctx: ExportContextLike
+) -> GridViewExportJob:
+    job = builder(host, ctx)
+    if not isinstance(job, GridViewExportJob):
+        if isinstance(job, Coroutine):
+            job.close()
+        raise TypeError(
+            f"export builder {ctx.builder_key()!r} is asynchronous or wrong: "
+            "a GridViewExportJob is required here"
+        )
+    return job
+
+
 def render_pdf_html(
     host: GridViewHost,
     ctx: ExportContextLike,
     entry: PdfExportEntry,
 ) -> tuple[str, GridViewExportPayload]:
-    job = entry.builder(host, ctx)
+    job = _build_job(entry.builder, host, ctx)
     payload = build_export_job_payload(
         host,
         ctx,
@@ -108,7 +124,7 @@ def render_xlsx_report(
 ) -> tuple[XlsxReport, GridViewExportPayload]:
     from grid_view_spec.export.xlsx import report_from_print_context
 
-    job = entry.builder(host, ctx)
+    job = _build_job(entry.builder, host, ctx)
     if job.prebuilt_xlsx is not None:
         payload = GridViewExportPayload(
             spec=job.spec,

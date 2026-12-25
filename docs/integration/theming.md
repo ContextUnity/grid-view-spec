@@ -41,8 +41,8 @@ theme bridge that maps `--ag-*` → `--cm-table-*`. The runtime adds them at boo
 `<head>`, use `{% grid_view_spec_assets part='css' force_ag_grid=True %}`, or mark the request
 in the view — see [Template tags](../reference/template-tags.md#page-assets-unified-loader).
 
-For Starlette/Forge, the same files are served from `/static/grid_view_spec/` (see
-`grid_view_spec.backends.starlette.static`).
+For Starlette and FastAPI, `GridView(app)` serves the same files below `/grid/static/`, and `grid.page`
+links them.
 
 ## Overriding tokens
 

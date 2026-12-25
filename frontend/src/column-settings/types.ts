@@ -122,11 +122,3 @@ export interface AgGridColumnAdapterApi {
   resetColumnState: () => void;
   getAllDisplayedColumns?: () => { getColId: () => string }[];
 }
-
-export interface SortableInstance {
-  destroy: () => void;
-}
-
-export interface SortableStatic {
-  new (el: HTMLElement, options?: Record<string, unknown>): SortableInstance;
-}

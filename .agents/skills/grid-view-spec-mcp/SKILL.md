@@ -43,9 +43,12 @@ Install: `pip install "grid-view-spec[mcp]"` or `./scripts/install-mcp-cli.sh` �
 
 ### Starlette / FastAPI
 
-- Bundled: GET page HTML (`mount_page` / `page_route`) and static files (`grid_static_mount`)
-- Not bundled: prefs POST, export — implement `GridViewHost.save_grid_prefs` + routes if needed
-- Default prefs are a new `MemoryPrefs` per request; nothing persists between requests
+1. `grid = GridView(app, guard=…)` from `grid_view_spec.backends.fastapi` or `.starlette`
+2. Return `grid.page(request, spec=…, rows=…)` from the route
+3. Export (optional): `register_pdf_export` / `register_xlsx_export` at startup; `GridView` serves the routes
+4. Preferences (optional): `preferences=` (a store with `get` and `save`) and `current_user=`
+
+Without `guard`, export, lazy, and filter-dictionary routes answer `403`; `guard=allow_all` opens them.
 
 ## Do not
 

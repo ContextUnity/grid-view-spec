@@ -92,7 +92,7 @@ Human-readable host contract: [Host contract](../integration/host-contract.md).
 |------|---------|
 | `gridview_catalog` | Blocks, area types, registries, `integration_docs`, rules, `enums`, `diagnostic_codes`, `host_backends`, `host_protocol`, `http_routes`, `table_backends` |
 | `gridview_schema` | JSON Schema for `GridViewSpec` or a `$defs` target (`GridViewTable`, `GridViewColumn`, `GridViewEditor`, `KpiSpec`, …) |
-| `gridview_validate` | Structural and policy validation; an unknown block type or enum value answers `invalid_wire` |
+| `gridview_validate` | Structural and policy validation; an unknown block type or enum value answers `INVALID_WIRE` with the path of the field |
 | `gridview_normalize` | Defaults and ordering |
 | `gridview_examples` | Fixture specs |
 | `gridview_a2ui_catalog` | A2UI projection catalog |

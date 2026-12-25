@@ -35,8 +35,9 @@ from grid_view_spec.types.wire import (
     is_object_tuple,
     is_wire_mapping,
 )
-from grid_view_spec.validate import spec_to_wire
+from grid_view_spec.validate import spec_from_wire, spec_to_wire
 from grid_view_spec.wire_decode import decode_spec
+from tests.wire_helpers import put
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schema" / "grid-view-spec.v2.json"
@@ -374,6 +375,31 @@ def test_decoder_keeps_every_declared_field(grid_view_spec_v2_schema: dict[str, 
     schema = _Schema(grid_view_spec_v2_schema)
     wire = schema.sample(schema.root, "#")
     assert list(_lost(wire, spec_to_wire(decode_spec(wire)), "GridViewSpec")) == []
+
+
+def _places(value: object, *place: str | int) -> Iterator[tuple[str | int, ...]]:
+    if is_wire_mapping(value) or is_object_list(value):
+        steps = value.items() if is_wire_mapping(value) else enumerate(value)
+        for step, item in steps:
+            yield (*place, step)
+            yield from _places(item, *place, step)
+
+
+def test_a_decode_error_names_its_place_everywhere(
+    grid_view_spec_v2_schema: dict[str, object],
+) -> None:
+    schema = _Schema(grid_view_spec_v2_schema)
+    wire = schema.sample(schema.root, "#")
+    refused: set[object] = set()
+    for place in _places(wire):
+        for new in ("zzz", 5, None):
+            found = spec_from_wire(put(wire, place, new)).diagnostics
+            if any(item.code == "INVALID_WIRE" for item in found):
+                # Without ``facets`` the dataclass refuses the other facet fields as a whole.
+                steps = place[:-1] if place[-1] == "facets" else place
+                assert [item.path for item in found] == [".".join(map(str, steps))], new
+                refused.add(place[-1])
+    assert {"type", "presentation", "columns", "items", "blocks", "areas", "style", 0} <= refused
 
 
 def test_schema_python_and_decoder_agree_on_defaults(

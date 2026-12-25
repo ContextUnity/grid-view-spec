@@ -13,6 +13,7 @@ from grid_view_spec.mcp.envelope import (
 )
 from grid_view_spec.validate import spec_to_wire, validate_spec
 from grid_view_spec.validate.validate import wire_policy_diagnostics
+from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import decode_spec
 
 TOOL_NAME = "gridview_validate"
@@ -26,7 +27,7 @@ def run_validate(
     active_policy = (policy or GridViewMcpPolicy()).to_grid_view_policy()
     try:
         decoded = decode_spec(spec)
-    except (KeyError, TypeError, ValueError) as exc:
+    except WireError as exc:
         return invalid_wire_envelope(TOOL_NAME, spec, exc)
 
     result = validate_spec(decoded, policy=active_policy)

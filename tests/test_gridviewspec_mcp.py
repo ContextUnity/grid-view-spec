@@ -48,7 +48,7 @@ from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
 from grid_view_spec.validate.rules import read_rule_document
 from tests.gridviewspec_fixtures import minimal_valid_spec
-from tests.wire_helpers import as_str
+from tests.wire_helpers import as_str, put
 
 
 def _is_dict(value: object) -> TypeGuard[dict[str, object]]:
@@ -144,7 +144,7 @@ def test_gridview_catalog_payload() -> None:
     assert {"editable", "editor", "renderer", "currency_formatter"} <= set(column_properties)
     codes = _obj(data["diagnostic_codes"])
     assert "EDITOR_SELECT_WITHOUT_OPTIONS" in _list(codes["validate"])
-    assert "invalid_wire" in _obj(codes["tool"])
+    assert "INVALID_WIRE" in _obj(codes["tool"])
     assert "area_types" in data
     assert "rules" in data
     table_settings = _obj(data["table_settings"])
@@ -205,8 +205,8 @@ def test_catalog_enums_are_the_values_validation_accepts() -> None:
         result = run_validate(wire)
         assert result["ok"] is False
         diagnostic = _obj(result["diagnostics"][0])
-        assert diagnostic["code"] == "invalid_wire"
-        assert field in as_str(diagnostic["message"])
+        assert diagnostic["code"] == "INVALID_WIRE"
+        assert as_str(diagnostic["path"]).endswith(f".{field}")
 
 
 def test_gridview_schema_loads_package_resource() -> None:
@@ -491,18 +491,33 @@ def _nested(levels: int) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("op", "code"),
+    ("op", "code", "path"),
     [
-        ({"op": "remove_block", "block_id": "missing_block"}, "PATCH_MISSING_BLOCK"),
-        ({"op": _nested(100_000)}, "unknown_patch_op"),
-        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(150)}}, "invalid_wire"),
-        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(900)}}, "invalid_wire"),
+        ({"op": "remove_block", "block_id": "missing_block"}, "PATCH_MISSING_BLOCK", "ops[0]"),
+        ({"op": _nested(100_000)}, "unknown_patch_op", "ops[0]"),
+        (
+            {"op": "add_block", "block": {**_NOTE, "extra": _nested(150)}},
+            "INVALID_WIRE",
+            "ops[0].block",
+        ),
+        (
+            {"op": "add_block", "block": {**_NOTE, "extra": _nested(900)}},
+            "INVALID_WIRE",
+            "ops[0].block",
+        ),
         (
             {"op": "update_block", "block_id": "page_header", "set": {"extra": _nested(900)}},
-            "invalid_wire",
+            "INVALID_WIRE",
+            "ops[0].set",
         ),
         # The block is within the limit on its own; inside the spec it is not.
-        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(126)}}, "INVALID_WIRE"),
+        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(126)}}, "INVALID_WIRE", "ops[0]"),
+        ("add", "PATCH_INVALID_OP", "ops[0]"),
+        ({"op": "add_block"}, "PATCH_INVALID_OP", "ops[0]"),
+        ({"op": "add_block", "block": _NOTE, "area_id": 1}, "PATCH_INVALID_OP", "ops[0]"),
+        ({"op": "remove_block"}, "PATCH_INVALID_OP", "ops[0]"),
+        ({"op": "update_block", "block_id": "page_header"}, "PATCH_INVALID_OP", "ops[0]"),
+        ({"op": "place_block", "block_id": "page_header"}, "PATCH_INVALID_OP", "ops[0]"),
     ],
     ids=[
         "missing-block",
@@ -511,10 +526,16 @@ def _nested(levels: int) -> dict[str, object]:
         "add-very-deep",
         "update-deep",
         "near-limit-result",
+        "not-an-object",
+        "no-block",
+        "wrong-area",
+        "no-block-id",
+        "no-set",
+        "no-area",
     ],
 )
 def test_gridview_apply_patch_atomic_abort_returns_input_spec(
-    op: dict[str, object], code: str
+    op: object, code: str, path: str
 ) -> None:
     wire = spec_to_wire(minimal_valid_spec())
     result = run_apply_patch(wire, [op])
@@ -522,7 +543,71 @@ def test_gridview_apply_patch_atomic_abort_returns_input_spec(
     data = _obj(result["data"])
     assert data["spec"] == wire
     assert result["diagnostics"][0]["code"] == code
-    assert result["diagnostics"][0]["path"] == "ops[0]"
+    assert result["diagnostics"][0]["path"] == path
+
+
+_DEEP_WIRE = """{
+  "id": "page",
+  "blocks": [
+    {"type": "actions", "id": "a", "items": [
+      {"type": "menu", "id": "m", "items": [{"type": "button"}, {"type": "button"}]}
+    ]},
+    {"type": "table", "id": "t", "columns": [
+      {"id": "a"},
+      {"id": "b", "filter": {}, "editor": {"validators": [{}]}, "date_time_formatter": {}}
+    ]},
+    {"type": "form", "id": "f", "fields": [{"name": "x", "validators": [{}]}]},
+    {"type": "overlay", "id": "o", "spec": {"id": "nested", "blocks": [
+      {"type": "actions", "id": "x", "items": [{"type": "button", "confirm": {}}]}
+    ]}},
+    {"type": "filters", "id": "s", "schema": [{"id": "x"}]}
+  ],
+  "layout": {"root": {"areas": [{"id": "side", "areas": [{"id": "deep", "style": {}}]}]}}
+}"""
+
+
+@pytest.mark.parametrize(
+    ("path", "value"),
+    [
+        ("id", ""),
+        ("blocks", {}),
+        ("blocks.0.items.0.items.1.type", "zzz"),
+        ("blocks.1.columns", {}),
+        ("blocks.1.columns.1", "name"),
+        ("blocks.1.columns.1.type", "zzz"),
+        ("blocks.1.columns.1.filter.options", 5),
+        ("blocks.1.columns.1.editor.validators.0.kind", "zzz"),
+        ("blocks.1.columns.1.date_time_formatter.strict", "yes"),
+        ("blocks.2.fields.0.validators.0.kind", "zzz"),
+        ("blocks.3.spec.id", 5),
+        ("blocks.3.spec.blocks.0.items.0.confirm.tone", "zzz"),
+        ("blocks.4.schema.0.type", "zzz"),
+        ("blocks.4.facet_params", ["a"]),
+        ("layout.root.areas.0.areas.0.style.gap", "zzz"),
+    ],
+)
+def test_every_entry_names_the_exact_place_of_a_wire_error(path: str, value: object) -> None:
+    good = json.loads(_DEEP_WIRE)
+    steps = [int(step) if step.isdigit() else step for step in path.split(".")]
+    wire = _obj(put(good, tuple(steps), value))
+
+    # A dataclass that refuses its fields is named as a whole.
+    place = path.removesuffix(".facet_params")
+    found = [spec_from_wire(wire).diagnostics[0]]
+    assert [(item.code, item.path) for item in found] == [("INVALID_WIRE", place)]
+    calls = [(run_validate(wire), place), (run_normalize(wire), place)]
+    calls.append((run_apply_patch(wire, []), place))
+    if path.startswith("blocks."):
+        _, index, *rest = place.split(".")
+        block = _obj(_list(wire["blocks"])[int(index)])
+        add = {"op": "add_block", "block": block}
+        update = {"op": "update_block", "block_id": block["id"], "set": block}
+        calls.append((run_apply_patch({"id": "e"}, [add]), ".".join(["ops[0].block", *rest])))
+        calls.append((run_apply_patch(good, [update]), ".".join(["ops[0].set", *rest])))
+    for answer, expected in calls:
+        assert [(item["code"], item["path"]) for item in answer["diagnostics"]] == [
+            ("INVALID_WIRE", expected)
+        ]
 
 
 # Past 251 levels this client cannot write the request; the raw table below goes deeper.
@@ -543,7 +628,7 @@ def test_mcp_client_gets_a_diagnostic_for_a_spec_nested_too_deeply(levels: int) 
         envelope = _obj(answer)
         assert envelope["ok"] is False
         assert envelope["data"] == {}
-        assert _obj(_list_or_tuple(envelope["diagnostics"])[0])["code"] == "invalid_wire"
+        assert _obj(_list_or_tuple(envelope["diagnostics"])[0])["code"] == "INVALID_WIRE"
 
 
 _OBJECT_SCHEMA = {"type": "object", "additionalProperties": True}

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
+from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import WireDepthError
 
 if sys.version_info >= (3, 12):
@@ -15,8 +16,6 @@ if sys.version_info >= (3, 12):
 else:
     # An MCP SDK in a host reads these types at runtime and needs the backport before 3.12.
     from typing_extensions import TypedDict
-
-INVALID_TOOL_WIRE = "invalid_wire"
 
 McpDiagnosticSeverity = Literal["error", "warning", "info"]
 
@@ -104,14 +103,8 @@ def envelope(
     return {"ok": ok, "tool": tool, "data": data, "diagnostics": diagnostics}
 
 
-def invalid_wire_envelope(tool: str, spec: Mapping[str, object], error: Exception) -> McpEnvelope:
+def invalid_wire_envelope(tool: str, spec: Mapping[str, object], error: WireError) -> McpEnvelope:
     """Envelope for a spec that cannot be decoded from its wire form."""
-    diagnostic: McpDiagnostic = {
-        "severity": "error",
-        "code": INVALID_TOOL_WIRE,
-        "path": "",
-        "message": str(error),
-    }
     # Input refused for its depth cannot be serialized back to the client.
     data: dict[str, object] = {} if isinstance(error, WireDepthError) else {"spec": dict(spec)}
-    return envelope(tool, data, [diagnostic])
+    return envelope(tool, data, [diagnostic_to_mcp(error.diagnostic())])

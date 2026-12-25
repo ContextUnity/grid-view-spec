@@ -767,7 +767,8 @@ def test_shared_rule_example(name: str) -> None:
     policy = _policy(case.get("policy", {}))
     result = spec_from_wire(case["input"], policy=policy)
     if "decode_error" in case:
-        assert _rows(result.diagnostics) == [["error", "INVALID_WIRE", "", case["decode_error"]]]
+        assert is_object_list(place := case["decode_error"])
+        assert _rows(result.diagnostics) == [["error", "INVALID_WIRE", *place]]
         return
     spec = decode_spec(case["input"])
     assert _rows(wire_policy_diagnostics(spec, policy)) == case["denied"]

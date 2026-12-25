@@ -98,7 +98,7 @@ def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
 
                 ``data.spec`` is the decoded spec re-encoded with defaults filled in, not
                 the input verbatim. An unknown block type or enum value answers
-                ``invalid_wire``; codes are listed in gridview_catalog ``diagnostic_codes``.
+                ``INVALID_WIRE``; codes are listed in gridview_catalog ``diagnostic_codes``.
                 """),
                 {"spec": _OBJECT},
                 lambda given: run_validate(_spec(given), policy=policy),

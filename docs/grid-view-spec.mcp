@@ -96,9 +96,10 @@ An unknown target answers `unknown_schema_target` with
 
 Decodes the wire object, then runs `validate_spec` under the server policy.
 
-- A wire object that cannot be decoded answers one `invalid_wire` error. This includes an
+- A wire object that cannot be decoded answers one `INVALID_WIRE` error. This includes an
   unknown block `type` and any enum field holding a value outside its list; the message names
-  the field and the accepted values.
+  the field and the accepted values, and `path` names the place with list positions from 0,
+  e.g. `blocks.0.columns.1.type`.
 - Structural and policy findings use the codes in catalog `diagnostic_codes.validate`,
   with `path` pointing at the block, e.g. `blocks.orders.columns.status.editor.options`.
 
@@ -126,9 +127,10 @@ errors, the input spec comes back unchanged. A patched spec comes back normalize
 | `place_block`, `move_block` | `block_id`, `area_id`, optional `after` (block id to insert behind; absent or unknown appends) |
 | `unplace_block` | `block_id`, `area_id` |
 
-Operation errors use the path `ops[i]` and one of these codes: `unknown_patch_op`, `invalid_wire`,
-`INVALID_WIRE`, `PATCH_MISSING_BLOCK`, `PATCH_MISSING_AREA`, `PATCH_DUPLICATE_BLOCK`,
-`PATCH_INVALID_OP`. Errors of the patched spec use the `validate_spec` codes.
+Operation errors use the path `ops[i]` and one of these codes: `unknown_patch_op`,
+`PATCH_INVALID_OP` (a missing or wrongly typed field of the op), `PATCH_MISSING_BLOCK`,
+`PATCH_MISSING_AREA`, `PATCH_DUPLICATE_BLOCK`, `INVALID_WIRE`. A block that cannot be decoded has a
+longer path, e.g. `ops[0].block.columns.1.type` or `ops[0].set.columns.1.type`. Errors of the patched spec use the `validate_spec` codes.
 
 ## Policies
 

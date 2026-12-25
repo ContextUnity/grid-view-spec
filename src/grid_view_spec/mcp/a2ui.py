@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from grid_view_spec.mcp.envelope import (
-    INVALID_TOOL_WIRE,
     GridViewMcpPolicy,
     McpDiagnostic,
     McpEnvelope,
@@ -13,13 +12,19 @@ from grid_view_spec.mcp.envelope import (
     envelope,
     invalid_wire_envelope,
 )
-from grid_view_spec.render.a2ui import PATCH_MISSING_BLOCK, apply_a2ui_patch, to_a2ui_catalog
+from grid_view_spec.render.a2ui import (
+    PATCH_INVALID_OP,
+    PATCH_MISSING_BLOCK,
+    apply_a2ui_patch,
+    to_a2ui_catalog,
+)
 from grid_view_spec.types.a2ui import A2UIPatch, A2UIPatchOp, A2UIPatchOpKind
 from grid_view_spec.types.result import GridViewDiagnostic
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_to_wire
 from grid_view_spec.validate.validate import wire_policy_diagnostics
+from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import decode_block, decode_spec
 
 TOOL_CATALOG = "gridview_a2ui_catalog"
@@ -177,22 +182,18 @@ def _decode_add_block(
     block_raw = raw.get("block")
     if not is_wire_mapping(block_raw):
         return None, _patch_diagnostic(
-            code=INVALID_TOOL_WIRE,
+            code=PATCH_INVALID_OP,
             message="add_block requires block object",
             path=path,
         )
     try:
         block = decode_block(block_raw)
-    except (KeyError, TypeError, ValueError) as exc:
-        return None, _patch_diagnostic(
-            code=INVALID_TOOL_WIRE,
-            message=str(exc),
-            path=path,
-        )
+    except WireError as exc:
+        return None, diagnostic_to_mcp(exc.diagnostic(f"{path}.block"))
     area_raw = raw.get("area_id")
     if area_raw is not None and not isinstance(area_raw, str):
         return None, _patch_diagnostic(
-            code=INVALID_TOOL_WIRE,
+            code=PATCH_INVALID_OP,
             message="add_block area_id must be a string",
             path=path,
         )
@@ -230,7 +231,7 @@ def _decode_patch_op(
     block_id_raw = raw.get("block_id")
     if not isinstance(block_id_raw, str) or not block_id_raw:
         return None, _patch_diagnostic(
-            code=INVALID_TOOL_WIRE,
+            code=PATCH_INVALID_OP,
             message=f"{op} requires block_id",
             path=path,
         )
@@ -240,7 +241,7 @@ def _decode_patch_op(
         set_raw = raw.get("set")
         if not is_wire_mapping(set_raw):
             return None, _patch_diagnostic(
-                code=INVALID_TOOL_WIRE,
+                code=PATCH_INVALID_OP,
                 message="update_block requires set object",
                 path=path,
             )
@@ -255,12 +256,8 @@ def _decode_patch_op(
                 message=f"unknown block id {block_id!r}",
                 path=path,
             )
-        except (TypeError, ValueError) as exc:
-            return None, _patch_diagnostic(
-                code=INVALID_TOOL_WIRE,
-                message=str(exc),
-                path=path,
-            )
+        except WireError as exc:
+            return None, diagnostic_to_mcp(exc.diagnostic(f"{path}.set"))
         return A2UIPatchOp(op="update_block", block_id=block_id, block=block), None
 
     if op == "remove_block":
@@ -269,7 +266,7 @@ def _decode_patch_op(
     area_id_raw = raw.get("area_id")
     if not isinstance(area_id_raw, str) or not area_id_raw:
         return None, _patch_diagnostic(
-            code=INVALID_TOOL_WIRE,
+            code=PATCH_INVALID_OP,
             message=f"{op} requires area_id",
             path=path,
         )
@@ -305,7 +302,7 @@ def run_apply_patch(
 
     try:
         decoded_spec = decode_spec(spec)
-    except (KeyError, TypeError, ValueError) as exc:
+    except WireError as exc:
         return invalid_wire_envelope(TOOL_PATCH, spec, exc)
 
     grid_policy = active_policy.to_grid_view_policy()
@@ -317,7 +314,7 @@ def run_apply_patch(
                 {"spec": input_wire},
                 [
                     _patch_diagnostic(
-                        code=INVALID_TOOL_WIRE,
+                        code=PATCH_INVALID_OP,
                         message="patch op must be an object",
                         path=f"ops[{op_index}]",
                     )

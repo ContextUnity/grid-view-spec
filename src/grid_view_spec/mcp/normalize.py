@@ -13,6 +13,7 @@ from grid_view_spec.mcp.envelope import (
 )
 from grid_view_spec.validate import normalize_spec, spec_to_wire
 from grid_view_spec.validate.validate import wire_policy_diagnostics
+from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import decode_spec
 
 TOOL_NAME = "gridview_normalize"
@@ -43,7 +44,7 @@ def run_normalize(
     mcp_policy = _policy_from_wire(policy)
     try:
         decoded = decode_spec(spec)
-    except (KeyError, TypeError, ValueError) as exc:
+    except WireError as exc:
         return invalid_wire_envelope(TOOL_NAME, spec, exc)
 
     grid_policy = mcp_policy.to_grid_view_policy()

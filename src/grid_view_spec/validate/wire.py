@@ -8,10 +8,12 @@ untrusted input back into typed values.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from typing import TypeVar
 
 from grid_view_spec.types.json import JsonObject, JsonValue, empty_json_map
+from grid_view_spec.types.result import GridViewDiagnostic
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import (
     WireObject,
@@ -21,22 +23,42 @@ from grid_view_spec.types.wire import (
     is_wire_mapping,
 )
 
+INVALID_WIRE = "INVALID_WIRE"
+
 T = TypeVar("T", bound=str)
 
 
-def wire_literal(value: object, allowed: frozenset[T], default: T, *, label: str = "value") -> T:
-    """Return the member of ``allowed`` equal to ``value``; ``default`` when it is absent.
+class WireError(ValueError):
+    """A wire object cannot be decoded; ``path`` names the place, such as ``blocks.0.type``."""
+
+    def __init__(self, message: str, path: str | int = "") -> None:
+        super().__init__(message)
+        self.path = str(path)
+
+    def inside(self, step: str | int) -> WireError:
+        """This error, seen from the object or list that holds its place under ``step``."""
+        self.path = ".".join(filter(None, (str(step), self.path)))
+        return self
+
+    def diagnostic(self, prefix: str = "") -> GridViewDiagnostic:
+        path = ".".join(filter(None, (prefix, self.path)))
+        return GridViewDiagnostic("error", INVALID_WIRE, path, str(self))
+
+
+def wire_literal(raw: Mapping[str, object], key: str, allowed: frozenset[T], default: T) -> T:
+    """Return the member of ``allowed`` equal to ``raw[key]``; ``default`` when it is absent.
 
     A present value outside ``allowed`` is rejected: a renamed or misspelled
     enum must not silently become the default.
     """
+    value = raw.get(key)
     if value is None:
         return default
     for candidate in allowed:
         if value == candidate:
             return candidate
     expected = ", ".join(sorted(str(item) for item in allowed))
-    raise ValueError(f"{label}: {value!r} is not one of: {expected}")
+    raise WireError(f"{key}: {value!r} is not one of: {expected}", key)
 
 
 def wire_optional_literal(value: object, allowed: frozenset[T]) -> T | None:
@@ -96,13 +118,6 @@ def wire_str_tuple(value: object) -> tuple[str, ...]:
     if not is_object_list(value):
         return ()
     return tuple(item for item in value if isinstance(item, str))
-
-
-def wire_object(value: object, *, label: str) -> dict[str, object]:
-    """Require a string-keyed mapping; raise :class:`TypeError` with ``label`` on mismatch."""
-    if not is_wire_mapping(value):
-        raise TypeError(f"expected object for {label}")
-    return dict(value)
 
 
 def _wire_json_sequence(items: list[object] | tuple[object, ...]) -> tuple[JsonValue, ...]:

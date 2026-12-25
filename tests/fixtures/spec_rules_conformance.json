@@ -1,7 +1,7 @@
 {
   "about": [
     "Expected validation of wire specs, for every engine that reads grid-view-spec.rules.v2.json.",
-    "decode_error: the message when 'input' does not decode; nothing else is checked then.",
+    "decode_error: the path and the message when 'input' does not decode; nothing else is checked then.",
     "denied: the diagnostics of phases.wire_policy, as [severity, code, path, message]. diagnostics: those of phases.spec.",
     "policy: fields that differ from the defaults of GridViewPolicy. normalized: the normalized spec when nothing is denied and there is no error."
   ],
@@ -9,32 +9,32 @@
     {
       "name": "the input is not an object",
       "input": [],
-      "decode_error": "expected object for spec"
+      "decode_error": ["", "expected object for spec"]
     },
     {
       "name": "the spec has no id",
       "input": {"blocks": []},
-      "decode_error": "spec id is required"
+      "decode_error": ["id", "spec id is required"]
     },
     {
       "name": "unknown block type",
       "input": {"id": "page", "blocks": [{"type": "bogus", "id": "x"}], "layout": {"root": {"id": "root", "blocks": ["x"]}}},
-      "decode_error": "unknown block type 'bogus'"
+      "decode_error": ["blocks.0.type", "unknown block type 'bogus'"]
     },
     {
       "name": "unknown validator kind",
       "input": {"id": "page", "blocks": [{"type": "form", "id": "f", "fields": [{"name": "x", "label": "x", "validators": [{"kind": "bogus"}]}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
-      "decode_error": "kind: 'bogus' is not one of: custom, domain, email, integer, max, max_length, min, min_length, number, pattern, required, url"
+      "decode_error": ["blocks.0.fields.0.validators.0.kind", "kind: 'bogus' is not one of: custom, domain, email, integer, max, max_length, min, min_length, number, pattern, required, url"]
     },
     {
       "name": "unknown action type",
       "input": {"id": "page", "blocks": [{"type": "actions", "id": "a", "items": [{"type": "bogus", "id": "x", "label": "x"}]}], "layout": {"root": {"id": "root", "blocks": ["a"]}}},
-      "decode_error": "unknown action type 'bogus'"
+      "decode_error": ["blocks.0.items.0.type", "unknown action type 'bogus'"]
     },
     {
       "name": "unknown filter type",
       "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "a", "label": "a", "param": "a", "type": "bogus"}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
-      "decode_error": "type: 'bogus' is not one of: boolean, date, date_range, grouped_select, multiselect, number, number_range, select, set, text"
+      "decode_error": ["blocks.0.schema.0.type", "type: 'bogus' is not one of: boolean, date, date_range, grouped_select, multiselect, number, number_range, select, set, text"]
     },
     {
       "name": "empty spec",
@@ -333,6 +333,7 @@
       "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "presentation": "drawer", "drawer_layout": "workspace", "schema": [{"id": "a", "label": "a", "param": "a", "type": "text"}, {"id": "b", "label": "b", "param": "b", "type": "text"}, {"id": "a", "label": "a", "param": "a", "type": "text"}, {"id": "c", "label": "c", "param": "c", "type": "text"}], "drawer_sections": [{"id": "one", "label": "one", "filter_ids": ["b"]}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
       "denied": [],
       "diagnostics": [
+        ["error", "DUPLICATE_FILTER_ID", "blocks.f.schema.a", "duplicate filter id 'a'"],
         ["error", "FILTER_DRAWER_SECTION_INVALID", "blocks.f.drawer_sections", "workspace filter 'a' is not assigned to a section"],
         ["error", "FILTER_DRAWER_SECTION_INVALID", "blocks.f.drawer_sections", "workspace filter 'c' is not assigned to a section"]
       ]
@@ -387,7 +388,20 @@
       "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "a", "label": "a", "param": "a", "type": "text"}, {"id": "a", "label": "a", "param": "a", "type": "multiselect"}], "state": {"values": {"a": "x"}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
       "denied": [],
       "diagnostics": [
+        ["error", "DUPLICATE_FILTER_ID", "blocks.f.schema.a", "duplicate filter id 'a'"],
         ["error", "INVALID_FILTER_STATE", "blocks.f.state.a", "multiselect state must be tuple[str, ...]"]
+      ]
+    },
+    {
+      "name": "ids that must be unique inside one block",
+      "input": {"id": "page", "blocks": [{"type": "table", "id": "one", "columns": [{"id": "a", "label": "a", "field": "a"}, {"id": "b", "label": "b", "field": "b"}, {"id": "a", "label": "a", "field": "a"}, {"id": "a", "label": "a", "field": "a"}], "header": {"groups": [{"id": "g", "label": "g", "columns": []}, {"id": "", "label": "", "columns": []}, {"id": "", "label": "", "columns": []}, {"id": "g", "label": "g", "columns": []}]}}, {"type": "table", "id": "two", "columns": [{"id": "a", "label": "a", "field": "a"}, {"id": "b", "label": "b", "field": "b"}], "header": {"groups": [{"id": "g", "label": "g", "columns": []}]}}, {"type": "filters", "id": "f", "schema": [{"id": "x", "label": "x", "param": "p0"}, {"id": "", "label": "", "param": "p1"}, {"id": "", "label": "", "param": "p2"}, {"id": "x", "label": "x", "param": "p3"}]}, {"type": "tabs", "id": "tabs", "tabs": [{"id": "t", "label": "t", "block": "one"}, {"id": "t", "label": "t", "block": "two"}]}], "layout": {"root": {"id": "root", "blocks": ["one", "two", "f", "tabs"]}}},
+      "denied": [],
+      "diagnostics": [
+        ["error", "DUPLICATE_TAB_ID", "blocks.tabs.tabs.t", "duplicate tab id 't'"],
+        ["error", "DUPLICATE_FILTER_ID", "blocks.f.schema.x", "duplicate filter id 'x'"],
+        ["error", "DUPLICATE_COLUMN_ID", "blocks.one.columns.a", "duplicate column id 'a'"],
+        ["error", "DUPLICATE_COLUMN_ID", "blocks.one.columns.a", "duplicate column id 'a'"],
+        ["error", "DUPLICATE_COLUMN_GROUP_ID", "blocks.one.header.groups.g", "duplicate column group id 'g'"]
       ]
     },
     {

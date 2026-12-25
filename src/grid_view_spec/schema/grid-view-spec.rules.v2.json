@@ -101,12 +101,14 @@
     "filters": ["id", "target", "presentation", "drawer_layout", "drawer_sections", "drawer_sections[].filter_ids[]", "schema", "state.values"],
     "section": ["id", "filter_ids"],
     "filter_id": [],
+    "filter": ["id"],
     "filter_entry": ["key", "value", "definition", "definition.type"],
     "charts": ["id", "charts", "filters"],
     "chart": ["id", "options", "options.data_source"],
     "option": ["key"],
-    "table": ["id", "backend", "columns", "settings", "edit", "edit.commit_endpoint", "edit.commit_callback", "assets"],
+    "table": ["id", "backend", "columns", "header.groups", "settings", "edit", "edit.commit_endpoint", "edit.commit_callback", "assets"],
     "column": ["id", "field", "renderer", "editable", "editor.type", "editor.options", "extra.thumb_field"],
+    "column_group": ["id"],
     "surface": [],
     "gallery": ["id", "images", "datasource.endpoint", "lazy"],
     "gallery_image": ["id", "url", "thumb", "variants"],
@@ -156,11 +158,13 @@
     "tab_list": {"item": "tab", "source": "list", "args": ["tabs.tabs"]},
     "sections": {"item": "section", "source": "list", "args": ["filters.drawer_sections"]},
     "section_filters": {"item": "filter_entry", "source": "filter_entries", "args": ["filters.schema", "section.filter_ids"]},
+    "filter_list": {"item": "filter", "source": "list", "args": ["filters.schema"]},
     "filter_ids": {"item": "filter_id", "source": "distinct_ids", "args": ["filters.schema"]},
     "filter_state": {"item": "filter_entry", "source": "filter_entries", "args": ["filters.schema", "filters.state.values"]},
     "chart_list": {"item": "chart", "source": "list", "args": ["charts.charts"]},
     "chart_options": {"item": "option", "source": "entries", "args": ["chart.options"]},
     "columns": {"item": "column", "source": "list", "args": ["table.columns"]},
+    "column_groups": {"item": "column_group", "source": "list", "args": ["table.header.groups"]},
     "surfaces": {"item": "surface", "source": "list", "args": ["table.settings"]},
     "gallery_images": {"item": "gallery_image", "source": "list", "args": ["gallery.images"]},
     "fields": {"item": "field", "source": "list", "args": ["form.fields"]},
@@ -249,6 +253,8 @@
             "message": "filters references unknown block id {charts.filters!r}"}
         ]},
         {"each": ["tabs", "tab_list"], "code": "MISSING_BLOCK_REF", "path": "blocks.{tabs.id}.tabs.{tab.id}", "rules": [
+          {"kind": "unique", "value": "tab.id", "within": "tabs",
+            "code": "DUPLICATE_TAB_ID", "message": "duplicate tab id {tab.id!r}"},
           {"first": true, "rules": [
             {"kind": "count", "of": ["tab.area", "tab.block"], "min": 1, "max": 1,
               "code": "INVALID_TAB_TARGET", "message": "tab must set exactly one of area or block"},
@@ -298,6 +304,10 @@
           "code": "INVALID_ACTION_TARGET", "message": "search bind target {bound_search.table!r} is not a table"}
       ]},
       {"each": ["blocks", "filters"], "rules": [
+        {"each": "filter_list", "when": {"set": "filter.id"}, "rules": [
+          {"kind": "unique", "value": "filter.id", "within": "filters",
+            "code": "DUPLICATE_FILTER_ID", "path": "blocks.{filters.id}.schema.{filter.id}", "message": "duplicate filter id {filter.id!r}"}
+        ]},
         {"when": {"equals": ["filters.drawer_layout", "workspace"]}, "code": "FILTER_DRAWER_SECTION_INVALID", "rules": [
           {"kind": "one_of", "value": "filters.presentation", "values": ["drawer"],
             "code": "FILTER_DRAWER_LAYOUT_INVALID", "path": "blocks.{filters.id}.drawer_layout",
@@ -349,12 +359,19 @@
         ]}
       ]},
       {"each": ["blocks", "table", "columns"], "rules": [
+        {"kind": "unique", "value": "column.id", "within": "table",
+          "code": "DUPLICATE_COLUMN_ID", "path": "blocks.{table.id}.columns.{column.id}", "message": "duplicate column id {column.id!r}"},
         {"check": "registered_renderer", "when": {"set": "column.renderer"},
           "args": ["column.renderer", "table.backend", "policy.registered_renderers", "sets.builtin_renderers", "sets.simple_table_renderers"],
           "code": "UNKNOWN_RENDERER", "path": "blocks.{table.id}.columns.{column.id}.renderer",
           "message": "unknown renderer {column.renderer!r}"}
       ]},
       {"each": ["blocks", "table"], "rules": [
+        {"each": "column_groups", "when": {"set": "column_group.id"}, "rules": [
+          {"kind": "unique", "value": "column_group.id", "within": "table",
+            "code": "DUPLICATE_COLUMN_GROUP_ID", "path": "blocks.{table.id}.header.groups.{column_group.id}",
+            "message": "duplicate column group id {column_group.id!r}"}
+        ]},
         {"each": "columns", "when": {"set": "column.editable"}, "rules": [
           {"kind": "count", "of": ["table.edit"], "min": 1,
             "code": "EDITABLE_WITHOUT_EDIT", "path": "blocks.{table.id}.columns.{column.id}.editable",

@@ -10,9 +10,9 @@ is guarded by ``tests/test_gridviewspec_roundtrip.py``.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import fields, is_dataclass
-from typing import TypedDict
+from typing import TypedDict, TypeVar
 
 from grid_view_spec.types.actions import (
     GRIDVIEW_ACTIONS_PRESENTATIONS,
@@ -73,7 +73,6 @@ from grid_view_spec.types.filters_v2 import (
     GridViewFilterOption,
     GridViewFilters,
     GridViewFilterState,
-    GridViewFilterValue,
     GridViewSetPresets,
     decode_filter_value,
 )
@@ -189,13 +188,13 @@ from grid_view_spec.types.wire import (
     is_wire_mapping,
 )
 from grid_view_spec.validate.wire import (
+    WireError,
     wire_bool,
     wire_int,
     wire_json_object,
     wire_json_value,
     wire_literal,
     wire_number,
-    wire_object,
     wire_optional_int,
     wire_optional_literal,
     wire_optional_number,
@@ -204,17 +203,50 @@ from grid_view_spec.validate.wire import (
     wire_str_tuple,
 )
 
+T = TypeVar("T")
 
-def _objects(value: object) -> list[Mapping[str, object]]:
-    """Return wire list items that are string-keyed mappings."""
+
+def _at(step: str | int, value: object, decode: Callable[[Mapping[str, object]], T]) -> T:
+    """Decode the object at ``step``, or at no step for the root.
+
+    Every nested object is entered here, so that an error carries its whole path.
+    """
+    try:
+        if not is_wire_mapping(value):
+            raise WireError("expected an object")
+        return decode(value)
+    except WireError as exc:
+        raise exc.inside(step)
+    except ValueError as exc:  # A dataclass refused its fields.
+        raise WireError(str(exc), step) from exc
+
+
+def _each(
+    raw: Mapping[str, object], key: str, decode: Callable[[Mapping[str, object]], T]
+) -> tuple[T, ...]:
+    """Decode the list of objects ``raw[key]``; absent or null is an empty list."""
+    value = raw.get(key)
     if value is None:
-        return []
+        return ()
     if not is_object_list(value):
-        raise TypeError("Expected a list of objects")
-    objects = [item for item in value if is_wire_mapping(item)]
-    if len(objects) != len(value):
-        raise TypeError("Expected list items to be objects")
-    return objects
+        raise WireError("expected a list of objects", key)
+    try:
+        return tuple(_at(index, item, decode) for index, item in enumerate(value))
+    except WireError as exc:
+        raise exc.inside(key)
+
+
+def _object(raw: Mapping[str, object], key: str, decode: Callable[[Mapping[str, object]], T]) -> T:
+    """Decode the object ``raw[key]``; an absent one gives the defaults."""
+    return _at(key, raw.get(key, {}), decode)
+
+
+def _optional(
+    raw: Mapping[str, object], key: str, decode: Callable[[Mapping[str, object]], T]
+) -> T | None:
+    """Decode the object ``raw[key]``; anything but an object is ``None``."""
+    value = raw.get(key)
+    return _at(key, value, decode) if is_wire_mapping(value) else None
 
 
 def wire_str_or_int(value: object) -> str | int:
@@ -239,32 +271,31 @@ def wire_optional_str_or_int(value: object) -> str | int | None:
 def decode_style(raw: Mapping[str, object]) -> GridViewStyle:
     """Decode a :class:`GridViewStyle` from wire fields."""
     return GridViewStyle(
-        width=wire_literal(raw.get("width"), GRIDVIEW_STYLE_WIDTHS, "", label="width"),
+        width=wire_literal(raw, "width", GRIDVIEW_STYLE_WIDTHS, ""),
         min_width=wire_str(raw.get("min_width")),
         height=wire_str(raw.get("height")),
         min_height=wire_str(raw.get("min_height")),
-        overflow=wire_literal(raw.get("overflow"), GRIDVIEW_STYLE_OVERFLOWS, "", label="overflow"),
-        padding=wire_literal(raw.get("padding"), GRIDVIEW_STYLE_SPACINGS, "", label="padding"),
-        gap=wire_literal(raw.get("gap"), GRIDVIEW_STYLE_SPACINGS, "", label="gap"),
-        tone=wire_literal(raw.get("tone"), GRIDVIEW_STYLE_TONES, "", label="tone"),
-        surface=wire_literal(raw.get("surface"), GRIDVIEW_STYLE_SURFACES, "", label="surface"),
-        sticky=wire_literal(raw.get("sticky"), GRIDVIEW_STYLE_STICKIES, "", label="sticky"),
+        overflow=wire_literal(raw, "overflow", GRIDVIEW_STYLE_OVERFLOWS, ""),
+        padding=wire_literal(raw, "padding", GRIDVIEW_STYLE_SPACINGS, ""),
+        gap=wire_literal(raw, "gap", GRIDVIEW_STYLE_SPACINGS, ""),
+        tone=wire_literal(raw, "tone", GRIDVIEW_STYLE_TONES, ""),
+        surface=wire_literal(raw, "surface", GRIDVIEW_STYLE_SURFACES, ""),
+        sticky=wire_literal(raw, "sticky", GRIDVIEW_STYLE_STICKIES, ""),
     )
 
 
 def decode_trusted_style(raw: Mapping[str, object]) -> GridViewTrustedStyle:
     """Decode host-controlled CSS variables for a block."""
-    css_vars_raw = wire_object(raw.get("css_vars", {}), label="trusted_style.css_vars")
-    return GridViewTrustedStyle(css_vars={key: str(item) for key, item in css_vars_raw.items()})
+    return GridViewTrustedStyle(
+        css_vars=_object(raw, "css_vars", lambda css: {key: str(item) for key, item in css.items()})
+    )
 
 
 def decode_lazy_block(raw: Mapping[str, object]) -> GridViewLazyBlock:
     """Decode per-block lazy-load configuration."""
     return GridViewLazyBlock(
         endpoint=wire_str(raw.get("endpoint")),
-        trigger=wire_literal(
-            raw.get("trigger"), GRIDVIEW_LAZY_TRIGGERS, "visible", label="trigger"
-        ),
+        trigger=wire_literal(raw, "trigger", GRIDVIEW_LAZY_TRIGGERS, "visible"),
         params=wire_json_object(raw.get("params", {})),
         method=wire_optional_literal(raw.get("method"), GRIDVIEW_LAZY_HTTP_METHODS),
         placeholder=wire_optional_literal(raw.get("placeholder"), GRIDVIEW_LAZY_PLACEHOLDERS),
@@ -277,11 +308,9 @@ def decode_lazy_defaults(raw: Mapping[str, object]) -> GridViewLazyDefaults:
     """Decode page-level lazy-load defaults from ``config.lazy``."""
     return GridViewLazyDefaults(
         enabled=wire_bool(raw.get("enabled")),
-        method=wire_literal(raw.get("method"), GRIDVIEW_LAZY_HTTP_METHODS, "get", label="method"),
-        placeholder=wire_literal(
-            raw.get("placeholder"), GRIDVIEW_LAZY_PLACEHOLDERS, "skeleton", label="placeholder"
-        ),
-        mode=wire_literal(raw.get("mode"), GRIDVIEW_LAZY_MODES, "replace", label="mode"),
+        method=wire_literal(raw, "method", GRIDVIEW_LAZY_HTTP_METHODS, "get"),
+        placeholder=wire_literal(raw, "placeholder", GRIDVIEW_LAZY_PLACEHOLDERS, "skeleton"),
+        mode=wire_literal(raw, "mode", GRIDVIEW_LAZY_MODES, "replace"),
         timeout_ms=wire_int(raw.get("timeout_ms"), 30000),
     )
 
@@ -290,16 +319,11 @@ def decode_template_asset(raw: Mapping[str, object]) -> GridViewTemplateAsset:
     """Decode a script/style asset reference."""
     return GridViewTemplateAsset(
         id=wire_str(raw.get("id")),
-        kind=wire_literal(raw.get("kind"), GRIDVIEW_TEMPLATE_ASSET_KINDS, "script", label="kind"),
+        kind=wire_literal(raw, "kind", GRIDVIEW_TEMPLATE_ASSET_KINDS, "script"),
         src=wire_str(raw.get("src")),
         defer=wire_bool(raw.get("defer")),
         module=wire_bool(raw.get("module")),
     )
-
-
-def _template_assets(value: object) -> tuple[GridViewTemplateAsset, ...]:
-    """Decode a wire list of template assets."""
-    return tuple(decode_template_asset(item) for item in _objects(value))
 
 
 # --- actions -----------------------------------------------------------------
@@ -320,15 +344,19 @@ def decode_confirm_config(value: object) -> GridViewConfirmConfig | str | None:
     if isinstance(value, str):
         return value.strip() or None
     if is_wire_mapping(value):
-        return GridViewConfirmConfig(
-            title=wire_str(value.get("title", "Confirmation")),
-            message=wire_str(value.get("message", "")),
-            tone=wire_literal(value.get("tone"), GRIDVIEW_CONFIRM_TONES, "default", label="tone"),
-            confirm_text=wire_str(value.get("confirm_text", "Confirm")),
-            cancel_text=wire_str(value.get("cancel_text", "Cancel")),
-            close_on_backdrop=wire_bool(value.get("close_on_backdrop", True)),
-        )
+        return _at("confirm", value, _decode_confirm_object)
     return None
+
+
+def _decode_confirm_object(raw: Mapping[str, object]) -> GridViewConfirmConfig:
+    return GridViewConfirmConfig(
+        title=wire_str(raw.get("title", "Confirmation")),
+        message=wire_str(raw.get("message", "")),
+        tone=wire_literal(raw, "tone", GRIDVIEW_CONFIRM_TONES, "default"),
+        confirm_text=wire_str(raw.get("confirm_text", "Confirm")),
+        cancel_text=wire_str(raw.get("cancel_text", "Cancel")),
+        close_on_backdrop=wire_bool(raw.get("close_on_backdrop", True)),
+    )
 
 
 def decode_link_action(raw: Mapping[str, object]) -> GridViewLinkAction:
@@ -345,8 +373,14 @@ def decode_link_action(raw: Mapping[str, object]) -> GridViewLinkAction:
         reason=wire_str(raw.get("reason")),
         params=wire_json_object(raw.get("params", {})),
         href=wire_str(raw.get("href")),
-        method=wire_literal(raw.get("method"), GRIDVIEW_HTTP_METHODS, "get", label="method"),
+        method=wire_literal(raw, "method", GRIDVIEW_HTTP_METHODS, "get"),
         confirm=decode_confirm_config(raw.get("confirm")),
+    )
+
+
+def _decode_select_option(raw: Mapping[str, object]) -> GridViewSelectOption:
+    return GridViewSelectOption(
+        value=wire_str_or_int(raw.get("value")), label=wire_str(raw.get("label"))
     )
 
 
@@ -373,7 +407,7 @@ def decode_action(raw: Mapping[str, object]) -> GridViewAction:
             reason=reason,
             params=params,
             confirm=confirm,
-            format=wire_literal(raw.get("format"), GRIDVIEW_EXPORT_FORMATS, "xlsx", label="format"),
+            format=wire_literal(raw, "format", GRIDVIEW_EXPORT_FORMATS, "xlsx"),
             endpoint=wire_str(raw.get("endpoint")),
             include_state=wire_bool(raw.get("include_state", True)),
         )
@@ -408,14 +442,6 @@ def decode_action(raw: Mapping[str, object]) -> GridViewAction:
             confirm=confirm,
         )
     if action_type == "select":
-        raw_opts = _objects(raw.get("options"))
-        select_options = tuple(
-            GridViewSelectOption(
-                value=wire_str_or_int(opt.get("value")),
-                label=wire_str(opt.get("label")),
-            )
-            for opt in raw_opts
-        )
         return GridViewSelectAction(
             id=action_id,
             label=label,
@@ -428,7 +454,7 @@ def decode_action(raw: Mapping[str, object]) -> GridViewAction:
             params=params,
             action=wire_str(raw.get("action")),
             button_label=wire_str(raw.get("button_label")),
-            options=select_options,
+            options=_each(raw, "options", _decode_select_option),
             default=wire_optional_str_or_int(raw.get("default")),
             confirm=confirm,
         )
@@ -444,15 +470,9 @@ def decode_action(raw: Mapping[str, object]) -> GridViewAction:
             reason=reason,
             params=params,
             confirm=confirm,
-            items=tuple(decode_action(item) for item in _objects(raw.get("items"))),
+            items=_each(raw, "items", decode_action),
         )
-    raise ValueError(f"unknown action type {action_type!r}")
-
-
-def _opt_action(value: object, key: str) -> GridViewAction | None:
-    """Decode an optional nested action from ``value[key]``."""
-    item = value.get(key) if is_wire_mapping(value) else None
-    return decode_action(item) if is_wire_mapping(item) else None
+    raise WireError(f"unknown action type {action_type!r}", "type")
 
 
 # --- filters -----------------------------------------------------------------
@@ -463,7 +483,7 @@ def decode_filter_option(raw: Mapping[str, object]) -> GridViewFilterOption:
     return GridViewFilterOption(
         value=wire_str(raw.get("value")),
         label=wire_str(raw.get("label")),
-        children=tuple(decode_filter_option(item) for item in _objects(raw.get("children"))),
+        children=_each(raw, "children", decode_filter_option),
         exclusive=wire_bool(raw.get("exclusive")),
         meta=wire_json_object(raw.get("meta", {})),
         count=wire_optional_int(raw.get("count")),
@@ -484,29 +504,23 @@ def decode_set_presets(raw: Mapping[str, object]) -> GridViewSetPresets:
 def decode_filter(raw: Mapping[str, object]) -> GridViewFilter:
     """Decode a single filter schema entry."""
     default_raw = raw.get("default")
-    presets_raw = raw.get("presets")
     return GridViewFilter(
         id=wire_str(raw.get("id")),
         label=wire_str(raw.get("label")),
         param=wire_str(raw.get("param")),
-        type=wire_literal(raw.get("type"), GRIDVIEW_FILTER_TYPES, "text", label="type"),
-        scope=wire_literal(raw.get("scope"), GRIDVIEW_FILTER_SCOPES, "server", label="scope"),
-        options=tuple(decode_filter_option(item) for item in _objects(raw.get("options"))),
+        type=wire_literal(raw, "type", GRIDVIEW_FILTER_TYPES, "text"),
+        scope=wire_literal(raw, "scope", GRIDVIEW_FILTER_SCOPES, "server"),
+        options=_each(raw, "options", decode_filter_option),
         options_endpoint=wire_str(raw.get("options_endpoint")),
         placeholder=wire_str(raw.get("placeholder")),
         select_all=wire_bool(raw.get("select_all")),
         select_all_label=wire_str(raw.get("select_all_label")),
         select_all_value=wire_str(raw.get("select_all_value", "__all__")),
         all_exclusive=wire_bool(raw.get("all_exclusive")),
-        presets=decode_set_presets(presets_raw)
-        if is_wire_mapping(presets_raw)
-        else GridViewSetPresets(),
+        presets=_optional(raw, "presets", decode_set_presets) or GridViewSetPresets(),
         default=None if default_raw is None else decode_filter_value(default_raw),
         drawer_control=wire_literal(
-            raw.get("drawer_control"),
-            GRIDVIEW_FILTER_DRAWER_CONTROLS,
-            "default",
-            label="drawer_control",
+            raw, "drawer_control", GRIDVIEW_FILTER_DRAWER_CONTROLS, "default"
         ),
     )
 
@@ -524,22 +538,20 @@ def decode_filter_drawer_section(raw: Mapping[str, object]) -> GridViewFilterDra
         label=wire_str(raw.get("label")),
         filter_ids=filter_ids,
         searchable=wire_bool(raw.get("searchable")),
-        list_size=wire_literal(
-            raw.get("list_size"), GRIDVIEW_FILTER_DRAWER_LIST_SIZES, "md", label="list_size"
-        ),
-        panel=wire_literal(
-            raw.get("panel"), GRIDVIEW_FILTER_DRAWER_PANELS, "filters", label="panel"
-        ),
+        list_size=wire_literal(raw, "list_size", GRIDVIEW_FILTER_DRAWER_LIST_SIZES, "md"),
+        panel=wire_literal(raw, "panel", GRIDVIEW_FILTER_DRAWER_PANELS, "filters"),
     )
 
 
 def decode_filter_state(raw: Mapping[str, object]) -> GridViewFilterState:
     """Decode active filter values keyed by param name."""
-    values_raw = wire_object(raw.get("values", {}), label="filter state values")
-    values: dict[str, GridViewFilterValue] = {
-        key: decode_filter_value(item) for key, item in values_raw.items()
-    }
-    return GridViewFilterState(values=values)
+    return GridViewFilterState(
+        values=_object(
+            raw,
+            "values",
+            lambda values: {key: decode_filter_value(item) for key, item in values.items()},
+        )
+    )
 
 
 # --- header ------------------------------------------------------------------
@@ -551,7 +563,7 @@ def decode_fact(raw: Mapping[str, object]) -> GridViewFact:
         label=wire_str(raw.get("label")),
         value=wire_str(raw.get("value")),
         icon=wire_str(raw.get("icon")),
-        tone=wire_literal(raw.get("tone"), GRIDVIEW_FACT_TONES, "", label="tone"),
+        tone=wire_literal(raw, "tone", GRIDVIEW_FACT_TONES, ""),
     )
 
 
@@ -562,8 +574,8 @@ def decode_entity(raw: Mapping[str, object]) -> GridViewEntity:
         id=wire_str(raw.get("id")),
         title=wire_str(raw.get("title")),
         subtitle=wire_str(raw.get("subtitle")),
-        facts=tuple(decode_fact(item) for item in _objects(raw.get("facts"))),
-        links=tuple(decode_link_action(item) for item in _objects(raw.get("links"))),
+        facts=_each(raw, "facts", decode_fact),
+        links=_each(raw, "links", decode_link_action),
     )
 
 
@@ -576,10 +588,8 @@ def decode_search(raw: Mapping[str, object]) -> GridViewSearch:
         param=wire_str(raw.get("param", "q")),
         value=wire_str(raw.get("value")),
         placeholder=wire_str(raw.get("placeholder")),
-        backend=wire_literal(
-            raw.get("backend"), GRIDVIEW_SEARCH_BACKENDS, "server", label="backend"
-        ),
-        mode=wire_literal(raw.get("mode"), GRIDVIEW_SEARCH_MODES, "smart", label="mode"),
+        backend=wire_literal(raw, "backend", GRIDVIEW_SEARCH_BACKENDS, "server"),
+        mode=wire_literal(raw, "mode", GRIDVIEW_SEARCH_MODES, "smart"),
         bind=wire_optional_str(raw.get("bind")),
         saved=wire_bool(raw.get("saved", True)),
         compact=wire_bool(raw.get("compact", True)),
@@ -596,7 +606,7 @@ def decode_counter(raw: Mapping[str, object]) -> GridViewCounter:
         id=wire_str(raw.get("id")),
         label=wire_str(raw.get("label")),
         value=wire_number(raw.get("value")),
-        tone=wire_literal(raw.get("tone"), GRIDVIEW_COUNTER_TONES, "", label="tone"),
+        tone=wire_literal(raw, "tone", GRIDVIEW_COUNTER_TONES, ""),
         field=field,
         total=total,
         server_only=wire_bool(raw.get("server_only")),
@@ -610,7 +620,7 @@ def decode_column_source(raw: Mapping[str, object]) -> GridViewColumnSource:
     """Decode dynamic column metadata fetched from an endpoint."""
     return GridViewColumnSource(
         endpoint=wire_str(raw.get("endpoint")),
-        method=wire_literal(raw.get("method"), GRIDVIEW_DATASOURCE_METHODS, "get", label="method"),
+        method=wire_literal(raw, "method", GRIDVIEW_DATASOURCE_METHODS, "get"),
         depends_on=wire_str_tuple(raw.get("depends_on")),
         params=wire_json_object(raw.get("params", {})),
         anchor=wire_str(raw.get("anchor")),
@@ -631,7 +641,7 @@ def decode_datasource(raw: Mapping[str, object]) -> GridViewDataSource:
     """Decode a table or gallery row datasource."""
     return GridViewDataSource(
         endpoint=wire_str(raw.get("endpoint")),
-        method=wire_literal(raw.get("method"), GRIDVIEW_DATASOURCE_METHODS, "get", label="method"),
+        method=wire_literal(raw, "method", GRIDVIEW_DATASOURCE_METHODS, "get"),
         params=wire_json_object(raw.get("params", {})),
         row_id=wire_str(raw.get("row_id", "id")),
     )
@@ -640,14 +650,13 @@ def decode_datasource(raw: Mapping[str, object]) -> GridViewDataSource:
 def decode_sort_state(raw: Mapping[str, object]) -> GridViewSortState:
     """Decode table sort order."""
     return GridViewSortState(
-        by=tuple(
-            GridViewSort(
+        by=_each(
+            raw,
+            "by",
+            lambda item: GridViewSort(
                 column=wire_str(item.get("column")),
-                direction=wire_literal(
-                    item.get("direction"), GRIDVIEW_SORT_DIRECTIONS, "asc", label="direction"
-                ),
-            )
-            for item in _objects(raw.get("by"))
+                direction=wire_literal(item, "direction", GRIDVIEW_SORT_DIRECTIONS, "asc"),
+            ),
         )
     )
 
@@ -666,7 +675,7 @@ def decode_table_settings(raw: object) -> GridViewTableSettings | None:
 def decode_table_edit(raw: Mapping[str, object]) -> GridViewTableEdit:
     """Decode inline edit configuration for a table."""
     return GridViewTableEdit(
-        mode=wire_literal(raw.get("mode"), GRIDVIEW_TABLE_EDIT_MODES, "cell", label="mode"),
+        mode=wire_literal(raw, "mode", GRIDVIEW_TABLE_EDIT_MODES, "cell"),
         commit_endpoint=wire_str(raw.get("commit_endpoint")),
         commit_callback=wire_str(raw.get("commit_callback")),
         confirm=wire_bool(raw.get("confirm")),
@@ -676,13 +685,14 @@ def decode_table_edit(raw: Mapping[str, object]) -> GridViewTableEdit:
 def decode_table_header(raw: Mapping[str, object]) -> GridViewTableHeader:
     """Decode grouped column header metadata."""
     return GridViewTableHeader(
-        groups=tuple(
-            GridViewColumnGroup(
+        groups=_each(
+            raw,
+            "groups",
+            lambda item: GridViewColumnGroup(
                 id=wire_str(item.get("id")),
                 label=wire_str(item.get("label")),
                 columns=wire_str_tuple(item.get("columns")),
-            )
-            for item in _objects(raw.get("groups"))
+            ),
         ),
         groups_order=wire_str_tuple(raw.get("groups_order")),
     )
@@ -703,7 +713,7 @@ def decode_table_pagination(raw: Mapping[str, object]) -> GridViewTablePaginatio
         page=max(1, wire_int(raw.get("page"), default=1)),
         page_size=wire_int(raw.get("page_size"), default=25),
         total=max(0, wire_int(raw.get("total"), default=0)),
-        mode=wire_literal(raw.get("mode"), GRIDVIEW_TABLE_PAGINATION_MODES, "server", label="mode"),
+        mode=wire_literal(raw, "mode", GRIDVIEW_TABLE_PAGINATION_MODES, "server"),
         page_param=wire_str(raw.get("page_param")) or "page",
         page_size_param=wire_str(raw.get("page_size_param")) or "page_size",
         fragment_endpoint=wire_str(raw.get("fragment_endpoint")),
@@ -759,29 +769,24 @@ def _decode_date_time_format(value: object) -> DateTimeFormat:
         return "time"
     if value == "iso":
         return "iso"
-    raise TypeError("expected date_time_formatter.format to be date, datetime, time, or iso")
+    raise WireError("expected date, datetime, time, or iso", "format")
 
 
-def decode_date_time_formatter(raw: object) -> DateTimeFormatter | None:
+def decode_date_time_formatter(raw: Mapping[str, object]) -> DateTimeFormatter:
     """Decode a date and time formatter, rejecting malformed wire values."""
-    if raw is None:
-        return None
-    if not is_wire_mapping(raw):
-        raise TypeError("expected object for date_time_formatter")
-
     format_value = _decode_date_time_format(raw.get("format", "datetime"))
     locale = raw.get("locale", "uk-UA")
     timezone = raw.get("timezone", "UTC")
     empty_value = raw.get("empty_value", "—")
     strict = raw.get("strict", False)
     if not isinstance(locale, str):
-        raise TypeError("expected string for date_time_formatter.locale")
+        raise WireError("expected a string", "locale")
     if not isinstance(timezone, str):
-        raise TypeError("expected string for date_time_formatter.timezone")
+        raise WireError("expected a string", "timezone")
     if not isinstance(empty_value, str):
-        raise TypeError("expected string for date_time_formatter.empty_value")
+        raise WireError("expected a string", "empty_value")
     if not isinstance(strict, bool):
-        raise TypeError("expected boolean for date_time_formatter.strict")
+        raise WireError("expected a boolean", "strict")
 
     return DateTimeFormatter(
         format=format_value,
@@ -792,29 +797,20 @@ def decode_date_time_formatter(raw: object) -> DateTimeFormatter | None:
     )
 
 
-def decode_editor(raw: object) -> GridViewEditor | None:
-    """Decode a column editor from untrusted wire input."""
-    if not is_wire_mapping(raw):
-        return None
+def decode_editor(raw: Mapping[str, object]) -> GridViewEditor:
+    """Decode a column editor."""
     return GridViewEditor(
-        type=wire_literal(raw.get("type"), GRIDVIEW_EDITOR_TYPES, "text", label="editor.type"),
-        options=tuple(
-            GridViewSelectOption(
-                value=wire_str_or_int(opt.get("value")),
-                label=wire_str(opt.get("label")),
-            )
-            for opt in _objects(raw.get("options"))
-        ),
+        type=wire_literal(raw, "type", GRIDVIEW_EDITOR_TYPES, "text"),
+        options=_each(raw, "options", _decode_select_option),
         display_field=wire_str(raw.get("display_field")),
         empty_label=wire_str(raw.get("empty_label")),
         placeholder=wire_str(raw.get("placeholder")),
-        validators=tuple(decode_validator(item) for item in _objects(raw.get("validators"))),
+        validators=_each(raw, "validators", decode_validator),
     )
 
 
 def decode_column(raw: Mapping[str, object]) -> GridViewColumn:
     """Decode one table column definition."""
-    filter_raw = raw.get("filter")
     formatter_raw = raw.get("currency_formatter")
     if formatter_raw is None:
         formatter_raw = raw.get("formatter")
@@ -823,24 +819,28 @@ def decode_column(raw: Mapping[str, object]) -> GridViewColumn:
         id=wire_str(raw.get("id")),
         label=wire_str(raw.get("label")),
         field=wire_str(raw.get("field")),
-        type=wire_literal(raw.get("type"), GRIDVIEW_COLUMN_TYPES, "text", label="type"),
+        type=wire_literal(raw, "type", GRIDVIEW_COLUMN_TYPES, "text"),
         renderer=wire_str(raw.get("renderer")),
         width=wire_str(raw.get("width")),
         min_width=wire_str(raw.get("min_width")),
-        align=wire_literal(raw.get("align"), GRIDVIEW_COLUMN_ALIGNS, "", label="align"),
+        align=wire_literal(raw, "align", GRIDVIEW_COLUMN_ALIGNS, ""),
         sortable=wire_bool(raw.get("sortable", True)),
         searchable=wire_bool(raw.get("searchable", True)),
         exportable=wire_bool(raw.get("exportable", True)),
         wrap=wire_bool(raw.get("wrap")),
         menu_group=wire_str(raw.get("menu_group")),
         editable=wire_bool(raw.get("editable")),
-        filter=decode_filter(filter_raw) if is_wire_mapping(filter_raw) else None,
+        filter=_optional(raw, "filter", decode_filter),
         hidden=wire_bool(raw.get("hidden")),
-        pinned=wire_literal(raw.get("pinned"), GRIDVIEW_COLUMN_PINNEDS, "", label="pinned"),
+        pinned=wire_literal(raw, "pinned", GRIDVIEW_COLUMN_PINNEDS, ""),
         extra=wire_json_object(raw.get("extra", {})),
         currency_formatter=decode_currency_formatter(formatter_raw),
-        date_time_formatter=decode_date_time_formatter(date_time_formatter_raw),
-        editor=decode_editor(raw.get("editor")),
+        date_time_formatter=(
+            None
+            if date_time_formatter_raw is None
+            else _at("date_time_formatter", date_time_formatter_raw, decode_date_time_formatter)
+        ),
+        editor=_optional(raw, "editor", decode_editor),
     )
 
 
@@ -850,7 +850,7 @@ def decode_column(raw: Mapping[str, object]) -> GridViewColumn:
 def decode_validator(raw: Mapping[str, object]) -> GridViewValidator:
     """Decode a single form field validator rule."""
     return GridViewValidator(
-        kind=wire_literal(raw.get("kind"), GRIDVIEW_VALIDATOR_KINDS, "required", label="kind"),
+        kind=wire_literal(raw, "kind", GRIDVIEW_VALIDATOR_KINDS, "required"),
         value=wire_optional_number(raw.get("value")),
         message=wire_str(raw.get("message")),
         name=wire_str(raw.get("name")),
@@ -863,15 +863,15 @@ def decode_field(raw: Mapping[str, object]) -> GridViewField:
     return GridViewField(
         name=wire_str(raw.get("name")),
         label=wire_str(raw.get("label")),
-        type=wire_literal(raw.get("type"), GRIDVIEW_FIELD_TYPES, "text", label="type"),
+        type=wire_literal(raw, "type", GRIDVIEW_FIELD_TYPES, "text"),
         localized=wire_bool(raw.get("localized")),
         widget=wire_str(raw.get("widget")),
-        options=tuple(decode_filter_option(item) for item in _objects(raw.get("options"))),
+        options=_each(raw, "options", decode_filter_option),
         required=wire_bool(raw.get("required")),
         default=wire_json_value(raw.get("default")),
         placeholder=wire_str(raw.get("placeholder")),
         help=wire_str(raw.get("help")),
-        validators=tuple(decode_validator(item) for item in _objects(raw.get("validators"))),
+        validators=_each(raw, "validators", decode_validator),
         visible_when=(
             GridViewFieldCondition(
                 field=wire_str(condition_raw.get("field")),
@@ -921,7 +921,7 @@ def decode_translation_envelope(raw: Mapping[str, object]) -> GridViewTranslatio
     """Decode localized form values and host-authoritative errors."""
     values_raw = raw.get("values", {})
     return GridViewTranslationEnvelope(
-        locales=tuple(decode_locale(item) for item in _objects(raw.get("locales"))),
+        locales=_each(raw, "locales", decode_locale),
         default_locale=wire_str(raw.get("default_locale")),
         fallback_locale=wire_optional_str(raw.get("fallback_locale")),
         values={key: wire_json_object(item) for key, item in values_raw.items()}
@@ -941,14 +941,15 @@ def decode_image_source(raw: Mapping[str, object]) -> GridViewImageSource:
         url=wire_str(raw.get("url")),
         alt=wire_str(raw.get("alt")),
         thumb=wire_str(raw.get("thumb")),
-        variants=tuple(
-            GridViewImageVariant(
+        variants=_each(
+            raw,
+            "variants",
+            lambda item: GridViewImageVariant(
                 url=wire_str(item.get("url")),
                 width=wire_int(item.get("width")),
                 height=wire_int(item.get("height")),
                 media=wire_str(item.get("media")),
-            )
-            for item in _objects(raw.get("variants"))
+            ),
         ),
         width=wire_int(raw.get("width")),
         height=wire_int(raw.get("height")),
@@ -993,7 +994,7 @@ def decode_nav_item(raw: Mapping[str, object]) -> GridViewNavItem:
         ),
         type=wire_str(raw.get("type")),
         parent_id=wire_str(parent_id_raw) if isinstance(parent_id_raw, str) else None,
-        children=tuple(decode_nav_item(item) for item in _objects(raw.get("children"))),
+        children=_each(raw, "children", decode_nav_item),
         extra=wire_json_object(raw.get("extra", {})),
     )
 
@@ -1026,17 +1027,13 @@ class _CommonBlockKwargs(TypedDict):
 
 def _common_block_kwargs(raw: Mapping[str, object]) -> _CommonBlockKwargs:
     """Decode the fields :class:`GridViewBlockBase` defines for all block types."""
-    trusted_style_raw = raw.get("trusted_style")
-    lazy_raw = raw.get("lazy")
     return _CommonBlockKwargs(
         id=wire_str(raw.get("id")),
         title=wire_str(raw.get("title")),
         extra=wire_json_object(raw.get("extra", {})),
-        style=decode_style(wire_object(raw.get("style", {}), label="style")),
-        trusted_style=(
-            decode_trusted_style(trusted_style_raw) if is_wire_mapping(trusted_style_raw) else None
-        ),
-        lazy=decode_lazy_block(lazy_raw) if is_wire_mapping(lazy_raw) else None,
+        style=_object(raw, "style", decode_style),
+        trusted_style=_optional(raw, "trusted_style", decode_trusted_style),
+        lazy=_optional(raw, "lazy", decode_lazy_block),
     )
 
 
@@ -1044,7 +1041,7 @@ def _common_block_kwargs(raw: Mapping[str, object]) -> _CommonBlockKwargs:
 _MAX_WIRE_DEPTH = 128
 
 
-class WireDepthError(ValueError):
+class WireDepthError(WireError):
     """A wire value or spec is nested past the limit; do not encode it back."""
 
 
@@ -1071,7 +1068,7 @@ def check_wire_depth(value: object) -> None:
 def decode_block(raw: Mapping[str, object]) -> GridViewBlock:
     """Decode any block variant, dispatching on the ``type`` field."""
     check_wire_depth(raw)
-    return _decode_block(raw)
+    return _at("", raw, _decode_block)
 
 
 def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
@@ -1080,37 +1077,27 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
     block_type = wire_str(raw.get("type"))
 
     if block_type == "header":
-        entity_raw = raw.get("entity")
         return GridViewHeader(
             **common,
-            presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_HEADER_PRESENTATIONS,
-                "plain",
-                label="presentation",
-            ),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_HEADER_PRESENTATIONS, "plain"),
             nav=wire_optional_str(raw.get("nav")),
-            entity=decode_entity(entity_raw) if is_wire_mapping(entity_raw) else None,
+            entity=_optional(raw, "entity", decode_entity),
             content=wire_optional_str(raw.get("content")),
             subtitle=wire_str(raw.get("subtitle")),
             icon=wire_str(raw.get("icon")),
             actions=wire_optional_str(raw.get("actions")),
         )
     if block_type == "toolbar":
-        search_raw = raw.get("search")
         return GridViewToolbar(
             **common,
             presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_TOOLBAR_PRESENTATIONS,
-                "default",
-                label="presentation",
+                raw, "presentation", GRIDVIEW_TOOLBAR_PRESENTATIONS, "default"
             ),
-            search=decode_search(search_raw) if is_wire_mapping(search_raw) else None,
+            search=_optional(raw, "search", decode_search),
             filters=wire_optional_str(raw.get("filters")),
             clear_all=wire_bool(raw.get("clear_all", True)),
             reload=wire_bool(raw.get("reload")),
-            counters=tuple(decode_counter(item) for item in _objects(raw.get("counters"))),
+            counters=_each(raw, "counters", decode_counter),
             actions=wire_optional_str(raw.get("actions")),
             target=wire_optional_str(raw.get("target")),
         )
@@ -1119,13 +1106,10 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
         return GridViewFilters(
             **common,
             presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_FILTERS_PRESENTATIONS,
-                "toolbar",
-                label="presentation",
+                raw, "presentation", GRIDVIEW_FILTERS_PRESENTATIONS, "toolbar"
             ),
-            schema=tuple(decode_filter(item) for item in _objects(raw.get("schema"))),
-            state=decode_filter_state(wire_object(raw.get("state", {}), label="filter state")),
+            schema=_each(raw, "schema", decode_filter),
+            state=_object(raw, "state", decode_filter_state),
             target=wire_optional_str(raw.get("target")),
             auto_apply=wire_bool(raw.get("auto_apply", True)),
             navigate_on_change=wire_bool(raw.get("navigate_on_change", True)),
@@ -1134,169 +1118,130 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
             fragment_swap=wire_str(raw.get("fragment_swap")) or "outerHTML",
             facets=wire_bool(raw.get("facets")),
             facets_refresh_mode=wire_literal(
-                raw.get("facets_refresh_mode"),
-                GRIDVIEW_FILTERS_FACETS_REFRESH_MODES,
-                "spec",
-                label="facets_refresh_mode",
+                raw, "facets_refresh_mode", GRIDVIEW_FILTERS_FACETS_REFRESH_MODES, "spec"
             ),
             facet_params=facet_params,
             facets_endpoint=wire_str(raw.get("facets_endpoint")),
             drawer_layout=wire_literal(
-                raw.get("drawer_layout"),
-                GRIDVIEW_FILTER_DRAWER_LAYOUTS,
-                "compact",
-                label="drawer_layout",
+                raw, "drawer_layout", GRIDVIEW_FILTER_DRAWER_LAYOUTS, "compact"
             ),
-            drawer_sections=tuple(
-                decode_filter_drawer_section(item) for item in _objects(raw.get("drawer_sections"))
-            ),
+            drawer_sections=_each(raw, "drawer_sections", decode_filter_drawer_section),
             drawer_search=wire_bool(raw.get("drawer_search", True)),
         )
     if block_type == "actions":
         return GridViewActions(
             **common,
             presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_ACTIONS_PRESENTATIONS,
-                "inline",
-                label="presentation",
+                raw, "presentation", GRIDVIEW_ACTIONS_PRESENTATIONS, "inline"
             ),
-            items=tuple(decode_action(item) for item in _objects(raw.get("items"))),
+            items=_each(raw, "items", decode_action),
         )
     if block_type == "table":
         return GridViewTable(
             **common,
-            backend=wire_literal(
-                raw.get("backend"), GRIDVIEW_TABLE_BACKENDS, "simple", label="backend"
-            ),
-            columns=tuple(decode_column(item) for item in _objects(raw.get("columns"))),
-            column_source=(
-                decode_column_source(wire_object(raw["column_source"], label="column_source"))
-                if is_wire_mapping(raw.get("column_source"))
-                else None
-            ),
-            rows=tuple(wire_json_object(item) for item in _objects(raw.get("rows"))),
-            datasource=(
-                decode_datasource(wire_object(raw["datasource"], label="datasource"))
-                if is_wire_mapping(raw.get("datasource"))
-                else None
-            ),
-            header=decode_table_header(wire_object(raw.get("header", {}), label="table header")),
-            search_mode=wire_literal(
-                raw.get("search_mode"), GRIDVIEW_TABLE_SEARCH_MODES, "global", label="search_mode"
-            ),
-            sort=decode_sort_state(wire_object(raw.get("sort", {}), label="sort")),
+            backend=wire_literal(raw, "backend", GRIDVIEW_TABLE_BACKENDS, "simple"),
+            columns=_each(raw, "columns", decode_column),
+            column_source=_optional(raw, "column_source", decode_column_source),
+            rows=_each(raw, "rows", wire_json_object),
+            datasource=_optional(raw, "datasource", decode_datasource),
+            header=_object(raw, "header", decode_table_header),
+            search_mode=wire_literal(raw, "search_mode", GRIDVIEW_TABLE_SEARCH_MODES, "global"),
+            sort=_object(raw, "sort", decode_sort_state),
             settings=decode_table_settings(raw.get("settings")),
-            edit=(
-                decode_table_edit(wire_object(raw["edit"], label="edit"))
-                if is_wire_mapping(raw.get("edit"))
-                else None
-            ),
-            assets=_template_assets(raw.get("assets")),
-            row_action=_opt_action(raw, "row_action"),
-            footer=(
-                decode_table_footer(wire_object(raw["footer"], label="footer"))
-                if is_wire_mapping(raw.get("footer"))
-                else None
-            ),
+            edit=_optional(raw, "edit", decode_table_edit),
+            assets=_each(raw, "assets", decode_template_asset),
+            row_action=_optional(raw, "row_action", decode_action),
+            footer=_optional(raw, "footer", decode_table_footer),
             empty_message=wire_str(raw.get("empty_message")),
             per_page=wire_int(raw.get("per_page")),
-            pagination=(
-                decode_table_pagination(wire_object(raw["pagination"], label="pagination"))
-                if is_wire_mapping(raw.get("pagination"))
-                else None
-            ),
+            pagination=_optional(raw, "pagination", decode_table_pagination),
             striped=wire_bool(raw.get("striped")),
             hide_sole_section_header=wire_bool(raw.get("hide_sole_section_header", True)),
         )
     if block_type == "charts":
         return GridViewCharts(
             **common,
-            charts=tuple(
-                GridViewChart(
+            charts=_each(
+                raw,
+                "charts",
+                lambda item: GridViewChart(
                     id=wire_str(item.get("id")),
-                    type=wire_literal(item.get("type"), GRIDVIEW_CHART_TYPES, "bar", label="type"),
+                    type=wire_literal(item, "type", GRIDVIEW_CHART_TYPES, "bar"),
                     title=wire_str(item.get("title")),
                     x=wire_str(item.get("x")),
                     y=wire_str_tuple(item.get("y")),
-                    data=tuple(wire_json_object(row) for row in _objects(item.get("data"))),
+                    data=_each(item, "data", wire_json_object),
                     options=wire_json_object(item.get("options", {})),
-                )
-                for item in _objects(raw.get("charts"))
+                ),
             ),
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_CHARTS_PRESENTATIONS, "grid", label="presentation"
-            ),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_CHARTS_PRESENTATIONS, "grid"),
             filters=wire_optional_str(raw.get("filters")),
         )
     if block_type == "kpi":
         return GridViewKpi(
             **common,
-            items=tuple(
-                KpiSpec(
+            items=_each(
+                raw,
+                "items",
+                lambda item: KpiSpec(
                     label=wire_str(item.get("label")),
                     format=wire_literal(
-                        item.get("format"), GRIDVIEW_COLUMN_FORMATS, ColumnFormat.NUMBER
+                        item, "format", GRIDVIEW_COLUMN_FORMATS, ColumnFormat.NUMBER
                     ),
                     aggregate=wire_literal(
-                        item.get("aggregate"), GRIDVIEW_KPI_AGGREGATES, KpiAggregate.COUNT
+                        item, "aggregate", GRIDVIEW_KPI_AGGREGATES, KpiAggregate.COUNT
                     ),
                     column_key=wire_optional_str(item.get("column_key")),
-                    tone=wire_literal(
-                        item.get("tone"), GRIDVIEW_KPI_TONES, "default", label="tone"
-                    ),
+                    tone=wire_literal(item, "tone", GRIDVIEW_KPI_TONES, "default"),
                     icon=wire_optional_str(item.get("icon")),
                     value=wire_optional_number(item.get("value")),
                     currency_formatter=decode_currency_formatter(item.get("currency_formatter")),
-                )
-                for item in _objects(raw.get("items"))
+                ),
             ),
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_KPI_PRESENTATIONS, "strip", label="presentation"
-            ),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_KPI_PRESENTATIONS, "strip"),
         )
     if block_type == "cards":
         return GridViewCards(
             **common,
-            cards=tuple(
-                GridViewCard(
+            cards=_each(
+                raw,
+                "cards",
+                lambda item: GridViewCard(
                     id=wire_str(item.get("id")),
                     title=wire_str(item.get("title")),
                     subtitle=wire_str(item.get("subtitle")),
                     value=wire_str(item.get("value")),
                     href=wire_str(item.get("href")),
                     icon=wire_str(item.get("icon")),
-                    tone=wire_literal(item.get("tone"), GRIDVIEW_CARD_TONES, "", label="tone"),
+                    tone=wire_literal(item, "tone", GRIDVIEW_CARD_TONES, ""),
                     meta=wire_json_object(item.get("meta", {})),
-                )
-                for item in _objects(raw.get("cards"))
+                ),
             ),
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_CARDS_PRESENTATIONS, "grid", label="presentation"
-            ),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_CARDS_PRESENTATIONS, "grid"),
         )
     if block_type == "card_groups":
         return GridViewCardGroups(
             **common,
-            groups=tuple(
-                GridViewCardGroup(
+            groups=_each(
+                raw,
+                "groups",
+                lambda item: GridViewCardGroup(
                     id=wire_str(item.get("id")),
                     title=wire_str(item.get("title")),
-                    tone=wire_literal(
-                        item.get("tone"), GRIDVIEW_KPI_TONES, "default", label="tone"
-                    ),
+                    tone=wire_literal(item, "tone", GRIDVIEW_KPI_TONES, "default"),
                     items=wire_str_tuple(item.get("items")),
                     count=_card_group_count(item.get("count", 0)),
                     empty_message=wire_str(item.get("empty_message", "—")),
-                )
-                for item in _objects(raw.get("groups"))
+                ),
             ),
         )
     if block_type == "tabs":
         return GridViewTabs(
             **common,
-            tabs=tuple(
-                GridViewTab(
+            tabs=_each(
+                raw,
+                "tabs",
+                lambda item: GridViewTab(
                     id=wire_str(item.get("id")),
                     label=wire_str(item.get("label")),
                     area=wire_str(item.get("area")),
@@ -1305,21 +1250,16 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
                     disabled=wire_bool(item.get("disabled")),
                     badge=wire_str(item.get("badge")),
                     badge_tone=wire_semantic_tone(item.get("badge_tone")),
-                )
-                for item in _objects(raw.get("tabs"))
+                ),
             ),
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_TABS_PRESENTATIONS, "tabs", label="presentation"
-            ),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_TABS_PRESENTATIONS, "tabs"),
         )
     if block_type == "nav":
         return GridViewNav(
             **common,
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_NAV_PRESENTATIONS, "menu", label="presentation"
-            ),
-            items=tuple(decode_nav_item(item) for item in _objects(raw.get("items"))),
-            levels=tuple(decode_nav_level(lvl) for lvl in _objects(raw.get("levels"))),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_NAV_PRESENTATIONS, "menu"),
+            items=_each(raw, "items", decode_nav_item),
+            levels=_each(raw, "levels", decode_nav_level),
             search_placeholder=wire_str(raw.get("search_placeholder")),
             allow_create=wire_bool(raw.get("allow_create")),
             saved_searches=wire_bool(raw.get("saved_searches")),
@@ -1327,86 +1267,61 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
     if block_type == "content":
         return GridViewContent(
             **common,
-            role=wire_literal(raw.get("role"), GRIDVIEW_CONTENT_ROLES, "text", label="role"),
+            role=wire_literal(raw, "role", GRIDVIEW_CONTENT_ROLES, "text"),
             body=wire_str(raw.get("body")),
             tone=wire_semantic_tone(raw.get("tone")),
             dismissible=wire_bool(raw.get("dismissible")),
         )
     if block_type == "form":
-        translations_raw = raw.get("translations")
         return GridViewForm(
             **common,
-            presentation=wire_literal(
-                raw.get("presentation"), GRIDVIEW_FORM_PRESENTATIONS, "stack", label="presentation"
-            ),
-            fields=tuple(decode_field(item) for item in _objects(raw.get("fields"))),
-            fieldsets=tuple(decode_fieldset(item) for item in _objects(raw.get("fieldsets"))),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_FORM_PRESENTATIONS, "stack"),
+            fields=_each(raw, "fields", decode_field),
+            fieldsets=_each(raw, "fieldsets", decode_fieldset),
             values=wire_json_object(raw.get("values", {})),
             errors=_form_errors(raw.get("errors")),
-            translations=(
-                decode_translation_envelope(translations_raw)
-                if is_wire_mapping(translations_raw)
-                else None
-            ),
-            submit=_opt_action(raw, "submit"),
-            method=wire_literal(raw.get("method"), GRIDVIEW_FORM_METHODS, "post", label="method"),
+            translations=_optional(raw, "translations", decode_translation_envelope),
+            submit=_optional(raw, "submit", decode_action),
+            method=wire_literal(raw, "method", GRIDVIEW_FORM_METHODS, "post"),
             endpoint=wire_str(raw.get("endpoint")),
         )
     if block_type == "overlay":
-        nested = raw.get("spec")
         return GridViewOverlay(
             **common,
-            presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_OVERLAY_PRESENTATIONS,
-                "modal",
-                label="presentation",
-            ),
-            spec=_decode_spec(wire_object(nested, label="overlay spec"))
-            if is_wire_mapping(nested)
-            else None,
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_OVERLAY_PRESENTATIONS, "modal"),
+            spec=_optional(raw, "spec", _decode_spec),
             content=wire_optional_str(raw.get("content")),
-            size=wire_literal(raw.get("size"), GRIDVIEW_OVERLAY_SIZES, "lg", label="size"),
+            size=wire_literal(raw, "size", GRIDVIEW_OVERLAY_SIZES, "lg"),
             close_on_backdrop=wire_bool(raw.get("close_on_backdrop", True)),
             close_on_escape=wire_bool(raw.get("close_on_escape", True)),
         )
     if block_type == "template":
         return GridViewTemplate(
             **common,
-            mode=wire_literal(raw.get("mode"), GRIDVIEW_TEMPLATE_MODES, "file", label="mode"),
+            mode=wire_literal(raw, "mode", GRIDVIEW_TEMPLATE_MODES, "file"),
             template=wire_str(raw.get("template")),
             context=wire_json_object(raw.get("context", {})),
             html=wire_str(raw.get("html")),
-            assets=_template_assets(raw.get("assets")),
+            assets=_each(raw, "assets", decode_template_asset),
         )
     if block_type == "gallery":
         return GridViewGallery(
             **common,
-            images=tuple(decode_image_source(item) for item in _objects(raw.get("images"))),
-            datasource=(
-                decode_datasource(wire_object(raw["datasource"], label="gallery datasource"))
-                if is_wire_mapping(raw.get("datasource"))
-                else None
-            ),
-            presentation=wire_literal(
-                raw.get("presentation"),
-                GRIDVIEW_GALLERY_PRESENTATIONS,
-                "grid",
-                label="presentation",
-            ),
+            images=_each(raw, "images", decode_image_source),
+            datasource=_optional(raw, "datasource", decode_datasource),
+            presentation=wire_literal(raw, "presentation", GRIDVIEW_GALLERY_PRESENTATIONS, "grid"),
             columns=wire_int(raw.get("columns")),
             aspect=wire_str(raw.get("aspect")),
             lightbox=wire_bool(raw.get("lightbox", True)),
         )
     if block_type == "image":
-        image_default: dict[str, object] = {"id": common["id"]}
         return GridViewImage(
             **common,
-            image=decode_image_source(wire_object(raw.get("image", image_default), label="image")),
-            fit=wire_literal(raw.get("fit"), GRIDVIEW_IMAGE_FITS, "cover", label="fit"),
+            image=_at("image", raw.get("image", {"id": common["id"]}), decode_image_source),
+            fit=wire_literal(raw, "fit", GRIDVIEW_IMAGE_FITS, "cover"),
             aspect=wire_str(raw.get("aspect")),
         )
-    raise ValueError(f"unknown block type {block_type!r}")
+    raise WireError(f"unknown block type {block_type!r}", "type")
 
 
 # --- spec --------------------------------------------------------------------
@@ -1422,11 +1337,20 @@ def _decode_area(raw: Mapping[str, object]) -> GridViewArea:
     """Decode an area tree whose depth the caller has checked."""
     return GridViewArea(
         id=wire_str(raw.get("id", "root")),
-        type=wire_literal(raw.get("type"), GRIDVIEW_AREA_TYPES, "stack", label="type"),
+        type=wire_literal(raw, "type", GRIDVIEW_AREA_TYPES, "stack"),
         blocks=wire_str_tuple(raw.get("blocks")),
-        areas=tuple(_decode_area(item) for item in _objects(raw.get("areas"))),
-        style=decode_style(wire_object(raw.get("style", {}), label="area style")),
+        areas=_each(raw, "areas", _decode_area),
+        style=_object(raw, "style", decode_style),
         extra=wire_json_object(raw.get("extra", {})),
+    )
+
+
+def _decode_meta(raw: Mapping[str, object]) -> GridViewMeta:
+    return GridViewMeta(
+        title=wire_str(raw.get("title")),
+        subtitle=wire_str(raw.get("subtitle")),
+        icon=wire_str(raw.get("icon")),
+        description=wire_str(raw.get("description")),
     )
 
 
@@ -1437,13 +1361,15 @@ def decode_config(raw: Mapping[str, object]) -> GridViewConfig:
         template=wire_str(raw.get("template")),
         page_state_scope=wire_str(raw.get("page_state_scope")),
         currency_formatter=decode_currency_formatter(raw.get("currency_formatter")),
-        assets=_template_assets(raw.get("assets")),
-        lazy=decode_lazy_defaults(wire_object(raw.get("lazy", {}), label="config.lazy")),
+        assets=_each(raw, "assets", decode_template_asset),
+        lazy=_object(raw, "lazy", decode_lazy_defaults),
     )
 
 
 def decode_spec(raw: object) -> GridViewSpec:
-    """Decode a full GridViewSpec wire object (public entry point)."""
+    """Decode a full GridViewSpec wire object, or raise :class:`WireError`."""
+    if not is_wire_mapping(raw):
+        raise WireError("expected object for spec")
     check_wire_depth(raw)
     spec = _decode_spec(raw)
     # Defaults can nest the encoded form deeper than the input; it must decode again.
@@ -1451,26 +1377,18 @@ def decode_spec(raw: object) -> GridViewSpec:
     return spec
 
 
-def _decode_spec(raw: object) -> GridViewSpec:
+def _decode_spec(wire: Mapping[str, object]) -> GridViewSpec:
     """Decode a spec, or a nested overlay spec, inside the depth checks of :func:`decode_spec`."""
-    wire = wire_object(raw, label="spec")
     spec_id = wire_str(wire.get("id"))
     if not spec_id:
-        raise ValueError("spec id is required")
-    meta_raw = wire_object(wire.get("meta", {}), label="meta")
-    layout_raw = wire_object(wire.get("layout", {}), label="layout")
-    root_default: dict[str, object] = {"id": "root"}
-    root_raw = wire_object(layout_raw.get("root", root_default), label="layout.root")
+        raise WireError("spec id is required", "id")
     return GridViewSpec(
         id=spec_id,
         title=wire_str(wire.get("title")),
-        meta=GridViewMeta(
-            title=wire_str(meta_raw.get("title")),
-            subtitle=wire_str(meta_raw.get("subtitle")),
-            icon=wire_str(meta_raw.get("icon")),
-            description=wire_str(meta_raw.get("description")),
+        meta=_object(wire, "meta", _decode_meta),
+        config=_object(wire, "config", decode_config),
+        blocks=_each(wire, "blocks", _decode_block),
+        layout=_object(
+            wire, "layout", lambda raw: GridViewLayout(root=_object(raw, "root", _decode_area))
         ),
-        config=decode_config(wire_object(wire.get("config", {}), label="config")),
-        blocks=tuple(_decode_block(item) for item in _objects(wire.get("blocks"))),
-        layout=GridViewLayout(root=_decode_area(root_raw)),
     )

@@ -20,11 +20,11 @@ Rendering does not validate. Call `validate_spec` first.
 
 | Area | Codes |
 |---|---|
-| Structure | `DUPLICATE_BLOCK_ID`, `MISSING_LAYOUT_REF`, `MISSING_BLOCK_REF`, `INVALID_BLOCK_TYPE`, `NON_SERIALIZABLE_VALUE` |
-| Header, tabs, overlays | `INVALID_HEADER_CONTENT`, `INVALID_TAB_TARGET`, `INVALID_OVERLAY`, `INVALID_OVERLAY_CONTENT` |
+| Structure | `DUPLICATE_BLOCK_ID`, `MISSING_LAYOUT_REF`, `MISSING_BLOCK_REF`, `INVALID_BLOCK_TYPE`, `NON_SERIALIZABLE_VALUE`, `INVALID_WIRE` |
+| Header, tabs, overlays | `INVALID_HEADER_CONTENT`, `INVALID_TAB_TARGET`, `DUPLICATE_TAB_ID`, `INVALID_OVERLAY`, `INVALID_OVERLAY_CONTENT` |
 | Toolbar, search, actions | `INVALID_BLOCK_TARGET`, `DUPLICATE_TABLE_SEARCH`, `INVALID_ACTION_TARGET` |
-| Filters | `FILTER_TARGET_MISMATCH`, `INVALID_FILTER_STATE`, `INVALID_SET_FILTER_MODEL`, `FILTER_DRAWER_LAYOUT_INVALID`, `FILTER_DRAWER_SECTION_INVALID`, `FILTER_DRAWER_SECTION_UNKNOWN_FILTER`, `FILTER_DRAWER_SECTION_DUPLICATE_FILTER` |
-| Tables | `UNKNOWN_RENDERER`, `EDITABLE_WITHOUT_EDIT`, `EDIT_COMMIT_XOR`, `EDITOR_SELECT_WITHOUT_OPTIONS`, `INVALID_TABLE_SETTINGS` |
+| Filters | `DUPLICATE_FILTER_ID`, `FILTER_TARGET_MISMATCH`, `INVALID_FILTER_STATE`, `INVALID_SET_FILTER_MODEL`, `FILTER_DRAWER_LAYOUT_INVALID`, `FILTER_DRAWER_SECTION_INVALID`, `FILTER_DRAWER_SECTION_UNKNOWN_FILTER`, `FILTER_DRAWER_SECTION_DUPLICATE_FILTER` |
+| Tables | `DUPLICATE_COLUMN_ID`, `DUPLICATE_COLUMN_GROUP_ID`, `UNKNOWN_RENDERER`, `EDITABLE_WITHOUT_EDIT`, `EDIT_COMMIT_XOR`, `EDITOR_SELECT_WITHOUT_OPTIONS`, `INVALID_TABLE_SETTINGS` |
 | Charts | `INVALID_CHART_OPTION_VALUE`, `UNKNOWN_CHART_OPTION` |
 | Images | `IMAGE_NO_URL`, `GALLERY_NO_SOURCE` (warning) |
 | Forms | `FORM_*`, `FIELDSET_UNKNOWN_FIELD`, `UNKNOWN_VALIDATOR_KIND`, `PATTERN_REQUIRES_VALUE`, `CUSTOM_VALIDATOR_MISSING_NAME` |
@@ -98,14 +98,17 @@ Schema: `schema/grid-view-spec.v2.json` in the repository.
 
 `grid_view_spec.wire_decode.decode_spec` rejects a wire object it cannot represent: an unknown block
 `type`, or an enum field (`search_mode`, `editor.type`, `presentation`, …) holding a value outside its
-list, raises `ValueError` naming the field and the accepted values. An absent field takes its
-default. `gridview_validate` reports the rejection as `invalid_wire`.
+list, raises `WireError`, a `ValueError` that names the field and the accepted values. An absent field
+takes its default.
+
+`spec_from_wire` and the MCP tools report the rejection as `INVALID_WIRE`. Its `path` is the place in
+the wire object, with list positions from 0, such as `blocks.0.columns.1.type`. The codes of
+`validate_spec` name a block, column, or field by its id instead: `blocks.orders.columns.status`.
 
 A wire value or decoded spec may be nested at most 128 levels, counting every object and array.
 `spec_from_wire` answers `INVALID_WIRE` past that, and so do the `render.a2ui` patch and intent
-functions, including when an op would push the result past the limit. The MCP tools answer
-`invalid_wire`, or `INVALID_WIRE` for a patch result, and leave out of `data` an input that they
-refused for its depth. The MCP transport has its own JSON limit: a request far past 128 levels can be
+functions, including when an op would push the result past the limit. This error has no place inside
+the spec. The MCP tools leave out of `data` an input that they refused for its depth. The MCP transport has its own JSON limit: a request far past 128 levels can be
 dropped before it reaches a tool.
 
 Three fields fall back instead: the semantic tones (`GridViewContent.tone`, action `tone`,

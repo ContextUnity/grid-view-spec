@@ -16,7 +16,7 @@ from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.validate import normalize_spec, spec_to_wire
 from grid_view_spec.validate.refs import build_block_index, iter_all_blocks
 from grid_view_spec.validate.rules import RULES
-from grid_view_spec.validate.validate import INVALID_WIRE, wire_policy_diagnostics
+from grid_view_spec.validate.validate import wire_policy_diagnostics
 from grid_view_spec.validate.wire import wire_json_object
 from grid_view_spec.wire_decode import WireDepthError, check_wire_depth, decode_area
 
@@ -91,7 +91,7 @@ def _depth_failure(value: object) -> GridViewResult | None:
     try:
         check_wire_depth(value)
     except WireDepthError as exc:
-        return GridViewResult.failure(_patch_error(INVALID_WIRE, str(exc)))
+        return GridViewResult.failure(exc.diagnostic())
     return None
 
 

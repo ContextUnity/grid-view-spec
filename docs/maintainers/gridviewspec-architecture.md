@@ -1899,8 +1899,9 @@ JsonValue = JsonScalar | Mapping[str, "JsonValue"] | list["JsonValue"] | tuple["
 - non-serializable behavior is expressed as a **registered name** (renderer/commit/action id) or an
   `endpoint`, never an inlined function; form custom-validator names remain server metadata;
 - rare options use documented `extra: Mapping[str, JsonValue]` keys;
-- an enum field outside its list fails wire decoding with a `ValueError` naming the field and the
-  accepted values; `spec_from_wire` turns it into an `INVALID_WIRE` diagnostic;
+- an enum field outside its list fails wire decoding with a `WireError` naming the field and the
+  accepted values; `spec_from_wire` turns it into an `INVALID_WIRE` diagnostic. The decoder enters
+  each nested object and list through `_at` and `_each`, which build the path of the error;
 - `types.json.json_attr` writes every `data-*` JSON payload and writes non-finite numbers as `null`;
 - the host owns ORM/querysets, `page_data`, export builders, and registry registration.
 

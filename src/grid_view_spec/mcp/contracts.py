@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from grid_view_spec.mcp.a2ui import UNKNOWN_PATCH_OP
-from grid_view_spec.mcp.envelope import INVALID_TOOL_WIRE
 from grid_view_spec.mcp.examples import UNKNOWN_EXAMPLE_CASE
 from grid_view_spec.mcp.schema import UNKNOWN_SCHEMA_TARGET
 from grid_view_spec.render.a2ui import PATCH_CODES
@@ -19,17 +18,16 @@ from grid_view_spec.validate.rules import RULES
 from grid_view_spec.validate.validate import (
     AG_GRID_RENDERERS,
     BUILTIN_RENDERERS,
-    INVALID_WIRE,
     NON_SERIALIZABLE_VALUE,
 )
+from grid_view_spec.validate.wire import INVALID_WIRE
 
 # Codes outside ``validate_spec``, with their meaning.
 MCP_CODES: dict[str, str] = {
-    INVALID_TOOL_WIRE: "the wire object could not be decoded; message names the field and value",
+    INVALID_WIRE: "a wire object could not be decoded; path names the place in it",
     UNKNOWN_SCHEMA_TARGET: "gridview_schema target is not in schema_targets",
     UNKNOWN_EXAMPLE_CASE: "gridview_examples case is not in example_cases",
     UNKNOWN_PATCH_OP: "gridview_apply_patch op is not a supported A2UI operation",
-    INVALID_WIRE: "the patched spec is nested too deeply, or spec_from_wire could not decode it",
     **PATCH_CODES,
 }
 
@@ -84,8 +82,8 @@ CONTRACT_RULES: tuple[str, ...] = (
         "class on <html>); options.group_by + options.aggregate build series from table rows"
     ),
     (
-        "enum fields reject unknown values: gridview_validate answers invalid_wire naming "
-        "the field and the accepted values"
+        "enum fields reject unknown values: gridview_validate answers INVALID_WIRE with "
+        "the path of the field and the accepted values"
     ),
 )
 

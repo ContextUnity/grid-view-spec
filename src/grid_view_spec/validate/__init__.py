@@ -7,14 +7,10 @@
 
 from __future__ import annotations
 
-from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy, GridViewResult
+from grid_view_spec.types.result import GridViewPolicy, GridViewResult
 from grid_view_spec.validate.normalize import normalize_spec
-from grid_view_spec.validate.validate import (
-    INVALID_WIRE,
-    validate_spec,
-    wire_policy_diagnostics,
-)
-from grid_view_spec.validate.wire import spec_to_wire
+from grid_view_spec.validate.validate import validate_spec, wire_policy_diagnostics
+from grid_view_spec.validate.wire import WireError, spec_to_wire
 
 
 def spec_from_wire(raw: object, *, policy: GridViewPolicy | None = None) -> GridViewResult:
@@ -28,10 +24,8 @@ def spec_from_wire(raw: object, *, policy: GridViewPolicy | None = None) -> Grid
 
     try:
         spec = decode_spec(raw)
-    except (KeyError, TypeError, ValueError) as exc:
-        return GridViewResult.failure(
-            GridViewDiagnostic(severity="error", code=INVALID_WIRE, message=str(exc))
-        )
+    except WireError as exc:
+        return GridViewResult.failure(exc.diagnostic())
     active_policy = policy or GridViewPolicy()
     denied = wire_policy_diagnostics(spec, active_policy)
     if denied:

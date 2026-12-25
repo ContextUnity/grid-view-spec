@@ -306,7 +306,7 @@ Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/ContextUn
 | SQL/ORM, filters, authorization | Block templates and `cm-*` CSS |
 | Building `GridViewSpec` in page loaders | `gridviewspec.min.js` runtime |
 | Export builder functions | Export HTML assembly |
-| Domain labels, URLs, data i18n | Package chrome i18n (`GridViewI18n`) |
+| Domain labels, URLs, data i18n | Package chrome i18n |
 | AG-Grid `columnDefs` and data API (when used) | `AgGridHost`, toolbar, persistence helpers |
 
 See Data vs spec (see section: concepts/data-vs-spec.md) and Backends (see section: concepts/backends.md).
@@ -2347,15 +2347,16 @@ Pre-built bundles ship under `grid_view_spec/static/grid_view_spec/`. The main e
 
 ## Boot
 
-After `{% grid_view_spec_assets part='js' force_core=True %}`, one script initializes the page:
+`{% grid_view_spec_assets part='js' force_core=True %}` loads the core bundle, which boots the page:
 
 | API | Purpose |
 |-----|---------|
 | `GridView.bootScope(scope?)` | Scan a DOM subtree (default `document`) and boot tables, filters, KPI, charts, column settings, and GridViewSpec roots |
 | `GridView.boot(root?)` | Boot one element, or re-run scope boot when omitted |
 
-The script from the JS tag calls `GridView.bootScope(document)` on `DOMContentLoaded`, and the
-runtime boots elements swapped by HTMX (`htmx:afterSwap`, `htmx:oobAfterSwap`).
+The core bundle calls `GridView.bootScope(document)` on `DOMContentLoaded` in every host, and boots
+elements swapped by HTMX (`htmx:afterSwap`, `htmx:oobAfterSwap`). Call `GridView.bootScope(root)`
+only for content that you insert yourself. A repeated script tag of the core bundle does nothing.
 
 ## Loading scripts
 
@@ -2368,20 +2369,35 @@ runtime boots elements swapped by HTMX (`htmx:afterSwap`, `htmx:oobAfterSwap`).
 
 Load order:
 
-1. Inline — `GridView.preferencesUrl`, `window.GridViewI18n`, `window.__GridViewAssets`
+1. [Page configuration](#page-configuration), as JSON data
 2. AG Grid library, on AG Grid pages
 3. `gridviewspec.min.js` — core runtime
 4. `gridviewspec-filter-workspace.min.js`, `gridviewspec-ag-grid.min.js`, and ECharts with
    `gridviewspec-charts.min.js`, each only when the page needs it
-5. Inline — boot call
 
-`window.__GridViewAssets` holds the URLs that `GridView.assets.ensureAgGrid()`,
-`ensureCharts()`, and `ensureFilterDrawerWorkspace()` use to load a bundle that the page did not
-start with.
+The tag emits no inline script, so a strict
+[Content Security Policy](../integration/htmx-assets.md#content-security-policy) needs no nonce.
 
 Inclusion tags (`render_grid_view_spec`, …) only **mark** which optional bundles a page
 needs; the actual ``<script>``/``<link>`` tags are emitted by ``{% grid_view_spec_assets %}``.
 Always call it once per page (CSS in ``<head>`` + JS before ``</body>``).
+
+### Page configuration
+
+The runtime reads its settings from one element, `<script type="application/json"
+id="grid-view-config">`. All keys are optional:
+
+| Key | Purpose |
+|-----|---------|
+| `preferencesUrl` | POST URL for named presets and saved searches; empty turns the POST off |
+| `i18n` | Translations by dotted key |
+| `agGridCdn`, `agGridPlugin`, `agGridCss` | URLs for `GridView.assets.ensureAgGrid()`; `agGridCss` is a list |
+| `chartsCdn`, `chartsPlugin` | URLs for `GridView.assets.ensureCharts()` |
+| `filterWorkspacePlugin`, `filterWorkspaceCss` | URLs for `GridView.assets.ensureFilterDrawerWorkspace()` |
+
+With the URLs, the runtime loads a bundle that the page did not start with. The Django tag and
+`grid_view_assets("js")` of the Starlette and FastAPI host write the element. Another host serializes it with `grid_view_spec.types.json.json_script`, which keeps
+text from ending the element.
 
 ### Declarative confirmation
 
@@ -2624,8 +2640,8 @@ document.addEventListener("gridview:gallery-open", function (event) {
 GridView.i18n.t("search.placeholder", "Search…");
 ```
 
-Translations ship in `grid_view_spec/locale/`. The JS tag writes `window.GridViewI18n` before
-`gridviewspec.min.js`.
+Translations ship in `grid_view_spec/locale/`. The JS tag writes them to the
+[page configuration](#page-configuration).
 
 ## Maintainer build
 
@@ -2661,7 +2677,7 @@ Import them from the `frontend/src/types/spec.ts` barrel. Drift is enforced by
 
 1. Add `grid_view_spec.backends.django` to `INSTALLED_APPS`. The app adds `grid_view_spec/locale/` (English and Ukrainian).
 2. Set `LANGUAGE_CODE` and enable `LocaleMiddleware` in the host project.
-3. Include `{% grid_view_spec_assets part='js' force_core=True %}` once per page (injects `GridViewI18n` before bundle scripts).
+3. Include `{% grid_view_spec_assets part='js' force_core=True %}` once per page (writes the catalog to the page configuration).
 
 Optional host overrides: add the same msgids under the host `LOCALE_PATHS`.
 
@@ -2673,20 +2689,23 @@ Implement `translate` in your host, or pass a mapping:
 
 ```python
 from grid_view_spec.hosts import InMemoryHost
-from grid_view_spec.i18n import get_js_i18n_catalog_json
+from grid_view_spec.i18n import get_js_i18n_catalog
+from grid_view_spec.types.json import json_script
 
 host = InMemoryHost(translations={"column_settings.title": "Columns"})
-catalog = get_js_i18n_catalog_json(host)
+config = json_script({"i18n": get_js_i18n_catalog(host)})
 ```
 
-Write the catalog to the page before the bundle: `<script>window.GridViewI18n = …;</script>`.
+Write it to the page before the bundle:
+`<script type="application/json" id="grid-view-config">…</script>`. See
+[Page configuration](../reference/javascript.md#page-configuration).
 
 ## Two surfaces, one catalog
 
 | Surface | Pattern | Example |
 |---------|---------|---------|
 | Package templates (Jinja2) | `host.translate("column_settings.title")` | Modal shell, export buttons, filter bar |
-| JavaScript | `window.GridViewI18n` via `GridView.i18n.t(key, fallback)` | Dynamic modal groups, multiselect labels |
+| JavaScript | `GridView.i18n.t(key, fallback)` | Dynamic modal groups, multiselect labels |
 
 All JS keys are listed in `grid_view_spec.i18n.JS_I18N_KEYS` and translated in
 `src/grid_view_spec/locale/*/LC_MESSAGES/django.po`.

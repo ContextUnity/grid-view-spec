@@ -7,12 +7,27 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Generator
+from contextlib import contextmanager
+from html.parser import HTMLParser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import pytest
+from fastapi import FastAPI
+from jinja2 import DictLoader, Environment
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse, Response
+from starlette.routing import Route
+from starlette.testclient import TestClient
 
+from grid_view_spec.backends.fastapi import GridView
 from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS, load_fixture
 from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.types.actions import GridViewButtonAction
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
     GridViewFilterDrawerSection,
@@ -21,11 +36,20 @@ from grid_view_spec.types.filters_v2 import (
     GridViewFilterState,
 )
 from grid_view_spec.types.host import GridPrefs
+from grid_view_spec.types.json import JsonValue
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
+from grid_view_spec.types.table_v2 import (
+    GridViewColumn,
+    GridViewDataSource,
+    GridViewEditor,
+    GridViewTable,
+    GridViewTableEdit,
+)
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
-from tests.browser_testing import run_headless_chromium
+from grid_view_spec.validate.refs import build_block_index
+from grid_view_spec.validate.validate import AG_GRID_RENDERERS, SIMPLE_TABLE_RENDERERS
+from tests.browser_testing import chromium_session, require_chromium, run_headless_chromium
 
 _ROOT = Path(__file__).resolve().parents[1]
 _FRONTEND = _ROOT / "frontend"
@@ -796,3 +820,210 @@ def test_browser_contracts_reject_named_sensitivity_mutations(
     result = _run_browser(chromium, bundle, markup, scenario, tmp_path, mutation, url_query)
 
     assert result == expected_failure, f"sensitivity mutation result for {mutation}: {result}"
+
+
+class _InlineScripts(HTMLParser):
+    """Collects what a strict ``script-src`` refuses: script text, handlers, evaluated values."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.found: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = dict(attrs)
+        if tag == "script" and "src" not in values and values.get("type") != "application/json":
+            self.found.append(tag)
+        self.found += [
+            f"{tag} {name}={value}"
+            for name, value in attrs
+            if re.match(r"on|hx-on", name) or re.match(r"\s*(javascript|js):", value or "", re.I)
+        ]
+
+
+def _all_renderers_spec() -> GridViewSpec:
+    table = GridViewTable(
+        id="renderers",
+        columns=tuple(
+            GridViewColumn(id=name, label=name, field=name, renderer=name)
+            for name in sorted(SIMPLE_TABLE_RENDERERS | AG_GRID_RENDERERS)
+        ),
+        rows=(),
+    )
+    return GridViewSpec(
+        id="all_renderers",
+        blocks=(table,),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(table.id,))),
+    )
+
+
+@pytest.mark.parametrize("case", [*FIXTURE_CASE_IDS, "all_renderers"])
+def test_markup_has_no_inline_scripts(case: str) -> None:
+    """Every example spec, and a table cell of every renderer."""
+    spec = _all_renderers_spec() if case == "all_renderers" else load_fixture(case)
+    assert spec is not None
+    pills: list[JsonValue] = [{"label": "May", "url": "/may/", "count": 2}]
+    columns = [
+        column
+        for block in build_block_index(spec).values()
+        if isinstance(block, GridViewTable)
+        for column in block.columns
+    ]
+    row: dict[str, JsonValue] = {
+        column.field: pills if column.renderer in ("chip", "period_pills") else "1"
+        for column in columns
+    }
+    markup = render_grid_view_spec(spec, (row,), host=InMemoryHost(), backend="html")
+    if case == "all_renderers":
+        assert "cm-period-pill-count" in markup
+    parser = _InlineScripts()
+    parser.feed(markup)
+    assert parser.found == []
+
+
+# The policy of docs/integration/htmx-assets.md without the chart library, which needs a CDN.
+_STRICT_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; font-src 'self' data:"
+)
+_VIOLATION_RECORDER = """
+window.violations = [];
+document.addEventListener("securitypolicyviolation", (event) => {
+  violations.push(`${event.violatedDirective} ${event.blockedURI} ${event.sample}`);
+});
+"""
+_STRICT_POLICY_SCENARIO = """
+(async () => {
+  const state = { violations, rowActions: [] };
+  const until = async (ready) => {
+    for (let i = 0; i < 100 && !ready(); i += 1) await new Promise((next) => setTimeout(next, 50));
+    return Boolean(ready());
+  };
+  const runtime = window.GridView;
+  runtime.registerAction("open_row", ({ rowId }) => state.rowActions.push(rowId));
+  // Nothing here calls bootScope: the page booted itself.
+  await until(() => document.querySelector(".ag-row .ag-cell")?.textContent);
+  state.agGridCell = document.querySelector(".ag-row .ag-cell")?.textContent;
+  const picture = () => document.querySelector(".cm-grid-img-cell img");
+  state.pictureFallback = await until(
+    () => picture()?.style.display === "none" && picture().nextElementSibling.offsetWidth > 0,
+  );
+  // A second set of asset tags keeps the runtime and does not boot the page again.
+  const second = document.createElement("script");
+  second.src = document.querySelector("script[src*='gridviewspec.min.js']").src;
+  await new Promise((loaded) => { second.onload = loaded; document.head.append(second); });
+  state.oneRuntime = window.GridView === runtime;
+  state.translated = runtime.i18n.t("table.save_error", "fallback");
+  const cell = document.querySelector("[data-cm-cell-edit]");
+  cell.click();
+  state.editing = cell.classList.contains("cm-cell-edit--active");
+  const pill = document.querySelector(".cm-period-pill");
+  pill.addEventListener("click", (event) => event.preventDefault());
+  pill.click();
+  state.actionsAfterCellClicks = [...state.rowActions];
+  document.querySelector("td[data-cm-col-key='code']").click();
+  await until(() => state.rowActions.length);
+  return state;
+})()
+"""
+_OWN_LAYOUT = """<!doctype html>
+<html><head>{{ grid_view_assets("css") }}</head>
+<body><main>{{ grid_view(spec, rows) }}</main>{{ grid_view_assets("js") }}</body></html>
+"""
+
+
+@contextmanager
+def _http_server(app: Starlette) -> Generator[str, None, None]:
+    """Serve ``app`` to a browser with the strict policy on every response."""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            response = TestClient(app).get(self.path)
+            self.send_response(response.status_code)
+            self.send_header("Content-Type", response.headers.get("content-type", "text/plain"))
+            self.send_header("Content-Security-Policy", _STRICT_POLICY)
+            self.end_headers()
+            self.wfile.write(response.content)
+
+        def log_message(self, format: str, *args: object) -> None:
+            """Keep the test output quiet."""
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}"
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+@pytest.mark.parametrize("template", [None, "page.html"], ids=["built-in", "own-layout"])
+def test_asgi_page_works_without_inline_scripts(template: str | None, tmp_path: Path) -> None:
+    """The demo browser tests cover the Django asset tags, charts, and HTMX swaps."""
+    table = GridViewTable(
+        id="stock",
+        columns=(
+            GridViewColumn(id="code", label="Code", field="code"),
+            GridViewColumn(
+                id="name",
+                label="Name",
+                field="name",
+                editable=True,
+                editor=GridViewEditor(type="text"),
+            ),
+            GridViewColumn(id="visits", label="Visits", field="visits", renderer="period_pills"),
+        ),
+        edit=GridViewTableEdit(mode="cell", commit_endpoint="/save/{id}/"),
+        row_action=GridViewButtonAction(id="open", label="Open", action="open_row"),
+    )
+    ag_grid = GridViewTable(
+        id="ag",
+        backend="ag_grid",
+        columns=(
+            GridViewColumn(id="code", label="Code", field="code"),
+            GridViewColumn(id="photo", label="Photo", field="photo", renderer="image"),
+        ),
+        datasource=GridViewDataSource(endpoint="/rows"),
+    )
+    spec = GridViewSpec(
+        id="strict_policy",
+        blocks=(table, ag_grid),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(table.id, ag_grid.id))),
+    )
+    visits: list[JsonValue] = [{"label": "May", "url": "/may/", "count": 2}]
+    row: dict[str, JsonValue] = {
+        "id": "7",
+        "code": "A",
+        "name": "Rope",
+        "visits": visits,
+        "photo": "/missing.png",
+    }
+    env = Environment(loader=DictLoader({"page.html": _OWN_LAYOUT}), autoescape=True)
+    saved = {"table.save_error": "Not </script> saved"}
+
+    def page(request: Request) -> Response:
+        return grid.page(request, spec=spec, rows=(row,), template=template)
+
+    def rows(_request: Request) -> Response:
+        return JSONResponse({"data": [row], "lastRow": 1})
+
+    app = FastAPI(routes=[Route("/page", page), Route("/rows", rows)])
+    grid = GridView(app, jinja_env=env, translate=lambda _request, key: saved.get(key, key))
+
+    chromium = require_chromium()
+    with (
+        _http_server(app) as origin,
+        chromium_session(
+            chromium, f"{origin}/page", tmp_path, init_script=_VIOLATION_RECORDER
+        ) as browser,
+    ):
+        assert browser.evaluate(_STRICT_POLICY_SCENARIO) == {
+            "violations": [],
+            "rowActions": ["7"],
+            "agGridCell": "A",
+            "pictureFallback": True,
+            "oneRuntime": True,
+            "translated": "Not </script> saved",
+            "editing": True,
+            "actionsAfterCellClicks": [],
+        }

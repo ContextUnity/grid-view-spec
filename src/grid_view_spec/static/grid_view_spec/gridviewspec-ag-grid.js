@@ -1,18 +1,30 @@
 "use strict";
 (() => {
-  // src/grid-view/i18n.ts
-  var catalog = {};
-  function initI18n(next) {
-    catalog = next || {};
+  // src/grid-view/page-config.ts
+  var source = null;
+  var config = {};
+  function pageConfig() {
+    const element = document.getElementById("grid-view-config");
+    if (!element || element === source) return config;
+    source = element;
+    try {
+      config = JSON.parse(element.textContent || "{}");
+    } catch (error) {
+      console.error("grid-view-config is not valid JSON:", error);
+      config = {};
+    }
+    return config;
   }
+
+  // src/grid-view/i18n.ts
   function t(key, fallback) {
     var _a;
-    const value = catalog[key] || ((_a = window.GridViewI18n) == null ? void 0 : _a[key]);
+    const value = (_a = pageConfig().i18n) == null ? void 0 : _a[key];
     if (value && value !== key) return value;
     if (fallback !== void 0) return fallback;
     return key;
   }
-  var i18n = { initI18n, t };
+  var i18n = { t };
 
   // src/grid-view/dom-guards.ts
   function isRecord(value) {
@@ -964,20 +976,18 @@
       document.dispatchEvent(new CustomEvent("cm-grid-state-change", { detail: { gridId: this.gridId } }));
     }
     _initColSettings() {
-      var _a;
       if (this._colSettings) return;
       const api = this.gridApi;
       const gridView = window.GridView;
       if (!api || !(gridView == null ? void 0 : gridView.createColumnSettings) || !gridView.createAgGridColumnAdapter) return;
       const ctx = this._getContextHooks();
-      const preferencesUrl = (_a = gridView.preferencesUrl) != null ? _a : "";
       const created = gridView.createColumnSettings(
         this.gridId,
         gridView.createAgGridColumnAdapter(api, this._columnMeta),
         {
           groupsOrder: this.groupsOrder,
           initialPresets: this.savedColPresets,
-          preferencesUrl,
+          preferencesUrl: pageConfig().preferencesUrl,
           pageStateRoot: document.getElementById(this.containerId),
           initialState: api.getColumnState(),
           onStateChange: () => {
@@ -992,8 +1002,8 @@
         if (link.dataset.cmExportClickBound) return;
         link.dataset.cmExportClickBound = "1";
         link.addEventListener("click", () => {
-          var _a2;
-          (_a2 = this._colSettings) == null ? void 0 : _a2.syncExportLinks();
+          var _a;
+          (_a = this._colSettings) == null ? void 0 : _a.syncExportLinks();
         });
       });
     }
@@ -2221,9 +2231,6 @@
 
   // src/ag-grid-smart-filter.ts
   var gv3 = window.GridView = window.GridView || {};
-  if (window.GridViewI18n) {
-    i18n.initI18n(window.GridViewI18n);
-  }
   installAgGridSmartFilter(gv3);
 
   // src/grid-view/expr-filter-panel.ts

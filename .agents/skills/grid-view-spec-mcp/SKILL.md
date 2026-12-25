@@ -57,7 +57,7 @@ Without `guard`, export, lazy, and filter-dictionary routes answer `403`; `guard
 - Use `action.target` as export builder key — use `params.builder` or `spec.id`
 - Mount export views without host authorization
 - Rely on the server to reject template blocks — `--policy-allow-raw-html` and `--policy-disallow-template-file` do not affect tool results
-- Guess an enum value — an unknown `search_mode` or `editor.type` answers `invalid_wire`; read catalog `enums`
+- Guess an enum value — an unknown `search_mode` or `editor.type` answers `INVALID_WIRE`; read catalog `enums`
 - Put ORM, callables, or request objects in spec JSON
 
 ## Coexist with host MCP

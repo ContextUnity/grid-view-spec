@@ -111,20 +111,10 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>
-  document.querySelector("[data-catalog-jump]")?.addEventListener("change", (event) => { window.location.href = event.target.value; });
-</script>
+<script src="{% static 'demo/pages/elements.js' %}"></script>
 {% if active_slug == "actions" %}
-<script>
-  // Host-side handlers for the GridViewButtonAction items in this preview.
-  window.GridView.registerAction("catalog.notify", () => window.GridView.notify({
-    message: "{% trans 'Handler catalog.notify ran.' %}",
-    tone: "success",
-  }));
-  window.GridView.registerAction("catalog.archive", () => window.GridView.notify({
-    message: "{% trans 'Confirmed: handler catalog.archive ran.' %}",
-    tone: "info",
-  }));
-</script>
+<script src="{% static 'demo/pages/actions.js' %}"
+  data-notified="{% trans 'Handler catalog.notify ran.' %}"
+  data-archived="{% trans 'Confirmed: handler catalog.archive ran.' %}"></script>
 {% endif %}
 {% endblock %}

@@ -278,7 +278,7 @@ HTTP_ROUTES: dict[str, object] = {
     "browser_session": {
         "localStorage": "Column layout, filters, quick search — all backends",
         "preferencesUrl": (
-            "From {% grid_view_spec_assets part='js' %}; "
+            "Key of the JSON element grid-view-config, which the asset tags of the host write; "
             "empty disables POST, localStorage still works"
         ),
     },

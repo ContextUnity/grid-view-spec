@@ -3,21 +3,7 @@
  */
 import type { GridViewPublic } from "../grid-view/types";
 import { getGlobal } from "../grid-view/dom-utils";
-
-interface GridViewAssetsManifest {
-  agGridCdn?: string;
-  agGridPlugin?: string;
-  chartsCdn?: string;
-  chartsPlugin?: string;
-  agGridCss?: string[];
-  filterWorkspacePlugin?: string;
-  filterWorkspaceCss?: string;
-}
-
-function manifest(): GridViewAssetsManifest {
-  const w = getGlobal() as Window & { __GridViewAssets?: GridViewAssetsManifest };
-  return w.__GridViewAssets ?? {};
-}
+import { pageConfig } from "../grid-view/page-config";
 
 function loadStylesheet(href: string, lazy = true): void {
   if (!href) return;
@@ -82,7 +68,7 @@ function loadScript(src: string, isReady: () => boolean): Promise<void> {
 let agGridLoadPromise: Promise<void> | null = null;
 
 export function ensureAgGridAssetsLoaded(): Promise<void> {
-  const cfg = manifest();
+  const cfg = pageConfig();
   (cfg.agGridCss ?? []).forEach((href) => loadStylesheet(href));
 
   const gv = getGlobal().GridView;
@@ -109,7 +95,7 @@ export function ensureChartsAssetsLoaded(): Promise<void> {
   if (g.GridView?._chartsApiReady && typeof g.echarts !== "undefined") return Promise.resolve();
   if (chartsLoadPromise) return chartsLoadPromise;
 
-  const cfg = manifest();
+  const cfg = pageConfig();
   chartsLoadPromise = (async () => {
     await loadScript(cfg.chartsCdn ?? "", () => typeof getGlobal().echarts !== "undefined");
     await loadScript(
@@ -127,7 +113,7 @@ export function ensureChartsAssetsLoaded(): Promise<void> {
 let filterWorkspaceLoadPromise: Promise<void> | null = null;
 
 export function ensureFilterDrawerWorkspaceAssetsLoaded(): Promise<void> {
-  const cfg = manifest();
+  const cfg = pageConfig();
   if (cfg.filterWorkspaceCss) loadStylesheet(cfg.filterWorkspaceCss, false);
 
   const gv = getGlobal().GridView;

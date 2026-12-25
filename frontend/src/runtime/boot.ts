@@ -60,9 +60,10 @@ async function fetchAndReplace(placeholder: HTMLElement, gv: GridViewPublic): Pr
 
     const wrapper = document.createElement("div");
     wrapper.innerHTML = html;
-    placeholder.replaceWith(wrapper);
-    bootScope(wrapper, gv);
-    wrapper.replaceWith(...Array.from(wrapper.childNodes));
+    // The scope must stay in the page: a chart or grid boots only after its library has loaded.
+    const scope = placeholder.parentElement;
+    placeholder.replaceWith(...Array.from(wrapper.childNodes));
+    bootScope(scope, gv);
   } catch (error) { // allow-discard: the block shows its error state; reported
     console.error("lazy block failed to load:", endpoint, error);
     placeholder.classList.add("cm-lazy-error");
@@ -224,13 +225,26 @@ export function boot(root: BootScope, gv?: GridViewPublic): void {
 
 let _htmxBound = false;
 
-/** Wire HTMX afterSwap to unified boot (initial boot: js.html after all bundles). */
+/** Boot the page once its scripts have run, and every scope that HTMX swaps in. */
 export function installRuntimeBoot(gv: GridViewPublic): void {
   initBuiltinRenderers();
   installConfirmationInterceptors();
 
   if (_htmxBound || typeof document === "undefined") return;
   _htmxBound = true;
+
+  // `interactive` does not tell whether DOMContentLoaded is still to come: take the first event.
+  let booted = false;
+  const bootPage = (): void => {
+    if (booted) return;
+    booted = true;
+    bootScope(document, gv);
+  };
+  if (document.readyState === "complete") bootPage();
+  else {
+    document.addEventListener("DOMContentLoaded", bootPage);
+    window.addEventListener("load", bootPage);
+  }
 
   document.addEventListener("htmx:afterSwap", (event) => {
     const detail = (event as CustomEvent<{ target?: Element }>).detail;

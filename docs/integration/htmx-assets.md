@@ -11,10 +11,11 @@
 
 `{% render_grid_view_spec %}` marks which optional bundles a page needs, so the JS tag must
 come after it. When a swapped fragment brings the first chart or AG Grid table to a page, the
-runtime loads the missing bundle from the URLs in `window.__GridViewAssets`, which the JS tag
-writes.
+runtime loads the missing bundle from the URLs in the
+[page configuration](../reference/javascript.md#page-configuration), which the JS tag writes.
 
-Load the main bundle **outside** HTMX-swapped fragments.
+Load the main bundle **outside** HTMX-swapped fragments. Keep the order in which the tag writes the
+scripts: `defer` works, `async` does not.
 
 ## Boot after HTMX swap
 
@@ -63,6 +64,35 @@ without a request, and a redirect to another origin fails as well.
 Validation runs on the full spec before the first render.
 
 To serve the bundled Django endpoint, register a loader: [Django — Lazy blocks](django.md#lazy-blocks).
+
+## Content Security Policy
+
+Package pages contain no inline script, no inline event handler, and no `javascript:` URL, and the
+runtime does not use `eval`. A host needs no nonce and no `'unsafe-inline'` or `'unsafe-eval'` for
+scripts. List the exact URL of each library that comes from another origin. This policy works for
+tables, filters, column settings, AG Grid, charts, editing, and lazy blocks with the default URLs:
+
+```text
+default-src 'self';
+script-src 'self'
+  https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js;
+style-src 'self' 'unsafe-inline';
+img-src 'self' data:;
+font-src 'self' data:
+```
+
+- Add the URL of HTMX, if a CDN serves it. A source with a path must not contain a query string.
+- `style-src 'unsafe-inline'` is needed: the package templates, AG Grid, ECharts, and HTMX set
+  inline styles.
+- `data:` serves the images and the icon font inside the stylesheets. Add the origins of your own images.
+- AG Grid is a file of the package. With `GRID_VIEW_SPEC_AG_GRID_CDN_URL`, add that script URL, and
+  the origin of its stylesheets to `style-src`. AG Grid evaluates string expressions such as
+  `valueGetter: "data.a + data.b"`. The package writes none; use functions in your own column definitions.
+- HTMX evaluates `hx-on`, `js:` values, and trigger filters (`click[ctrlKey]`). The package emits
+  none of them, so you can turn this off:
+  `<meta name="htmx-config" content='{"allowEval": false}'>`.
+- The policy also applies to your own markup: raw HTML, host templates, and
+  [host handlers](../reference/javascript.md) belong in script files.
 
 ## Page assets vs block assets
 

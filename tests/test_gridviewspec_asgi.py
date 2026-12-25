@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 import threading
@@ -65,7 +66,7 @@ from grid_view_spec.types.content import GridViewTemplate
 from grid_view_spec.types.filters_v2 import GridViewFilters
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.host import GridPrefs, GridViewHost, GridViewHostConfig
-from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.json import JsonValue, RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.nav import GridViewNav
 from grid_view_spec.types.overlay import GridViewOverlay
@@ -137,13 +138,12 @@ class _Page(HTMLParser):
         return [url.partition("/static/")[2].partition("?")[0] or url for url in self.script_urls]
 
     @property
-    def manifest(self) -> dict[str, str]:
-        """String values that the inline script gives to the browser runtime."""
-        pairs = re.findall(r"(\w+)\s*[:=]\s*'([^']*)'", self.html)
-        return {
-            name: re.sub(r"\\u([0-9A-F]{4})", lambda m: chr(int(m[1], 16)), value)
-            for name, value in pairs
-        }
+    def config(self) -> dict[str, JsonValue]:
+        """The page configuration that the browser runtime reads."""
+        (body,) = re.findall(r'<script [^>]*id="grid-view-config">(.*?)</script>', self.html, re.S)
+        config: JsonValue = json.loads(body)
+        assert isinstance(config, dict)
+        return config
 
 
 def _add_route(app: Starlette, path: str, endpoint: Endpoint) -> None:
@@ -306,7 +306,7 @@ def test_urls_keep_the_prefix_of_the_application(
 
     assert response.status_code == 200
     assert page_html.prefs_urls == [f"{prefix}/ui/grid/preferences/"]
-    assert page_html.manifest["preferencesUrl"] == f"{prefix}/ui/grid/preferences/"
+    assert page_html.config["preferencesUrl"] == f"{prefix}/ui/grid/preferences/"
     assert page_html.own_urls
     for asset in page_html.own_urls:
         assert asset.startswith(f"{prefix}/ui/grid/static/")
@@ -324,7 +324,7 @@ def test_bundles_are_served_next_to_catch_all_routes() -> None:
     assert TestClient(app).get(f"/grid/static/{CORE}").status_code == 200
 
 
-def test_runtime_manifest_and_configured_library_urls() -> None:
+def test_page_config_and_configured_library_urls() -> None:
     config = GridViewHostConfig(
         ag_grid_cdn_url="https://cdn.example/ag'grid.js?a=1&b=</script>",
         echarts_cdn_url="https://cdn.example/echarts.js",
@@ -338,18 +338,25 @@ def test_runtime_manifest_and_configured_library_urls() -> None:
         ]
     }
     static = "/grid/static"
-    manifest = {name: url.partition("?v=")[0] for name, url in pages["default"].manifest.items()}
+    config_json = re.sub(r"\?v=\d+", "", json.dumps(pages["default"].config))
+    defaults = json.loads(config_json)
 
-    assert {name: manifest[name] for name in manifest if name != "searches"} == {
+    assert defaults.pop("i18n")["table.save_error"]
+    assert defaults == {
         "preferencesUrl": "/grid/preferences/",
         "agGridCdn": f"{static}/{AG_GRID}",
         "agGridPlugin": f"{static}/{AG_GRID_PLUGINS}",
+        "agGridCss": [
+            f"{static}/vendor/ag-grid.css",
+            f"{static}/vendor/ag-theme-quartz.css",
+            f"{static}/gridviewspec-ag-grid-theme.min.css",
+        ],
         "chartsCdn": ECHARTS,
         "chartsPlugin": f"{static}/{CHARTS}",
         "filterWorkspacePlugin": f"{static}/{WORKSPACE}",
         "filterWorkspaceCss": f"{static}/gridviewspec-filter-workspace.min.css",
     }
-    assert pages["cdn"].manifest["agGridCdn"] == config.ag_grid_cdn_url
+    assert pages["cdn"].config["agGridCdn"] == config.ag_grid_cdn_url
     assert pages["cdn"].script_urls[0] == config.ag_grid_cdn_url
     assert f"{static}/vendor/ag-grid.css" in pages["cdn"].stylesheets
     assert config.echarts_cdn_url in pages["cdn-charts"].script_urls
@@ -594,7 +601,7 @@ def test_applications_share_an_environment_but_not_their_grid_view() -> None:
     }.items():
         page = _Page(client.get(url).text)
         assert page.prefs_urls == [prefs_url], url
-        assert page.manifest["preferencesUrl"] == prefs_url, url
+        assert page.config["preferencesUrl"] == prefs_url, url
     with pytest.raises(RuntimeError, match="did not come through the application"):
         client.get("/by-child")
 

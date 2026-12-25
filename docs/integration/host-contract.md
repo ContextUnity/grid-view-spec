@@ -316,7 +316,7 @@ The URL is authoritative shareable request state, not a persistence mechanism.
 `InMemoryHost`.
 
 `GridView.PageState` needs no host protocol method or HTTP route. It is not a server
-session. `window.GridView.preferencesUrl`, emitted by `{% grid_view_spec_assets part='js' %}`,
+session. `preferencesUrl` in the [page configuration](../reference/javascript.md#page-configuration)
 controls only the named-preferences POST. An empty URL disables that POST while browser
 page state continues to work.
 

@@ -34,19 +34,31 @@
     return document.documentElement.lang || void 0;
   }
 
-  // src/grid-view/i18n.ts
-  var catalog = {};
-  function initI18n(next) {
-    catalog = next || {};
+  // src/grid-view/page-config.ts
+  var source = null;
+  var config = {};
+  function pageConfig() {
+    const element = document.getElementById("grid-view-config");
+    if (!element || element === source) return config;
+    source = element;
+    try {
+      config = JSON.parse(element.textContent || "{}");
+    } catch (error) {
+      console.error("grid-view-config is not valid JSON:", error);
+      config = {};
+    }
+    return config;
   }
+
+  // src/grid-view/i18n.ts
   function t(key, fallback) {
     var _a;
-    const value = catalog[key] || ((_a = window.GridViewI18n) == null ? void 0 : _a[key]);
+    const value = (_a = pageConfig().i18n) == null ? void 0 : _a[key];
     if (value && value !== key) return value;
     if (fallback !== void 0) return fallback;
     return key;
   }
-  var i18n = { initI18n, t };
+  var i18n = { t };
 
   // src/grid-view/resolve-chart.ts
   var PALETTE = ["#22c55e", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16"];
@@ -237,12 +249,12 @@
     }
     return resolveSimpleValueChart(spec, rows);
   }
-  function resolveChartDataFromRuntime(config, rows) {
+  function resolveChartDataFromRuntime(config2, rows) {
     var _a, _b, _c, _d, _e;
-    const bind = (_a = config.bind) != null ? _a : {};
+    const bind = (_a = config2.bind) != null ? _a : {};
     const spec = {
-      id: (_b = config.id) != null ? _b : "chart",
-      chart_type: (_c = config.chartType) != null ? _c : "bar",
+      id: (_b = config2.id) != null ? _b : "chart",
+      chart_type: (_c = config2.chartType) != null ? _c : "bar",
       x_key: (_d = bind.xKey) != null ? _d : void 0,
       label_key: bind.labelKey,
       value_key: bind.valueKey,
@@ -250,7 +262,7 @@
       aggregate: bind.aggregate,
       stacked: bind.stacked,
       tooltip_kind: bind.tooltipKind,
-      overlay: config.overlay,
+      overlay: config2.overlay,
       series: ((_e = bind.series) != null ? _e : []).map((seriesDef) => {
         var _a2;
         return {
@@ -375,7 +387,7 @@
     }
     return tip;
   }
-  function buildPieOption(config, resolved, bind, chartType, palette, isNarrow) {
+  function buildPieOption(config2, resolved, bind, chartType, palette, isNarrow) {
     var _a;
     const data = resolved.slices.map((slice) => {
       const item = {
@@ -386,11 +398,11 @@
       return item;
     });
     const total = data.reduce((sum, item) => sum + (item.value || 0), 0);
-    const overlay = (_a = resolved.overlay) != null ? _a : config.overlay;
+    const overlay = (_a = resolved.overlay) != null ? _a : config2.overlay;
     const textColor = palette.text;
     const mutedColor = palette.muted;
     const surfaceColor = palette.surface;
-    const title = config.title ? { text: config.title, left: 12, top: 8, textStyle: { color: mutedColor, fontSize: 12, fontWeight: "600" } } : void 0;
+    const title = config2.title ? { text: config2.title, left: 12, top: 8, textStyle: { color: mutedColor, fontSize: 12, fontWeight: "600" } } : void 0;
     if (bind.pieVariant === "center-total") {
       const overlayColor = overlay ? overlay.tone === "purple" ? palette.violet : overlay.tone === "red" ? palette.danger : overlay.tone === "green" ? palette.success : palette.muted : palette.heading;
       const centerValue = overlay ? overlay.value : String(total);
@@ -501,7 +513,7 @@ ${overlay.value}`,
     }
     return localized;
   }
-  function buildBarOptionFromResolved(config, resolved, bind, chartType, palette, dataRows) {
+  function buildBarOptionFromResolved(config2, resolved, bind, chartType, palette, dataRows) {
     var _a;
     const seriesDefs = (_a = bind.series) != null ? _a : [];
     const isArea = chartType === "area";
@@ -509,8 +521,8 @@ ${overlay.value}`,
     const horizontal = bind.orientation === "horizontal";
     const stacked = bind.stacked === true;
     const categories = resolved.categories;
-    const title = config.title ? { text: config.title, left: 12, top: 8, textStyle: { color: palette.heading, fontSize: 12, fontWeight: "600" } } : void 0;
-    const titleOffset = config.title ? 24 : 0;
+    const title = config2.title ? { text: config2.title, left: 12, top: 8, textStyle: { color: palette.heading, fontSize: 12, fontWeight: "600" } } : void 0;
+    const titleOffset = config2.title ? 24 : 0;
     const valueAxisLabel = {
       formatter: axisValueFormatter(bind.yAxisFormat, bind.yAxisSymbol),
       color: palette.muted,
@@ -601,19 +613,19 @@ ${overlay.value}`,
       series
     };
   }
-  function buildEchartsOption(config, rows, isNarrow = false) {
+  function buildEchartsOption(config2, rows, isNarrow = false) {
     var _a;
-    const bind = (_a = config.bind) != null ? _a : {};
-    const chartType = config.chartType;
-    const theme = currentChartTheme(config.echartsTheme);
+    const bind = (_a = config2.bind) != null ? _a : {};
+    const chartType = config2.chartType;
+    const theme = currentChartTheme(config2.echartsTheme);
     const palette = CHART_PALETTES[theme];
-    const resolved = resolveChartDataFromRuntime(config, rows);
+    const resolved = resolveChartDataFromRuntime(config2, rows);
     if (chartType === "pie" || chartType === "donut") {
-      return buildPieOption(config, resolved, bind, chartType, palette, isNarrow);
+      return buildPieOption(config2, resolved, bind, chartType, palette, isNarrow);
     }
-    return buildBarOptionFromResolved(config, resolved, bind, chartType, palette, rows);
+    return buildBarOptionFromResolved(config2, resolved, bind, chartType, palette, rows);
   }
-  function initChart(root, config, rows) {
+  function initChart(root, config2, rows) {
     var _a;
     if (!root) return null;
     var wrap = root.closest("[data-cm-chart-config], .cm-chart-wrap") || root.parentElement;
@@ -632,16 +644,16 @@ ${overlay.value}`,
       }
       chartRoot._cmChartInstance = null;
     }
-    const theme = currentChartTheme(config.echartsTheme);
+    const theme = currentChartTheme(config2.echartsTheme);
     chartRoot._cmChartInstance = null;
     const isNarrow = chartRoot.clientWidth < 420;
-    const themeName = (_a = config.echartsTheme) != null ? _a : "auto";
+    const themeName = (_a = config2.echartsTheme) != null ? _a : "auto";
     const initTheme = themeName === "auto" ? theme === "dark" ? "dark" : void 0 : themeName;
     const chart = window.echarts.init(root, initTheme);
-    chart.setOption(buildEchartsOption(config, rowList, isNarrow), true);
+    chart.setOption(buildEchartsOption(config2, rowList, isNarrow), true);
     chartRoot._cmChartInstance = chart;
     if (themeName === "auto") {
-      autoThemeCharts.set(chartRoot, { config, rows: rowList });
+      autoThemeCharts.set(chartRoot, { config: config2, rows: rowList });
       observeAutomaticChartThemes();
     } else {
       autoThemeCharts.delete(chartRoot);
@@ -649,7 +661,7 @@ ${overlay.value}`,
     if (wrap) wrap._cmChartInstance = chart;
     return chart;
   }
-  function refreshChartWrap(wrap, config, rows) {
+  function refreshChartWrap(wrap, config2, rows) {
     var _a;
     if (!wrap) return null;
     if (!(wrap instanceof HTMLElement)) return null;
@@ -660,8 +672,8 @@ ${overlay.value}`,
       setChartEmptyState(wrap, true);
       return null;
     }
-    const runtimeConfig = Object.assign({}, config, {
-      bind: Object.assign({}, config.bind || {}, { rows: rowList })
+    const runtimeConfig = Object.assign({}, config2, {
+      bind: Object.assign({}, config2.bind || {}, { rows: rowList })
     });
     const instance = initChart(chartRoot, runtimeConfig, rowList);
     if (!instance) return null;
@@ -679,11 +691,11 @@ ${overlay.value}`,
         return;
       }
       if (node.dataset.cmChartReady) return;
-      const config = JSON.parse((_b = node.dataset.cmChartConfig) != null ? _b : "{}");
-      if (config.dataSource === "grid_filtered") return;
-      const rows = node.hasAttribute("data-cm-chart-rows") ? JSON.parse((_c = node.dataset.cmChartRows) != null ? _c : "[]") : (_e = (_d = config.bind) == null ? void 0 : _d.rows) != null ? _e : [];
+      const config2 = JSON.parse((_b = node.dataset.cmChartConfig) != null ? _b : "{}");
+      if (config2.dataSource === "grid_filtered") return;
+      const rows = node.hasAttribute("data-cm-chart-rows") ? JSON.parse((_c = node.dataset.cmChartRows) != null ? _c : "[]") : (_e = (_d = config2.bind) == null ? void 0 : _d.rows) != null ? _e : [];
       const chartRoot = (_f = node.querySelector("[data-cm-chart-root]")) != null ? _f : node;
-      const instance = initChart(chartRoot, config, rows);
+      const instance = initChart(chartRoot, config2, rows);
       if (!instance) return;
       node.dataset.cmChartReady = "1";
       node._cmChartInstance = instance;
@@ -695,7 +707,7 @@ ${overlay.value}`,
           const nextNarrow = chartRoot.clientWidth < 420;
           if (nextNarrow !== narrow) {
             narrow = nextNarrow;
-            activeInstance == null ? void 0 : activeInstance.setOption(buildEchartsOption(config, rows, narrow), true);
+            activeInstance == null ? void 0 : activeInstance.setOption(buildEchartsOption(config2, rows, narrow), true);
           }
         });
         ro.observe(chartRoot);

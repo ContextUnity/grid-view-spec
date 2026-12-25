@@ -159,7 +159,6 @@
                 data-cm-display-field="{{ (ed.editor.display_field or field) | e }}"
                 {%- if ed.editor.empty_label %} data-cm-empty-label="{{ ed.editor.empty_label | e }}"{% endif %}
                 data-cm-row-id="{{ row_id | e }}"
-                onclick="event.stopPropagation()"
               >
               {% if ed.type != 'select' %}<span class="{{ view_cls | e }}">{% endif %}
             {% endif %}
@@ -248,7 +247,7 @@
                 {% set pill_url = item.get(url_key, '#') %}
                 {% set pill_label = item.get('label', '') %}
                 {% set pill_count = item.get('count', '') %}
-                <a {{ pill_url | link_attr }} class="cm-period-pill{% if pill_tone %} cm-tone-{{ pill_tone | e }}{% elif pill_class %} {{ pill_class | e }}{% else %} cm-tone-danger{% endif %}" onclick="event.stopPropagation();">
+                <a {{ pill_url | link_attr }} class="cm-period-pill{% if pill_tone %} cm-tone-{{ pill_tone | e }}{% elif pill_class %} {{ pill_class | e }}{% else %} cm-tone-danger{% endif %}">
                   <span>{{ pill_label | e }}</span>
                   {% if pill_count not in (none, '') %}<span class="cm-period-pill-count">{{ pill_count | e }}</span>{% endif %}
                 </a>

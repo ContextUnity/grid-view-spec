@@ -40,7 +40,6 @@ def test_grid_view_spec_public_assets_exist():
     assert (static_root / "gridviewspec.min.css").is_file()
 
     public_bundles = (
-        "gridviewspec-ag-grid-cdn.js",
         "gridviewspec-ag-grid.js",
         "gridviewspec-charts.js",
         "gridviewspec-filter-workspace.js",
@@ -78,7 +77,6 @@ def test_grid_view_spec_assets_emits_unified_scripts():
     )
     assert "gridviewspec.min.js" in html
     assert f"?v={grid_view_asset_version()}" in html
-    assert "GridViewI18n" in html
 
 
 def test_workspace_assets_are_emitted_only_for_workspace_specs() -> None:

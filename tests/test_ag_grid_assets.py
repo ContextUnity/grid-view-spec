@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 from django.template import Context
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 
 from grid_view_spec.backends.django.assets import (
     AG_GRID_REQUEST_FLAG,
@@ -17,7 +19,7 @@ from grid_view_spec.backends.django.templatetags import render_grid_view_spec
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.mcp.fixtures import rich_spec
 from grid_view_spec.render import build_render_context
-from grid_view_spec.render.block_registry import AG_GRID_BUNDLE_IDS, blocks_require_ag_grid
+from grid_view_spec.render.block_registry import AG_GRID_PLUGINS_BUNDLE_ID, blocks_require_ag_grid
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewDataSource, GridViewTable
@@ -47,20 +49,18 @@ def _simple_spec() -> GridViewSpec:
 
 def test_ag_grid_table_adds_bundles_to_manifest() -> None:
     ctx = build_render_context(_ag_grid_spec(), (), host=InMemoryHost())
-    for bundle_id in AG_GRID_BUNDLE_IDS:
-        assert bundle_id in ctx.assets.manifest_bundles
+    assert AG_GRID_PLUGINS_BUNDLE_ID in ctx.assets.manifest_bundles
     assert "gridviewspec" in ctx.assets.manifest_bundles
 
 
 def test_simple_table_does_not_add_ag_grid_bundles() -> None:
     ctx = build_render_context(_simple_spec(), (), host=InMemoryHost())
-    assert not any(b in ctx.assets.manifest_bundles for b in AG_GRID_BUNDLE_IDS)
+    assert AG_GRID_PLUGINS_BUNDLE_ID not in ctx.assets.manifest_bundles
     assert "gridviewspec" in ctx.assets.manifest_bundles
 
 
 def test_rich_spec_ag_grid_bundles_in_manifest() -> None:
     ctx = build_render_context(rich_spec(), (), host=InMemoryHost())
-    assert "gridviewspec-ag-grid-cdn" in ctx.assets.manifest_bundles
     assert "gridviewspec-ag-grid" in ctx.assets.manifest_bundles
 
 
@@ -76,7 +76,6 @@ def test_spec_html_does_not_emit_ag_grid_bundle_scripts() -> None:
     assert "cm-ag-grid-root" in html
     assert 'data-cm-table-backend="ag_grid"' in html
     assert "gridviewspec-ag-grid.min.js" not in html
-    assert "gridviewspec-ag-grid-cdn.min.js" not in html
 
 
 def render_grid_view_spec_html(spec: GridViewSpec) -> str:
@@ -127,7 +126,6 @@ def test_ag_grid_supplement_tag_emits_merged_plugins_when_flagged() -> None:
     )
     assert "ag-grid-community" in html
     assert "gridviewspec-ag-grid.min.js" in html
-    assert "gridviewspec-ag-grid-cdn.min.js" not in html
 
 
 def test_ag_grid_supplement_tag_empty_without_flag() -> None:
@@ -236,8 +234,7 @@ def test_grid_view_spec_assets_js_includes_manifest_and_core_before_optional() -
     html = engine.from_string(
         "{% load grid_view_spec %}{% grid_view_spec_assets part='js' force_core=True %}"
     ).render(tmpl)
-    assert "__GridViewAssets" in html
-    assert "bootPage" in html
+    assert 'id="grid-view-config"' in html
 
     def script_pos(needle: str) -> int:
         match = re.search(rf'<script[^>]+src="[^"]*{re.escape(needle)}', html)
@@ -248,6 +245,51 @@ def test_grid_view_spec_assets_js_includes_manifest_and_core_before_optional() -
     core = script_pos("gridviewspec.min.js")
     plugin = script_pos("gridviewspec-ag-grid.min.js")
     assert ag < core < plugin
+
+
+class _ScriptParser(HTMLParser):
+    """Collects ``(attributes, body)`` of every script element, split the way a browser does it."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.scripts: list[tuple[dict[str, str | None], str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "script":
+            self.scripts.append((dict(attrs), ""))
+
+    def handle_data(self, data: str) -> None:
+        if self.cdata_elem == "script":
+            attrs, body = self.scripts[-1]
+            self.scripts[-1] = (attrs, body + data)
+
+
+def test_page_config_is_data_that_no_host_value_can_break(monkeypatch: pytest.MonkeyPatch) -> None:
+    hostile = "https://cdn.test/a.js?x=1&y='\"</script><!--<script>\u2028\\"
+
+    def translate(key: str) -> str:
+        return f"{key} {hostile}"
+
+    monkeypatch.setattr("grid_view_spec.backends.django.i18n.gettext", translate)
+    with override_settings(GRID_VIEW_SPEC_ECHARTS_CDN_URL=hostile):
+        html = (
+            _asset_engine()
+            .from_string("{% load grid_view_spec %}{% grid_view_spec_assets part='js' %}")
+            .render(Context({"request": RequestFactory().get("/page/")}))
+        )
+    parser = _ScriptParser()
+    parser.feed(html)
+    (attrs, body), *others = parser.scripts
+    assert attrs == {"type": "application/json", "id": "grid-view-config"}
+    config = json.loads(body)
+    assert config["chartsCdn"] == hostile
+    assert config["i18n"]["tables.search"] == f"tables.search {hostile}"
+    assert config["preferencesUrl"] == "/grid/preferences/"
+    # The page loads no AG Grid now; the runtime may need the vendored files after a swap.
+    assert config["agGridCdn"] == "/static/grid_view_spec/vendor/ag-grid-community.min.js"
+    assert config["agGridCss"][0] == "/static/grid_view_spec/vendor/ag-grid.css"
+    # Everything else is an external script.
+    assert others and all(script_attrs.get("src") and not code for script_attrs, code in others)
 
 
 def test_grid_view_spec_assets_js_loads_charts_when_flagged() -> None:

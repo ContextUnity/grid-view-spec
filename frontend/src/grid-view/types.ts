@@ -105,7 +105,6 @@ export interface ByIdRegistry {
 }
 
 export interface I18nApi {
-  initI18n: (catalog: Record<string, string>) => void;
   t: (key: string, fallback?: string) => string;
 }
 
@@ -115,7 +114,6 @@ export interface FilterDrawerWorkspaceRuntime {
 
 /** Public surface mounted on window.GridView (see create-grid-view.ts). */
 export interface GridViewPublic {
-  preferencesUrl: string;
   PageState: PageStateApi;
   init: (opts?: GridInitOptions) => (() => void) | undefined;
   byId: ByIdRegistry;

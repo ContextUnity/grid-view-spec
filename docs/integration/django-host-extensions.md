@@ -22,7 +22,7 @@ In the host base template, keep this **fixed order** at the end of `<body>`:
 | Block | When it runs | Put here |
 |-------|----------------|----------|
 | `{% block scripts %}` | Before `GridView` bundle | Alpine page factories (`stockPage()`), mixins, `window.*` JSON blobs |
-| `{% grid_view_spec_assets part='js' %}` | Loads `gridviewspec.min.js` and the AG Grid and chart bundles the page needs, schedules `GridView.bootScope` on `DOMContentLoaded` | Do not skip on grid pages |
+| `{% grid_view_spec_assets part='js' %}` | Loads `gridviewspec.min.js` and the AG Grid and chart bundles the page needs; the core bundle runs `GridView.bootScope` on `DOMContentLoaded` | Do not skip on grid pages |
 | `{% block after_grid_view_js %}` | Immediately after bundle parse, **before** `DOMContentLoaded` grid boot | `registerRenderer`, `registerAction`, grid post-wire (`refreshCells`) |
 
 **Do not** call `registerRenderer` inside `{% block scripts %}` — `GridView` does not exist yet.

@@ -257,6 +257,25 @@ class SitePagesTests(SimpleTestCase):
         # Home, dashboard (4), composition (3), playground, catalog charts (4) and layout.
         self.assertGreaterEqual(charts_seen, 14)
 
+    def test_no_page_contains_inline_scripts(self) -> None:
+        """What a strict Content-Security-Policy would block, on every page and fragment markup."""
+        for path in ALL_PATHS:
+            with self.subTest(path=path):
+                dom = self.pages[path]
+                code = [
+                    node.text
+                    for node in dom.select("script")
+                    if not node.attrs.get("src") and node.attrs.get("type") != "application/json"
+                ]
+                handlers = [
+                    (node.tag, name)
+                    for node in dom
+                    for name, value in node.attrs.items()
+                    # HTMX evaluates `hx-on` and `js:` values.
+                    if re.match(r"on|hx-on", name) or re.match(r"\s*(javascript|js):", value or "", re.I)
+                ]
+                self.assertEqual((code, handlers), ([], []))
+
     def test_no_page_loads_media_from_another_host(self) -> None:
         for path in ALL_PATHS:
             with self.subTest(path=path):

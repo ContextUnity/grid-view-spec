@@ -1543,7 +1543,7 @@ does not execute ORM queries. This keeps core import-free of `django.db`.
 
 Package templates resolve every string through `GridViewHost.translate`.
 `grid_view_spec.i18n` owns the JavaScript key list (`JS_I18N_KEYS`), and
-`get_js_i18n_catalog_json(host)` resolves each key through the same method, so the Jinja2/Starlette
+`get_js_i18n_catalog(host)` resolves each key through the same method, so the Jinja2/Starlette
 path needs no Django translation machinery. `DjangoGridViewHost.translate` calls `gettext`.
 
 `GridViewHostConfig` carries the locale, route names, and CDN URLs of a non-Django host. The Django
@@ -1923,6 +1923,8 @@ JsonValue = JsonScalar | Mapping[str, "JsonValue"] | list["JsonValue"] | tuple["
 - one boot path: `GridView.boot(root)` / `GridView.bootScope(root)`; no free-form host JS in the spec.
   `bootScope(root)` calls `initAllSimpleTables(root)` and then `initTableEdit(root)`. Calling
   `initAllSimpleTables` alone leaves inline editing (`GridViewTableEdit`) unbound.
+- no inline script or event handler in templates or in HTML that the runtime builds: server values
+  go through the JSON element `grid-view-config`, which only `grid-view/page-config.ts` reads.
 
 **CSS (package owns presentation):**
 

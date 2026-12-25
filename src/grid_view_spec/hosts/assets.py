@@ -1,4 +1,4 @@
-"""Asset tag plan: ordered stylesheets, scripts, and the runtime manifest of a page.
+"""Asset tag plan: ordered stylesheets, scripts, and the runtime configuration of a page.
 
 Which bundles a spec needs is decided in :mod:`grid_view_spec.render.block_registry`.
 ``templates/grid_view/assets`` renders the plan; it uses only syntax that Django and Jinja2 share.
@@ -6,7 +6,7 @@ Which bundles a spec needs is decided in :mod:`grid_view_spec.render.block_regis
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +18,7 @@ from grid_view_spec.render.block_registry import (
     blocks_require_charts,
     blocks_require_filter_workspace,
 )
+from grid_view_spec.types.json import json_script
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.validate.refs import iter_all_blocks
 
@@ -46,9 +47,6 @@ _OWNED_ASSET_FILES = (
     _AG_GRID_THEME_CSS,
     _CHARTS_JS,
 )
-_JS_STRING_ESCAPES = {
-    ord(char): f"\\u{ord(char):04X}" for char in (*map(chr, range(32)), *"\\'\"<>&=-;`\u2028\u2029")
-}
 
 
 def grid_view_asset_version() -> str:
@@ -140,29 +138,24 @@ class AssetTagPlan:
             urls.extend((self.echarts_url, self._bundle_url(_CHARTS_JS)))
         return tuple(urls)
 
-    @property
-    def manifest(self) -> dict[str, str]:
-        """URLs for the browser runtime, which loads a bundle that a later HTMX swap needs.
+    def page_config(self, i18n: Mapping[str, str]) -> str:
+        """Return the JSON for ``frontend/src/grid-view/page-config.ts`` in the browser.
 
-        Host-configured URLs are escaped for a JavaScript string.
+        It names every optional bundle, also those that this page does not load: an HTMX swap can
+        bring the first chart or AG Grid table, and the runtime then loads the bundle itself.
         """
-        vendor = self._ag_grid_urls()
-        if self.ag_grid is not None:
-            vendor = AgGridUrls(
-                *(
-                    url.translate(_JS_STRING_ESCAPES)
-                    for url in (vendor.script, vendor.stylesheet, vendor.theme)
-                )
-            )
-        return {
-            "preferencesUrl": self.preferences_url.translate(_JS_STRING_ESCAPES),
-            "agGridCdn": vendor.script,
-            "agGridPlugin": self._bundle_url(_AG_GRID_JS),
-            "chartsCdn": self.echarts_url.translate(_JS_STRING_ESCAPES),
-            "chartsPlugin": self._bundle_url(_CHARTS_JS),
-            "filterWorkspacePlugin": self._bundle_url(_FILTER_WORKSPACE_JS),
-            "filterWorkspaceCss": self._bundle_url(_FILTER_WORKSPACE_CSS),
-            "agGridCoreCss": vendor.stylesheet,
-            "agGridThemeCss": vendor.theme,
-            "agGridPluginCss": self._bundle_url(_AG_GRID_THEME_CSS),
-        }
+        ag_grid = self._ag_grid_urls()
+        theme = self._bundle_url(_AG_GRID_THEME_CSS)
+        return json_script(
+            {
+                "preferencesUrl": self.preferences_url,
+                "i18n": dict(i18n),
+                "agGridCdn": ag_grid.script,
+                "agGridPlugin": self._bundle_url(_AG_GRID_JS),
+                "agGridCss": [ag_grid.stylesheet, ag_grid.theme, theme],
+                "chartsCdn": self.echarts_url,
+                "chartsPlugin": self._bundle_url(_CHARTS_JS),
+                "filterWorkspacePlugin": self._bundle_url(_FILTER_WORKSPACE_JS),
+                "filterWorkspaceCss": self._bundle_url(_FILTER_WORKSPACE_CSS),
+            }
+        )

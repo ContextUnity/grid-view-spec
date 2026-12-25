@@ -56,11 +56,7 @@ function mergePluginExports<T extends Record<string, unknown>>(
 }
 
 export function createGridView(): GridViewPublic {
-  const g = getGlobal();
-  const inheritedPreferencesUrl = g.GridView?.preferencesUrl || "";
-
   return {
-    preferencesUrl: inheritedPreferencesUrl,
     PageState,
     init,
     boot,
@@ -115,7 +111,7 @@ export function bootstrapGridView(): GridViewPublic {
 
   bindNotificationChannel();
   // Optional bundles (gridviewspec-ag-grid.min.js, gridviewspec-charts.min.js) may run
-  // before the core bundle when ``load_ag_grid`` / ``load_charts`` are set in ``js.html``.
+  // before the core bundle, in the order the host writes the script tags.
   GridView.AgGrid = mergePluginExports(
     GridView.AgGrid as Record<string, unknown>,
     prior.AgGrid as Record<string, unknown> | undefined,
@@ -156,9 +152,6 @@ export function bootstrapGridView(): GridViewPublic {
     GridView.initSimpleTableColumnSettings = priorInit;
   }
 
-  if (g.GridViewI18n) {
-    i18n.initI18n(g.GridViewI18n);
-  }
   bindDelegatedGridActions();
   (getGlobal() as Window).GridView = GridView;
   return GridView;

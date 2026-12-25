@@ -1,7 +1,7 @@
 """Host-resolved JavaScript i18n catalog for the GridView runtime.
 
 The same dotted msgids back both server templates (``host.translate``) and the
-client runtime (``window.GridViewI18n``). Keys resolve through
+client runtime (``i18n`` of the page configuration). Keys resolve through
 :class:`~grid_view_spec.types.host.GridViewHost`, so the Jinja2/Starlette path
 needs no Django translation machinery; the Django host wires ``translate`` to
 ``gettext`` for parity.
@@ -10,9 +10,8 @@ needs no Django translation machinery; the Django host wires ``translate`` to
 from __future__ import annotations
 
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import json_script
 
-# Dotted msgids shared by spec templates and the JS runtime (window.GridViewI18n).
+# Dotted msgids shared by spec templates and the JS runtime.
 JS_I18N_KEYS: tuple[str, ...] = (
     "tables.search",
     "tables.records",
@@ -138,8 +137,3 @@ JS_I18N_KEYS: tuple[str, ...] = (
 def get_js_i18n_catalog(host: GridViewHost) -> dict[str, str]:
     """Resolve every catalog key through ``host.translate``."""
     return {key: host.translate(key) for key in JS_I18N_KEYS}
-
-
-def get_js_i18n_catalog_json(host: GridViewHost) -> str:
-    """JSON string of the resolved catalog, safe to embed in a ``<script>`` tag."""
-    return json_script(get_js_i18n_catalog(host))

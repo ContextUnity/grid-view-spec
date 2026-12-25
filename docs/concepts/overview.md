@@ -39,7 +39,7 @@ Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/ContextUn
 | SQL/ORM, filters, authorization | Block templates and `cm-*` CSS |
 | Building `GridViewSpec` in page loaders | `gridviewspec.min.js` runtime |
 | Export builder functions | Export HTML assembly |
-| Domain labels, URLs, data i18n | Package chrome i18n (`GridViewI18n`) |
+| Domain labels, URLs, data i18n | Package chrome i18n |
 | AG-Grid `columnDefs` and data API (when used) | `AgGridHost`, toolbar, persistence helpers |
 
 See [Data vs spec](data-vs-spec.md) and [Backends](backends.md).

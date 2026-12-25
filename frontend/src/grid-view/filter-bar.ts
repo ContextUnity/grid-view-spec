@@ -20,6 +20,7 @@ import { initButtonEllipsisTips } from "./table-cell-ui";
 import { asHTMLElement, asHtmlInput, isRecord } from "./dom-guards";
 import { resolveToolbarSearchInputForCtx } from "./toolbar-search-input";
 import { initFilterDrawers } from "./filter-drawer";
+import { pageConfig } from "./page-config";
 import {
   selectedFilterValues,
   filterNavigateHref,
@@ -1530,7 +1531,7 @@ export const ToolbarSearch = {
     ctx.root.dataset.cmSavedSearches = JSON.stringify(items);
     var host = byId.get(ctx.scopeId);
     if (host) host.savedQuickSearches = items;
-    var url = (getGlobal().GridView && getGlobal().GridView.preferencesUrl) || "";
+    var url = pageConfig().preferencesUrl;
     if (!url) return;
     postPreferences(url, { grid_id: ctx.prefId, searches: items });
   },

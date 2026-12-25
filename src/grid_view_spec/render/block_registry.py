@@ -36,7 +36,6 @@ CORE_BUNDLE_ID = "gridviewspec"
 # Optional bundles — loaded by ``grid_view_spec_assets`` when the spec needs them.
 CHARTS_BUNDLE_ID = "gridviewspec-charts"
 FILTER_WORKSPACE_BUNDLE_ID = "gridviewspec-filter-workspace"
-AG_GRID_CDN_BUNDLE_ID = "gridviewspec-ag-grid-cdn"
 AG_GRID_PLUGINS_BUNDLE_ID = "gridviewspec-ag-grid"
 
 _BLOCK_ASSET_BUNDLES: dict[GridViewBlockType, tuple[str, ...]] = {
@@ -47,12 +46,6 @@ _BLOCK_ASSET_BUNDLES: dict[GridViewBlockType, tuple[str, ...]] = {
     "toolbar": (CORE_BUNDLE_ID,),
     "actions": (CORE_BUNDLE_ID,),
 }
-
-# AG-Grid: CDN loader then merged plugins (host, filters, tooltip).
-AG_GRID_BUNDLE_IDS: tuple[str, ...] = (
-    AG_GRID_CDN_BUNDLE_ID,
-    AG_GRID_PLUGINS_BUNDLE_ID,
-)
 
 
 @dataclass(frozen=True, slots=True)

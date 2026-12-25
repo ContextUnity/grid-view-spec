@@ -6,7 +6,6 @@
     "./gridviewspec": "./src/spec-boot.ts",
     "./gridviewspec-charts": "./src/charts-boot.ts",
     "./gridviewspec-filter-workspace": "./src/filter-drawer-workspace-boot.ts",
-    "./gridviewspec-ag-grid-cdn": "./src/ag-grid-cdn.ts",
     "./gridviewspec-ag-grid": "./src/ag-grid-plugins.ts"
   },
   "scripts": {

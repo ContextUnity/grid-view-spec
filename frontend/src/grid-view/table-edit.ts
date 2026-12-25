@@ -445,7 +445,7 @@ function bindClickToEdit(shell: HTMLElement, config: TableEditConfig): void {
       if (cell && saved && input.checkValidity()) setCellActive(cell, false);
     });
   };
-  // Capture phase: the cell stops click propagation to keep row actions quiet.
+  // Capture phase: content of the cell may stop the click.
   shell.addEventListener(
     "click",
     (e) => {

@@ -40,6 +40,7 @@ function hasMessage(value: unknown): value is { message: unknown } {
 function withFakeDocument(check: () => void): void {
   const priorDocument = globalThis.document;
   const fakeDocument = {
+    addEventListener: () => {},
     createElement: () => {
       let text = "";
       return {
@@ -119,7 +120,7 @@ async function assertHtmlEscapingContract(): Promise<void> {
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     writable: true,
-    value: { addEventListener: () => {} },
+    value: { addEventListener: () => {}, getElementById: () => null },
   });
   // Imported here: the chart module binds to ``window`` as it loads.
   const { packagesTooltip } = await import("../src/grid-view/charts");
@@ -368,6 +369,7 @@ async function verifyHostPostContract(): Promise<void> {
     cookie: "",
     createElement: element,
     body: { appendChild: () => {}, contains: () => false },
+    getElementById: () => null,
   });
   define("window", {
     setTimeout: () => 0,
@@ -435,6 +437,7 @@ async function verifyHostPostContract(): Promise<void> {
       cookie: "csrftoken=secret",
       createElement: element,
       body: { appendChild: () => {}, contains: () => false },
+      getElementById: () => null,
     });
     const targets: Array<[string, string | null]> = [
       ["/rows/", "secret"],
@@ -489,7 +492,7 @@ async function verifyLazyEndpointContract(): Promise<void> {
     clearTimeout: () => {},
     location: { href: "https://page.test/list/?q=1", search: "?q=1" },
   });
-  define("document", { addEventListener: () => {} });
+  define("document", { addEventListener: () => {}, getElementById: () => null });
   console.error = () => {};
   const failures: string[] = [];
   try {

@@ -1,4 +1,5 @@
 import { t } from "../grid-view/i18n";
+import { pageConfig } from "../grid-view/page-config";
 import type { ColumnMetaInput, StoredColumnPreset } from "../column-settings/types";
 import { isJsonRecord } from "../column-settings/page-state";
 import {
@@ -517,14 +518,13 @@ export class AgGridHost implements GridHandle {
     const gridView = window.GridView;
     if (!api || !gridView?.createColumnSettings || !gridView.createAgGridColumnAdapter) return;
     const ctx = this._getContextHooks();
-    const preferencesUrl = gridView.preferencesUrl ?? "";
     const created = gridView.createColumnSettings(
       this.gridId,
       gridView.createAgGridColumnAdapter(api, this._columnMeta),
       {
         groupsOrder: this.groupsOrder,
         initialPresets: this.savedColPresets,
-        preferencesUrl,
+        preferencesUrl: pageConfig().preferencesUrl,
         pageStateRoot: document.getElementById(this.containerId),
         initialState: api.getColumnState(),
         onStateChange: () => {

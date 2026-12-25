@@ -1,39 +1,6 @@
 {% if include_scripts %}
-{% with manifest=assets.manifest %}
-<script>
-  window.GridView = window.GridView || {};
-  window.GridView.preferencesUrl = '{{ manifest.preferencesUrl|escape }}';
-  window.GridViewI18n = {{ grid_view_i18n_catalog|safe }};
-  window.__GridViewAssets = {
-    agGridCdn: '{{ manifest.agGridCdn|escape }}',
-    agGridPlugin: '{{ manifest.agGridPlugin|escape }}',
-    chartsCdn: '{{ manifest.chartsCdn|escape }}',
-    chartsPlugin: '{{ manifest.chartsPlugin|escape }}',
-    filterWorkspacePlugin: '{{ manifest.filterWorkspacePlugin|escape }}',
-    filterWorkspaceCss: '{{ manifest.filterWorkspaceCss|escape }}',
-    agGridCss: [
-      '{{ manifest.agGridCoreCss|escape }}',
-      '{{ manifest.agGridThemeCss|escape }}',
-      '{{ manifest.agGridPluginCss|escape }}'
-    ]
-  };
-</script>
-{% endwith %}
+<script type="application/json" id="grid-view-config">{{ page_config|safe }}</script>
 {% for url in assets.scripts %}
 <script src="{{ url|escape }}"></script>
 {% endfor %}
-<script>
-  (function () {
-    function bootPage() {
-      if (window.GridView && window.GridView.bootScope) {
-        window.GridView.bootScope(document);
-      }
-    }
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bootPage);
-    } else {
-      bootPage();
-    }
-  })();
-</script>
 {% endif %}

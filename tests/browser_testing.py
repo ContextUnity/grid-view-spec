@@ -98,7 +98,7 @@ _KEY_CODES = {
 class ChromiumSession:
     """One headless page driven over the DevTools pipe, for real keyboard input."""
 
-    def __init__(self, browser: subprocess.Popen[bytes], url: str) -> None:
+    def __init__(self, browser: subprocess.Popen[bytes], url: str, init_script: str) -> None:
         self._browser = browser
         self._buffer = b""
         self._message_id = 0
@@ -107,6 +107,7 @@ class ChromiumSession:
         attached = self._send("Target.attachToTarget", {"targetId": target, "flatten": True})
         self._session = str(attached["sessionId"])
         self._send("Page.enable", {})
+        self._send("Page.addScriptToEvaluateOnNewDocument", {"source": init_script})
         self._send("Page.navigate", {"url": url})
         while self._read().get("method") != "Page.loadEventFired":
             pass
@@ -162,9 +163,12 @@ class ChromiumSession:
 
 @contextmanager
 def chromium_session(
-    chromium: str, page: Path, tmp_path: Path
+    chromium: str, page: Path | str, tmp_path: Path, *, init_script: str = ""
 ) -> Generator[ChromiumSession, None, None]:
-    """Open ``page`` in headless Chromium for the duration of the block."""
+    """Open ``page``, a file or a URL, in headless Chromium for the duration of the block.
+
+    ``init_script`` runs before the scripts of the page; no Content Security Policy applies to it.
+    """
     with (
         _chromium_env() as env,
         subprocess.Popen(
@@ -198,7 +202,8 @@ def chromium_session(
         ) as browser,
     ):
         try:
-            yield ChromiumSession(browser, page.as_uri())
+            url = page if isinstance(page, str) else page.as_uri()
+            yield ChromiumSession(browser, url, init_script)
         finally:
             # The whole group: a helper process left running would write into TMPDIR again.
             os.killpg(browser.pid, signal.SIGKILL)

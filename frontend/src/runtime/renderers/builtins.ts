@@ -322,19 +322,27 @@ function imageRenderer(params: AgCellParams): string {
   }
   return (
     `<div class="cm-grid-img-cell flex items-center justify-center" style="width:36px;height:36px;margin:auto">` +
-    `<img src="${escapeHtml(value)}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:4px" loading="lazy"` +
-    ` onerror="this.style.display='none';this.nextElementSibling&&(this.nextElementSibling.style.display='inline')" />` +
+    `<img src="${escapeHtml(value)}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:4px" loading="lazy" />` +
     `<span class="text-xs text-slate-400" style="display:none">📦</span>` +
     `</div>`
   );
 }
 
+/** `error` events do not bubble: one capturing listener serves the images of all cells. */
+function showImageFallback(event: Event): void {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.closest(".cm-grid-img-cell")) return;
+  image.style.display = "none";
+  const fallback = image.nextElementSibling;
+  if (fallback instanceof HTMLElement) fallback.style.display = "inline";
+}
 
 let _registered = false;
 
 export function initBuiltinRenderers(): void {
   if (_registered) return;
   _registered = true;
+  document.addEventListener("error", showImageFallback, true);
   registerRenderer("money", moneyRenderer);
   registerRenderer("link", linkRenderer);
   registerRenderer("badge", badgeRenderer);

@@ -17,10 +17,6 @@
       "bundle": true
     },
     {
-      "id": "gridviewspec-ag-grid-cdn",
-      "source": "src/ag-grid-cdn.ts"
-    },
-    {
       "id": "gridviewspec-ag-grid",
       "source": "src/ag-grid-plugins.ts",
       "bundle": true

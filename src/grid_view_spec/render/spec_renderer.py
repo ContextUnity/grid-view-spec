@@ -27,7 +27,7 @@ from grid_view_spec.render.bind import (
     with_currency_default,
 )
 from grid_view_spec.render.block_registry import (
-    AG_GRID_BUNDLE_IDS,
+    AG_GRID_PLUGINS_BUNDLE_ID,
     asset_bundles_for_types,
     blocks_require_ag_grid,
 )
@@ -205,7 +205,7 @@ def build_render_context(
             block_assets_list.extend(block.assets)
     manifest_bundles = asset_bundles_for_types(block_types)
     if blocks_require_ag_grid(index.values()):
-        manifest_bundles = tuple(dict.fromkeys((*manifest_bundles, *AG_GRID_BUNDLE_IDS)))
+        manifest_bundles = tuple(dict.fromkeys((*manifest_bundles, AG_GRID_PLUGINS_BUNDLE_ID)))
     assets = GridViewAssetPlan(
         block_types=block_types,
         manifest_bundles=manifest_bundles,

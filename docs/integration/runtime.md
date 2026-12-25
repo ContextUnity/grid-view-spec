@@ -12,10 +12,9 @@ settings, dialogs, and page boot. Heavier features ship as separate bundles, whi
 
 ## Boot
 
-The script emitted by `{% grid_view_spec_assets part='js' %}` calls
-`GridView.bootScope(document)` on `DOMContentLoaded`. After HTMX swaps the runtime boots the
-swapped element itself. A host that loads the bundle without the Django tag calls
-`GridView.bootScope()` once.
+The core bundle calls `GridView.bootScope(document)` on `DOMContentLoaded`, in every host. After
+HTMX swaps it boots the swapped element itself. Call `GridView.bootScope(root)` only for content
+that you insert yourself.
 
 ## Key APIs
 
@@ -34,7 +33,7 @@ Full reference, including events: [JavaScript API](../reference/javascript.md).
 
 ## i18n
 
-Package templates call `host.translate("dotted.key")`. JavaScript reads `window.GridViewI18n`
-through `GridView.i18n.t("dotted.key", "fallback")`.
+Package templates call `host.translate("dotted.key")`. `GridView.i18n.t("dotted.key", "fallback")`
+reads the catalog of the [page configuration](../reference/javascript.md#page-configuration).
 
 [Internationalization](../guides/i18n.md)

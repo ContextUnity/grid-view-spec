@@ -6,6 +6,8 @@ import json
 from collections import Counter
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import modify_settings
+from grid_view_spec.backends.django.conf import echarts_cdn_url
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chrome.options import Options
@@ -27,8 +29,41 @@ return document.readyState === "complete"
   && [...document.querySelectorAll(".cm-ag-grid-root")].filter(visible).every((el) => [...el.querySelectorAll(".ag-row .ag-cell")].some((cell) => cell.textContent.trim()));
 """
 
+# The policy of docs/integration/htmx-assets.md, for the libraries of this site.
+STRICT_POLICY = "; ".join(
+    (
+        "default-src 'self'",
+        f"script-src 'self' https://unpkg.com/htmx.org@2.0.4 {echarts_cdn_url()}",
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "font-src 'self' data:",
+    )
+)
+# Violations go to the session storage, so that a test sees those of every page it opened.
+RECORD_VIOLATIONS = """
+document.addEventListener("securitypolicyviolation", (event) => {
+  const seen = JSON.parse(sessionStorage.getItem("csp-violations") || "[]");
+  seen.push(`${location.pathname}: ${event.violatedDirective} ${event.blockedURI} ${event.sourceFile}:${event.lineNumber} ${event.sample}`);
+  sessionStorage.setItem("csp-violations", JSON.stringify(seen));
+});
+"""
 
+
+def strict_policy(get_response):
+    """Middleware: every response of the site carries the strict policy."""
+
+    def middleware(request):
+        response = get_response(request)
+        response["Content-Security-Policy"] = STRICT_POLICY
+        return response
+
+    return middleware
+
+
+@modify_settings(MIDDLEWARE={"prepend": "demo.test_browser.strict_policy"})
 class DemoBrowserTests(StaticLiveServerTestCase):
+    """Every interaction also runs under the strict policy, and a violation fails its test."""
+
     @classmethod
     def setUpClass(cls) -> None:
         super().setUpClass()
@@ -39,6 +74,7 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         options.add_argument("--window-size=1440,1000")
         options.set_capability("goog:loggingPrefs", {"browser": "ALL"})
         cls.browser = webdriver.Chrome(options=options)
+        cls.browser.execute_cdp_cmd("Page.addScriptToEvaluateOnNewDocument", {"source": RECORD_VIOLATIONS})
         cls.wait = WebDriverWait(cls.browser, 10)
 
     @classmethod
@@ -51,6 +87,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.browser.get(self.live_server_url)
         self.browser.delete_all_cookies()
         self.browser.execute_script("localStorage.clear(); sessionStorage.clear();")
+
+    def tearDown(self) -> None:
+        self.assertEqual(self.js("return JSON.parse(sessionStorage.getItem('csp-violations') || '[]')"), [])
 
     # ── harness ────────────────────────────────────────────────────────────
 
@@ -833,3 +872,48 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.texts(status), ["Valid"])
         self.wait.until(lambda _: self.find("#wire-result [data-cm-chart-root] canvas").is_displayed())
         self.assert_same_document()
+
+    def test_lazy_chart_swapped_into_a_plain_page_loads_its_library(self) -> None:
+        self.open("/schema/")
+        document = json.loads(self.find("#wire-input").get_attribute("value"))
+        document["config"] = {**document.get("config", {}), "lazy": {"enabled": True}}
+        charts = next(block for block in document["blocks"] if block["type"] == "charts")
+        charts["lazy"] = {"endpoint": "/grid/lazy/?page=demo-composition&block_id=composition_revenue_chart"}
+        self.open("/mcp/")
+        self.assertEqual(self.js("return typeof window.echarts"), "undefined")
+        self.js(
+            "htmx.ajax('POST', '/schema/render/', { target: '#main-content', values: { wire: arguments[0],"
+            " csrfmiddlewaretoken: document.querySelector('[name=csrfmiddlewaretoken]').value } });",
+            json.dumps(document),
+        )
+        # The placeholder loads its block once it is scrolled into view.
+        self.wait.until(lambda _: self.texts("#main-content [data-cm-grid-view-spec]"))
+        self.js("document.querySelector('#main-content .cm-lazy-placeholder')?.scrollIntoView();")
+        chart = "#block-composition_revenue_chart [data-cm-chart-root] canvas"
+        self.wait.until(lambda browser: browser.find_elements(By.CSS_SELECTOR, chart))
+
+    def test_grid_inserted_into_a_plain_page_loads_its_library_and_shows_picture_fallbacks(self) -> None:
+        self.open("/mcp/")
+        self.assertEqual(self.js("return typeof window.agGrid"), "undefined")
+        self.browser.execute_async_script(
+            """
+            const [done] = arguments;
+            fetch("/data-grid/").then((response) => response.text()).then((html) => {
+              const grid = new DOMParser().parseFromString(html, "text/html").querySelector("[data-cm-grid-view-spec]");
+              const config = grid.querySelector("script.cm-ag-grid-spec-config");
+              const spec = JSON.parse(config.textContent);
+              spec.columns.find((column) => column.id === "number").renderer = "image";
+              config.textContent = JSON.stringify(spec);
+              const main = document.getElementById("main-content");
+              main.replaceChildren(document.importNode(grid, true));
+              GridView.bootScope(main);
+              done();
+            });
+            """
+        )
+        # No order number is the URL of a picture.
+        picture = '#main-content .ag-row[row-index="0"] .cm-grid-img-cell'
+        self.wait.until(
+            lambda _: self.js(f"return document.querySelector('{picture} span')?.style.display") == "inline"
+        )
+        self.assertFalse(self.find(f"{picture} img").is_displayed())

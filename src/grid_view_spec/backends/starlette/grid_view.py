@@ -26,7 +26,7 @@ from grid_view_spec.hosts.assets import (
     required_bundles,
 )
 from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
-from grid_view_spec.i18n import get_js_i18n_catalog_json
+from grid_view_spec.i18n import get_js_i18n_catalog
 from grid_view_spec.render.block_registry import blocks_require_htmx
 from grid_view_spec.render.spec_renderer import build_render_context
 from grid_view_spec.types.content import GridViewTemplate
@@ -266,7 +266,9 @@ def _asset_tags(
     if part == "css":
         context["include"] = True
     elif part == "js":
-        context.update(include_scripts=True, grid_view_i18n_catalog=get_js_i18n_catalog_json(host))
+        context.update(
+            include_scripts=True, page_config=plan.page_config(get_js_i18n_catalog(host))
+        )
     else:
         raise ValueError(f"grid_view_assets part must be 'css' or 'js': {part!r}")
     return Markup(_ASSET_TEMPLATES.get_template(f"{part}.html").render(context))

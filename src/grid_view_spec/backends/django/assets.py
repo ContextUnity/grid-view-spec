@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from django.templatetags.static import static
-from django.utils.safestring import SafeString, mark_safe
 from grid_view_spec.hosts.assets import AgGridUrls, AssetTagPlan, grid_view_asset_version
 from grid_view_spec.render.block_registry import (
-    AG_GRID_BUNDLE_IDS,
     AG_GRID_PLUGINS_BUNDLE_ID,
     CHARTS_BUNDLE_ID,
     CORE_BUNDLE_ID,
@@ -98,7 +96,7 @@ def build_assets_context(
     force_core: bool = False,
     force_ag_grid: bool = False,
     force_charts: bool = False,
-) -> dict[str, SafeString | str | bool | tuple[str, ...] | AssetTagPlan]:
+) -> dict[str, str | bool | tuple[str, ...] | AssetTagPlan]:
     """Build inclusion-tag context for CSS or JS asset partials.
 
     The package templates render ``assets``; the other keys serve project overrides.
@@ -109,8 +107,7 @@ def build_assets_context(
         ag_grid_stylesheets_bundled,
         echarts_cdn_url,
     )
-    from grid_view_spec.backends.django.grid_preferences import grid_preferences_url
-    from grid_view_spec.backends.django.i18n import get_js_i18n_catalog_json
+    from grid_view_spec.backends.django.i18n import get_js_i18n_catalog
 
     if part == "css":
         if request is not None and getattr(request, _ASSETS_CSS_FLAG, False):
@@ -147,7 +144,7 @@ def build_assets_context(
 
     if part == "ag_grid":
         load_ag_grid = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
-        empty_ag_grid: dict[str, SafeString | str | bool | tuple[str, ...] | AssetTagPlan] = {
+        empty_ag_grid: dict[str, str | bool | tuple[str, ...] | AssetTagPlan] = {
             "include_scripts": False,
             "load_ag_grid": False,
             "ag_grid_bundled": False,
@@ -174,8 +171,6 @@ def build_assets_context(
             "load_charts": False,
             "load_ag_grid": False,
             "load_filter_workspace": False,
-            "grid_view_i18n_catalog": mark_safe("{}"),
-            "preferences_url": grid_preferences_url(),
             "ag_grid_cdn_url": "",
             "echarts_cdn_url": "",
             "core_bundle": CORE_BUNDLE_ID,
@@ -189,40 +184,29 @@ def build_assets_context(
     include_scripts = (
         force_core or request is not None or load_ag_grid or load_charts or load_filter_workspace
     )
-    from grid_view_spec.backends.django.conf import ag_grid_stylesheet_urls
-
-    ag_grid_css, ag_grid_theme_css = ag_grid_stylesheet_urls()
-
     if request is not None:
         setattr(request, _ASSETS_JS_FLAG, True)
 
     version = grid_view_asset_version()
+    assets = _asset_tag_plan(
+        ag_grid=load_ag_grid,
+        charts=load_charts,
+        filter_workspace=load_filter_workspace,
+        version=version,
+    )
     return {
         "include_scripts": include_scripts,
-        "assets": _asset_tag_plan(
-            ag_grid=load_ag_grid,
-            charts=load_charts,
-            filter_workspace=load_filter_workspace,
-            version=version,
-        ),
+        "assets": assets,
         "load_charts": load_charts,
         "load_ag_grid": load_ag_grid,
         "load_filter_workspace": load_filter_workspace,
-        # Selects static-vs-CDN URLs in the __GridViewAssets manifest. Must reflect
-        # whether vendor assets are bundled regardless of load_ag_grid: the manifest
-        # is consumed by the client lazy-loader after HTMX swaps, when AG-Grid was
-        # not eagerly loaded this render. Gating on load_ag_grid emitted raw relative
-        # vendor paths that resolved against the page URL (NS_ERROR_CORRUPTED_CONTENT).
         "ag_grid_bundled": ag_grid_stylesheets_bundled(),
-        "grid_view_i18n_catalog": mark_safe(get_js_i18n_catalog_json()),
-        "preferences_url": grid_preferences_url(),
+        "page_config": assets.page_config(get_js_i18n_catalog()),
         "ag_grid_cdn_url": ag_grid_cdn_url(),
         "echarts_cdn_url": echarts_cdn_url(),
-        "ag_grid_css_url": ag_grid_css,
-        "ag_grid_theme_css_url": ag_grid_theme_css,
         "core_bundle": CORE_BUNDLE_ID,
         "charts_bundle": CHARTS_BUNDLE_ID,
         "filter_workspace_bundle": FILTER_WORKSPACE_BUNDLE_ID,
         "grid_view_asset_version": version,
-        "ag_grid_bundles": AG_GRID_BUNDLE_IDS if load_ag_grid else (),
+        "ag_grid_bundles": (AG_GRID_PLUGINS_BUNDLE_ID,) if load_ag_grid else (),
     }

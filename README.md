@@ -1,344 +1,378 @@
-# Grid View Spec
+# GridViewSpec
 
 [![PyPI](https://img.shields.io/pypi/v/grid-view-spec.svg?label=PyPI)](https://pypi.org/project/grid-view-spec/)
 [![Python](https://img.shields.io/pypi/pyversions/grid-view-spec.svg)](https://pypi.org/project/grid-view-spec/)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-2563eb)](https://gridviewspec.contextunity.com/)
-[![Live Demo](https://img.shields.io/badge/demo-Live%20Showcase-059669)](https://gridviewspec-demo.contextunity.com/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/ContextUnity/grid-view-spec/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ContextUnity/grid-view-spec/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](https://github.com/ContextUnity/grid-view-spec/blob/main/LICENSE)
 
-**Declarative dashboard architecture for Python, Django, FastAPI, Starlette, and Headless AI runtimes.**
+**Describe a dashboard page as one typed Python object: tables, filters, KPIs, charts, forms, and exports.**
 
-Compose complex data interfaces — tables, filters, KPI metric strips, ECharts, forms, and PDF/XLSX export pipelines — from a single, strictly typed **`GridViewSpec`** Python contract. The host application keeps 100% ownership of database queries, permissions, and business logic; GridViewSpec validates and renders the structural layout tree.
-
-**[Documentation](https://gridviewspec.contextunity.com/)** · **[Interactive Live Demo](https://gridviewspec-demo.contextunity.com/)** · **[MCP Server](https://gridviewspec.contextunity.com/docs/tools/mcp-server/)** · **[PyPI Package](https://pypi.org/project/grid-view-spec/)**
-
----
-
-![GridViewSpec Dashboard Showcase](docs/assets/dashboard-light.png)
-
----
-
-## Key Principles & Architecture
-
-GridViewSpec establishes a clean, non-leaky architectural boundary between host data and declarative UI structure:
-
-| Layer | Owner | Responsibilities |
-|-------|-------|------------------|
-| **Data & Policy** | **Host Application** | ORM/SQL querysets, authorization, multi-tenancy, row serialization, and custom business rules. |
-| **Contract** | **`GridViewSpec`** | Declarative layout tree (`GridViewArea`), block definitions (`GridViewTable`, `GridViewToolbar`, `GridViewKpi`, …), validation (`validate_spec`), and canonical JSON wire format. |
-| **Renderer & Runtime** | **GridViewSpec Engine** | Semantic HTML compilation, design tokens (`--cm-*`), client hydration (`gridviewspec.min.js`), column visibility modals, debounced filtering, and PDF/XLSX export. |
-
----
-
-## Spec Hierarchy & Structure
-
-A `GridViewSpec` consists of two primary parts: a collection of reusable **blocks** and an **area tree layout** that positions them on the screen:
-
-```text
-GridViewSpec (id="orders_dashboard")
-├── blocks: Tuple[GridViewBlock, ...]
-│   ├── GridViewTable        ── Table columns, sorting, pagination, and backend ("simple" | "ag_grid")
-│   ├── GridViewToolbar      ── Search input, quick filter presets, and action buttons
-│   ├── GridViewFilters      ── Debounced dropdowns, faceted filters, and multiselect menus
-│   ├── GridViewKpi          ── KPI metric cards and aggregate stat strips
-│   ├── GridViewCards / CardGroups / Gallery ── Card grids, grouped cards, image galleries
-│   ├── GridViewCharts       ── Interactive ECharts (donut, line, bar, time-series)
-│   ├── GridViewForm         ── Declarative input forms, fieldsets, and validation rules
-│   ├── GridViewHeader / Nav ── Breadcrumbs, titles, entity badges, and section navigation
-│   ├── GridViewContent / Template ── Text, callouts, and host-owned markup
-│   └── GridViewTabs / Overlay ── Tabs, portaled drawers, and modal dialogs
-└── layout: GridViewLayout
-    └── root: GridViewArea   ── Recursive tree of areas (type="stack" | "grid" | "sidebar" | "split" | "tabs" | "modal" | "table-card")
-```
-
----
-
-## Multi-Backend Support
-
-GridViewSpec is **framework-agnostic**. The same typed Python spec can be rendered across multiple host frameworks or consumed headlessly:
-
-### 1. Framework Render Backends
-
-| Backend | PyPI Extra | Ideal For | Key Mechanism |
-|---------|------------|-----------|---------------|
-| **Django** | `[django]` | Server-rendered Django web apps & admin portals | Template tags (`{% render_grid_view_spec %}`), ORM `GridPreference` models, and built-in export routes. |
-| **FastAPI** | `[fastapi]` | Modern async API & microservice web interfaces | `mount_page(app, path, spec=…, rows=…)` and an ASGI static mount for the bundles. |
-| **Starlette** | `[starlette]` | Lightweight async Python applications | `page_route(spec, rows)` handlers and ASGI static serving. |
-| **Jinja2** | Core (`jinja2`) | Flask, custom template pipelines, static generation | Standalone `render_grid_view_spec(spec, rows, host=...)` with zero Django dependencies. |
-| **Headless / JSON** | Core / `[mcp]` | AI coding agents, microservices, mobile APIs | Pure JSON wire contracts (`spec_to_wire` / `spec_from_wire`) and atomic block and layout patches (`apply_a2ui_patch`). |
-
-### 2. Table Engines (`GridViewTable.backend`)
-
-* **`backend="simple"`**: Lightweight, accessible, server-rendered standard HTML `<table>`. Includes client-side sorting, column visibility/pinning modals (SortableJS), smart search syntax, and zero heavy JS dependencies (10–100 rows/page).
-* **`backend="ag_grid"`**: High-throughput virtualized data canvas for large datasets (1,000 to 100,000+ records) with infinite scrolling and asynchronous streaming JSON feeds.
-
----
-
-## Installation & Extras
-
-Install the core package from PyPI, or include modular extras tailored to your stack:
+The package validates it, renders the HTML, and runs it in the browser. Your application keeps the queries,
+permissions, and endpoints.
 
 ```bash
-# Standard Django application (template tags, routes & UI runtime)
 pip install "grid-view-spec[django]"
-
-# Model Context Protocol (MCP) server for AI coding assistants (Claude, Cursor, Antigravity)
-pip install "grid-view-spec[mcp]"
-
-# Async FastAPI or Starlette integration
-pip install "grid-view-spec[fastapi]"
-# or:
-pip install "grid-view-spec[starlette]"
-
-# Document export backends
-pip install "grid-view-spec[pdf]"     # WeasyPrint PDF generator
-pip install "grid-view-spec[xlsx]"    # XlsxWriter Excel generator
-pip install "grid-view-spec[xlsx-all]"       # XlsxWriter and openpyxl engines
-pip install "grid-view-spec[static-charts]"  # Matplotlib charts for PDF reports
-
-# Complete bundle (all backends, exporters, and MCP tooling)
-pip install "grid-view-spec[django,fastapi,mcp,pdf,static-charts,xlsx-all]"
 ```
 
----
+**[Quickstart](https://gridviewspec.contextunity.com/docs/getting-started/quickstart/)** · **[Documentation](https://gridviewspec.contextunity.com/docs/)** · **[Live demo](https://gridviewspec-demo.contextunity.com/)** ·
+**[Changelog](https://github.com/ContextUnity/grid-view-spec/blob/main/CHANGELOG.md)**
 
-## Quick Start Examples
+## Write the structure, get the page
 
-### 1. Django Integration
+Three blocks and one layout area. Totals and chart values come from the rows you pass in.
 
-**`settings.py`** and **`urls.py`**
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/docs/assets/example-dark.png">
+  <img alt="Revenue total, bar chart, and table rendered from the spec" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/docs/assets/example-light.png">
+</picture>
+
 ```python
-INSTALLED_APPS = [
-    # …
-    "grid_view_spec.backends.django",
-]
-```
-```python
-urlpatterns = [
-    path("", include("grid_view_spec.backends.django.urls")),
-]
-```
-
-Create the preferences table with `python manage.py migrate grid_view_spec_django`.
-
-**`views.py`**
-```python
-from django.shortcuts import render
-from grid_view_spec import GridViewSpec, validate_spec
+# sales.py
+from grid_view_spec import GridViewSpec
 from grid_view_spec.types import (
     CurrencyFormatter,
     GridViewArea,
+    GridViewChart,
+    GridViewCharts,
     GridViewColumn,
+    GridViewKpi,
     GridViewLayout,
     GridViewTable,
+    KpiSpec,
 )
 
-def orders_dashboard(request):
-    # Host owns data loading and authorization
-    rows = [
-        {"id": 1, "customer": "Acme Corp", "amount": 1250.0, "status": "SHIPPED"},
-        {"id": 2, "customer": "Globex", "amount": 420.5, "status": "PENDING"},
-    ]
+USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
 
-    # Declare the UI structure
-    spec = GridViewSpec(
-        id="orders_view",
-        blocks=(
-            GridViewTable(
-                id="orders_table",
-                backend="simple",
-                columns=(
-                    GridViewColumn(id="id", label="#", field="id", width="60px"),
-                    GridViewColumn(id="customer", label="Customer", field="customer"),
-                    GridViewColumn(
-                        id="amount",
-                        label="Total",
-                        field="amount",
-                        type="currency",
-                        currency_formatter=CurrencyFormatter(currency="USD", locale="en-US"),
-                    ),
-                    GridViewColumn(id="status", label="Status", field="status"),
+rows = [
+    {"category": "Tents", "revenue": 48200},
+    {"category": "Backpacks", "revenue": 31750},
+]
+
+spec = GridViewSpec(
+    id="sales",
+    blocks=(
+        GridViewKpi(
+            id="totals",
+            presentation="cards",
+            items=(
+                KpiSpec(
+                    label="Revenue",
+                    column_key="revenue",
+                    aggregate="sum",
+                    format="currency",
+                    currency_formatter=USD,
                 ),
             ),
         ),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
-    )
-
-    # Validate the contract before rendering
-    result = validate_spec(spec)
-    assert result.ok, [d.message for d in result.diagnostics]
-
-    return render(request, "orders.html", {"spec": spec, "rows": rows})
+        GridViewCharts(
+            id="chart",
+            charts=(
+                GridViewChart(id="revenue", type="bar", x="category", y=("revenue",), data=rows),
+            ),
+        ),
+        GridViewTable(
+            id="table",
+            rows=rows,
+            columns=(
+                GridViewColumn(id="category", label="Category", field="category"),
+                GridViewColumn(
+                    id="revenue",
+                    label="Revenue",
+                    field="revenue",
+                    type="currency",
+                    currency_formatter=USD,
+                ),
+            ),
+        ),
+    ),
+    layout=GridViewLayout(
+        root=GridViewArea(id="root", blocks=("totals", "chart", "table")),
+    ),
+)
 ```
 
-**`orders.html`**
+## Structure in the spec, data in your application
+
+| Your application owns the data and the rules | GridViewSpec owns the page and its behaviour |
+|---|---|
+| **Rows:** plain dicts from any query or service | **Blocks:** tables, toolbars, KPIs, charts, forms, tabs, overlays |
+| **Access:** who sees a page and what they may change | **Layout:** a tree of areas, from a stack to split views and modals |
+| **Endpoints:** filtering, paging, and saving edits | **Browser runtime:** search, sorting, column settings, inline editing |
+| **Numbers:** KPI and chart values come from your queries | **Theme:** light and dark CSS tokens that you can override |
+
+[Data vs spec →](https://gridviewspec.contextunity.com/docs/concepts/data-vs-spec/)
+
+## Everything a data page needs
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tabs-dark.webp">
+  <img alt="Tabs" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tabs-light.webp">
+</picture>
+
+**Tabs**
+
+Put any blocks in a tab, show a counter on it, and link straight to the open tab.
+
+</td>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/split-dark.webp">
+  <img alt="Split layout" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/split-light.webp">
+</picture>
+
+**Split layout**
+
+Place areas side by side. On a narrow screen they stack in one column.
+
+</td>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tree-dark.webp">
+  <img alt="Tree navigation" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tree-light.webp">
+</picture>
+
+**Tree navigation**
+
+A collapsible tree with counters. Your server decides whether a dragged item may move.
+
+</td>
+</tr>
+</table>
+
+[Tabs and overlays →](https://gridviewspec.contextunity.com/docs/blocks/overlays-tabs/) · [Layout →](https://gridviewspec.contextunity.com/docs/spec/layout/) · [Navigation →](https://gridviewspec.contextunity.com/docs/blocks/header-nav/)
+
+- **[KPIs and charts](https://gridviewspec.contextunity.com/docs/visualization/kpi-charts/):** metric cards and strips, with bar, line, area, pie,
+  donut, and scatter charts drawn by ECharts.
+- **[Headers](https://gridviewspec.contextunity.com/docs/blocks/header-nav/) and [toolbars](https://gridviewspec.contextunity.com/docs/blocks/toolbar-filters-actions/):** titles with
+  breadcrumbs and badges, section links, search, filters, and action buttons.
+- **[Forms](https://gridviewspec.contextunity.com/docs/blocks/forms/):** declared fields with validation, on the page or in a drawer or modal.
+- **[Cards and galleries](https://gridviewspec.contextunity.com/docs/visualization/cards-gallery/):** card grids, grouped cards, image galleries with
+  a lightbox, callouts, and [your own templates](https://gridviewspec.contextunity.com/docs/blocks/template-content/).
+
+[Block catalog →](https://gridviewspec.contextunity.com/docs/blocks/)
+
+## Two table engines, one column definition
+
+Change `backend` on the table and keep the same columns, renderers, and editors.
+
+| `backend` | Use it for |
+|---|---|
+| `"simple"` | Server-rendered HTML for up to a few thousand rows. It needs no extra grid library. |
+| `"ag_grid"` | Large tables. AG Grid loads rows from your endpoint while the user scrolls. |
+
+[Tables overview →](https://gridviewspec.contextunity.com/docs/tables/)
+
+## Search, filter, arrange, edit, export
+
+### One field that understands conditions
+
+`category:tents+price:>300` finds tents that cost more than 300.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/search-dark.webp">
+  <img alt="Smart search with a column condition" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/search-light.webp">
+</picture>
+
+| Search | Finds |
+|---|---|
+| `tent,rope` | either word |
+| `tent+dome` | both words |
+| `-returned` | rows without the word |
+| `>100`, `<=20`, `10..20` | numbers by comparison or range |
+| `^north`, `bag$` | values that start or end with the text |
+
+[Search syntax →](https://gridviewspec.contextunity.com/docs/filtering/semantics/)
+
+### Filters that show what is left
+
+Every option carries the number of rows it would match, counted with the other filters applied. On the server,
+the same search syntax runs as a Django query.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/filters-dark.webp">
+  <img alt="Faceted filter with a row count beside every option" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/filters-light.webp">
+</picture>
+
+[Facets →](https://gridviewspec.contextunity.com/docs/filtering/facets/) · [Server filtering →](https://gridviewspec.contextunity.com/docs/filtering/server/)
+
+### Each user arranges their own table
+
+Drag columns, hide them one by one or in groups, pin them to an edge, and save layouts under a name.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/set-dark.webp">
+  <img alt="Column settings window with order, visibility, and pinning" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/set-light.webp">
+</picture>
+
+[Column settings →](https://gridviewspec.contextunity.com/docs/tables/settings/) · [Saved preferences →](https://gridviewspec.contextunity.com/docs/persistence/preferences/)
+
+### Edit in the table, check on the server
+
+Mark a column as editable and point the table at one endpoint. There are five editors: text, number, select,
+checkbox, and date. When your server rejects a change, the old value returns and the user sees your message.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/edit-dark.webp">
+  <img alt="Inline editing in a table" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/edit-light.webp">
+</picture>
+
+[Inline editing →](https://gridviewspec.contextunity.com/docs/tables/editing/)
+
+### PDF and Excel from the same page data
+
+Register one function per page. It returns the spec and rows the page already uses, and the search and visible
+columns carry over to the file.
+
+[Export pattern →](https://gridviewspec.contextunity.com/docs/export/page-pattern/) · [PDF →](https://gridviewspec.contextunity.com/docs/export/pdf/) · [XLSX →](https://gridviewspec.contextunity.com/docs/export/xlsx/)
+
+## Notes, notifications, and confirmations in one style
+
+They use the colors of your theme and work in light and dark mode.
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tones-dark.webp">
+  <img alt="Callouts and banners" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/tones-light.webp">
+</picture>
+
+**Callouts and banners**
+
+Info, success, warning, and danger notes inside the page.
+
+</td>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/toast-dark.webp">
+  <img alt="Notifications" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/toast-light.webp">
+</picture>
+
+**Notifications**
+
+Short messages from JavaScript or from the server with an HTMX response header.
+
+</td>
+<td width="33%" valign="top">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/dialog-dark.webp">
+  <img alt="Confirmations" src="https://raw.githubusercontent.com/ContextUnity/grid-view-spec/main/website/static/landing/dialog-light.webp">
+</picture>
+
+**Confirmations**
+
+HTMX `hx-confirm` questions open in a styled dialog.
+
+</td>
+</tr>
+</table>
+
+[Callouts →](https://gridviewspec.contextunity.com/docs/blocks/content-callout/) · [Notifications →](https://gridviewspec.contextunity.com/docs/blocks/dialogs-notifications/#toast-notifications) · [Dialogs →](https://gridviewspec.contextunity.com/docs/blocks/dialogs-notifications/#confirmation-dialogs)
+
+## The same spec in every framework
+
+The core needs only Jinja2 and Python 3.11 or newer.
+
+### Django
+
+Add `"grid_view_spec.backends.django"` to `INSTALLED_APPS`, include `grid_view_spec.backends.django.urls` in your
+URLs, and run `python manage.py migrate`. Then pass the spec to a template:
+
+```python
+# views.py
+from django.shortcuts import render
+
+from sales import rows, spec
+
+
+def sales_page(request):
+    return render(request, "sales.html", {"spec": spec, "rows": rows})
+```
+
 ```django
+{# sales.html #}
 {% load grid_view_spec %}
 <!DOCTYPE html>
-<html>
-<head>
-  {% grid_view_spec_assets part='css' %}
-</head>
+<html lang="en">
+<head>{% grid_view_spec_assets part='css' %}</head>
 <body>
-  <main>
-    {% render_grid_view_spec spec rows %}
-  </main>
+  {% render_grid_view_spec spec rows %}
   {% grid_view_spec_assets part='js' force_core=True %}
 </body>
 </html>
 ```
 
-### 2. FastAPI / Starlette Integration
+[Django integration →](https://gridviewspec.contextunity.com/docs/integration/django/)
+
+### FastAPI and Starlette
 
 ```python
+# main.py
 from fastapi import FastAPI
-from grid_view_spec import GridViewSpec
 from grid_view_spec.backends.fastapi import mount_page
 from grid_view_spec.backends.starlette.static import grid_static_mount
-from grid_view_spec.types import GridViewArea, GridViewColumn, GridViewLayout, GridViewTable
+
+from sales import rows, spec
 
 app = FastAPI()
-
-spec = GridViewSpec(
-    id="fastapi_grid",
-    blocks=(
-        GridViewTable(
-            id="items_table",
-            backend="simple",
-            columns=(
-                GridViewColumn(id="name", label="Item Name", field="name"),
-                GridViewColumn(id="qty", label="Quantity", field="qty", type="number"),
-            ),
-        ),
-    ),
-    layout=GridViewLayout(root=GridViewArea(id="root", blocks=("items_table",))),
-)
-
-rows = [{"name": "Widget A", "qty": 42}, {"name": "Widget B", "qty": 17}]
-
-# Serves the rendered spec fragment; wrap it in your page shell or swap it in with HTMX.
-mount_page(app, "/dashboard", spec=spec, rows=rows)
-# Serves the shipped JS/CSS bundles under /static/grid_view_spec.
-app.router.routes.append(grid_static_mount())
+mount_page(app, "/sales", spec=spec, rows=rows)  # returns the rendered block; place it in your page
+app.router.routes.append(grid_static_mount())  # serves the CSS and JavaScript
 ```
 
-### 3. Headless JSON & AI Agent Workflows
+[Compare backends →](https://gridviewspec.contextunity.com/docs/concepts/backends/)
+
+### Optional extras
+
+| Extra | Adds |
+|---|---|
+| `django` | Template tags, saved preferences, and export views |
+| `fastapi`, `starlette` | Page routes and static files |
+| `pdf`, `static-charts` | PDF export with WeasyPrint, and charts inside the PDF |
+| `xlsx`, `xlsx-all` | Excel export with XlsxWriter, or with XlsxWriter and openpyxl |
+| `mcp` | MCP server for coding agents |
+
+Combine them in one command: `pip install "grid-view-spec[django,pdf,xlsx]"`.
+
+## Pages that an agent can write and your code can check
+
+A spec is also JSON with a published schema, so a model can propose a page without running code.
+
+- **[MCP server](https://gridviewspec.contextunity.com/docs/tools/mcp-server/):** seven tools for coding agents, from the block catalog and schema to
+  validation and patches. Install the `mcp` extra and set the command to `gridviewspec-mcp`.
+- **[Safety](https://gridviewspec.contextunity.com/docs/spec/validation/):** raw HTML, extra scripts, and save addresses on other sites are refused
+  in JSON specs unless you allow them.
+- **[Context file](https://gridviewspec.contextunity.com/docs/tools/context/):** the main documentation pages as a single Markdown file for a model.
+- **[JSON Schema](https://gridviewspec.contextunity.com/docs/reference/json-schema/):** check a spec in an editor, in CI, or in another language.
 
 ```python
-from grid_view_spec.validate import spec_from_wire, spec_to_wire
+from grid_view_spec.validate import spec_from_wire
 
-# Deserializing pure wire JSON from an AI agent, database, or microservice
-# decodes, normalizes, and validates in one step.
-result = spec_from_wire(raw_json_dict)
-if result.ok and result.spec is not None:
-    canonical_wire = spec_to_wire(result.spec)
-else:
-    errors = [(d.code, d.path, d.message) for d in result.diagnostics]
+result = spec_from_wire(data)  # decodes, normalizes, and validates JSON
+if not result.ok:
+    print([(d.code, d.path, d.message) for d in result.diagnostics])
 ```
 
----
+## Demo and development
 
-## AI Assistant & Model Context Protocol (MCP)
-
-GridViewSpec includes an official **Model Context Protocol (MCP)** server (`gridviewspec-mcp`) allowing AI coding assistants (Claude Code, Cursor, Windsurf, Antigravity, Copilot) to discover component schemas, validate layouts, and apply atomic patches without hallucinations:
-
-Add to your editor's `.mcp.json` or Claude Desktop config:
-
-```json
-{
-  "mcpServers": {
-    "gridviewspec-mcp": {
-      "command": "gridviewspec-mcp"
-    }
-  }
-}
-```
-
-Available MCP Tools:
-* `gridview_catalog` — Introspects available blocks, area types, host backends, and protocols.
-* `gridview_schema` — Returns full JSON Schema definitions for any block or type.
-* `gridview_validate` — Validates candidate specs and returns actionable diagnostics.
-* `gridview_normalize` — Normalizes and resolves default properties into canonical JSON.
-* `gridview_examples` — Returns reference production fixtures (split panes, charts, faceted tables).
-* `gridview_a2ui_catalog` — Returns the A2UI projection catalog used by patch operations.
-* `gridview_apply_patch` — Applies block and layout operations atomically and validates the patched spec.
-
----
-
-## Documentation Index
-
-* 📖 **Official Documentation Website:** **[https://gridviewspec.contextunity.com/](https://gridviewspec.contextunity.com/)**
-* 🎮 **Interactive Live Demo Showcase:** **[gridviewspec-demo.contextunity.com](https://gridviewspec-demo.contextunity.com/)**
-* 📦 **PyPI Package Repository:** **[https://pypi.org/project/grid-view-spec/](https://pypi.org/project/grid-view-spec/)**
-
-Comprehensive guides, references, and integration walkthroughs are available online at **[gridviewspec.contextunity.com](https://gridviewspec.contextunity.com/)** and in the local **[`docs/`](docs/)** directory:
-
-### 🚀 Getting Started & Concepts
-* **[Getting Started Guide](docs/getting-started.md)** — Quick walkthrough for your first page.
-* **[Architecture & Overview](docs/concepts/overview.md)** — Core design principles and rendering pipeline.
-* **[Data vs. Spec Boundary](docs/concepts/data-vs-spec.md)** — Who owns what: host data vs. UI contracts.
-* **[Host Backends](docs/concepts/backends.md)** — Comparison of Django, Jinja2, Starlette, and FastAPI runtimes.
-
-### 📐 Specification & Layout
-* **[GridViewSpec Contract](docs/spec/index.md)** — Root specification fields, configuration, and metadata.
-* **[Area Tree Layout](docs/spec/layout.md)** — Multi-pane layouts, nested split grids, stacks, and tabs.
-* **[Validation Engine](docs/spec/validation.md)** — Structural integrity checks, diagnostic codes, and policy enforcement.
-
-### 🧩 Blocks & Components
-* **[Block Catalog](docs/blocks/index.md)** — Complete catalog of all supported UI primitives.
-* **[Tables & Columns](docs/tables/index.md)** — Simple HTML tables, AG Grid, renderers, and formatters.
-* **[Toolbars, Search & Actions](docs/blocks/toolbar-filters-actions.md)** — Smart search query syntax, action menus, and presets.
-* **[Faceted Filters](docs/filtering/semantics.md)** — Debounced dropdowns, multiselect, date ranges, and facet counters.
-* **[KPI & Metric Strips](docs/visualization/kpi-charts.md)** — Summary metric cards and aggregate trend badges.
-* **[ECharts Visualizations](docs/visualization/kpi-charts.md)** — Donut charts, line trends, and interactive time-series.
-* **[Forms & Fieldsets](docs/blocks/forms.md)** — Form blocks, conditional fields, and input validators.
-* **[Overlays, Modals & Tabs](docs/blocks/overlays-tabs.md)** — Portaled modal dialogs, drawers, and tab navigation.
-
-### 🔌 Framework Integrations
-* **[Host Contract Protocol](docs/integration/host-contract.md)** — The `GridViewHost` protocol and route requirements.
-* **[Django Integration](docs/integration/django.md)** — Setting up `INSTALLED_APPS`, URL routing, and templates.
-* **[HTMX & Partial Swaps](docs/integration/htmx-assets.md)** — Fragment rendering and dynamic DOM swapping.
-* **[CSS Theming & Tokens](docs/integration/theming.md)** — Customizing color themes, borders, and typography (`--cm-*`).
-* **[JavaScript Runtime](docs/integration/runtime.md)** — Lifecycle of `gridviewspec.min.js` and client scoping.
-
-### 📄 Export Pipelines
-* **[Export Page Pattern](docs/export/page-pattern.md)** — Unified request-aware data loaders for UI and exports.
-* **[PDF Export (WeasyPrint)](docs/export/pdf.md)** — Generating pixel-perfect PDF documents from table specs.
-* **[XLSX Export (Excel)](docs/export/xlsx.md)** — Exporting formatted, styled spreadsheets matching active filters.
-
-### 🛠️ Reference & Tools
-* **[Python Types Reference](docs/reference/python-types.md)** — Complete public type import map.
-* **[Template Tags Reference](docs/reference/template-tags.md)** — Django template tags and asset loaders.
-* **[MCP Server Guide](docs/tools/mcp-server.md)** — Setting up and using the AI Agent MCP server.
-* **[JSON Schema Reference](docs/reference/json-schema.md)** — Raw JSON schema definitions for wire payloads.
-
----
-
-## Development
+The [live demo](https://gridviewspec-demo.contextunity.com/) shows every component with its Python source. Run it from this repository:
 
 ```bash
-# Install dependencies with development & test tools
-uv sync
-
-# Run the comprehensive test suite
-uv run pytest -q
-
-# Run strict static type checking
-uv run basedpyright --warnings src/grid_view_spec tests
-
-# Build and verify frontend assets
-cd frontend && npm run build && npm run typecheck
-
-# Build the documentation site and check its links (needs Zola and a contextunity-website checkout)
-./website/build.sh check
-
-# Full local gate (lint, types, tests, frontend conformance)
-./scripts/ci-gate.sh
+git clone https://github.com/ContextUnity/grid-view-spec.git
+cd grid-view-spec/demo
+make live
 ```
 
----
+`./scripts/ci-gate.sh` runs all checks: linters, types, package and demo tests, and frontend conformance.
 
 ## License
 
-MIT License — see the [LICENSE](LICENSE) file for details.
-
+[MIT](https://github.com/ContextUnity/grid-view-spec/blob/main/LICENSE)

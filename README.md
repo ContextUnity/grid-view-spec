@@ -1,6 +1,6 @@
 # GridViewSpec demo
 
-A responsive Django host for [GridViewSpec](https://github.com/alpiua/grid-view-spec) ([Documentation](https://alpiua.github.io/grid-view-spec/)).
+A responsive Django host for [GridViewSpec](https://github.com/ContextUnity/grid-view-spec) ([Documentation](https://gridviewspec.contextunity.com/docs/)).
 It demonstrates the contract boundary directly: the host owns rows, filters,
 JSON endpoints, and export registration; GridViewSpec owns validated structure,
 renderers, and the browser runtime.
@@ -10,7 +10,7 @@ renderers, and the browser runtime.
 ## Run
 
 ```bash
-git clone https://github.com/alpiua/grid-view-spec.git
+git clone https://github.com/ContextUnity/grid-view-spec.git
 git clone https://github.com/alpiua/grid-view-spec-demo.git
 cd grid-view-spec-demo
 uv sync --all-groups
@@ -24,6 +24,12 @@ Open http://127.0.0.1:8383/
 
 `make live` runs Django system checks and starts the server on port `8383`.
 The demo has no database-backed sample data, so no migration command is needed.
+
+Debug mode is on only with `DEMO_DEBUG=1`; `make live` sets it. The first run creates the cookie
+signing key in `.secret_key`.
+
+`make deploy HOST=user@server` collects the static files, copies the project with its key, and restarts
+the service.
 
 ## Verification
 
@@ -68,7 +74,7 @@ lives in a signed session cookie; each page has a reset link. No database rows a
 - The column-settings runtime persists only browser-local state in `localStorage`.
 - `/data-grid/` demonstrates `GridView.PageState.forRoot(...)` and `PageStateHooks`: table and inspector state stay browser-local, while named view presets can also capture and restore the host inspector's open state and width. This does not create a Django model, session, or API endpoint.
 
-This demo follows the [GridViewSpec documentation](https://alpiua.github.io/grid-view-spec/),
+This demo follows the [GridViewSpec documentation](https://gridviewspec.contextunity.com/docs/),
 including the page-pattern and Django integration guides.
 
 ## Documentation

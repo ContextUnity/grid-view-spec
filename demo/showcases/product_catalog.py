@@ -28,6 +28,7 @@ from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import CATEGORIES, get_orders
+from demo.nav import DOCS_URL
 from demo.showcases.product_copy import detail_copy
 from demo.showcases.rows import (
     AVAILABILITY_BADGE_EXTRA,
@@ -169,7 +170,7 @@ def product_catalog_page_copy() -> dict[str, object]:
             "A product table on the left, a detail panel on the right. The spec places both; "
             "the panel is a plain Django template."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/spec/layout/",
+        "docs_url": DOCS_URL + "spec/layout/",
         "highlights": [
             {
                 "title": _("Select a row"),

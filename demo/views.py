@@ -14,6 +14,7 @@ from grid_view_spec import GridViewSpec, spec_to_wire
 from grid_view_spec.types.result import GridViewDiagnostic
 
 from demo.data import get_customers, get_orders, get_products
+from demo.nav import DOCS_URL
 from demo.showcases import schema_renderer as schema_playground
 from demo.showcases.ag_grid import (
     ag_grid_page_copy,
@@ -147,26 +148,25 @@ def _spec_wire(spec: GridViewSpec) -> str:
     return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
-_DOCS = "https://alpiua.github.io/grid-view-spec/"
 DOCS_URL_MAP: dict[str, str] = {
-    "tables": _DOCS + "tables/simple-table/",
-    "ag-grid": _DOCS + "tables/ag-grid/",
-    "columns": _DOCS + "tables/columns/",
-    "currency-formatting": _DOCS + "tables/columns/",
-    "column-filters": _DOCS + "filtering/semantics/",
-    "pagination": _DOCS + "tables/simple-table/",
-    "column-settings": _DOCS + "tables/settings/",
-    "info-blocks": _DOCS + "blocks/content-callout/",
-    "cards": _DOCS + "visualization/cards-gallery/",
-    "gallery": _DOCS + "visualization/cards-gallery/",
-    "tree": _DOCS + "blocks/header-nav/",
-    "toolbar": _DOCS + "blocks/toolbar-filters-actions/",
-    "actions": _DOCS + "blocks/toolbar-filters-actions/#gridviewactions",
-    "filters": _DOCS + "blocks/toolbar-filters-actions/#gridviewfilters",
-    "kpi-cards": _DOCS + "visualization/kpi-charts/",
-    "charts": _DOCS + "visualization/kpi-charts/#gridviewcharts",
-    "layout": _DOCS + "spec/layout/",
-    "inline-edit": _DOCS + "tables/editing/",
+    "tables": DOCS_URL + "tables/simple-table/",
+    "ag-grid": DOCS_URL + "tables/ag-grid/",
+    "columns": DOCS_URL + "tables/columns/",
+    "currency-formatting": DOCS_URL + "tables/columns/",
+    "column-filters": DOCS_URL + "filtering/semantics/",
+    "pagination": DOCS_URL + "tables/simple-table/",
+    "column-settings": DOCS_URL + "tables/settings/",
+    "info-blocks": DOCS_URL + "blocks/content-callout/",
+    "cards": DOCS_URL + "visualization/cards-gallery/",
+    "gallery": DOCS_URL + "visualization/cards-gallery/",
+    "tree": DOCS_URL + "blocks/header-nav/",
+    "toolbar": DOCS_URL + "blocks/toolbar-filters-actions/",
+    "actions": DOCS_URL + "blocks/toolbar-filters-actions/#gridviewactions",
+    "filters": DOCS_URL + "blocks/toolbar-filters-actions/#gridviewfilters",
+    "kpi-cards": DOCS_URL + "visualization/kpi-charts/",
+    "charts": DOCS_URL + "visualization/kpi-charts/#gridviewcharts",
+    "layout": DOCS_URL + "spec/layout/",
+    "inline-edit": DOCS_URL + "tables/editing/",
 }
 
 
@@ -188,7 +188,7 @@ def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
         "rows": rows,
         "python_source": element.python_source(),
         "spec_wire": _spec_wire(spec),
-        "docs_url": DOCS_URL_MAP.get(active_slug, _DOCS),
+        "docs_url": DOCS_URL_MAP.get(active_slug, DOCS_URL),
     }
 
 

@@ -23,6 +23,7 @@ from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.nav import GridViewNav, GridViewNavItem, GridViewNavLevel
 
 from demo.data import get_orders, get_products, sum_by
+from demo.nav import DOCS_URL
 from demo.showcases.product_catalog import product_detail
 from demo.showcases.product_copy import detail_copy
 from demo.showcases.shared import USD_WHOLE
@@ -255,7 +256,7 @@ def product_tree_page_copy() -> dict[str, object]:
             "36 products grouped by category. Selecting a node loads its details; dragging a node asks "
             "the host to save the move."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/blocks/header-nav/",
+        "docs_url": DOCS_URL + "blocks/header-nav/",
         "highlights": [
             {
                 "title": _("Select and search"),

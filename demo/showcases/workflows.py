@@ -26,6 +26,7 @@ from grid_view_spec.types.table_v2 import (
 )
 
 from demo.data import ORDER_STATUSES, Order, get_orders
+from demo.nav import DOCS_URL
 from demo.showcases.shared import DATE, STATUS_BADGES, STATUS_LABELS, USD
 
 COMMIT_ENDPOINT = "/workflows/edit/{id}/"
@@ -184,7 +185,7 @@ def workflows_page_copy() -> dict[str, object]:
             "Change order statuses in the table. Each change is posted to a Django endpoint that accepts "
             "or rejects it."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/tables/editing/",
+        "docs_url": DOCS_URL + "tables/editing/",
         "highlights": [
             {
                 "title": _("Edit, then Done"),

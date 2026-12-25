@@ -23,6 +23,7 @@ from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 
 from demo.data import get_orders
+from demo.nav import DOCS_URL
 from demo.showcases.shared import USD
 
 # Invoice currency by customer country, with illustrative fixed rates per US dollar.
@@ -135,7 +136,7 @@ def formatters_page_copy() -> dict[str, object]:
             "Six orders, one stored timestamp and one stored amount each. Every column declares its own "
             "locale, timezone, and currency rule."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/tables/columns/",
+        "docs_url": DOCS_URL + "tables/columns/",
         "highlights": [
             {
                 "title": _("Read one row across"),

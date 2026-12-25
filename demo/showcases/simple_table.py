@@ -32,6 +32,7 @@ from grid_view_spec.types.toolbar import (
 )
 
 from demo.data import CATEGORIES
+from demo.nav import DOCS_URL
 from demo.showcases.rows import (
     AVAILABILITY_BADGE_EXTRA,
     AVAILABILITY_BADGES,
@@ -191,7 +192,7 @@ def simple_table_page_copy() -> dict[str, object]:
             "36 products rendered as plain HTML by Django. Search, filters, and paging run on the server "
             "and swap only the table fragment."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/tables/simple-table/",
+        "docs_url": DOCS_URL + "tables/simple-table/",
         "highlights": [
             {
                 "title": _("Smart search"),

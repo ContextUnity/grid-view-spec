@@ -2,6 +2,9 @@
 python = "3.13"
 uv = "latest"
 
+[env]
+DEMO_DEBUG = "1"
+
 [tasks.serve]
 description = "Run the demo server with the local GridViewSpec checkout"
 run = "make live"

@@ -39,6 +39,7 @@ from grid_view_spec.types.table_v2 import (
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import get_products
+from demo.nav import DOCS_URL
 from demo.showcases.rows import Row, filter_grid_rows, grid_block, sort_grid_rows
 from demo.showcases.shared import USD
 
@@ -282,7 +283,7 @@ def collections_page_copy() -> dict[str, object]:
             "Sort 36 products into seasonal collections: select rows, then drop them on a collection "
             "or use the toolbar action."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/blocks/dialogs-notifications/",
+        "docs_url": DOCS_URL + "blocks/dialogs-notifications/",
         "highlights": [
             {
                 "title": _("Drag one row"),

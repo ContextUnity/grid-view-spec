@@ -6,8 +6,8 @@ from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-DOCS_URL = "https://alpiua.github.io/grid-view-spec/"
-GITHUB_URL = "https://github.com/alpiua/grid-view-spec"
+DOCS_URL = "https://gridviewspec.contextunity.com/docs/"
+GITHUB_URL = "https://github.com/ContextUnity/grid-view-spec"
 PYPI_URL = "https://pypi.org/project/grid-view-spec/"
 
 # (group label, ((url name, url args, label, hint), ...))

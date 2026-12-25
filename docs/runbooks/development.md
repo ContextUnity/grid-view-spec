@@ -32,7 +32,7 @@ make live
 Or run Django directly:
 
 ```bash
-uv run python manage.py runserver 127.0.0.1:8383
+DEMO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8383
 ```
 
 Open http://127.0.0.1:8383/ in your browser.

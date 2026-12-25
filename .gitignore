@@ -22,3 +22,5 @@ demo/data/
 .acdd/*.jsonl
 .acdd/run/
 .acdd/tmp/
+.secret_key*
+/static/

@@ -35,6 +35,7 @@ from grid_view_spec.types.toolbar import (
 )
 
 from demo.data import CATEGORIES, CHANNELS, ORDER_STATUSES, REGIONS, get_grid_sales
+from demo.nav import DOCS_URL
 from demo.showcases.rows import (
     Row,
     filter_grid_rows,
@@ -234,7 +235,7 @@ def ag_grid_page_copy() -> dict[str, object]:
             "All 2,400 sample orders in one virtualized grid. The browser fetches 100 rows at a time; "
             "sorting, filtering, and search run on the Django side."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/tables/ag-grid/",
+        "docs_url": DOCS_URL + "tables/ag-grid/",
         "highlights": [
             {
                 "title": _("Scroll and sort"),

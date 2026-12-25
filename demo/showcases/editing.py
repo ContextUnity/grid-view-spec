@@ -29,6 +29,7 @@ from grid_view_spec.types.table_v2 import (
 )
 
 from demo.data import CATEGORIES, get_products
+from demo.nav import DOCS_URL
 from demo.showcases.shared import DATE, USD
 
 COMMIT_ENDPOINT = "/editing/save/{id}/"
@@ -334,7 +335,7 @@ def editing_page_copy() -> dict[str, object]:
             "Text, number, select, checkbox, and date editors on the HTML table and on AG Grid, all "
             "saved through one Django endpoint."
         ),
-        "docs_url": "https://alpiua.github.io/grid-view-spec/tables/editing/",
+        "docs_url": DOCS_URL + "tables/editing/",
         "highlights": [
             {
                 "title": _("Break a rule in the browser"),

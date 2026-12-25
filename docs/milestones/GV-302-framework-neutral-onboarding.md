@@ -32,7 +32,7 @@ depends_on:
 
 The quickstart, the export guides, the README, and the demo install page start from
 `grid-view-spec[django]` and mention other hosts in passing. After
-[GV-301](GV-301-asgi-host-parity.md) both hosts have the same services, so the material presents them
+[GV-301](archive/GV-301-asgi-host-parity.md) both hosts have the same services, so the material presents them
 as equal choices.
 
 ## Scope boundaries

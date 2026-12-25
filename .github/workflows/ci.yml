@@ -29,15 +29,25 @@ jobs:
       - run: uv run python -m pytest
 
   demo:
-    name: Demo application
+    name: Demo ${{ matrix.suite }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [demo.tests, demo.test_browser]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
-      - run: make build test
+      - run: make build test TESTS=${{ matrix.suite }} 2>&1 | tee "$RUNNER_TEMP/demo.log"
+        shell: bash
         working-directory: demo
+      - name: Report failures as annotations
+        if: failure()
+        run: |
+          grep -E '^(ERROR|FAIL|FAILED|Ran)|(Error|Exception):|make: \*\*\*' "$RUNNER_TEMP/demo.log" |
+            head -n 9 | sed 's/^/::error::/'
 
   docs:
     name: LLM context bundle

@@ -339,15 +339,21 @@ def editing_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Break a rule in the browser"),
-                "desc": _("Clear a name or type 5000 into Stock: the editor's own limits stop the value before any request is sent."),
+                "desc": _(
+                    "Clear a name or type 5000 into Stock: the editor's own limits stop the value before any request is sent."
+                ),
             },
             {
                 "title": _("Break a rule on the host"),
-                "desc": _("Set Stock to 0 on an active product: the host answers 400 with a message, and the cell goes back."),
+                "desc": _(
+                    "Set Stock to 0 on an active product: the host answers 400 with a message, and the cell goes back."
+                ),
             },
             {
                 "title": _("Let the host answer"),
-                "desc": _("Type a name with extra spaces, or change Stock in the grid: the saved row comes back, so the name is tidied and Stock value is recalculated."),
+                "desc": _(
+                    "Type a name with extra spaces, or change Stock in the grid: the saved row comes back, so the name is tidied and Stock value is recalculated."
+                ),
             },
         ],
         "host_boundary": _(

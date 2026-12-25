@@ -57,7 +57,7 @@ Interactive tree reordering in `demo.showcases.tree` demonstrates server-validat
 ## System topology
 
 ```
-grid-view-spec-demo/
+demo/
 ├── config/             # Django project settings, WSGI, ASGI, and root routing
 ├── demo/               # Showcase application
 │   ├── showcases/      # Declarative GridViewSpec builders and mock datasets

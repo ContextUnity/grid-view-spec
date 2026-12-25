@@ -199,7 +199,12 @@ def build_columns(request: HttpRequest) -> Built:
                     ),
                     # badge renderer: value -> colour class and label
                     GridViewColumn(
-                        id="status", label="Status", field="status", renderer="badge", align="center", extra=STATUS_BADGE
+                        id="status",
+                        label="Status",
+                        field="status",
+                        renderer="badge",
+                        align="center",
+                        extra=STATUS_BADGE,
                     ),
                     # not sortable, and hidden until the user enables it in column settings
                     GridViewColumn(id="rep", label="Sales rep", field="rep", sortable=False),
@@ -379,7 +384,12 @@ def build_column_settings(request: HttpRequest) -> Built:
                     ),
                     GridViewColumn(id="rating", label="Rating", field="rating", type="number", align="right"),
                     GridViewColumn(
-                        id="updated", label="Updated", field="updated", type="date", date_time_formatter=DATE, hidden=True
+                        id="updated",
+                        label="Updated",
+                        field="updated",
+                        type="date",
+                        date_time_formatter=DATE,
+                        hidden=True,
                     ),
                 ),
             ),
@@ -606,7 +616,11 @@ def build_actions(request: HttpRequest) -> Built:
                     ),
                     # disabled: the reason is shown as a tooltip
                     GridViewButtonAction(
-                        id="refund", label="Refund", action="catalog.notify", disabled=True, reason="Select an order first"
+                        id="refund",
+                        label="Refund",
+                        action="catalog.notify",
+                        disabled=True,
+                        reason="Select an order first",
                     ),
                 ),
             ),
@@ -643,15 +657,27 @@ def build_filters(request: HttpRequest) -> Built:
                 schema=(
                     # scope="client": the runtime filters the rendered rows itself
                     GridViewFilter(
-                        id="region", label="Region", param="region", type="multiselect", scope="client",
+                        id="region",
+                        label="Region",
+                        param="region",
+                        type="multiselect",
+                        scope="client",
                         options=options(REGIONS),
                     ),
                     GridViewFilter(
-                        id="channel", label="Channel", param="channel", type="select", scope="client",
+                        id="channel",
+                        label="Channel",
+                        param="channel",
+                        type="select",
+                        scope="client",
                         options=options(CHANNELS),
                     ),
                     GridViewFilter(
-                        id="status", label="Status", param="status", type="multiselect", scope="client",
+                        id="status",
+                        label="Status",
+                        param="status",
+                        type="multiselect",
+                        scope="client",
                         options=options(ORDER_STATUSES, STATUS_LABELS),
                     ),
                 ),
@@ -808,7 +834,11 @@ def build_layout(request: HttpRequest) -> Built:
                     GridViewColumn(id="number", label="Order", field="number"),
                     GridViewColumn(id="customer", label="Customer", field="customer"),
                     GridViewColumn(
-                        id="amount", label="Amount", field="amount", type="currency", align="right",
+                        id="amount",
+                        label="Amount",
+                        field="amount",
+                        type="currency",
+                        align="right",
                         currency_formatter=USD,
                     ),
                 ),
@@ -925,7 +955,9 @@ _TOOLBAR_COMMON = {
     ),
     "try_it": (
         _("Type status:shipped, then add amount:>500, then -online: each term narrows the rows as you type."),
-        _("Type a search, click the bookmark next to the search box, then Save: the search is listed there and one click applies it again."),
+        _(
+            "Type a search, click the bookmark next to the search box, then Save: the search is listed there and one click applies it again."
+        ),
         _("PDF and XLSX download the same 20 orders, filtered by the search text."),
         _("The gear opens column settings: hide, reorder, or pin columns."),
     ),
@@ -947,7 +979,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="tables",
         group=_TABLES,
         label=_("Simple table"),
-        description=_("A server-rendered HTML table: typed cells, badges, and click-to-sort headers, with no grid library."),
+        description=_(
+            "A server-rendered HTML table: typed cells, badges, and click-to-sort headers, with no grid library."
+        ),
         build=build_simple_table,
         host_owns=_("The rows: which products, in which order, and what the current user may see."),
         spec_owns=_("Columns, cell types and formatting, the empty message, and sorting in the browser."),
@@ -998,7 +1032,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="currency-formatting",
         group=_TABLES,
         label=_("Currency formatting"),
-        description=_("One amount per row shown under different currency and locale rules. Formatting only: no exchange rates are applied."),
+        description=_(
+            "One amount per row shown under different currency and locale rules. Formatting only: no exchange rates are applied."
+        ),
         build=build_currency_formatting,
         host_owns=_("The numeric amount, and any currency conversion before it reaches the row."),
         spec_owns=_("Symbol, grouping, decimal separator, precision, and the text shown for a missing value."),
@@ -1012,10 +1048,16 @@ ELEMENTS: tuple[Element, ...] = (
         slug="column-filters",
         group=_TABLES,
         label=_("Column filters"),
-        description=_("Filters that live in the column headers: a checklist of values for some columns, a text expression for the rest."),
+        description=_(
+            "Filters that live in the column headers: a checklist of values for some columns, a text expression for the rest."
+        ),
         build=build_column_filters,
-        host_owns=_("The rows. With a client scope nothing else is needed; a server scope sends the filter model to the host."),
-        spec_owns=_("Which columns get a filter and of which kind; the runtime builds the value list and filters the rows."),
+        host_owns=_(
+            "The rows. With a client scope nothing else is needed; a server scope sends the filter model to the host."
+        ),
+        spec_owns=_(
+            "Which columns get a filter and of which kind; the runtime builds the value list and filters the rows."
+        ),
         try_it=(
             _("Open the filter icon in the Region header and untick a region: its rows disappear."),
             _("In the Amount header filter type >500."),
@@ -1026,7 +1068,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="pagination",
         group=_TABLES,
         label=_("Pagination"),
-        description=_("Server-side paging over all 2,400 orders: the host returns one page, the footer links to the rest."),
+        description=_(
+            "Server-side paging over all 2,400 orders: the host returns one page, the footer links to the rest."
+        ),
         build=build_pagination,
         host_owns=_("Reading page and page_size from the request, validating them, and slicing the rows."),
         spec_owns=_("The footer: row range, page links, and page-size options built from the pagination numbers."),
@@ -1043,7 +1087,9 @@ ELEMENTS: tuple[Element, ...] = (
         description=_("A per-user dialog to hide, reorder, and pin columns. Choices are kept in this browser."),
         build=build_column_settings,
         host_owns=_("Nothing by default. A host can persist the preferences through the package's preferences route."),
-        spec_owns=_("The initial column order, pinning, and hidden columns, plus the dialog and its localStorage state."),
+        spec_owns=_(
+            "The initial column order, pinning, and hidden columns, plus the dialog and its localStorage state."
+        ),
         try_it=(
             _("Open the ⋮ menu at the right of the toolbar and choose Column settings."),
             _("Enable the hidden Updated column, or drag a column to a new position."),
@@ -1054,7 +1100,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="info-blocks",
         group=_CONTENT,
         label=_("Callouts & banners"),
-        description=_("Short messages in four tones, a full-width banner, and plain text. The numbers come from the sample data."),
+        description=_(
+            "Short messages in four tones, a full-width banner, and plain text. The numbers come from the sample data."
+        ),
         build=build_info_blocks,
         host_owns=_("The message text, here computed from product stock and order statuses."),
         spec_owns=_("Role, tone, and whether the reader can dismiss the message."),
@@ -1064,7 +1112,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="cards",
         group=_CONTENT,
         label=_("Cards"),
-        description=_("Summary cards with a title, a value, and a subtitle, as a grid or a list. A card with a link is clickable."),
+        description=_(
+            "Summary cards with a title, a value, and a subtitle, as a grid or a list. A card with a link is clickable."
+        ),
         build=build_cards,
         host_owns=_("The totals and their formatting; the link target of each card."),
         spec_owns=_("Presentation (grid, list, tiles, panel), tone, and the responsive card layout."),
@@ -1074,7 +1124,9 @@ ELEMENTS: tuple[Element, ...] = (
         slug="gallery",
         group=_CONTENT,
         label=_("Gallery & lightbox"),
-        description=_("A thumbnail grid that opens a full-size viewer. The images are local files, one per product category."),
+        description=_(
+            "A thumbnail grid that opens a full-size viewer. The images are local files, one per product category."
+        ),
         build=build_gallery,
         host_owns=_("Image URLs and alt text. The package never fetches or resizes images."),
         spec_owns=_("Grid columns and aspect ratio, and the lightbox with keyboard navigation."),
@@ -1098,12 +1150,21 @@ ELEMENTS: tuple[Element, ...] = (
         ),
         showcase=("demo_product_tree", _("Tree navigation showcase with drag and drop")),
     ),
-    Element(slug="toolbar", build=build_toolbar, description=_("One bar above a table: smart search, saved searches, a row counter, exports, and column settings."), **_TOOLBAR_COMMON),
+    Element(
+        slug="toolbar",
+        build=build_toolbar,
+        description=_(
+            "One bar above a table: smart search, saved searches, a row counter, exports, and column settings."
+        ),
+        **_TOOLBAR_COMMON,
+    ),
     Element(
         slug="actions",
         group=_TOOLBAR,
         label=_("Actions"),
-        description=_("Buttons, links, exports, and menus declared as data. Button actions call handlers the page registers."),
+        description=_(
+            "Buttons, links, exports, and menus declared as data. Button actions call handlers the page registers."
+        ),
         build=build_actions,
         host_owns=_("The JavaScript handler behind each button action, the link targets, and the export route."),
         spec_owns=_("Labels, variants, tones, disabled state with a reason, confirmation dialogs, and menus."),
@@ -1127,7 +1188,9 @@ ELEMENTS: tuple[Element, ...] = (
         label=_("Filters"),
         description=_("Select and multiselect filters in the toolbar, applied in the browser to the 20 loaded orders."),
         build=build_filters,
-        host_owns=_("The option lists. For server-scoped filters, also parsing the parameters and returning the filtered rows."),
+        host_owns=_(
+            "The option lists. For server-scoped filters, also parsing the parameters and returning the filtered rows."
+        ),
         spec_owns=_("The filter controls, their state, and client-side filtering of the target table."),
         try_it=(
             _("Pick two regions in the Region filter: the table narrows immediately."),
@@ -1142,7 +1205,9 @@ ELEMENTS: tuple[Element, ...] = (
         description=_("Headline numbers, either computed by the host or aggregated from the rows on the page."),
         build=build_kpi_cards,
         host_owns=_("Explicit values and their formatting, for totals that cover more than the loaded rows."),
-        spec_owns=_("Labels, tones, presentation (cards, strip, compact), and count, sum, average, min, and max over the rows."),
+        spec_owns=_(
+            "Labels, tones, presentation (cards, strip, compact), and count, sum, average, min, and max over the rows."
+        ),
         try_it=(
             _("The first row covers the whole year and is computed on the server."),
             _("The second row is aggregated from the 20 orders in the table underneath."),
@@ -1167,10 +1232,14 @@ ELEMENTS: tuple[Element, ...] = (
         slug="layout",
         group=_LAYOUT,
         label=_("Layout areas"),
-        description=_("Blocks are declared once and placed by a tree of areas: here a stack, two tabs, and a split with a side panel."),
+        description=_(
+            "Blocks are declared once and placed by a tree of areas: here a stack, two tabs, and a split with a side panel."
+        ),
         build=build_layout,
         host_owns=_("The data behind each block. No page-specific CSS or template is written for this arrangement."),
-        spec_owns=_("The area tree, tab switching, surfaces, and collapsing the split into one column on narrow screens."),
+        spec_owns=_(
+            "The area tree, tab switching, surfaces, and collapsing the split into one column on narrow screens."
+        ),
         try_it=(
             _("Switch to the Chart tab: its area is shown and the chart sums the ten listed orders by region."),
             _("Narrow the window: the side panel moves below the table."),
@@ -1190,13 +1259,17 @@ ELEMENTS: tuple[Element, ...] = (
         slug="inline-edit",
         group=_EDITING,
         label=_("Inline editing"),
-        description=_("Click Edit to turn the Status column into selects; each change is posted to a host endpoint that accepts or rejects it."),
+        description=_(
+            "Click Edit to turn the Status column into selects; each change is posted to a host endpoint that accepts or rejects it."
+        ),
         build=build_inline_edit,
         source=(build_workflow_spec,),
         host_owns=_("The commit endpoint: validation, permissions, and saving the change."),
         spec_owns=_("Which columns are editable, the editor and its options, and the commit request."),
         try_it=(
-            _("Click Edit above the table, change a Pending order to Processing, then click Done: the new status is saved."),
+            _(
+                "Click Edit above the table, change a Pending order to Processing, then click Done: the new status is saved."
+            ),
             _("Change a Pending order straight to Delivered: the host rejects it and the cell goes back."),
         ),
         showcase=("demo_workflows", _("Inline editing showcase")),

@@ -1,27 +1,27 @@
 UV ?= uv
-UV_RUN_FLAGS ?=
+# The demo runs against this checkout; `static` and `deploy` use the release in uv.lock.
+UV_RUN_FLAGS ?= --with-editable ..
 DJANGO = $(UV) run $(UV_RUN_FLAGS) python manage.py
+TESTS ?= demo
 DEPLOY_PATH = /var/www/gridviewspec
 
-.PHONY: live live-local build test static sync deploy check-host
+.PHONY: live build test static sync deploy check-host
 
 live: build
 	DEMO_DEBUG=1 $(DJANGO) runserver 0.0.0.0:8383
-
-live-local: UV_RUN_FLAGS = --with-editable ../grid-view-spec
-live-local: live
 
 build:
 	$(DJANGO) check
 
 test:
-	$(DJANGO) test demo
+	$(DJANGO) test $(TESTS)
 
 check-host:
 ifndef HOST
 	$(error HOST is required. Example: make deploy HOST=root@192.168.77.108)
 endif
 
+static: UV_RUN_FLAGS =
 static:
 	$(DJANGO) collectstatic --noinput
 

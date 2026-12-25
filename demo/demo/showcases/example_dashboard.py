@@ -87,6 +87,7 @@ class ExampleDashboardPage:
     def spec(self) -> GridViewSpec:
         """The spec that owns the exported table."""
         return self.orders_spec
+
     source: str = ""  # builder source shown in the "View code" tab
 
 
@@ -99,9 +100,7 @@ def matches_query(row: Mapping[str, object], query: str) -> bool:
     if not query:
         return True
     cells = {key: str(row[key]) for key in SEARCH_FIELDS}
-    return match_toolbar_query(
-        " ".join(cells.values()), query, cells=tuple(cells.values()), cells_by_key=cells
-    )
+    return match_toolbar_query(" ".join(cells.values()), query, cells=tuple(cells.values()), cells_by_key=cells)
 
 
 def filter_orders(
@@ -110,9 +109,7 @@ def filter_orders(
     """Apply every active facet and the search; ``exclude`` skips one facet (exclude-own)."""
     active = [(param, values) for param, values in selections.items() if values and param != exclude]
     return tuple(
-        row
-        for row in orders
-        if all(row[param] in values for param, values in active) and matches_query(row, query)
+        row for row in orders if all(row[param] in values for param, values in active) and matches_query(row, query)
     )
 
 
@@ -286,8 +283,7 @@ def build_dashboard_spec(
                     data=tuple(channel_by_region),
                     options={
                         "series": [
-                            {"key": channel, "label": channel, "color": CHANNEL_COLORS[channel]}
-                            for channel in CHANNELS
+                            {"key": channel, "label": channel, "color": CHANNEL_COLORS[channel]} for channel in CHANNELS
                         ],
                         "y_axis_format": "symbol",
                         "y_axis_symbol": "K",
@@ -370,8 +366,12 @@ def build_orders_spec(*, total: int, page: int, page_size: int) -> GridViewSpec:
                     GridViewColumn(id="rep", label=_("Sales rep"), field="rep", hidden=True),
                     GridViewColumn(id="qty", label=_("Units"), field="qty", type="number", align="right"),
                     GridViewColumn(
-                        id="amount", label=_("Amount"), field="amount",
-                        type="currency", align="right", currency_formatter=USD,
+                        id="amount",
+                        label=_("Amount"),
+                        field="amount",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
                     ),
                     status_column(),
                 ),

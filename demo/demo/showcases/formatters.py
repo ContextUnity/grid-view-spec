@@ -75,28 +75,43 @@ def build_formatter_showcase() -> tuple[GridViewSpec, tuple[JsonObject, ...]]:
                     GridViewColumn(id="number", label=_("Order"), field="number", width="110px"),
                     GridViewColumn(id="country", label=_("Customer country"), field="country"),
                     GridViewColumn(
-                        id="iso", label=_("Stored value, UTC"), field="placed_at", type="datetime",
+                        id="iso",
+                        label=_("Stored value, UTC"),
+                        field="placed_at",
+                        type="datetime",
                         date_time_formatter=DateTimeFormatter(format="iso", timezone="UTC"),
                     ),
                     GridViewColumn(
-                        id="new_york", label=_("New York, en-US"), field="placed_at", type="datetime",
+                        id="new_york",
+                        label=_("New York, en-US"),
+                        field="placed_at",
+                        type="datetime",
                         date_time_formatter=DateTimeFormatter(
                             format="datetime", locale="en-US", timezone="America/New_York"
                         ),
                     ),
                     GridViewColumn(
-                        id="kyiv", label=_("Kyiv, uk-UA"), field="placed_at", type="datetime",
+                        id="kyiv",
+                        label=_("Kyiv, uk-UA"),
+                        field="placed_at",
+                        type="datetime",
                         date_time_formatter=DateTimeFormatter(
                             format="datetime", locale="uk-UA", timezone="Europe/Kyiv"
                         ),
                     ),
                     GridViewColumn(
-                        id="tokyo_time", label=_("Tokyo, time only"), field="placed_at", type="datetime",
+                        id="tokyo_time",
+                        label=_("Tokyo, time only"),
+                        field="placed_at",
+                        type="datetime",
                         date_time_formatter=DateTimeFormatter(format="time", locale="ja-JP", timezone="Asia/Tokyo"),
                     ),
                 ),
             ),
-            GridViewContent(id="money_caption", body=_("Stored amounts: a fixed currency, then the row's own currency in two locales")),
+            GridViewContent(
+                id="money_caption",
+                body=_("Stored amounts: a fixed currency, then the row's own currency in two locales"),
+            ),
             # The invoice columns take the currency from each row's `invoice_currency`.
             GridViewTable(
                 id="formatter_money",
@@ -106,21 +121,37 @@ def build_formatter_showcase() -> tuple[GridViewSpec, tuple[JsonObject, ...]]:
                     GridViewColumn(id="country", label=_("Customer country"), field="country"),
                     GridViewColumn(id="invoice_currency", label=_("Row currency"), field="invoice_currency"),
                     GridViewColumn(
-                        id="amount", label=_("Amount, fixed USD"), field="amount", type="currency", align="right",
+                        id="amount",
+                        label=_("Amount, fixed USD"),
+                        field="amount",
+                        type="currency",
+                        align="right",
                         currency_formatter=USD,
                     ),
                     GridViewColumn(
-                        id="invoice", label=_("Invoice, en-US"), field="invoice", type="currency", align="right",
+                        id="invoice",
+                        label=_("Invoice, en-US"),
+                        field="invoice",
+                        type="currency",
+                        align="right",
                         currency_formatter=row_currency,
                     ),
                     GridViewColumn(
-                        id="invoice_uk", label=_("Invoice, uk-UA"), field="invoice", type="currency", align="right",
+                        id="invoice_uk",
+                        label=_("Invoice, uk-UA"),
+                        field="invoice",
+                        type="currency",
+                        align="right",
                         currency_formatter=dataclasses.replace(row_currency, locale="uk-UA"),
                     ),
                 ),
             ),
         ),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("dates_caption", "formatter_dates", "money_caption", "formatter_money"))),
+        layout=GridViewLayout(
+            root=GridViewArea(
+                id="root", blocks=("dates_caption", "formatter_dates", "money_caption", "formatter_money")
+            )
+        ),
     )
     result = validate_spec(spec)
     assert result.ok, [diagnostic.message for diagnostic in result.diagnostics]
@@ -140,15 +171,21 @@ def formatters_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Read one row across"),
-                "desc": _("In the first table the UTC, New York, Kyiv, and Tokyo columns all format the same placed_at field."),
+                "desc": _(
+                    "In the first table the UTC, New York, Kyiv, and Tokyo columns all format the same placed_at field."
+                ),
             },
             {
                 "title": _("Per-row currency"),
-                "desc": _("In the second table the invoice columns take the currency from each row; the yen row has no decimals."),
+                "desc": _(
+                    "In the second table the invoice columns take the currency from each row; the yen row has no decimals."
+                ),
             },
             {
                 "title": _("Locale changes the layout"),
-                "desc": _("Compare the two invoice columns: en-US puts the symbol first, uk-UA puts it last and swaps separators."),
+                "desc": _(
+                    "Compare the two invoice columns: en-US puts the symbol first, uk-UA puts it last and swaps separators."
+                ),
             },
         ],
         "host_boundary": _(

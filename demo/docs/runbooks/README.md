@@ -5,7 +5,7 @@ doc_type: guide
 
 # Runbooks Index
 
-This section contains operational instructions and developer workflows for `grid-view-spec-demo`.
+This section contains operational instructions and developer workflows for the demo.
 
 ## Available runbooks
 

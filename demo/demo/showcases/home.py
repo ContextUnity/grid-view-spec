@@ -78,9 +78,7 @@ def build_home_example(rows: tuple[dict, ...]) -> GridViewSpec:
             ),
         ),
         layout=GridViewLayout(
-            root=GridViewArea(
-                id="root", blocks=("totals", "by_category", "categories")
-            ),
+            root=GridViewArea(id="root", blocks=("totals", "by_category", "categories")),
         ),
     )
 

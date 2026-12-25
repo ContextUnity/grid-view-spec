@@ -11,14 +11,13 @@ renderers, and the browser runtime.
 
 ```bash
 git clone https://github.com/ContextUnity/grid-view-spec.git
-git clone https://github.com/alpiua/grid-view-spec-demo.git
-cd grid-view-spec-demo
+cd grid-view-spec/demo
 uv sync --all-groups
 make live
 ```
 
-Keep the package checkout beside the demo checkout: `pyproject.toml` resolves
-`grid-view-spec` from `../grid-view-spec` and requires version `2.1.1` or newer.
+The `make` targets run the demo against the package source in the parent directory. `make deploy` uses the
+`grid-view-spec` release locked in `uv.lock`.
 
 Open http://127.0.0.1:8383/
 
@@ -36,7 +35,7 @@ the service.
 ```bash
 make build  # Django system checks
 make test   # Django routes and spec contracts
-uv run python manage.py test demo.test_browser  # browser interactions
+make test TESTS=demo.test_browser  # browser interactions
 ```
 
 ## Pages
@@ -85,4 +84,3 @@ Repository-specific architecture, runbooks, and testing documentation live in th
 - [Development & Local Operations](docs/runbooks/development.md)
 - [Testing & Verification Strategy](docs/testing/README.md)
 - [Design Audit Plans & Proposals](docs/plans/README.md)
-- [Documentation Governance](docs/AGENTS.md)

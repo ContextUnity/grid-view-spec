@@ -20,5 +20,11 @@ dev = [
     "selenium>=4.20",
 ]
 
-[tool.uv.sources]
-#grid-view-spec = { path = "../grid-view-spec", editable = true }
+
+[tool.ruff]
+extend = "../pyproject.toml"
+line-length = 120
+
+[tool.ruff.lint]
+# Showcase copy and translated strings stay on one line.
+extend-ignore = ["E501"]

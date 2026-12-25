@@ -28,6 +28,17 @@ jobs:
       - run: uv run basedpyright --warnings src/grid_view_spec tests
       - run: uv run python -m pytest
 
+  demo:
+    name: Demo application
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: make build test
+        working-directory: demo
+
   docs:
     name: LLM context bundle
     runs-on: ubuntu-latest
@@ -63,7 +74,7 @@ jobs:
   build:
     name: Build package
     runs-on: ubuntu-latest
-    needs: [test, docs, build-js]
+    needs: [test, demo, docs, build-js]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

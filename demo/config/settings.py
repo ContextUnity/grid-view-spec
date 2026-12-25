@@ -10,7 +10,6 @@ from django.core.management.utils import get_random_secret_key
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-
 def _secret_key(path: Path) -> str:
     """Read the cookie signing key, creating it on the first run."""
     if not path.exists():

@@ -86,8 +86,12 @@ def build_composition_spec() -> GridViewSpec:
                     GridViewColumn(id="orders", label=_("Orders"), field="orders", type="number", align="right"),
                     GridViewColumn(id="units", label=_("Units"), field="units", type="number", align="right"),
                     GridViewColumn(
-                        id="revenue", label=_("Revenue"), field="revenue",
-                        type="currency", align="right", currency_formatter=USD_WHOLE,
+                        id="revenue",
+                        label=_("Revenue"),
+                        field="revenue",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD_WHOLE,
                     ),
                 ),
             ),
@@ -151,8 +155,12 @@ def build_composition_spec() -> GridViewSpec:
                     GridViewColumn(id="number", label=_("Order"), field="number"),
                     GridViewColumn(id="customer", label=_("Customer"), field="customer"),
                     GridViewColumn(
-                        id="amount", label=_("Amount"), field="amount",
-                        type="currency", align="right", currency_formatter=USD,
+                        id="amount",
+                        label=_("Amount"),
+                        field="amount",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
                     ),
                     status_column(),
                 ),
@@ -199,8 +207,12 @@ def build_composition_spec() -> GridViewSpec:
                         id="composition_tables_area",
                         type="split",
                         areas=(
-                            GridViewArea(id="composition_orders_area", type="table-card", blocks=("composition_orders",)),
-                            GridViewArea(id="composition_reorder_area", type="table-card", blocks=("composition_reorder",)),
+                            GridViewArea(
+                                id="composition_orders_area", type="table-card", blocks=("composition_orders",)
+                            ),
+                            GridViewArea(
+                                id="composition_reorder_area", type="table-card", blocks=("composition_reorder",)
+                            ),
                         ),
                     ),
                     GridViewArea(

@@ -107,12 +107,17 @@ def _clean_wire_dict(obj: object, parent_key: str | None = None) -> object:
                 lazy = v.get("lazy", {})
                 if not lazy.get("enabled") and v.get("htmx") is True:
                     continue
-            if k == "presets" and isinstance(v, dict) and v == {
-                "select_all": True,
-                "empty": False,
-                "non_empty": False,
-                "auto_empty": True,
-            }:
+            if (
+                k == "presets"
+                and isinstance(v, dict)
+                and v
+                == {
+                    "select_all": True,
+                    "empty": False,
+                    "non_empty": False,
+                    "auto_empty": True,
+                }
+            ):
                 continue
             if k in _DEFAULTS_TO_STRIP and v == _DEFAULTS_TO_STRIP[k]:
                 continue
@@ -135,11 +140,7 @@ def _clean_wire_dict(obj: object, parent_key: str | None = None) -> object:
         return cleaned
     elif isinstance(obj, list):
         cleaned_list = [_clean_wire_dict(item, parent_key) for item in obj]
-        return [
-            item
-            for item in cleaned_list
-            if item is not None and item != "" and item != {}
-        ]
+        return [item for item in cleaned_list if item is not None and item != "" and item != {}]
     return obj
 
 
@@ -244,19 +245,27 @@ def example_dashboard(request: HttpRequest) -> HttpResponse:
             "highlights": [
                 {
                     "title": _("Filter everything at once"),
-                    "desc": _("Pick a region, status, category, or channel. The KPIs, all four charts, and the order list are recomputed on the server from the same slice."),
+                    "desc": _(
+                        "Pick a region, status, category, or channel. The KPIs, all four charts, and the order list are recomputed on the server from the same slice."
+                    ),
                 },
                 {
                     "title": _("Read the facet counts"),
-                    "desc": _("Open another filter afterwards: every option shows how many orders it matches within the current selection."),
+                    "desc": _(
+                        "Open another filter afterwards: every option shows how many orders it matches within the current selection."
+                    ),
                 },
                 {
                     "title": _("Search with operators"),
-                    "desc": _("Type tent+europe (both terms), tent,rope (either), or -delivered (exclude) in the search box. Search narrows the same slice as the filters."),
+                    "desc": _(
+                        "Type tent+europe (both terms), tent,rope (either), or -delivered (exclude) in the search box. Search narrows the same slice as the filters."
+                    ),
                 },
                 {
                     "title": _("Export the slice"),
-                    "desc": _("PDF and XLSX contain every order in the current slice, not only the visible page. The gear icon hides, reorders, and pins columns."),
+                    "desc": _(
+                        "PDF and XLSX contain every order in the current slice, not only the visible page. The gear icon hides, reorders, and pins columns."
+                    ),
                 },
             ],
             "host_boundary": _(
@@ -361,15 +370,21 @@ def filters(request: HttpRequest) -> HttpResponse:
             "highlights": [
                 {
                     "title": _("Watch the counts move"),
-                    "desc": _("Tick a region, then open Status, Category, or Channel: their counts now describe that region only, and options with no orders are disabled."),
+                    "desc": _(
+                        "Tick a region, then open Status, Category, or Channel: their counts now describe that region only, and options with no orders are disabled."
+                    ),
                 },
                 {
                     "title": _("Widen the same filter"),
-                    "desc": _("Reopen Region: its own counts are unchanged, because a filter is counted with every other filter applied but not itself."),
+                    "desc": _(
+                        "Reopen Region: its own counts are unchanged, because a filter is counted with every other filter applied but not itself."
+                    ),
                 },
                 {
                     "title": _("No page reload"),
-                    "desc": _("Changes are sent after a short pause and only the spec is swapped: filter bar, summary cards, and table. The URL keeps the selection, so it can be shared."),
+                    "desc": _(
+                        "Changes are sent after a short pause and only the spec is swapped: filter bar, summary cards, and table. The URL keeps the selection, so it can be shared."
+                    ),
                 },
             ],
             "host_boundary": _(
@@ -462,11 +477,15 @@ def composition(request: HttpRequest) -> HttpResponse:
             "highlights": [
                 {
                     "title": _("Switch tabs"),
-                    "desc": _("Overview stacks KPI cards above two charts, Tables puts two worklists side by side, Split pairs a table with a chart. All three panes are rendered once; switching makes no request."),
+                    "desc": _(
+                        "Overview stacks KPI cards above two charts, Tables puts two worklists side by side, Split pairs a table with a chart. All three panes are rendered once; switching makes no request."
+                    ),
                 },
                 {
                     "title": _("Filter the Split table"),
-                    "desc": _("On the Split tab, click the filter icon in the Orders header and type >400. The chart beside the table, and both charts on Overview, redraw from the rows that remain."),
+                    "desc": _(
+                        "On the Split tab, click the filter icon in the Orders header and type >400. The chart beside the table, and both charts on Overview, redraw from the rows that remain."
+                    ),
                 },
                 {
                     "title": _("Narrow the window"),
@@ -536,7 +555,9 @@ def _wire_result_html(request: HttpRequest, text: str) -> str:
         return render_to_string("demo/_schema_result.html", context, request=request)
     except Exception as exc:  # noqa: BLE001 - a visitor's document must never produce a 500
         failed = schema_playground.WireResult(
-            diagnostics=(GridViewDiagnostic(severity="error", code="RENDER_ERROR", message=f"{type(exc).__name__}: {exc}"),),
+            diagnostics=(
+                GridViewDiagnostic(severity="error", code="RENDER_ERROR", message=f"{type(exc).__name__}: {exc}"),
+            ),
             stage="render",
         )
         return render_to_string(
@@ -568,13 +589,35 @@ def schema_render(request: HttpRequest) -> HttpResponse:
 
 
 _MCP_TOOLS = (
-    ("gridview_catalog", "", _("Block types, area types, registries and rules, plus the host contract: backends, the GridViewHost protocol, and the HTTP routes.")),
-    ("gridview_schema", 'target="GridViewSpec"', _("The JSON Schema of the whole spec or of one named definition, such as GridViewTable.")),
-    ("gridview_examples", "case", _("A ready-made valid spec for a named case, to start from instead of a blank page.")),
-    ("gridview_validate", "spec", _("Checks a wire document and returns diagnostics with a code, a path, and a message.")),
+    (
+        "gridview_catalog",
+        "",
+        _(
+            "Block types, area types, registries and rules, plus the host contract: backends, the GridViewHost protocol, and the HTTP routes."
+        ),
+    ),
+    (
+        "gridview_schema",
+        'target="GridViewSpec"',
+        _("The JSON Schema of the whole spec or of one named definition, such as GridViewTable."),
+    ),
+    (
+        "gridview_examples",
+        "case",
+        _("A ready-made valid spec for a named case, to start from instead of a blank page."),
+    ),
+    (
+        "gridview_validate",
+        "spec",
+        _("Checks a wire document and returns diagnostics with a code, a path, and a message."),
+    ),
     ("gridview_normalize", "spec, policy=None", _("Fills in defaults and puts fields in a stable order.")),
     ("gridview_a2ui_catalog", "", _("The catalog of the A2UI projection: what a patch may address.")),
-    ("gridview_apply_patch", "spec, patch", _("Applies a list of patch operations to a spec; if any operation is invalid, nothing is applied.")),
+    (
+        "gridview_apply_patch",
+        "spec, patch",
+        _("Applies a list of patch operations to a spec; if any operation is invalid, nothing is applied."),
+    ),
 )
 
 

@@ -75,30 +75,52 @@ def order_columns() -> tuple[GridViewColumn, ...]:
     return (
         GridViewColumn(id="number", label=_("Order"), field="number", width="100", min_width="100"),
         GridViewColumn(
-            id="date", label=_("Date"), field="date", type="date", width="105", min_width="105",
+            id="date",
+            label=_("Date"),
+            field="date",
+            type="date",
+            width="105",
+            min_width="105",
             date_time_formatter=DATE,
         ),
         GridViewColumn(id="customer", label=_("Customer"), field="customer", width="175", min_width="150"),
         GridViewColumn(
-            id="region", label=_("Region"), field="region", width="130", min_width="125",
+            id="region",
+            label=_("Region"),
+            field="region",
+            width="130",
+            min_width="125",
             filter=_set_filter("region", _("Region"), REGIONS),
         ),
         GridViewColumn(
-            id="channel", label=_("Channel"), field="channel", width="110", min_width="105",
+            id="channel",
+            label=_("Channel"),
+            field="channel",
+            width="110",
+            min_width="105",
             filter=_set_filter("channel", _("Channel"), CHANNELS),
         ),
         GridViewColumn(id="product", label=_("Product"), field="product", width="200", min_width="170"),
         # Hidden by default; the gear button brings it back.
-        GridViewColumn(
-            id="category", label=_("Category"), field="category", width="125", min_width="120", hidden=True
-        ),
+        GridViewColumn(id="category", label=_("Category"), field="category", width="125", min_width="120", hidden=True),
         GridViewColumn(id="qty", label=_("Qty"), field="qty", type="number", align="right", width="70", min_width="65"),
         GridViewColumn(
-            id="amount", label=_("Amount"), field="amount", type="currency", align="right", width="110",
-            min_width="105", currency_formatter=USD,
+            id="amount",
+            label=_("Amount"),
+            field="amount",
+            type="currency",
+            align="right",
+            width="110",
+            min_width="105",
+            currency_formatter=USD,
         ),
         GridViewColumn(
-            id="status", label=_("Status"), field="status", renderer="badge", width="120", min_width="115",
+            id="status",
+            label=_("Status"),
+            field="status",
+            renderer="badge",
+            width="120",
+            min_width="115",
             filter=_set_filter("status", _("Status"), _STATUS_NAMES),
             extra=STATUS_BADGE_EXTRA,
         ),
@@ -141,12 +163,18 @@ def build_ag_grid_spec(*, category: str = "", backend: str = "ag_grid", total: i
                 id="sales_grid_actions",
                 items=(
                     GridViewExportAction(
-                        id="sales_grid_pdf", label="PDF", format="pdf",
-                        target="sales_grid_table", params={"builder": "sales_grid"},
+                        id="sales_grid_pdf",
+                        label="PDF",
+                        format="pdf",
+                        target="sales_grid_table",
+                        params={"builder": "sales_grid"},
                     ),
                     GridViewExportAction(
-                        id="sales_grid_xlsx", label="XLSX", format="xlsx",
-                        target="sales_grid_table", params={"builder": "sales_grid"},
+                        id="sales_grid_xlsx",
+                        label="XLSX",
+                        format="xlsx",
+                        target="sales_grid_table",
+                        params={"builder": "sales_grid"},
                     ),
                 ),
             ),
@@ -169,9 +197,7 @@ def build_ag_grid_spec(*, category: str = "", backend: str = "ag_grid", total: i
                 columns=order_columns(),
             ),
         ),
-        layout=GridViewLayout(
-            root=GridViewArea(id="root", blocks=("sales_grid_toolbar", "sales_grid_table"))
-        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("sales_grid_toolbar", "sales_grid_table"))),
     )
     result = validate_spec(spec)
     assert result.ok, [item.message for item in result.diagnostics]
@@ -239,15 +265,21 @@ def ag_grid_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Scroll and sort"),
-                "desc": _("Scroll to load further blocks, then click the Amount header: the order comes back from the server."),
+                "desc": _(
+                    "Scroll to load further blocks, then click the Amount header: the order comes back from the server."
+                ),
             },
             {
                 "title": _("Filter by value"),
-                "desc": _("Open the filter icon on Region, Channel, or Status. Counts follow the other active filters."),
+                "desc": _(
+                    "Open the filter icon on Region, Channel, or Status. Counts follow the other active filters."
+                ),
             },
             {
                 "title": _("Smart search"),
-                "desc": _("Type tent to match any column, region:Europe to scope a term to one column, or -returned to exclude."),
+                "desc": _(
+                    "Type tent to match any column, region:Europe to scope a term to one column, or -returned to exclude."
+                ),
             },
             {
                 "title": _("Export the current slice"),

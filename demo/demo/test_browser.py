@@ -92,7 +92,7 @@ class DemoBrowserTests(StaticLiveServerTestCase):
     def grid_column(self, column: str, rows: int = 5) -> list[str]:
         return self.js(
             "return [...Array(arguments[1]).keys()].map((index) => "
-            "document.querySelector(`.ag-center-cols-container .ag-row[row-index=\"${index}\"] [col-id=\"${arguments[0]}\"]`)"
+            'document.querySelector(`.ag-center-cols-container .ag-row[row-index="${index}"] [col-id="${arguments[0]}"]`)'
             "?.textContent.trim() ?? null)",
             column,
             rows,
@@ -132,9 +132,7 @@ class DemoBrowserTests(StaticLiveServerTestCase):
             for path in ALL_PATHS:
                 with self.subTest(path=path):
                     self.open(path)
-                    width, scroll_width = self.js(
-                        "return [window.innerWidth, document.documentElement.scrollWidth]"
-                    )
+                    width, scroll_width = self.js("return [window.innerWidth, document.documentElement.scrollWidth]")
                     self.assertEqual(width, 390)
                     self.assertLessEqual(scroll_width, 390)
         finally:
@@ -159,7 +157,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
                     if close == "escape":
                         self.find("body").send_keys(Keys.ESCAPE)
                     elif close == "outside":
-                        ActionChains(self.browser).move_to_element_with_offset(self.find("body"), 180, 200).click().perform()
+                        ActionChains(self.browser).move_to_element_with_offset(
+                            self.find("body"), 180, 200
+                        ).click().perform()
                     elif close == "toggle":
                         toggle.click()
                     else:
@@ -169,7 +169,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
                         toggle = self.find("#mobile-nav-toggle")
                     self.wait.until(lambda _: self.js(nav_right) <= 0)
                     self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
-            self.assertEqual(self.find("#site-nav a[aria-current=page]").get_attribute("href").split("/")[-2], "filters")
+            self.assertEqual(
+                self.find("#site-nav a[aria-current=page]").get_attribute("href").split("/")[-2], "filters"
+            )
         finally:
             self.browser.execute_cdp_cmd("Emulation.clearDeviceMetricsOverride", {})
 
@@ -376,12 +378,15 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         total_trend = self.js(trend)
 
         self.toggle_option("region", "Europe")
-        self.until_texts(kpis, [
-            usd(sum(o["amount"] for o in europe)),
-            f"{len(europe):,}",
-            usd(sum(o["amount"] for o in europe) / len(europe), 2),
-            f"{sum(o['status'] == 'returned' for o in europe) / len(europe):.1%}",
-        ])
+        self.until_texts(
+            kpis,
+            [
+                usd(sum(o["amount"] for o in europe)),
+                f"{len(europe):,}",
+                usd(sum(o["amount"] for o in europe) / len(europe), 2),
+                f"{sum(o['status'] == 'returned' for o in europe) / len(europe):.1%}",
+            ],
+        )
         self.until_texts(numbers, [order["number"] for order in europe[:10]])
         self.wait.until(lambda _: (self.js(trend) or total_trend) < total_trend)
         self.assertIn("region=Europe", self.browser.current_url)
@@ -403,7 +408,7 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         def counts(param: str) -> dict[str, int]:
             return dict(
                 self.js(
-                    "return [...document.querySelectorAll(`[data-filter-param=\"${arguments[0]}\"] input[data-cm-facet-count]`)]"
+                    'return [...document.querySelectorAll(`[data-filter-param="${arguments[0]}"] input[data-cm-facet-count]`)]'
                     ".map((input) => [input.value, Number(input.dataset.cmFacetCount)])",
                     param,
                 )
@@ -565,8 +570,10 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.assertEqual(self.texts("#catalog-details .detail-panel__title"), [first["name"]])
         search = self.find("#block-catalog_toolbar [data-cm-toolbar-search]")
         search.send_keys("rope")
-        rows = '#block-catalog_table tr.cm-row[data-cm-row-id]:not([hidden])'
-        self.wait.until(lambda browser: len([r for r in browser.find_elements(By.CSS_SELECTOR, rows) if r.is_displayed()]) == 1)
+        rows = "#block-catalog_table tr.cm-row[data-cm-row-id]:not([hidden])"
+        self.wait.until(
+            lambda browser: len([r for r in browser.find_elements(By.CSS_SELECTOR, rows) if r.is_displayed()]) == 1
+        )
         self.find('#block-catalog_table tr[data-cm-row-id="CLB-420"]').click()
         self.until_texts("#catalog-details .detail-panel__title", [rope["name"]])
         facts = dict(zip(self.texts("#catalog-details dt"), self.texts("#catalog-details dd"), strict=True))
@@ -598,17 +605,19 @@ class DemoBrowserTests(StaticLiveServerTestCase):
     def test_tree_drop_is_saved_when_accepted_and_undone_when_rejected(self) -> None:
         row = '[data-node-id="{}"] > .cm-nav-tree-row'
         parent_of = "return document.querySelector(`[data-node-id=\"${arguments[0]}\"]`).parentElement.closest('[data-node-id]').dataset.nodeId"
-        climbing_count = f'{row.format("category:Climbing")} .cm-nav-tree-count'
+        climbing_count = f"{row.format('category:Climbing')} .cm-nav-tree-count"
         status = "[data-product-tree-status]"
 
         def drag(source: str, target: str) -> None:
             self.js("arguments[0].scrollIntoView({block: 'center'});", self.find(row.format(target)))
             self.wait.until(lambda _: self.find(row.format(source)).get_attribute("draggable") == "true")
-            ActionChains(self.browser).drag_and_drop(self.find(row.format(source)), self.find(row.format(target))).perform()
+            ActionChains(self.browser).drag_and_drop(
+                self.find(row.format(source)), self.find(row.format(target))
+            ).perform()
 
         self.open("/product-tree/")
         self.assertEqual(self.texts(climbing_count), ["7"])
-        self.find(f'{row.format("PCK-340")} button[hx-get]').click()
+        self.find(f"{row.format('PCK-340')} button[hx-get]").click()
         self.until_texts("#product-tree-details .detail-panel__title", ["Trail Running Vest 8L"])
 
         drag("PCK-340", "category:Climbing")
@@ -627,7 +636,7 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.open("/product-tree/")
         self.assertEqual(self.js(parent_of, "PCK-340"), "category:Climbing")
         self.assertEqual(self.js(parent_of, "PCK-330"), "category:Packs")
-        self.find(f'{row.format("category:Climbing")} button[hx-get]').click()
+        self.find(f"{row.format('category:Climbing')} button[hx-get]").click()
         self.until_text_in("#product-tree-details .detail-panel__sub", "8 products")
         self.find('a[href="?reset=1"]').click()
         self.wait.until(lambda _: self.js(parent_of, "PCK-340") == "category:Packs")
@@ -659,7 +668,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.until_text_in(".cm-toast-success .cm-toast-message", "2 assigned to Summer basecamp")
         self.until_texts(summer, [str(before + 2)])
         self.until_grid("collection", ["Summer basecamp", "Summer basecamp"])
-        self.assertEqual(self.js("return window.GridView.byId.get('collections_grid_table').gridApi.getSelectedRows().length"), 0)
+        self.assertEqual(
+            self.js("return window.GridView.byId.get('collections_grid_table').gridApi.getSelectedRows().length"), 0
+        )
 
         self.open("/collections/")
         self.assertEqual(self.texts(summer), [str(before + 2)])
@@ -750,7 +761,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.find("#tab-python").send_keys(Keys.ARROW_RIGHT)
         self.assertEqual(shown(), ["wire"])
         document = json.loads(self.find("#element-wire").text)
-        self.assertEqual(document["id"], self.find("#panel-live [data-cm-grid-view-spec]").get_attribute("data-spec-id"))
+        self.assertEqual(
+            document["id"], self.find("#panel-live [data-cm-grid-view-spec]").get_attribute("data-spec-id")
+        )
         self.assertTrue(self.find("#element-wire").find_elements(By.CSS_SELECTOR, ".json-key"))
 
         self.find("#tab-owns").click()

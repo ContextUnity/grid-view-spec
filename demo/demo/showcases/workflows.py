@@ -136,7 +136,11 @@ def build_workflow_spec() -> GridViewSpec:
                     GridViewColumn(id="customer", label=_("Customer"), field="customer"),
                     GridViewColumn(id="product", label=_("Product"), field="product"),
                     GridViewColumn(
-                        id="amount", label=_("Amount"), field="amount", type="currency", align="right",
+                        id="amount",
+                        label=_("Amount"),
+                        field="amount",
+                        type="currency",
+                        align="right",
                         currency_formatter=USD,
                     ),
                     GridViewColumn(
@@ -158,9 +162,7 @@ def build_workflow_spec() -> GridViewSpec:
                 ),
             ),
         ),
-        layout=GridViewLayout(
-            root=GridViewArea(id="root", blocks=("workflow_steps", "workflow_orders"))
-        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("workflow_steps", "workflow_orders"))),
     )
     result = validate_spec(spec)
     assert result.ok, [item.message for item in result.diagnostics]
@@ -182,22 +184,27 @@ def workflows_page_copy() -> dict[str, object]:
         "badge": _("Editable column, host-validated"),
         "page_title": _("Inline editing"),
         "page_subtitle": _(
-            "Change order statuses in the table. Each change is posted to a Django endpoint that accepts "
-            "or rejects it."
+            "Change order statuses in the table. Each change is posted to a Django endpoint that accepts or rejects it."
         ),
         "docs_url": DOCS_URL + "tables/editing/",
         "highlights": [
             {
                 "title": _("Edit, then Done"),
-                "desc": _("Click Edit above the table, pick new statuses in the Status column, then click Done to save them."),
+                "desc": _(
+                    "Click Edit above the table, pick new statuses in the Status column, then click Done to save them."
+                ),
             },
             {
                 "title": _("Make a valid move"),
-                "desc": _("Move a Pending order to Processing: the badge changes, and the change is still there after a reload."),
+                "desc": _(
+                    "Move a Pending order to Processing: the badge changes, and the change is still there after a reload."
+                ),
             },
             {
                 "title": _("Try an invalid one"),
-                "desc": _("Move a Pending order straight to Delivered: the host answers 400, the cell goes back, and an error toast appears."),
+                "desc": _(
+                    "Move a Pending order straight to Delivered: the host answers 400, the cell goes back, and an error toast appears."
+                ),
             },
         ],
         "host_boundary": _(

@@ -6,9 +6,5 @@ uv = "latest"
 DEMO_DEBUG = "1"
 
 [tasks.serve]
-description = "Run the demo server with the local GridViewSpec checkout"
+description = "Run the demo server with this GridViewSpec checkout"
 run = "make live"
-
-[tasks.serve-local]
-description = "Run the demo server with an explicit editable GridViewSpec checkout"
-run = "make live-local"

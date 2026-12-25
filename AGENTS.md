@@ -14,6 +14,7 @@ Load `acdd` before code discovery or task operations, then follow `ClaimResp.con
 
 - Architecture: [gridviewspec-architecture.md](docs/maintainers/gridviewspec-architecture.md).
 - Documentation authoring: [docs/AGENTS.md](docs/AGENTS.md).
+- Demo application (own commands and deploy): [demo/AGENTS.md](demo/AGENTS.md).
 - Package use: [.agents/skills/grid-view-spec-docs/SKILL.md](.agents/skills/grid-view-spec-docs/SKILL.md).
 - Behavior & tests: global `close-review-findings` and `test-suite-rules`.
 - Quality: [code-quality.md](../../contextunity/docs/architecture/code-quality.md).

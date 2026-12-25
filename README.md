@@ -3,7 +3,7 @@
 [![PyPI](https://img.shields.io/pypi/v/grid-view-spec.svg?label=PyPI)](https://pypi.org/project/grid-view-spec/)
 [![Python](https://img.shields.io/pypi/pyversions/grid-view-spec.svg)](https://pypi.org/project/grid-view-spec/)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-2563eb)](https://gridviewspec.contextunity.com/)
-[![Live Demo](https://img.shields.io/badge/demo-Live%20Showcase-059669)](https://github.com/alpiua/grid-view-spec-demo)
+[![Live Demo](https://img.shields.io/badge/demo-Live%20Showcase-059669)](https://gridviewspec-demo.contextunity.com/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **Declarative dashboard architecture for Python, Django, FastAPI, Starlette, and Headless AI runtimes.**
@@ -268,7 +268,7 @@ Available MCP Tools:
 ## Documentation Index
 
 * 📖 **Official Documentation Website:** **[https://gridviewspec.contextunity.com/](https://gridviewspec.contextunity.com/)**
-* 🎮 **Interactive Live Demo Showcase:** **[https://github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**
+* 🎮 **Interactive Live Demo Showcase:** **[gridviewspec-demo.contextunity.com](https://gridviewspec-demo.contextunity.com/)**
 * 📦 **PyPI Package Repository:** **[https://pypi.org/project/grid-view-spec/](https://pypi.org/project/grid-view-spec/)**
 
 Comprehensive guides, references, and integration walkthroughs are available online at **[gridviewspec.contextunity.com](https://gridviewspec.contextunity.com/)** and in the local **[`docs/`](docs/)** directory:

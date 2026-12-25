@@ -66,7 +66,9 @@ def _tree_state(request: HttpRequest | None) -> TreeState:
         return default
     if set(products) != set(default["products"]):
         return default
-    if any(not isinstance(items, list) or any(not isinstance(sku, str) for sku in items) for items in products.values()):
+    if any(
+        not isinstance(items, list) or any(not isinstance(sku, str) for sku in items) for items in products.values()
+    ):
         return default
     all_ids = [sku for items in products.values() for sku in items]
     expected_ids = [sku for items in default["products"].values() for sku in items]
@@ -212,10 +214,17 @@ def build_product_tree_nav(block_id: str, *, draggable: bool = True, request: Ht
         presentation="tree",
         items=load_product_tree(request),
         levels=(
-            GridViewNavLevel(level=0, type="category", draggable=True, droppable=True,
-                             accept_drop_types=("category", "product")),
-            GridViewNavLevel(level=1, type="product", can_have_children=False, draggable=True, droppable=True,
-                             accept_drop_types=("product",)),
+            GridViewNavLevel(
+                level=0, type="category", draggable=True, droppable=True, accept_drop_types=("category", "product")
+            ),
+            GridViewNavLevel(
+                level=1,
+                type="product",
+                can_have_children=False,
+                draggable=True,
+                droppable=True,
+                accept_drop_types=("product",),
+            ),
         ),
         search_placeholder=_("Search products"),
         extra={"allow_drag": True, "drop_action": "demo.product_tree.move"} if draggable else {},
@@ -235,12 +244,16 @@ def build_product_tree_spec(
     spec = GridViewSpec(
         id=spec_id,
         blocks=(tree, details),
-        layout=GridViewLayout(root=GridViewArea(
-            id="root", type="split", areas=(
-                GridViewArea(id="product_tree_nav_area", blocks=(tree.id,)),
-                GridViewArea(id="product_tree_details_area", blocks=(details.id,)),
-            ),
-        )),
+        layout=GridViewLayout(
+            root=GridViewArea(
+                id="root",
+                type="split",
+                areas=(
+                    GridViewArea(id="product_tree_nav_area", blocks=(tree.id,)),
+                    GridViewArea(id="product_tree_details_area", blocks=(details.id,)),
+                ),
+            )
+        ),
     )
     result = validate_spec(spec)
     assert result.ok, [item.message for item in result.diagnostics]
@@ -260,15 +273,21 @@ def product_tree_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Select and search"),
-                "desc": _("Click a category or product to load its details. Type lamp in the search box to filter the tree."),
+                "desc": _(
+                    "Click a category or product to load its details. Type lamp in the search box to filter the tree."
+                ),
             },
             {
                 "title": _("Drag to rearrange"),
-                "desc": _("Drop a product on a category or after another product, or drag a category to reorder. Reload: the order is kept."),
+                "desc": _(
+                    "Drop a product on a category or after another product, or drag a category to reorder. Reload: the order is kept."
+                ),
             },
             {
                 "title": _("Let the host say no"),
-                "desc": _("A category holds at most 8 products. Climbing has 7: drop two more into it and the second move is rejected."),
+                "desc": _(
+                    "A category holds at most 8 products. Climbing has 7: drop two more into it and the second move is rejected."
+                ),
             },
         ],
         "host_boundary": _(

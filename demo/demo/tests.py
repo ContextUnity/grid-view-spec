@@ -513,8 +513,7 @@ class OrdersGridEndpointTests(SimpleTestCase):
     def test_page_declares_the_datasource_and_exports_for_the_selected_category(self) -> None:
         dom = parse(self.client.get("/data-grid/?category=Tents,Packs").content)
         checked = [
-            option.attrs["value"]
-            for option in dom.one(data_filter_param="category").select("input", checked=True)
+            option.attrs["value"] for option in dom.one(data_filter_param="category").select("input", checked=True)
         ]
         self.assertEqual(checked, ["Tents", "Packs"])
         exports = export_links(dom)
@@ -637,9 +636,7 @@ class DashboardAndFacetTests(SimpleTestCase):
         europe = [o["number"] for o in reversed(get_orders()) if o["region"] == "Europe"]
         self.assertEqual([row["number"] for row in table_rows(paged)], europe[10:20])
         restored = parse(
-            self.client.get(
-                "/example/", headers={"HX-Request": "true", "HX-History-Restore-Request": "true"}
-            ).content
+            self.client.get("/example/", headers={"HX-Request": "true", "HX-History-Restore-Request": "true"}).content
         )
         self.assertTrue(restored.select("nav", id="site-nav"))
 
@@ -735,7 +732,9 @@ class WorkflowEditTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), {"status": "ok", "id": order_id, "status_value": status})
                 self.assertEqual(self.page_rows()[order_id]["status"], status)
-        self.assertEqual({row["id"]: row for row in Client().get("/workflows/").context["rows"]}[order_id]["status"], "pending")
+        self.assertEqual(
+            {row["id"]: row for row in Client().get("/workflows/").context["rows"]}[order_id]["status"], "pending"
+        )
 
     def test_rejected_changes_answer_400_and_leave_the_order_unchanged(self) -> None:
         pending, delivered, returned = (self.order_with(s) for s in ("pending", "delivered", "returned"))
@@ -769,9 +768,7 @@ class ProductTreeTests(SimpleTestCase):
     """``/product-tree/move/`` and ``/product-tree/details/<id>/``."""
 
     def move(self, source: str, target: str, position: str):
-        return self.client.post(
-            "/product-tree/move/", {"source_id": source, "target_id": target, "position": position}
-        )
+        return self.client.post("/product-tree/move/", {"source_id": source, "target_id": target, "position": position})
 
     def detail(self, item_id: str) -> str:
         response = self.client.get(f"/product-tree/details/{item_id}/")
@@ -782,8 +779,14 @@ class ProductTreeTests(SimpleTestCase):
         product = next(p for p in get_products() if p["sku"] == "CLB-420")
         sold = [o for o in get_orders() if o["sku"] == "CLB-420"]
         text = self.detail("CLB-420")
-        for expected in (product["name"], "CLB-420", "Climbing", usd(product["price"], 2), f"{len(sold):,}",
-                         usd(sum(o["amount"] for o in sold))):
+        for expected in (
+            product["name"],
+            "CLB-420",
+            "Climbing",
+            usd(product["price"], 2),
+            f"{len(sold):,}",
+            usd(sum(o["amount"] for o in sold)),
+        ):
             self.assertIn(expected, text)
         category = self.detail("category:Climbing")
         members = [p for p in get_products() if p["category"] == "Climbing"]
@@ -982,7 +985,10 @@ class WirePlaygroundTests(SimpleTestCase):
             "json scalar": ("42", "INVALID_JSON"),
             "broken reference sample": (samples["broken"], "missing_block"),
             "blocks of the wrong type": ('{"id": "x", "blocks": 5, "layout": {}}', ""),
-            "unknown block type": ('{"id": "x", "blocks": [{"id": "b", "type": "nope"}], "layout": {"root": {"id": "r", "blocks": ["b"]}}}', ""),
+            "unknown block type": (
+                '{"id": "x", "blocks": [{"id": "b", "type": "nope"}], "layout": {"root": {"id": "r", "blocks": ["b"]}}}',
+                "",
+            ),
             "template block": (json.dumps(template), ""),
             "ag grid backend": (json.dumps(ag_grid), "PLAYGROUND_BACKEND"),
             "oversized": (" " * 200_001 + "{}", "DOCUMENT_TOO_LARGE"),
@@ -1041,7 +1047,9 @@ class ExportTests(SimpleTestCase):
             ),
             "sales_grid&q=bivy": (["Featherlite 1P Bivy"], ["Ridgeline 2P Tent", "Camp Lantern 600"]),
             "example_dashboard&status=returned&region=Latin+America": (
-                sorted({o["number"] for o in get_orders() if o["status"] == "returned" and o["region"] == "Latin America"}),
+                sorted(
+                    {o["number"] for o in get_orders() if o["status"] == "returned" and o["region"] == "Latin America"}
+                ),
                 [get_orders()[-1]["number"]],
             ),
         }
@@ -1050,9 +1058,7 @@ class ExportTests(SimpleTestCase):
                 response = self.client.get(f"/grid/export/xlsx/?builder={query}")
                 self.assertEqual(response.status_code, 200)
                 with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
-                    text = " ".join(
-                        archive.read(name).decode() for name in archive.namelist() if name.endswith(".xml")
-                    )
+                    text = " ".join(archive.read(name).decode() for name in archive.namelist() if name.endswith(".xml"))
                 self.assertTrue(present)
                 for value in present:
                     self.assertIn(value.replace("&", "&amp;"), text)

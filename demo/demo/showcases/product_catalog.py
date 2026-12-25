@@ -84,9 +84,9 @@ def build_product_catalog_spec(request: HttpRequest | None = None) -> tuple[Grid
     category = params.get("category", "")
     availability = params.get("availability", "")
     matching = [
-        row for row in rows
-        if (not category or row["category"] == category)
-        and (not availability or row["availability"] == availability)
+        row
+        for row in rows
+        if (not category or row["category"] == category) and (not availability or row["availability"] == availability)
     ]
     selected = product_detail(str((matching or rows)[0]["sku"]))
     spec = GridViewSpec(
@@ -98,24 +98,35 @@ def build_product_catalog_spec(request: HttpRequest | None = None) -> tuple[Grid
                 target="catalog_table",
                 filters="catalog_filters",
                 search=GridViewSearch(
-                    bind="catalog_table", mode="smart", backend="client",
+                    bind="catalog_table",
+                    mode="smart",
+                    backend="client",
                     placeholder=_("Search products"),
                 ),
             ),
             GridViewFilters(
                 id="catalog_filters",
                 target="catalog_table",
-                state=GridViewFilterState(values={
-                    key: value for key, value in (("category", category), ("availability", availability)) if value
-                }),
+                state=GridViewFilterState(
+                    values={
+                        key: value for key, value in (("category", category), ("availability", availability)) if value
+                    }
+                ),
                 navigate_on_change=False,
                 schema=(
                     GridViewFilter(
-                        id="category", label=_("Category"), param="category", type="select", scope="client",
+                        id="category",
+                        label=_("Category"),
+                        param="category",
+                        type="select",
+                        scope="client",
                         options=tuple(GridViewFilterOption(value=value, label=value) for value in CATEGORIES),
                     ),
                     GridViewFilter(
-                        id="availability", label=_("Availability"), param="availability", type="select",
+                        id="availability",
+                        label=_("Availability"),
+                        param="availability",
+                        type="select",
                         scope="client",
                         options=tuple(GridViewFilterOption(value=value, label=value) for value in AVAILABILITY_BADGES),
                     ),
@@ -134,27 +145,42 @@ def build_product_catalog_spec(request: HttpRequest | None = None) -> tuple[Grid
                     GridViewColumn(id="name", label=_("Product"), field="name"),
                     GridViewColumn(id="category", label=_("Category"), field="category"),
                     GridViewColumn(
-                        id="price", label=_("Price"), field="price", type="currency", align="right",
+                        id="price",
+                        label=_("Price"),
+                        field="price",
+                        type="currency",
+                        align="right",
                         currency_formatter=USD,
                     ),
                     GridViewColumn(
-                        id="availability", label=_("Availability"), field="availability", renderer="badge",
+                        id="availability",
+                        label=_("Availability"),
+                        field="availability",
+                        renderer="badge",
                         extra=AVAILABILITY_BADGE_EXTRA,
                     ),
                 ),
             ),
             # Host-owned panel: an ordinary Django template with its own context.
             GridViewTemplate(
-                id="catalog_details", mode="file",
-                template="demo/_catalog_details.html", context={"detail": selected},
+                id="catalog_details",
+                mode="file",
+                template="demo/_catalog_details.html",
+                context={"detail": selected},
             ),
         ),
-        layout=GridViewLayout(root=GridViewArea(
-            id="root", type="split", areas=(
-                GridViewArea(id="catalog_table_area", type="table-card", blocks=("catalog_toolbar", "catalog_table")),
-                GridViewArea(id="catalog_details_area", blocks=("catalog_details",)),
-            ),
-        )),
+        layout=GridViewLayout(
+            root=GridViewArea(
+                id="root",
+                type="split",
+                areas=(
+                    GridViewArea(
+                        id="catalog_table_area", type="table-card", blocks=("catalog_toolbar", "catalog_table")
+                    ),
+                    GridViewArea(id="catalog_details_area", blocks=("catalog_details",)),
+                ),
+            )
+        ),
     )
     result = validate_spec(spec)
     assert result.ok, [item.message for item in result.diagnostics]
@@ -174,7 +200,9 @@ def product_catalog_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Select a row"),
-                "desc": _("Click any product: the panel shows its stock, rating, and sales totals from the 2,400 orders."),
+                "desc": _(
+                    "Click any product: the panel shows its stock, rating, and sales totals from the 2,400 orders."
+                ),
             },
             {
                 "title": _("Narrow the list"),

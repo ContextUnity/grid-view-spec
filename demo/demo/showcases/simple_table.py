@@ -60,7 +60,10 @@ def product_columns() -> tuple[GridViewColumn, ...]:
         ),
         GridViewColumn(id="stock", label=_("In stock"), field="stock", type="number", align="right"),
         GridViewColumn(
-            id="availability", label=_("Availability"), field="availability", renderer="badge",
+            id="availability",
+            label=_("Availability"),
+            field="availability",
+            renderer="badge",
             extra=AVAILABILITY_BADGE_EXTRA,
         ),
         GridViewColumn(id="rating", label=_("Rating"), field="rating", type="number", align="right"),
@@ -82,14 +85,22 @@ def build_simple_table_spec(
     filter_values = {key: value for key, value in (("category", category), ("availability", availability)) if value}
     export_params = {"builder": "products_simple"}
     actions = (
-        GridViewActions(
-            id="products_actions",
-            items=(
-                GridViewExportAction(id="pdf", label="PDF", format="pdf", target="products_table", params=export_params),
-                GridViewExportAction(id="xlsx", label="XLSX", format="xlsx", target="products_table", params=export_params),
+        (
+            GridViewActions(
+                id="products_actions",
+                items=(
+                    GridViewExportAction(
+                        id="pdf", label="PDF", format="pdf", target="products_table", params=export_params
+                    ),
+                    GridViewExportAction(
+                        id="xlsx", label="XLSX", format="xlsx", target="products_table", params=export_params
+                    ),
+                ),
             ),
-        ),
-    ) if include_exports else ()
+        )
+        if include_exports
+        else ()
+    )
     spec = GridViewSpec(
         id="products",
         blocks=(
@@ -97,7 +108,10 @@ def build_simple_table_spec(
                 id="products_toolbar",
                 presentation=toolbar_presentation,
                 search=GridViewSearch(
-                    bind="products_table", backend="server", value=search, placeholder=_("Search products"),
+                    bind="products_table",
+                    backend="server",
+                    value=search,
+                    placeholder=_("Search products"),
                 ),
                 filters="products_filters",
                 actions="products_actions" if include_exports else None,
@@ -107,11 +121,17 @@ def build_simple_table_spec(
                 id="products_filters",
                 schema=(
                     GridViewFilter(
-                        id="category", label=_("Category"), param="category", type="select",
+                        id="category",
+                        label=_("Category"),
+                        param="category",
+                        type="select",
                         options=tuple(GridViewFilterOption(value=value, label=value) for value in CATEGORIES),
                     ),
                     GridViewFilter(
-                        id="availability", label=_("Availability"), param="availability", type="select",
+                        id="availability",
+                        label=_("Availability"),
+                        param="availability",
+                        type="select",
                         options=tuple(GridViewFilterOption(value=value, label=value) for value in AVAILABILITY_BADGES),
                     ),
                 ),
@@ -138,9 +158,7 @@ def build_simple_table_spec(
             ),
             *actions,
         ),
-        layout=GridViewLayout(
-            root=GridViewArea(id="root", blocks=("products_toolbar", "products_table"))
-        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("products_toolbar", "products_table"))),
     )
     result = validate_spec(spec)
     assert result.ok, [d.message for d in result.diagnostics]
@@ -162,8 +180,7 @@ def load_simple_table_page(request: HttpRequest, *, all_rows: bool = False) -> S
     rows = [
         row
         for row in product_rows()
-        if (not category or row["category"] == category)
-        and (not availability or row["availability"] == availability)
+        if (not category or row["category"] == category) and (not availability or row["availability"] == availability)
     ]
     rows = search_rows(rows, search, product_columns())
     page_size = _int_param(request, "page_size", PAGE_SIZES[0])
@@ -200,15 +217,21 @@ def simple_table_page_copy() -> dict[str, object]:
             },
             {
                 "title": _("Filters and paging"),
-                "desc": _("Pick a category or availability, then change the page or the rows per page: the URL keeps the state."),
+                "desc": _(
+                    "Pick a category or availability, then change the page or the rows per page: the URL keeps the state."
+                ),
             },
             {
                 "title": _("Column settings"),
-                "desc": _("The gear button reorders, hides, and pins columns; the layout is remembered in this browser."),
+                "desc": _(
+                    "The gear button reorders, hides, and pins columns; the layout is remembered in this browser."
+                ),
             },
             {
                 "title": _("Export"),
-                "desc": _("PDF and XLSX contain every row that matches the current search and filters, not just this page."),
+                "desc": _(
+                    "PDF and XLSX contain every row that matches the current search and filters, not just this page."
+                ),
             },
         ],
         "host_boundary": _(

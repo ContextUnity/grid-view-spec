@@ -9,6 +9,7 @@ uv run ruff format --check .
 uv run ruff check .
 uv run basedpyright --warnings src/grid_view_spec tests
 uv run pytest -q
+make -C demo build test TESTS=demo.tests
 npm run lint --prefix frontend
 npm run typecheck --prefix frontend
 npm run typecheck:strict --prefix frontend

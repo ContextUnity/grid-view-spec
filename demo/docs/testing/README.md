@@ -5,7 +5,7 @@ doc_type: guide
 
 # Testing and Verification Strategy
 
-This guide documents the verification gates, test suites, and browser testing setup for `grid-view-spec-demo`.
+This guide documents the verification gates, test suites, and browser testing setup for the demo.
 
 ## Required verification gates
 
@@ -16,14 +16,14 @@ Every non-trivial modification to the host application or showcases must pass th
 make build
 
 # 2. Fast route, endpoint, and rendered-contract suite (51 tests, about 5 s, no browser)
-uv run python manage.py test demo.tests
+make test TESTS=demo.tests
 
 # 3. Headless browser interaction suite (22 tests, about 30 s)
-uv run python manage.py test demo.test_browser
+make test TESTS=demo.test_browser
 ```
 
-`make test` runs both modules (`manage.py test demo`). When working against a local checkout of the package, add
-`--with-editable ../grid-view-spec` after `uv run`.
+`make test` runs both modules (`manage.py test demo`). Both run against the package source in the parent
+directory.
 
 Each suite carries one `expectedFailure` test that pins a known defect; its comment names the file and line to fix.
 When the defect is fixed the test reports an unexpected success: remove the decorator.
@@ -72,9 +72,9 @@ ECharts from public CDNs, so the suite needs network access. Tests wait on page 
 
 ```bash
 # One class or one test of the fast suite
-uv run python manage.py test demo.tests.OrdersGridEndpointTests
-uv run python manage.py test demo.tests.SitePagesTests.test_every_chart_follows_the_page_theme
+make test TESTS=demo.tests.OrdersGridEndpointTests
+make test TESTS=demo.tests.SitePagesTests.test_every_chart_follows_the_page_theme
 
 # One browser test
-uv run python manage.py test demo.test_browser.DemoBrowserTests.test_orders_grid_loads_sorts_filters_and_counts
+make test TESTS=demo.test_browser.DemoBrowserTests.test_orders_grid_loads_sorts_filters_and_counts
 ```

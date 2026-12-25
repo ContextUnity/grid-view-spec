@@ -5,7 +5,7 @@ doc_type: guide
 
 # Development and Local Operations
 
-This runbook documents setup, execution, localization, and export workflows for `grid-view-spec-demo`.
+This runbook documents setup, execution, localization, and export workflows for the demo.
 
 ## Environment setup
 
@@ -19,7 +19,7 @@ uv sync
 uv run python manage.py migrate
 ```
 
-The demo requires `grid-view-spec>=2.1.1` from PyPI or an editable sibling checkout at `../grid-view-spec`.
+The `make` targets use the package source in the parent directory; a deploy uses the release in `uv.lock`.
 
 ## Running the local server
 
@@ -32,7 +32,7 @@ make live
 Or run Django directly:
 
 ```bash
-DEMO_DEBUG=1 uv run python manage.py runserver 127.0.0.1:8383
+DEMO_DEBUG=1 uv run --with-editable .. python manage.py runserver 127.0.0.1:8383
 ```
 
 Open http://127.0.0.1:8383/ in your browser.
@@ -57,12 +57,3 @@ The demo demonstrates server-side PDF and Excel generation without separate expo
 - **XLSX Export**: Handled via `xlsxwriter` through package export endpoints.
 
 Both pipelines reuse showcase page loaders (`ctx.request`) to ensure exported columns, filters, and records match the active browser view.
-
-## ACDD code map and indexing
-
-Keep the local ACDD semantic index up to date when modifying architecture, showcases, or documentation:
-
-```bash
-acdd build .
-acdd tool code_map_overview
-```

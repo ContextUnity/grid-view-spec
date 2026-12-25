@@ -109,7 +109,13 @@ def collection_columns() -> tuple[GridViewColumn, ...]:
     return (
         # One narrow column carries the drag handle and the row checkbox.
         GridViewColumn(
-            id="pick", label="", field="id", width="72", sortable=False, searchable=False, exportable=False,
+            id="pick",
+            label="",
+            field="id",
+            width="72",
+            sortable=False,
+            searchable=False,
+            exportable=False,
             extra={
                 "checkbox_selection": True,
                 "header_checkbox_selection": False,
@@ -124,11 +130,20 @@ def collection_columns() -> tuple[GridViewColumn, ...]:
         GridViewColumn(id="name", label=_("Product"), field="name", min_width="220", extra={"flex": 1}),
         GridViewColumn(id="category", label=_("Category"), field="category", width="150"),
         GridViewColumn(
-            id="price", label=_("Price"), field="price", type="currency", align="right", width="115",
+            id="price",
+            label=_("Price"),
+            field="price",
+            type="currency",
+            align="right",
+            width="115",
             currency_formatter=USD,
         ),
         GridViewColumn(
-            id="collection", label=_("Collection"), field="collection", renderer="badge", width="180",
+            id="collection",
+            label=_("Collection"),
+            field="collection",
+            renderer="badge",
+            width="180",
             extra={"badges": {label: badge for label, _blurb, badge in COLLECTIONS.values()}},
         ),
     )
@@ -142,7 +157,9 @@ def build_collections_grid_spec(*, targets: Sequence[JsonObject] = ()) -> GridVi
             GridViewToolbar(
                 id="collections_grid_toolbar",
                 search=GridViewSearch(
-                    bind="collections_grid_table", backend="ag_grid", saved=False,
+                    bind="collections_grid_table",
+                    backend="ag_grid",
+                    saved=False,
                     placeholder=_("Search products"),
                 ),
                 filters="collections_grid_filters",
@@ -287,15 +304,21 @@ def collections_page_copy() -> dict[str, object]:
         "highlights": [
             {
                 "title": _("Drag one row"),
-                "desc": _("Grab the handle at the start of a row and drop it on a collection. Confirm, and a toast reports the result."),
+                "desc": _(
+                    "Grab the handle at the start of a row and drop it on a collection. Confirm, and a toast reports the result."
+                ),
             },
             {
                 "title": _("Drag a batch"),
-                "desc": _("Tick several checkboxes, or the header checkbox for all rows, then drag any ticked row: the whole selection moves."),
+                "desc": _(
+                    "Tick several checkboxes, or the header checkbox for all rows, then drag any ticked row: the whole selection moves."
+                ),
             },
             {
                 "title": _("Use the toolbar"),
-                "desc": _("Tick rows, choose a collection in the toolbar, and click Assign selected. The same confirm and toast follow."),
+                "desc": _(
+                    "Tick rows, choose a collection in the toolbar, and click Assign selected. The same confirm and toast follow."
+                ),
             },
         ],
         "host_boundary": _(

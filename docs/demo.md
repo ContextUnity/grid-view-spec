@@ -1,6 +1,6 @@
 # Interactive Demo Showcase
 
-Open the live demo at **[gridviewspec-demo.contextunity.com](https://gridviewspec-demo.contextunity.com/)**. Its source is at **[github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**.
+Open the live demo at **[gridviewspec-demo.contextunity.com](https://gridviewspec-demo.contextunity.com/)**. Its source is at **[`demo/`](https://github.com/ContextUnity/grid-view-spec/tree/main/demo)** in the package repository.
 
 It demonstrates the contract boundary between host applications and GridViewSpec:
 the host owns rows, database queries, business endpoints, and export handlers; GridViewSpec owns declarative specification validation, HTML/JSON rendering, and the client runtime.
@@ -13,14 +13,12 @@ Run the demo locally with `uv`:
 
 ```bash
 git clone https://github.com/ContextUnity/grid-view-spec.git
-git clone https://github.com/alpiua/grid-view-spec-demo.git
-cd grid-view-spec-demo
+cd grid-view-spec/demo
 uv sync --all-groups
-make live-local
+make live
 ```
 
-`make live-local` runs the demo against the `../grid-view-spec` checkout, so keep both checkouts as siblings.
-`make live` uses the `grid-view-spec` release locked in the demo's `uv.lock` instead.
+`make live` runs the demo against the package source in the same checkout.
 
 Open **`http://127.0.0.1:8383/`** in your browser.
 

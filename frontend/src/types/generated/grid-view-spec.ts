@@ -218,6 +218,8 @@ export type GridViewOverlay = GridViewBlockBase & {
   spec?: null | GridViewSpecV2;
   content?: string | null;
   size?: "sm" | "md" | "lg" | "xl" | "fullscreen";
+  close_on_backdrop?: boolean;
+  close_on_escape?: boolean;
 };
 export type GridViewTemplate = GridViewBlockBase & {
   type?: "template";

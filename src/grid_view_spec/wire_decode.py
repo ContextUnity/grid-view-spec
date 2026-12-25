@@ -599,6 +599,7 @@ def decode_counter(raw: Mapping[str, object]) -> GridViewCounter:
         tone=wire_literal(raw.get("tone"), GRIDVIEW_COUNTER_TONES, "", label="tone"),
         field=field,
         total=total,
+        server_only=wire_bool(raw.get("server_only")),
     )
 
 
@@ -1107,6 +1108,8 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
             ),
             search=decode_search(search_raw) if is_wire_mapping(search_raw) else None,
             filters=wire_optional_str(raw.get("filters")),
+            clear_all=wire_bool(raw.get("clear_all", True)),
+            reload=wire_bool(raw.get("reload")),
             counters=tuple(decode_counter(item) for item in _objects(raw.get("counters"))),
             actions=wire_optional_str(raw.get("actions")),
             target=wire_optional_str(raw.get("target")),
@@ -1147,6 +1150,7 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
             drawer_sections=tuple(
                 decode_filter_drawer_section(item) for item in _objects(raw.get("drawer_sections"))
             ),
+            drawer_search=wire_bool(raw.get("drawer_search", True)),
         )
     if block_type == "actions":
         return GridViewActions(
@@ -1203,6 +1207,7 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
                 else None
             ),
             striped=wire_bool(raw.get("striped")),
+            hide_sole_section_header=wire_bool(raw.get("hide_sole_section_header", True)),
         )
     if block_type == "charts":
         return GridViewCharts(
@@ -1458,6 +1463,7 @@ def _decode_spec(raw: object) -> GridViewSpec:
     root_raw = wire_object(layout_raw.get("root", root_default), label="layout.root")
     return GridViewSpec(
         id=spec_id,
+        title=wire_str(wire.get("title")),
         meta=GridViewMeta(
             title=wire_str(meta_raw.get("title")),
             subtitle=wire_str(meta_raw.get("subtitle")),

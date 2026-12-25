@@ -94,6 +94,44 @@ def test_rich_spec_roundtrips_all_fields() -> None:
     assert _roundtrip(spec) == spec
 
 
+@pytest.mark.parametrize(
+    ("sent", "kept"),
+    (
+        pytest.param((False, True, "Report"), (False, True, "Report"), id="non-default"),
+        pytest.param(("no", 1, 5), (False, False, ""), id="wrong-type"),
+    ),
+)
+def test_toolbar_filter_table_counter_and_title_values_survive_decoding(
+    sent: tuple[object, object, object], kept: tuple[object, object, object]
+) -> None:
+    """A wrong type gives the same fallback as in the other fields of that type."""
+
+    def wire(values: tuple[object, object, object]) -> dict[str, object]:
+        off, on, title = values
+        counter = {"id": "c", "label": "C", "value": 1, "server_only": on}
+        return {
+            "id": "kept_fields",
+            "title": title,
+            "blocks": [
+                {"type": "toolbar", "clear_all": off, "reload": on, "counters": [counter]},
+                {"type": "filters", "drawer_search": off},
+                {"type": "table", "hide_sole_section_header": off},
+            ],
+        }
+
+    assert decode_spec(wire(sent)) == decode_spec(wire(kept))
+    encoded = spec_to_wire(decode_spec(wire(sent)))
+    assert encoded["title"] == kept[2]
+    blocks = encoded["blocks"]
+    assert is_object_list(blocks)
+    toolbar, filters, table = (block for block in blocks if is_wire_mapping(block))
+    assert (toolbar["clear_all"], toolbar["reload"]) == kept[:2]
+    assert filters["drawer_search"] == table["hide_sole_section_header"] == kept[0]
+    counters = toolbar["counters"]
+    assert is_object_list(counters) and is_wire_mapping(counters[0])
+    assert counters[0]["server_only"] == kept[1]
+
+
 def test_page_state_scope_survives_wire_roundtrip() -> None:
     """The browser page-state namespace is preserved across the JSON wire boundary."""
     spec = GridViewSpec(

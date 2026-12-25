@@ -1,45 +1,27 @@
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import fields
+from types import UnionType
+from typing import NamedTuple, get_args
 
 from grid_view_spec.types.actions import (
     GridViewAction,
     GridViewActions,
+    GridViewExportAction,
     GridViewLinkAction,
     GridViewMenuAction,
-    GridViewOverlayAction,
 )
-from grid_view_spec.types.content import GridViewCharts, GridViewTemplate
-from grid_view_spec.types.form import GridViewForm
+from grid_view_spec.types.content import GridViewCards
+from grid_view_spec.types.filters_v2 import GridViewFilter
+from grid_view_spec.types.form import GridViewField, GridViewForm
 from grid_view_spec.types.header import GridViewHeader as HeaderBlock
 from grid_view_spec.types.layout import GridViewArea
+from grid_view_spec.types.nav import GridViewNav
 from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.spec import GridViewBlock, GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTable
 from grid_view_spec.types.toolbar import GridViewToolbar
-
-BLOCK_TYPES: frozenset[str] = frozenset(
-    {
-        "header",
-        "toolbar",
-        "filters",
-        "actions",
-        "table",
-        "charts",
-        "kpi",
-        "cards",
-        "card_groups",
-        "gallery",
-        "image",
-        "tabs",
-        "nav",
-        "content",
-        "form",
-        "overlay",
-        "template",
-    }
-)
-
 
 # A link ``target`` with one of these is the HTML attribute, not a block id.
 _HTML_LINK_TARGETS = frozenset({"_blank", "_self", "_parent", "_top"})
@@ -82,41 +64,14 @@ def iter_all_blocks(spec: GridViewSpec) -> Iterator[GridViewBlock]:
         yield from nested.blocks
 
 
-def block_ref_fields(block: GridViewBlock) -> list[tuple[str, str]]:
-    refs: list[tuple[str, str]] = []
-    if isinstance(block, GridViewToolbar):
-        if block.filters:
-            refs.append(("filters", block.filters))
-        if block.actions:
-            refs.append(("actions", block.actions))
-        if block.search and block.search.bind:
-            refs.append(("search.bind", block.search.bind))
-    elif isinstance(block, HeaderBlock):
-        if block.nav:
-            refs.append(("nav", block.nav))
-        if block.content:
-            refs.append(("content", block.content))
-        if block.actions:
-            refs.append(("actions", block.actions))
-    elif isinstance(block, GridViewCharts) and block.filters:
-        refs.append(("filters", block.filters))
-    elif isinstance(block, GridViewOverlay):
-        if block.content:
-            refs.append(("content", block.content))
-    return refs
-
-
-def collect_action_targets(action: GridViewAction) -> list[tuple[str, str]]:
-    refs: list[tuple[str, str]] = []
+def iter_action_targets(action: GridViewAction) -> Iterator[str]:
+    """Block ids that ``action`` and the items of a menu, at every depth, point at."""
     html_target = isinstance(action, GridViewLinkAction) and action.target in _HTML_LINK_TARGETS
     if action.target and not html_target:
-        refs.append(("target", action.target))
-    if isinstance(action, GridViewOverlayAction) and action.overlay:
-        refs.append(("overlay", action.overlay))
+        yield action.target
     if isinstance(action, GridViewMenuAction):
         for item in action.items:
-            refs.extend(collect_action_targets(item))
-    return refs
+            yield from iter_action_targets(item)
 
 
 def iter_actions(block: GridViewBlock) -> Iterator[GridViewAction]:
@@ -141,5 +96,136 @@ def search_bind_target(toolbar: GridViewToolbar) -> str | None:
     return toolbar.target
 
 
-def is_template_block(block: GridViewBlock | None) -> bool:
-    return isinstance(block, GridViewTemplate)
+class BoundSearch(NamedTuple):
+    """The toolbars whose search is bound to one table id."""
+
+    table: str
+    toolbars: list[str]
+    first: str
+
+
+def iter_bound_searches(spec: GridViewSpec) -> Iterator[BoundSearch]:
+    toolbars: dict[str, list[str]] = {}
+    for block in iter_all_blocks(spec):
+        if isinstance(block, GridViewToolbar):
+            target = search_bind_target(block)
+            if target is not None:
+                toolbars.setdefault(target, []).append(block.id)
+    for table, ids in toolbars.items():
+        yield BoundSearch(table, ids, ids[0])
+
+
+class LinkUrl(NamedTuple):
+    path: str
+    url: str
+
+
+def iter_link_urls(block: GridViewBlock) -> Iterator[LinkUrl]:
+    """Every link URL written in ``block``, with its path inside the block."""
+    for action in iter_actions(block):
+        if isinstance(action, GridViewLinkAction):
+            yield LinkUrl(f"actions.{action.id}.href", action.href)
+        elif isinstance(action, GridViewExportAction):
+            yield LinkUrl(f"actions.{action.id}.endpoint", action.endpoint)
+    if isinstance(block, GridViewNav):
+        pending = list(block.items)
+        while pending:
+            item = pending.pop()
+            pending.extend(item.children)
+            yield LinkUrl(f"items.{item.id}.href", item.href)
+    elif isinstance(block, GridViewCards):
+        for card in block.cards:
+            yield LinkUrl(f"cards.{card.id}.href", card.href)
+    elif isinstance(block, GridViewForm):
+        yield LinkUrl("endpoint", block.endpoint)
+    elif isinstance(block, GridViewTable) and block.pagination is not None:
+        yield LinkUrl("pagination.fragment_endpoint", block.pagination.fragment_endpoint)
+        yield LinkUrl("pagination.page_endpoint", block.pagination.page_endpoint)
+
+
+class Entry(NamedTuple):
+    """One map entry or listed name, with the filter or form field it names."""
+
+    key: str
+    value: object
+    definition: GridViewField | GridViewFilter | None = None
+
+
+Names = Mapping[str, object] | tuple[str, ...]
+
+
+def _entries(
+    names: Names, definitions: Mapping[str, GridViewField | GridViewFilter]
+) -> Iterator[Entry]:
+    pairs = names.items() if isinstance(names, Mapping) else ((name, None) for name in names)
+    for key, value in pairs:
+        yield Entry(key, value, definitions.get(key))
+
+
+def _map_entries(names: Mapping[str, object]) -> Iterator[Entry]:
+    return _entries(names, {})
+
+
+def _field_entries(items: Iterable[GridViewField], names: Names) -> Iterator[Entry]:
+    first: dict[str, GridViewField] = {}
+    for item in items:
+        first.setdefault(item.name, item)
+    return _entries(names, first)
+
+
+def _filter_entries(items: Iterable[GridViewFilter], names: Names) -> Iterator[Entry]:
+    return _entries(names, {item.id: item for item in items})
+
+
+def _distinct_ids(items: Iterable[GridViewFilter]) -> Iterable[str]:
+    return dict.fromkeys(item.id for item in items)
+
+
+def _layout_blocks(spec: GridViewSpec) -> Iterable[str]:
+    return dict.fromkeys(iter_area_block_ids(spec.layout.root))
+
+
+def _optional(value: object) -> tuple[object, ...]:
+    return () if value is None else (value,)
+
+
+def _classes(union: UnionType) -> dict[str, type]:
+    """The dataclasses of ``union`` by the default of their ``type`` field."""
+    return {
+        str(item.default): cls
+        for cls in get_args(union)
+        for item in fields(cls)
+        if item.name == "type"
+    }
+
+
+BLOCK_CLASSES = _classes(GridViewBlock)
+ACTION_CLASSES = _classes(GridViewAction)
+
+
+def _block_of_type(block: GridViewBlock, name: str) -> tuple[GridViewBlock, ...]:
+    return (block,) if isinstance(block, BLOCK_CLASSES[name]) else ()
+
+
+def _action_of_type(action: GridViewAction, name: str) -> tuple[GridViewAction, ...]:
+    return (action,) if isinstance(action, ACTION_CLASSES[name]) else ()
+
+
+# The collection sources that ``grid-view-spec.rules.v2.json`` names and describes.
+SOURCES: dict[str, Callable[..., Iterable[object]]] = {
+    "list": tuple,
+    "entries": _map_entries,
+    "optional": _optional,
+    "block": _block_of_type,
+    "action": _action_of_type,
+    "specs": iter_nested_specs,
+    "all_blocks": iter_all_blocks,
+    "layout_blocks": _layout_blocks,
+    "actions": iter_actions,
+    "action_targets": iter_action_targets,
+    "bound_searches": iter_bound_searches,
+    "link_urls": iter_link_urls,
+    "distinct_ids": _distinct_ids,
+    "field_entries": _field_entries,
+    "filter_entries": _filter_entries,
+}

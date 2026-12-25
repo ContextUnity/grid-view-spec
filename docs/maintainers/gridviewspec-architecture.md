@@ -1706,6 +1706,13 @@ and off-host endpoints. The same-site rule is `is_same_site_url` in `types/link_
 counterpart `isOwnOriginUrl` guards lazy requests and the CSRF header, and both share the
 `tests/fixtures/link_url_conformance.json` fixture.
 
+The rules are data: `schema/grid-view-spec.rules.v2.json` holds them in diagnostic order and describes
+its own language. `validate/rules.py` compiles the file on import and fails on anything it does not
+know. To add a rule of an existing kind, edit the file only. A test that no kind can express becomes a
+named check in `validate/checks.py`; its code, path, and message stay in the file. The check for
+values that JSON cannot hold (`NON_SERIALIZABLE_VALUE`) is Python code. The expected results in
+`tests/fixtures/spec_rules_conformance.json` are shared by every engine that reads the rules.
+
 Patch contract (the single mutation surface; also the `A2UIPatch` schema target):
 
 ```python
@@ -1952,7 +1959,7 @@ Top-level modules under `src/grid_view_spec/`:
 | Module | Responsibility |
 |---|---|
 | `types/` | The frozen dataclass contract. Spec: `spec`, `spec_meta`, `layout`, `blocks`, `block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `semantic`. Formatters: `formatters`, `date_time_formatter`, `numbers`. Charts: `chart_server`, `chart_wire`, `chart_palette`. AG Grid and settings payloads: `ag_grid`, `grid_settings`. Boundaries: `host`, `export_context` (`ExportRequestContext`), `result`, `a2ui`, `json`, `wire`. |
-| `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs`, `chart_options`, diagnostic `codes`. |
+| `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs` (traversals and rule collections), `rules` (compiles and runs the rule document), `checks` (its named checks), diagnostic `codes`. |
 | `wire_decode.py` | Decode a JSON wire object back into the dataclass spec. |
 | `search/` | Framework-agnostic search: `engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, `syntax_tips`, `row_filter` (`q` + `col_q` over rows), `facets` (`compute_facets`, `compute_row_facets`), `facet_registry`. |
 | `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `context`, `context_wire` (JSON form of the context), `block_registry`, `bind`, `charts_bind`, `chart_runtime`, `chart_spec`, `table_chart`, `column_settings`, `table_edit`, `row_template`, `tab_panes`, `ag_grid`, `action_urls`, `refs`, `request_state`, `a2ui`, `jinja`. |
@@ -1964,7 +1971,7 @@ Top-level modules under `src/grid_view_spec/`:
 | `templates/grid_view/` | `spec/` — Jinja2 block templates (`spec.html`, `block.html`, one per block type); `assets/` — Django asset-tag templates. |
 | `templates/export/` | Jinja2 templates of the PDF report. |
 | `static/grid_view_spec/` | Built JS/CSS bundles and vendored AG Grid; built from `frontend/`, not edited by hand. |
-| `schema/` | `grid-view-spec.v2.json` — the single source of truth for the wire contract. |
+| `schema/` | `grid-view-spec.v2.json` — the single source of truth for the wire contract; `grid-view-spec.rules.v2.json` — the validation rules, their codes and messages, and the rule language. |
 | `frontend/src/types/generated/` | TS types generated from the schema (`npm run gen:types`); re-exported via `frontend/src/types/spec.ts`. Do not hand-edit. |
 
 ## Layer Rules

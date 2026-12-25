@@ -1,0 +1,555 @@
+{
+  "about": [
+    "The validation rules of a decoded grid-view-spec.v2 document. An engine runs phases.wire_policy on specs that arrive as JSON, and phases.spec on every spec. Omitted wire fields have the defaults of grid-view-spec.v2.json.",
+    "A phase is a list of nodes that run in order; diagnostics keep that order. A node is a group (it has 'rules') or a rule (it has 'kind' or 'check'). A rule reports one diagnostic when its test fails.",
+    "Group: 'each' names a collection, or a chain of nested collections, whose items the group visits. The current item is available under the 'item' name of the collection. 'when' is tested for each item of the last collection. 'first' stops the whole group, remaining items of the last collection included, at its first diagnostic.",
+    "'when' holds one or more conditions; the rule or group applies when all of them are true.",
+    "'code', 'severity', 'path' and 'message' of a group apply to the rules inside that do not set their own. 'severity' is 'error' when absent. A spec with an error diagnostic is not ok.",
+    "Reference: 'item.field', or 'item' alone, reads the current item of an enclosing collection. 'items' lists the fields that rules may read. In a dotted field each step reads a member, and a step after null or a missing key is null. 'list[]' collects the rest of the reference from every item into one flat list. 'item@index' is the position in the collection, from 0.",
+    "Always available: 'document' (the root spec), 'policy', 'blocks' (map of block id to block for the root spec and nested overlay specs; the last block with an id wins), 'areas' (ids of the layout areas of the root spec), and 'sets.name' (a list from 'sets').",
+    "Placeholders in 'path' and 'message' are references. '{ref}' writes text as it is and numbers in decimal. '{ref!r}' quotes as Python repr: single quotes, or double quotes when the text has a single quote and no double quote; the quote in use, backslash, \\n, \\r and \\t are escaped with a backslash; other characters that Unicode does not class as printable (categories Cc, Cf, Cs, Co, Cn, Zl, Zp, Zs, except the space) are \\xhh, \\uhhhh or \\Uhhhhhhhh in lowercase; a list is '[a, b]' with each item quoted.",
+    "A value is 'set' when it is not null, false, 0, or an empty text, list or map. An object with declared fields is always set.",
+    "An engine must reject this file when it holds a key, kind, condition, type, source, check, collection, item, field or placeholder that the engine does not know."
+  ],
+  "kinds": {
+    "unique": "'value' did not occur before in this rule during the current item of 'within'.",
+    "reference": "With 'in': 'value' is a key or item of 'in'. With 'type': the block with id 'value' has one of these types; an unknown id passes.",
+    "count": "The number of references in 'of' that are set, or the length of the list 'items', is from 'min' to 'max'. A missing limit does not apply.",
+    "one_of": "'value' is in 'values' or in the list 'also'. With 'by', 'values' is a map and the value of 'by' selects the list; without an entry the rule passes.",
+    "pattern": "'value' is text and the whole of it matches the regular expression 'patterns[pattern]'.",
+    "type": "'value' has the type 'type'; an 'integer' is also at least 'min'."
+  },
+  "conditions": {
+    "set": "The reference is set.",
+    "not_null": "The reference is not null.",
+    "equals": "[reference, constant]: both are equal.",
+    "in": "[reference, list of constants]: the value is in the list.",
+    "type": "[reference, type]: the value has the type.",
+    "check": "[check, reference...]: the named check passes."
+  },
+  "types": {
+    "null": "Null.",
+    "nonempty_string": "Text with at least one character.",
+    "number": "A number; a boolean is not one.",
+    "integer": "A number written without a fraction or exponent; a boolean is not one.",
+    "list": "A list.",
+    "not_list": "Anything but a list.",
+    "pair": "A list of two items."
+  },
+  "sources": {
+    "list": {"args": ["list"], "about": "The items of the list."},
+    "entries": {"args": ["map"], "about": "'key' and 'value' of each map entry, in document order."},
+    "optional": {"args": ["value"], "about": "The value itself, or nothing when it is null."},
+    "block": {"args": ["block"], "about": "The block itself when its type is the 'type' of the collection."},
+    "action": {"args": ["action"], "about": "The action itself when its type is the 'type' of the collection."},
+    "specs": {"args": ["spec"], "about": "The spec, then for each overlay block with a spec, in block order, the same for that spec."},
+    "all_blocks": {"args": ["spec"], "about": "The blocks of each spec of 'specs', in that order."},
+    "layout_blocks": {"args": ["spec"], "about": "The block ids in the layout of this spec only, each once, at its first place: 'blocks' of an area, then its 'areas' recursively."},
+    "actions": {"args": ["block"], "about": "actions block: each item, followed by its own items when it is a menu (one level). form: 'submit'. table: 'row_action'. header: 'entity.links'."},
+    "action_targets": {"args": ["action"], "about": "The 'target' of the action when it is not empty, then the same for the items of a menu, at every depth. The target of a link action is skipped when it is _blank, _self, _parent or _top."},
+    "bound_searches": {"args": ["spec"], "about": "For all blocks: a toolbar with 'search' is bound to 'search.bind', or to 'target' when that is empty; null is not bound. One item for each bound id, in the order of the first toolbar: 'table' (the id), 'toolbars' (toolbar ids in document order), 'first' (the first of them)."},
+    "link_urls": {"args": ["block"], "about": "'path' and 'url'. For each of 'actions': actions.ID.href of a link, actions.ID.endpoint of an export. Then nav: items.ID.href of every item at every depth; take the last item of a stack that starts as 'items', then push its children. cards: cards.ID.href. form: endpoint. table with pagination: pagination.fragment_endpoint, pagination.page_endpoint."},
+    "distinct_ids": {"args": ["list"], "about": "The 'id' of the items, each once, at its first place."},
+    "field_entries": {"args": ["fields", "names"], "about": "For each entry of a map, or item of a list: 'key', 'value' (null for a list), and 'definition', the first form field with that name or null."},
+    "filter_entries": {"args": ["filters", "names"], "about": "As field_entries, with the last filter whose id is the key."}
+  },
+  "checks": {
+    "safe_url": {"args": ["url"], "about": "Remove tab, CR and LF everywhere and characters up to U+0020 at the start. The text before the first ':' that precedes any '/', '?' or '#' is the scheme. Without a scheme, or with http, https, mailto or tel in any case, the URL is safe."},
+    "same_site_url": {"args": ["url"], "about": "After the same removal and with '\\' read as '/', the URL has no scheme and does not start with '//'."},
+    "same_site_row_url": {"args": ["url"], "about": "same_site_url holds with every '{id}' replaced by '' and also by 'a'."},
+    "form_value": {"args": ["value", "field"], "about": "Null, or by field type: text, textarea, date: text. number: a number. select: the value of an option. multiselect: a list of different option values. boolean: a boolean. date_range: a map with exactly 'start' and 'end', each text or null. file: nothing else."},
+    "set_filter_model": {"args": ["value"], "about": "A map with 'match' exact or any_token, and exactly one more key: 'mode' (empty or non_empty) or 'values' (a list of texts)."},
+    "filter_target_match": {"args": ["blocks", "filters", "target"], "about": "The block with id 'filters' is not a filters block, or its 'target' equals 'target'; null and '' differ."},
+    "registered_renderer": {"args": ["renderer", "backend", "registered", "builtin", "simple_only"], "about": "Passes for a renderer in 'registered'. On the ag_grid backend a 'simple_only' renderer fails. Any other passes when 'registered' is empty or it is in 'builtin'."}
+  },
+  "patterns": {
+    "form_token": "[A-Za-z][A-Za-z0-9_-]{0,127}"
+  },
+  "sets": {
+    "block_types": [
+      "header", "toolbar", "filters", "actions", "table", "charts", "kpi", "cards", "card_groups", "gallery", "image", "tabs", "nav",
+      "content", "form", "overlay", "template"
+    ],
+    "action_types": ["export", "overlay", "link", "button", "select", "menu"],
+    "builtin_renderers": [
+      "badge", "tag", "link", "money", "progress", "date", "image", "thumbnail", "button", "chip", "period_pills", "select"
+    ],
+    "simple_table_renderers": ["tag", "progress", "chip", "period_pills", "select"],
+    "chart_data_sources": ["grid_filtered", "static"],
+    "chart_option_keys": [
+      "series", "label_key", "value_key", "group_by", "aggregate", "height", "orientation", "stacked", "data_source", "overlay",
+      "pie_variant", "tooltip_kind", "y_axis_format", "y_axis_symbol", "echarts_theme"
+    ],
+    "table_settings": ["drawer", "modal"],
+    "validator_kinds": [
+      "required", "email", "url", "number", "integer", "min", "max", "min_length", "max_length", "pattern", "domain", "custom"
+    ]
+  },
+  "items": {
+    "document": [],
+    "policy": [
+      "allow_raw_html", "allow_template_assets", "allow_external_endpoints", "allow_trusted_css_vars", "strict_unknown_config",
+      "registered_renderers", "registered_validators"
+    ],
+    "blocks": [],
+    "areas": [],
+    "spec": ["id", "blocks", "config.assets"],
+    "block": ["id", "type", "trusted_style.css_vars"],
+    "layout_block": [],
+    "header": ["id", "nav", "content", "actions"],
+    "toolbar": ["id", "filters", "actions", "search.bind", "target"],
+    "filters": ["id", "target", "presentation", "drawer_layout", "drawer_sections", "drawer_sections[].filter_ids[]", "schema", "state.values"],
+    "section": ["id", "filter_ids"],
+    "filter_id": [],
+    "filter_entry": ["key", "value", "definition", "definition.type"],
+    "charts": ["id", "charts", "filters"],
+    "chart": ["id", "options", "options.data_source"],
+    "option": ["key"],
+    "table": ["id", "backend", "columns", "settings", "edit", "edit.commit_endpoint", "edit.commit_callback", "assets"],
+    "column": ["id", "field", "renderer", "editable", "editor.type", "editor.options", "extra.thumb_field"],
+    "surface": [],
+    "gallery": ["id", "images", "datasource.endpoint", "lazy"],
+    "gallery_image": ["id", "url", "thumb", "variants"],
+    "image": ["id", "image.url", "image.thumb", "image.variants"],
+    "tabs": ["id", "tabs"],
+    "tab": ["id", "area", "block"],
+    "overlay": ["id", "spec", "content"],
+    "template": ["mode", "assets"],
+    "action": ["id"],
+    "overlay_action": ["overlay"],
+    "export_action": ["target"],
+    "action_target": [],
+    "bound_search": ["table", "toolbars", "first"],
+    "link_url": ["path", "url"],
+    "form": ["id", "endpoint", "fields", "fields[].name", "fieldsets", "values", "errors", "translations"],
+    "field": ["name", "type", "localized", "widget", "options", "default", "validators", "visible_when", "visible_when.field"],
+    "field_option": ["value"],
+    "validator": ["kind", "value", "name"],
+    "field_entry": ["key", "value", "definition", "definition.name", "definition.type", "definition.localized"],
+    "fieldset": ["id", "fields", "columns"],
+    "translations": ["locales", "locales[].code", "default_locale", "fallback_locale", "values", "errors"],
+    "locale": ["code", "label"],
+    "locale_entry": ["key", "value"]
+  },
+  "collections": {
+    "specs": {"item": "spec", "source": "specs", "args": ["document"]},
+    "spec_blocks": {"item": "block", "source": "list", "args": ["spec.blocks"]},
+    "blocks": {"item": "block", "source": "all_blocks", "args": ["document"]},
+    "layout_blocks": {"item": "layout_block", "source": "layout_blocks", "args": ["document"]},
+    "bound_searches": {"item": "bound_search", "source": "bound_searches", "args": ["document"]},
+    "link_urls": {"item": "link_url", "source": "link_urls", "args": ["block"]},
+    "header": {"item": "header", "source": "block", "type": "header", "args": ["block"]},
+    "toolbar": {"item": "toolbar", "source": "block", "type": "toolbar", "args": ["block"]},
+    "filters": {"item": "filters", "source": "block", "type": "filters", "args": ["block"]},
+    "charts": {"item": "charts", "source": "block", "type": "charts", "args": ["block"]},
+    "table": {"item": "table", "source": "block", "type": "table", "args": ["block"]},
+    "gallery": {"item": "gallery", "source": "block", "type": "gallery", "args": ["block"]},
+    "image": {"item": "image", "source": "block", "type": "image", "args": ["block"]},
+    "tabs": {"item": "tabs", "source": "block", "type": "tabs", "args": ["block"]},
+    "overlay": {"item": "overlay", "source": "block", "type": "overlay", "args": ["block"]},
+    "template": {"item": "template", "source": "block", "type": "template", "args": ["block"]},
+    "form": {"item": "form", "source": "block", "type": "form", "args": ["block"]},
+    "actions": {"item": "action", "source": "actions", "args": ["block"]},
+    "overlay_action": {"item": "overlay_action", "source": "action", "type": "overlay", "args": ["action"]},
+    "export_action": {"item": "export_action", "source": "action", "type": "export", "args": ["action"]},
+    "action_targets": {"item": "action_target", "source": "action_targets", "args": ["action"]},
+    "tab_list": {"item": "tab", "source": "list", "args": ["tabs.tabs"]},
+    "sections": {"item": "section", "source": "list", "args": ["filters.drawer_sections"]},
+    "section_filters": {"item": "filter_entry", "source": "filter_entries", "args": ["filters.schema", "section.filter_ids"]},
+    "filter_ids": {"item": "filter_id", "source": "distinct_ids", "args": ["filters.schema"]},
+    "filter_state": {"item": "filter_entry", "source": "filter_entries", "args": ["filters.schema", "filters.state.values"]},
+    "chart_list": {"item": "chart", "source": "list", "args": ["charts.charts"]},
+    "chart_options": {"item": "option", "source": "entries", "args": ["chart.options"]},
+    "columns": {"item": "column", "source": "list", "args": ["table.columns"]},
+    "surfaces": {"item": "surface", "source": "list", "args": ["table.settings"]},
+    "gallery_images": {"item": "gallery_image", "source": "list", "args": ["gallery.images"]},
+    "fields": {"item": "field", "source": "list", "args": ["form.fields"]},
+    "field_options": {"item": "field_option", "source": "list", "args": ["field.options"]},
+    "validators": {"item": "validator", "source": "list", "args": ["field.validators"]},
+    "form_values": {"item": "field_entry", "source": "field_entries", "args": ["form.fields", "form.values"]},
+    "form_errors": {"item": "field_entry", "source": "field_entries", "args": ["form.fields", "form.errors"]},
+    "fieldsets": {"item": "fieldset", "source": "list", "args": ["form.fieldsets"]},
+    "fieldset_fields": {"item": "field_entry", "source": "field_entries", "args": ["form.fields", "fieldset.fields"]},
+    "translations": {"item": "translations", "source": "optional", "args": ["form.translations"]},
+    "locales": {"item": "locale", "source": "list", "args": ["translations.locales"]},
+    "value_locales": {"item": "locale_entry", "source": "entries", "args": ["translations.values"]},
+    "error_locales": {"item": "locale_entry", "source": "entries", "args": ["translations.errors"]},
+    "translated_fields": {"item": "field_entry", "source": "field_entries", "args": ["form.fields", "locale_entry.value"]}
+  },
+  "phases": {
+    "wire_policy": [
+      {"each": "specs", "code": "POLICY_DENIED", "rules": [
+        {"kind": "count", "of": ["policy.allow_template_assets"], "min": 1, "when": {"set": "spec.config.assets"},
+          "path": "config.assets", "message": "config.assets of spec {spec.id!r} requires allow_template_assets"},
+        {"each": "spec_blocks", "rules": [
+          {"each": "template", "rules": [
+            {"kind": "count", "of": ["policy.allow_raw_html"], "min": 1, "when": {"equals": ["template.mode", "raw"]},
+              "path": "blocks.{block.id}", "message": "raw html block {block.id!r} requires allow_raw_html"},
+            {"kind": "count", "of": ["policy.allow_template_assets"], "min": 1, "when": {"set": "template.assets"},
+              "path": "blocks.{block.id}.assets", "message": "assets of block {block.id!r} requires allow_template_assets"}
+          ]},
+          {"each": "table", "rules": [
+            {"kind": "count", "of": ["policy.allow_template_assets"], "min": 1, "when": {"set": "table.assets"},
+              "path": "blocks.{block.id}.assets", "message": "assets of block {block.id!r} requires allow_template_assets"},
+            {"check": "same_site_row_url", "args": ["table.edit.commit_endpoint"],
+              "when": {"not_null": "table.edit", "equals": ["policy.allow_external_endpoints", false]},
+              "path": "blocks.{block.id}.edit.commit_endpoint",
+              "message": "external commit_endpoint of block {block.id!r} requires allow_external_endpoints"}
+          ]},
+          {"each": "form", "rules": [
+            {"check": "same_site_url", "args": ["form.endpoint"],
+              "when": {"equals": ["policy.allow_external_endpoints", false], "check": ["safe_url", "form.endpoint"]},
+              "path": "blocks.{block.id}.endpoint",
+              "message": "external form endpoint of block {block.id!r} requires allow_external_endpoints"}
+          ]}
+        ]}
+      ]}
+    ],
+    "spec": [
+      {"each": "blocks", "rules": [
+        {"kind": "unique", "value": "block.id", "within": "document",
+          "code": "DUPLICATE_BLOCK_ID", "path": "blocks.{block.id}", "message": "duplicate block id {block.id!r}"}
+      ]},
+      {"each": "layout_blocks", "rules": [
+        {"kind": "reference", "value": "layout_block", "in": "blocks",
+          "code": "MISSING_LAYOUT_REF", "path": "layout.{layout_block}", "message": "layout references unknown block id {layout_block!r}"}
+      ]},
+      {"each": "blocks", "rules": [
+        {"kind": "one_of", "value": "block.type", "values": "sets.block_types",
+          "code": "INVALID_BLOCK_TYPE", "path": "blocks.{block.id}.type", "message": "unknown block type {block.type!r}"},
+        {"each": "toolbar", "code": "MISSING_BLOCK_REF", "rules": [
+          {"kind": "reference", "value": "toolbar.filters", "in": "blocks", "when": {"set": "toolbar.filters"},
+            "path": "blocks.{toolbar.id}.filters", "message": "filters references unknown block id {toolbar.filters!r}"},
+          {"kind": "reference", "value": "toolbar.actions", "in": "blocks", "when": {"set": "toolbar.actions"},
+            "path": "blocks.{toolbar.id}.actions", "message": "actions references unknown block id {toolbar.actions!r}"},
+          {"kind": "reference", "value": "toolbar.search.bind", "in": "blocks", "when": {"set": "toolbar.search.bind"},
+            "path": "blocks.{toolbar.id}.search.bind", "message": "search.bind references unknown block id {toolbar.search.bind!r}"},
+          {"check": "filter_target_match", "args": ["blocks", "toolbar.filters", "toolbar.target"], "when": {"set": "toolbar.filters"},
+            "code": "FILTER_TARGET_MISMATCH", "path": "blocks.{toolbar.id}.filters",
+            "message": "toolbar.filters target must match GridViewFilters.target"},
+          {"when": {"set": "toolbar.target"}, "code": "INVALID_BLOCK_TARGET", "path": "blocks.{toolbar.id}.target", "rules": [
+            {"kind": "reference", "value": "toolbar.target", "in": "blocks", "message": "toolbar.target {toolbar.target!r} not found"},
+            {"kind": "reference", "value": "toolbar.target", "type": ["table"], "message": "toolbar.target {toolbar.target!r} is not a table"}
+          ]}
+        ]},
+        {"each": "header", "code": "MISSING_BLOCK_REF", "rules": [
+          {"kind": "reference", "value": "header.nav", "in": "blocks", "when": {"set": "header.nav"},
+            "path": "blocks.{header.id}.nav", "message": "nav references unknown block id {header.nav!r}"},
+          {"kind": "reference", "value": "header.content", "in": "blocks", "when": {"set": "header.content"},
+            "path": "blocks.{header.id}.content", "message": "content references unknown block id {header.content!r}"},
+          {"kind": "reference", "value": "header.actions", "in": "blocks", "when": {"set": "header.actions"},
+            "path": "blocks.{header.id}.actions", "message": "actions references unknown block id {header.actions!r}"},
+          {"kind": "reference", "value": "header.content", "type": ["template"], "when": {"set": "header.content"},
+            "code": "INVALID_HEADER_CONTENT", "path": "blocks.{header.id}.content",
+            "message": "header.content must reference a template block"}
+        ]},
+        {"each": "charts", "rules": [
+          {"kind": "reference", "value": "charts.filters", "in": "blocks", "when": {"set": "charts.filters"},
+            "code": "MISSING_BLOCK_REF", "path": "blocks.{charts.id}.filters",
+            "message": "filters references unknown block id {charts.filters!r}"}
+        ]},
+        {"each": ["tabs", "tab_list"], "code": "MISSING_BLOCK_REF", "path": "blocks.{tabs.id}.tabs.{tab.id}", "rules": [
+          {"first": true, "rules": [
+            {"kind": "count", "of": ["tab.area", "tab.block"], "min": 1, "max": 1,
+              "code": "INVALID_TAB_TARGET", "message": "tab must set exactly one of area or block"},
+            {"kind": "reference", "value": "tab.block", "in": "blocks", "when": {"set": "tab.block"},
+              "message": "tab block target {tab.block!r} not found"},
+            {"kind": "reference", "value": "tab.area", "in": "areas", "when": {"set": "tab.area"},
+              "message": "tab area target {tab.area!r} not found"}
+          ]}
+        ]},
+        {"each": "overlay", "when": {"set": "overlay.content"}, "code": "INVALID_OVERLAY_CONTENT", "path": "blocks.{overlay.id}.content", "rules": [
+          {"kind": "reference", "value": "overlay.content", "in": "blocks",
+            "code": "MISSING_BLOCK_REF", "message": "content references unknown block id {overlay.content!r}"},
+          {"kind": "count", "of": ["overlay.spec", "overlay.content"], "max": 1,
+            "code": "INVALID_OVERLAY", "path": "blocks.{overlay.id}", "message": "overlay must not set both spec and content"},
+          {"kind": "reference", "value": "overlay.content", "in": "blocks",
+            "message": "overlay content references unknown block {overlay.content!r}"},
+          {"kind": "reference", "value": "overlay.content", "type": ["template"],
+            "message": "overlay.content must reference a template block"}
+        ]},
+        {"each": "filters", "when": {"set": "filters.target"}, "code": "INVALID_BLOCK_TARGET", "path": "blocks.{filters.id}.target", "rules": [
+          {"kind": "reference", "value": "filters.target", "in": "blocks", "message": "filters.target {filters.target!r} not found"},
+          {"kind": "reference", "value": "filters.target", "type": ["table", "charts"],
+            "message": "filters.target {filters.target!r} is not a table or chart"}
+        ]},
+        {"each": "actions", "code": "INVALID_ACTION_TARGET", "path": "blocks.{block.id}.actions.{action.id}.target", "rules": [
+          {"each": "overlay_action", "rules": [
+            {"kind": "reference", "value": "overlay_action.overlay", "in": "blocks",
+              "path": "blocks.{block.id}.actions.{action.id}.overlay",
+              "message": "overlay action references unknown overlay {overlay_action.overlay!r}"}
+          ]},
+          {"each": "export_action", "when": {"set": "export_action.target"}, "rules": [
+            {"kind": "reference", "value": "export_action.target", "in": "blocks",
+              "message": "export action target {export_action.target!r} not found"}
+          ]},
+          {"each": "action_targets", "rules": [
+            {"kind": "reference", "value": "action_target", "in": "blocks", "message": "action target {action_target!r} not found"}
+          ]}
+        ]}
+      ]},
+      {"each": "bound_searches", "path": "blocks.{bound_search.first}.search.bind", "rules": [
+        {"kind": "count", "items": "bound_search.toolbars", "max": 1,
+          "code": "DUPLICATE_TABLE_SEARCH", "path": "blocks.{bound_search.table}",
+          "message": "multiple toolbar searches bound to table {bound_search.table!r}: {bound_search.toolbars!r}"},
+        {"kind": "reference", "value": "bound_search.table", "in": "blocks",
+          "code": "MISSING_BLOCK_REF", "message": "search bind target {bound_search.table!r} not found"},
+        {"kind": "reference", "value": "bound_search.table", "type": ["table"],
+          "code": "INVALID_ACTION_TARGET", "message": "search bind target {bound_search.table!r} is not a table"}
+      ]},
+      {"each": ["blocks", "filters"], "rules": [
+        {"when": {"equals": ["filters.drawer_layout", "workspace"]}, "code": "FILTER_DRAWER_SECTION_INVALID", "rules": [
+          {"kind": "one_of", "value": "filters.presentation", "values": ["drawer"],
+            "code": "FILTER_DRAWER_LAYOUT_INVALID", "path": "blocks.{filters.id}.drawer_layout",
+            "message": "workspace drawer layout requires drawer presentation"},
+          {"each": "sections", "path": "blocks.{filters.id}.drawer_sections.{section.id}", "rules": [
+            {"first": true, "message": "workspace drawer sections need unique ids and at least one filter", "rules": [
+              {"kind": "unique", "value": "section.id", "within": "filters"},
+              {"kind": "count", "of": ["section.id", "section.filter_ids"], "min": 2}
+            ]},
+            {"each": "section_filters", "rules": [
+              {"first": true, "rules": [
+                {"kind": "count", "of": ["filter_entry.definition"], "min": 1,
+                  "code": "FILTER_DRAWER_SECTION_UNKNOWN_FILTER",
+                  "message": "workspace section references unknown filter {filter_entry.key!r}"},
+                {"kind": "unique", "value": "filter_entry.key", "within": "filters",
+                  "code": "FILTER_DRAWER_SECTION_DUPLICATE_FILTER",
+                  "message": "workspace filter {filter_entry.key!r} appears in more than one section"}
+              ]}
+            ]}
+          ]},
+          {"each": "filter_ids", "rules": [
+            {"kind": "reference", "value": "filter_id", "in": "filters.drawer_sections[].filter_ids[]",
+              "path": "blocks.{filters.id}.drawer_sections", "message": "workspace filter {filter_id!r} is not assigned to a section"}
+          ]}
+        ]},
+        {"each": "filter_state", "code": "INVALID_FILTER_STATE", "path": "blocks.{filters.id}.state.{filter_entry.key}", "rules": [
+          {"kind": "count", "of": ["filter_entry.definition"], "min": 1, "message": "state key {filter_entry.key!r} not in schema"},
+          {"check": "set_filter_model", "args": ["filter_entry.value"], "when": {"equals": ["filter_entry.definition.type", "set"]},
+            "code": "INVALID_SET_FILTER_MODEL", "message": "set filter state must be SetFilterModel"},
+          {"kind": "type", "value": "filter_entry.value", "type": "list", "when": {"equals": ["filter_entry.definition.type", "multiselect"]},
+            "message": "multiselect state must be tuple[str, ...]"},
+          {"kind": "type", "value": "filter_entry.value", "type": "not_list",
+            "when": {"in": ["filter_entry.definition.type", ["select", "text", "number", "date", "boolean"]]},
+            "message": "{filter_entry.definition.type} filter state must be scalar"},
+          {"kind": "type", "value": "filter_entry.value", "type": "pair",
+            "when": {"in": ["filter_entry.definition.type", ["number_range", "date_range"]]},
+            "message": "{filter_entry.definition.type} state must be tuple of two values"}
+        ]}
+      ]},
+      {"each": ["blocks", "charts", "chart_list"], "rules": [
+        {"kind": "one_of", "value": "chart.options.data_source", "values": "sets.chart_data_sources",
+          "when": {"type": ["chart.options.data_source", "nonempty_string"]},
+          "code": "INVALID_CHART_OPTION_VALUE", "path": "blocks.{charts.id}.charts.{chart.id}.options.data_source",
+          "message": "chart data_source {chart.options.data_source!r} must be one of {sets.chart_data_sources!r}"},
+        {"each": "chart_options", "when": {"set": "policy.strict_unknown_config"}, "rules": [
+          {"kind": "one_of", "value": "option.key", "values": "sets.chart_option_keys",
+            "code": "UNKNOWN_CHART_OPTION", "path": "blocks.{charts.id}.charts.{chart.id}.options.{option.key}",
+            "message": "unknown chart option key {option.key!r}"}
+        ]}
+      ]},
+      {"each": ["blocks", "table", "columns"], "rules": [
+        {"check": "registered_renderer", "when": {"set": "column.renderer"},
+          "args": ["column.renderer", "table.backend", "policy.registered_renderers", "sets.builtin_renderers", "sets.simple_table_renderers"],
+          "code": "UNKNOWN_RENDERER", "path": "blocks.{table.id}.columns.{column.id}.renderer",
+          "message": "unknown renderer {column.renderer!r}"}
+      ]},
+      {"each": ["blocks", "table"], "rules": [
+        {"each": "columns", "when": {"set": "column.editable"}, "rules": [
+          {"kind": "count", "of": ["table.edit"], "min": 1,
+            "code": "EDITABLE_WITHOUT_EDIT", "path": "blocks.{table.id}.columns.{column.id}.editable",
+            "message": "column {column.id!r} is editable but table has no edit config"},
+          {"kind": "count", "of": ["column.editor.options"], "min": 1, "when": {"equals": ["column.editor.type", "select"]},
+            "code": "EDITOR_SELECT_WITHOUT_OPTIONS", "path": "blocks.{table.id}.columns.{column.id}.editor.options",
+            "message": "column {column.id!r} has a select editor without options"}
+        ]},
+        {"kind": "count", "of": ["table.edit.commit_endpoint", "table.edit.commit_callback"], "min": 1, "max": 1,
+          "when": {"not_null": "table.edit"}, "code": "EDIT_COMMIT_XOR", "path": "blocks.{table.id}.edit",
+          "message": "table edit must set exactly one of commit_endpoint or commit_callback"}
+      ]},
+      {"each": ["blocks", "table"], "when": {"not_null": "table.settings"}, "code": "INVALID_TABLE_SETTINGS",
+        "path": "blocks.{table.id}.settings", "message": "table.settings must be a non-empty tuple of unique drawer/modal surfaces", "rules": [
+        {"first": true, "rules": [
+          {"kind": "type", "value": "table.settings", "type": "list"},
+          {"kind": "count", "items": "table.settings", "min": 1},
+          {"each": "surfaces", "first": true, "rules": [
+            {"kind": "one_of", "value": "surface", "values": "sets.table_settings"},
+            {"kind": "unique", "value": "surface", "within": "table"}
+          ]}
+        ]}
+      ]},
+      {"each": "blocks", "code": "IMAGE_NO_URL", "rules": [
+        {"each": "gallery", "rules": [
+          {"kind": "count", "of": ["gallery.images", "gallery.datasource.endpoint", "gallery.lazy"], "min": 1,
+            "severity": "warning", "code": "GALLERY_NO_SOURCE", "path": "blocks.{gallery.id}",
+            "message": "gallery has no inline images, datasource.endpoint, or lazy loader; ensure it is populated at runtime"},
+          {"each": "gallery_images", "rules": [
+            {"kind": "count", "of": ["gallery_image.url", "gallery_image.thumb", "gallery_image.variants"], "min": 1,
+              "path": "blocks.{gallery.id}.images[{gallery_image@index}]",
+              "message": "gallery image {gallery_image.id!r} has no url, thumb, or variants"}
+          ]}
+        ]},
+        {"each": "image", "rules": [
+          {"kind": "count", "of": ["image.image.url", "image.image.thumb", "image.image.variants"], "min": 1,
+            "path": "blocks.{image.id}.image", "message": "image block {image.id!r} source has no url, thumb, or variants"}
+        ]},
+        {"each": ["table", "columns"], "when": {"equals": ["column.renderer", "image"]}, "rules": [
+          {"kind": "count", "of": ["column.extra.thumb_field", "column.field"], "min": 1,
+            "path": "blocks.{table.id}.columns.{column.id}", "message": "image column {column.id!r} needs field or extra.thumb_field"}
+        ]}
+      ]},
+      {"each": ["blocks", "link_urls"], "rules": [
+        {"check": "safe_url", "args": ["link_url.url"],
+          "code": "UNSAFE_LINK_URL", "path": "blocks.{block.id}.{link_url.path}",
+          "message": "link URL {link_url.url!r} must be relative or use http, https, mailto or tel"}
+      ]},
+      {"each": ["blocks", "form"], "rules": [
+        {"kind": "pattern", "value": "form.id", "pattern": "form_token",
+          "code": "FORM_TOKEN_INVALID", "path": "blocks.{form.id}.id", "message": "form id is not a valid form token"},
+        {"each": "fields", "path": "blocks.{form.id}.fields.{field.name}", "rules": [
+          {"kind": "pattern", "value": "field.name", "pattern": "form_token",
+            "code": "FORM_TOKEN_INVALID", "message": "field name is not a valid form token"},
+          {"kind": "unique", "value": "field.name", "within": "form",
+            "code": "FORM_FIELD_DUPLICATE_NAME", "message": "duplicate field name {field.name!r}"},
+          {"kind": "pattern", "value": "field.widget", "pattern": "form_token", "when": {"set": "field.widget"},
+            "code": "FORM_WIDGET_INVALID", "path": "blocks.{form.id}.fields.{field.name}.widget",
+            "message": "widget is not a valid capability token"},
+          {"code": "FORM_OPTION_INVALID", "path": "blocks.{form.id}.fields.{field.name}.options", "rules": [
+            {"kind": "one_of", "value": "field.type", "values": ["select", "multiselect"], "when": {"set": "field.options"},
+              "message": "options are only valid for select fields"},
+            {"each": "field_options", "first": true, "rules": [
+              {"kind": "unique", "value": "field_option.value", "within": "field", "message": "option values must be unique"}
+            ]}
+          ]},
+          {"check": "form_value", "args": ["field.default", "field"],
+            "code": "FORM_DEFAULT_INVALID", "path": "blocks.{form.id}.fields.{field.name}.default",
+            "message": "value for {field.name!r} does not match field type {field.type!r}"},
+          {"each": "validators", "code": "FORM_VALIDATOR_PARAMETER_INVALID",
+            "path": "blocks.{form.id}.fields.{field.name}.validators[{validator@index}]", "rules": [
+            {"first": true, "rules": [
+              {"kind": "one_of", "value": "validator.kind", "values": "sets.validator_kinds",
+                "code": "UNKNOWN_VALIDATOR_KIND", "message": "unknown validator kind {validator.kind!r}"},
+              {"rules": [
+                {"kind": "type", "value": "validator.value", "type": "null",
+                  "when": {"in": ["validator.kind", ["required", "email", "url", "number", "integer", "custom"]]},
+                  "message": "{validator.kind} validator does not accept value"},
+                {"kind": "type", "value": "validator.value", "type": "number", "when": {"in": ["validator.kind", ["min", "max"]]},
+                  "message": "{validator.kind} validator requires a number"},
+                {"kind": "type", "value": "validator.value", "type": "integer", "min": 0,
+                  "when": {"in": ["validator.kind", ["min_length", "max_length"]]},
+                  "message": "{validator.kind} validator requires a non-negative integer"},
+                {"kind": "type", "value": "validator.value", "type": "nonempty_string", "when": {"equals": ["validator.kind", "pattern"]},
+                  "code": "PATTERN_REQUIRES_VALUE", "message": "pattern validator requires a non-empty regex"},
+                {"kind": "type", "value": "validator.value", "type": "nonempty_string",
+                  "when": {"equals": ["validator.kind", "domain"], "not_null": "validator.value"},
+                  "message": "domain value must be a non-empty string"},
+                {"first": true, "when": {"equals": ["validator.kind", "custom"]}, "code": "CUSTOM_VALIDATOR_MISSING_NAME", "rules": [
+                  {"kind": "count", "of": ["validator.name"], "min": 1, "message": "custom validator requires a name"},
+                  {"kind": "one_of", "value": "validator.name", "values": [], "also": "policy.registered_validators",
+                    "when": {"set": "policy.registered_validators"}, "message": "custom validator {validator.name!r} not registered"}
+                ]},
+                {"kind": "one_of", "value": "field.type", "by": "validator.kind", "values": {
+                    "email": ["text"], "url": ["text"], "number": ["number"], "integer": ["number"], "min": ["number"], "max": ["number"],
+                    "min_length": ["text", "textarea"], "max_length": ["text", "textarea"], "pattern": ["text"], "domain": ["text"]
+                  },
+                  "code": "FORM_VALIDATOR_INCOMPATIBLE",
+                  "message": "{validator.kind} validator is incompatible with field type {field.type!r}"}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"each": "fields", "when": {"set": "field.visible_when"}, "rules": [
+          {"kind": "reference", "value": "field.visible_when.field", "in": "form.fields[].name",
+            "code": "FORM_FIELD_CONDITION_UNKNOWN", "path": "blocks.{form.id}.fields.{field.name}.visible_when.field",
+            "message": "unknown condition field {field.visible_when.field!r}"}
+        ]},
+        {"each": "form_values", "code": "FORM_VALUE_INVALID", "path": "blocks.{form.id}.values.{field_entry.key}", "rules": [
+          {"first": true, "rules": [
+            {"kind": "count", "of": ["field_entry.definition"], "min": 1, "message": "unknown form value field {field_entry.key!r}"},
+            {"kind": "count", "of": ["field_entry.definition.localized"], "max": 0,
+              "code": "FORM_TRANSLATION_NONLOCALIZED_FIELD", "message": "localized field values belong in translations"},
+            {"check": "form_value", "args": ["field_entry.value", "field_entry.definition"],
+              "message": "value for {field_entry.definition.name!r} does not match field type {field_entry.definition.type!r}"}
+          ]}
+        ]},
+        {"each": "form_errors", "path": "blocks.{form.id}.errors.{field_entry.key}", "rules": [
+          {"kind": "count", "of": ["field_entry.definition"], "min": 1,
+            "code": "FORM_VALUE_INVALID", "message": "unknown form error field {field_entry.key!r}"},
+          {"kind": "count", "of": ["field_entry.definition.localized"], "max": 0,
+            "code": "FORM_TRANSLATION_NONLOCALIZED_FIELD", "message": "localized field errors belong in translations"}
+        ]},
+        {"each": "fields", "first": true, "when": {"set": "field.localized"}, "rules": [
+          {"kind": "count", "of": ["form.translations"], "min": 1,
+            "code": "FORM_TRANSLATIONS_REQUIRED", "path": "blocks.{form.id}.translations",
+            "message": "localized fields require a translation envelope"}
+        ]},
+        {"each": "translations", "rules": [
+          {"each": "locales", "first": true, "rules": [
+            {"kind": "unique", "value": "locale.code", "within": "translations",
+              "code": "FORM_LOCALE_DUPLICATE_CODE", "path": "", "message": "translation locale codes must be unique"}
+          ]},
+          {"each": "locales", "path": "blocks.{form.id}.translations.locales.{locale.code}", "rules": [
+            {"kind": "pattern", "value": "locale.code", "pattern": "form_token",
+              "code": "FORM_TOKEN_INVALID", "message": "locale code is not a valid form token"},
+            {"kind": "count", "of": ["locale.label"], "min": 1,
+              "code": "FORM_LOCALE_LABEL_EMPTY", "message": "locale label must not be empty"}
+          ]},
+          {"kind": "reference", "value": "translations.default_locale", "in": "translations.locales[].code",
+            "code": "FORM_TRANSLATION_DEFAULT_LOCALE_UNKNOWN", "path": "blocks.{form.id}.translations.default_locale",
+            "message": "default locale {translations.default_locale!r} is not declared"},
+          {"kind": "reference", "value": "translations.fallback_locale", "in": "translations.locales[].code",
+            "when": {"not_null": "translations.fallback_locale"},
+            "code": "FORM_TRANSLATION_FALLBACK_LOCALE_UNKNOWN", "path": "blocks.{form.id}.translations.fallback_locale",
+            "message": "fallback locale {translations.fallback_locale!r} is not declared"},
+          {"each": "value_locales", "path": "blocks.{form.id}.translations.values.{locale_entry.key}", "rules": [
+            {"first": true, "rules": [
+              {"kind": "reference", "value": "locale_entry.key", "in": "translations.locales[].code",
+                "code": "FORM_TRANSLATION_UNKNOWN_LOCALE", "message": "unknown locale {locale_entry.key!r}"},
+              {"each": "translated_fields", "path": "blocks.{form.id}.translations.values.{locale_entry.key}.{field_entry.key}", "rules": [
+                {"first": true, "rules": [
+                  {"kind": "count", "of": ["field_entry.definition.localized"], "min": 1,
+                    "code": "FORM_TRANSLATION_UNKNOWN_FIELD", "message": "unknown or non-localized field {field_entry.key!r}"},
+                  {"check": "form_value", "args": ["field_entry.value", "field_entry.definition"], "code": "FORM_VALUE_INVALID",
+                    "message": "value for {field_entry.definition.name!r} does not match field type {field_entry.definition.type!r}"}
+                ]}
+              ]}
+            ]}
+          ]},
+          {"each": "error_locales", "path": "blocks.{form.id}.translations.errors.{locale_entry.key}", "rules": [
+            {"first": true, "rules": [
+              {"kind": "reference", "value": "locale_entry.key", "in": "translations.locales[].code",
+                "code": "FORM_TRANSLATION_UNKNOWN_LOCALE", "message": "unknown locale {locale_entry.key!r}"},
+              {"each": "translated_fields", "path": "blocks.{form.id}.translations.errors.{locale_entry.key}.{field_entry.key}", "rules": [
+                {"kind": "count", "of": ["field_entry.definition.localized"], "min": 1,
+                  "code": "FORM_TRANSLATION_UNKNOWN_FIELD", "message": "unknown or non-localized field {field_entry.key!r}"}
+              ]}
+            ]}
+          ]}
+        ]},
+        {"each": "fieldsets", "path": "blocks.{form.id}.fieldsets.{fieldset.id}", "rules": [
+          {"kind": "pattern", "value": "fieldset.id", "pattern": "form_token",
+            "code": "FORM_TOKEN_INVALID", "message": "fieldset id is not a valid form token"},
+          {"kind": "unique", "value": "fieldset.id", "within": "form",
+            "code": "FORM_FIELDSET_DUPLICATE_ID", "message": "duplicate fieldset id {fieldset.id!r}"},
+          {"kind": "type", "value": "fieldset.columns", "type": "integer", "min": 1,
+            "code": "FORM_FIELDSET_COLUMNS_INVALID", "path": "blocks.{form.id}.fieldsets.{fieldset.id}.columns",
+            "message": "fieldset columns must be positive"},
+          {"each": "fieldset_fields", "rules": [
+            {"first": true, "rules": [
+              {"kind": "count", "of": ["field_entry.definition"], "min": 1,
+                "code": "FIELDSET_UNKNOWN_FIELD", "message": "fieldset {fieldset.id!r} references unknown field {field_entry.key!r}"},
+              {"kind": "unique", "value": "field_entry.key", "within": "form",
+                "code": "FORM_FIELDSET_DUPLICATE_FIELD", "path": "blocks.{form.id}.fieldsets.{fieldset.id}.fields",
+                "message": "field {field_entry.key!r} is referenced by more than one fieldset"}
+            ]}
+          ]}
+        ]}
+      ]},
+      {"each": "blocks", "rules": [
+        {"kind": "count", "of": ["policy.allow_trusted_css_vars"], "min": 1, "when": {"set": "block.trusted_style.css_vars"},
+          "code": "TRUSTED_CSS_VARS_DENIED", "path": "blocks.{block.id}.trusted_style",
+          "message": "trusted_style.css_vars require policy.allow_trusted_css_vars=True"}
+      ]}
+    ]
+  }
+}

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import json
 import re
+from collections.abc import Iterable
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -22,16 +25,20 @@ from grid_view_spec.types.content import (
     GridViewTemplate,
 )
 from grid_view_spec.types.filters_v2 import GridViewFilters, GridViewFilterState
-from grid_view_spec.types.form import GridViewForm
+from grid_view_spec.types.form import GridViewField, GridViewForm
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.nav import GridViewNav, GridViewNavItem
 from grid_view_spec.types.overlay import GridViewOverlay
-from grid_view_spec.types.result import GridViewPolicy
+from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTablePagination
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
+from grid_view_spec.types.wire import is_object_list, is_wire_mapping
 from grid_view_spec.validate import codes as c
-from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
+from grid_view_spec.validate import normalize_spec, spec_from_wire, spec_to_wire, validate_spec
+from grid_view_spec.validate.rules import RuleDocumentError, RuleSet, read_rule_document
+from grid_view_spec.validate.validate import wire_policy_diagnostics
+from grid_view_spec.wire_decode import decode_spec
 from tests.gridviewspec_fixtures import header_with_template_spec, minimal_valid_spec
 
 
@@ -730,3 +737,143 @@ def test_unsafe_link_url_is_rejected_and_never_rendered(block: GridViewBlock, pa
         assert found == [path]
     html = render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
     assert re.search(r'(href|action|data-href|data-cm-row-url)="javascript:', html) is None
+
+
+_EXAMPLES = Path(__file__).parent / "fixtures/spec_rules_conformance.json"
+# A decoded spec cannot have these: the decoder rejects or drops the value first.
+_PYTHON_ONLY_CODES = {
+    c.INVALID_BLOCK_TYPE,
+    c.INVALID_TABLE_SETTINGS,
+    c.NON_SERIALIZABLE_VALUE,
+    c.UNKNOWN_VALIDATOR_KIND,
+}
+
+
+def _examples() -> dict[str, dict[str, object]]:
+    raw: object = json.loads(_EXAMPLES.read_text(encoding="utf-8"))
+    assert is_wire_mapping(raw) and is_object_list(raw["cases"])
+    cases: dict[str, dict[str, object]] = {}
+    for case in raw["cases"]:
+        assert is_wire_mapping(case) and isinstance(case["name"], str)
+        cases[case["name"]] = dict(case)
+    assert len(cases) == len(raw["cases"]), "example names must be unique"
+    return cases
+
+
+def _policy(raw: object) -> GridViewPolicy:
+    assert is_wire_mapping(raw)
+    flags = {name: value for name, value in raw.items() if isinstance(value, bool)}
+    names = {
+        name: tuple(str(item) for item in value)
+        for name, value in raw.items()
+        if is_object_list(value)
+    }
+    assert flags.keys() | names.keys() == raw.keys()
+    return GridViewPolicy(
+        allow_raw_html=flags.get("allow_raw_html", False),
+        allow_trusted_css_vars=flags.get("allow_trusted_css_vars", False),
+        strict_unknown_config=flags.get("strict_unknown_config", False),
+        allow_template_assets=flags.get("allow_template_assets", False),
+        allow_external_endpoints=flags.get("allow_external_endpoints", False),
+        registered_renderers=names.get("registered_renderers", ()),
+        registered_validators=names.get("registered_validators", ()),
+    )
+
+
+def _rows(diagnostics: Iterable[GridViewDiagnostic]) -> list[list[str]]:
+    return [[item.severity, item.code, item.path, item.message] for item in diagnostics]
+
+
+@pytest.mark.parametrize("name", _examples())
+def test_shared_rule_example(name: str) -> None:
+    case = _examples()[name]
+    policy = _policy(case.get("policy", {}))
+    result = spec_from_wire(case["input"], policy=policy)
+    if "decode_error" in case:
+        assert _rows(result.diagnostics) == [["error", "INVALID_WIRE", "", case["decode_error"]]]
+        return
+    spec = decode_spec(case["input"])
+    assert _rows(wire_policy_diagnostics(spec, policy)) == case["denied"]
+    assert _rows(validate_spec(spec, policy=policy).diagnostics) == case["diagnostics"]
+    assert result.ok is ("normalized" in case)
+    if result.ok:
+        normalized = normalize_spec(spec, policy=policy).spec
+        assert normalized is not None and spec_to_wire(normalized) == case["normalized"]
+
+
+def test_every_code_is_declared_in_the_rules_and_has_an_example() -> None:
+    declared = set(re.findall(r'"code": "(\w+)"', json.dumps(read_rule_document())))
+    public = {value for name, value in vars(c).items() if name.isupper()}
+    assert declared | {c.NON_SERIALIZABLE_VALUE} == public
+    shown = {
+        str(row[1])
+        for case in _examples().values()
+        for phase in ("denied", "diagnostics")
+        if is_object_list(rows := case.get(phase))
+        for row in rows
+        if is_object_list(row)
+    }
+    assert shown == public - _PYTHON_ONLY_CODES
+
+
+def test_unknown_block_type_of_a_python_spec() -> None:
+    block = GridViewCards(id="c", cards=())
+    object.__setattr__(block, "type", "it's")
+    result = validate_spec(GridViewSpec(id="page", blocks=(block,)))
+    expected = ["error", c.INVALID_BLOCK_TYPE, "blocks.c.type", 'unknown block type "it\'s"']
+    assert _rows(result.diagnostics) == [expected]
+
+
+_ID_RULE = '"kind": "unique", "value": "block.id", "within": "document"'
+_URL_RULE = '"check": "safe_url", "args": ["link_url.url"]'
+
+
+@pytest.mark.parametrize(
+    ("text", "replacement"),
+    [
+        (_ID_RULE, _ID_RULE.replace("unique", "uniqe")),
+        (_ID_RULE, _ID_RULE.replace("block.id", "block.label")),
+        (_ID_RULE, _ID_RULE.replace("block.id", "field.name")),
+        (_ID_RULE, _ID_RULE.replace("block.id", "block@key")),
+        (_ID_RULE, _ID_RULE.replace("document", "form")),
+        (_ID_RULE, _ID_RULE.replace(', "within": "document"', "")),
+        (_ID_RULE, _ID_RULE + ', "whne": {"set": "block.id"}'),
+        (_ID_RULE, _ID_RULE + ', "when": {"unset": "block.id"}'),
+        (_ID_RULE, _ID_RULE + ', "when": {"type": ["block.id", "text"]}'),
+        (_ID_RULE, _ID_RULE + ', "when": {"check": ["safe", "block.id"]}'),
+        (_ID_RULE, _ID_RULE + ', "severity": "fatal"'),
+        (_URL_RULE, _URL_RULE.replace("safe_url", "safe")),
+        (_URL_RULE, _URL_RULE.replace('["link_url.url"]', "[]")),
+        ('"message": "duplicate block id {block.id!r}"', '"message": "{block.label!r}"'),
+        ('"message": "duplicate block id {block.id!r}"', '"message": "{block.id:>9}"'),
+        ('"code": "DUPLICATE_BLOCK_ID", ', ""),
+        ('"each": "layout_blocks"', '"each": "layout_ids"'),
+        ('"each": "layout_blocks"', '"each": "bound_searches"'),
+        ('"values": "sets.block_types"', '"values": "block_types"'),
+        ('"source": "layout_blocks"', '"source": "layout_ids"'),
+        ('"type": "header"', '"type": "heading"'),
+        ('"type": ["table", "charts"]', '"type": ["table", "chart"]'),
+        ('"pattern": "form_token"', '"pattern": "token"'),
+        ('"values": "sets.block_types"', '"values": "sets.blocks"'),
+        ('"unique": ', '"exists": "A kind of a later version.", "unique": '),
+        ('"patterns": ', '"expressions": {}, "patterns": '),
+    ],
+)
+def test_malformed_rule_document_fails_to_load(text: str, replacement: str) -> None:
+    packaged = json.dumps(read_rule_document())
+    assert text in packaged
+    with pytest.raises(RuleDocumentError):
+        RuleSet(json.loads(packaged.replace(text, replacement, 1)))
+
+
+def test_a_rule_of_an_existing_kind_needs_only_data() -> None:
+    packaged = json.dumps(read_rule_document())
+    rule = (
+        '{"each": ["blocks", "form"], "rules": [{"kind": "count", "items": "form.fields", '
+        '"max": 1, "code": "FORM_TOO_LONG", "path": "blocks.{form.id}", '
+        '"message": "one field only"}]}, '
+    )
+    rules = RuleSet(json.loads(packaged.replace('"spec": [{', f'"spec": [{rule}{{', 1)))
+    form = GridViewForm(id="f", fields=(GridViewField(name="a"), GridViewField(name="b")))
+    found = rules.run("spec", GridViewSpec(id="page", blocks=(form,)), GridViewPolicy())
+    assert _rows(found) == [["error", "FORM_TOO_LONG", "blocks.f", "one field only"]]

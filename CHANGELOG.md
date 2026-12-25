@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [2.2.0] — 2026-12-25
+## [2.2.1] — 2026-12-25
 
 ### Added
 
@@ -266,5 +266,5 @@ All notable changes to this project are documented here.
 [2.1.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.0
 [2.1.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.1
 [2.1.2]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.2
-[2.2.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.2.0
+[2.2.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.2.1
 [2.1.3]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.3

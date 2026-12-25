@@ -5,7 +5,7 @@ doc_type: guide
 
 # Changelog
 
-## 2.2.0 — Unreleased
+## 2.2.1 — 2026-12-25
 
 ### Added
 
@@ -16,6 +16,8 @@ doc_type: guide
 - `KpiSpec.currency_formatter`, and `GridViewConfig.currency_formatter` as the default for every
   currency column and KPI item of a spec.
 - `search_mode="toolbar"`: toolbar search without per-column filters.
+- `apply_queryset_search(columns=..., field_map=...)` runs the whole toolbar syntax in the database:
+  `label:term`, comparisons, ranges, `^prefix`, `suffix$`, wildcards, and `!term`.
 - `compute_facets` in `grid_view_spec.search.facets`.
 - JSON Schema `$defs` for nested shapes, including `GridViewColumn`, `GridViewEditor`,
   `GridViewTableEdit`, `GridViewDataSource`, `GridViewColumnSource`, `GridViewChart`, `KpiSpec`,
@@ -88,6 +90,10 @@ doc_type: guide
 
 ### Fixed
 
+- `gridviewspec-mcp` starts on Python 3.11.
+- Toolbar search, in the browser and in Python: a lone `label:10..20` or `label:suffix$` reads only its
+  column; `^prefix+suffix$` matches; `-^prefix`, `-suffix$`, and `!suffix$` test each cell; a quoted
+  `">100"` or `"label:term"` is plain text.
 - The AG Grid server endpoint answers HTTP 400 to malformed `filters` or `sort` JSON instead of
   ignoring it.
 - NaN and infinity in `data-*` JSON payloads are written as `null`, so the browser can parse them.

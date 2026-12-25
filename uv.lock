@@ -874,7 +874,7 @@ woff = [
 
 [[package]]
 name = "grid-view-spec"
-version = "2.2.0"
+version = "2.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "jinja2" },

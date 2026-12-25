@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from django.conf import settings
-
-DEFAULT_AG_GRID_VERSION = "31.3.4"
-DEFAULT_SORTABLE_VERSION = "1.15.2"
-DEFAULT_ECHARTS_VERSION = "5.5.1"
+from grid_view_spec.hosts.assets import (
+    DEFAULT_AG_GRID_VERSION,
+    DEFAULT_ECHARTS_VERSION,
+    DEFAULT_SORTABLE_VERSION,
+)
 
 
 def _str_setting(name: str, default: str) -> str:

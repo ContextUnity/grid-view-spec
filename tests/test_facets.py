@@ -13,6 +13,7 @@ from grid_view_spec.search.facet_registry import (
     FacetSource,
     FacetSourceNotFoundError,
     clear_facet_sources,
+    dictionary_values,
     exclude_for_field,
     get_facet_source,
     register_facet_source,
@@ -253,4 +254,20 @@ def test_facet_registry_register_resolve_and_exclude() -> None:
             {"value": "C", "count": 1},
         ]
     }
+    for query in ({"grid": "missing", "field": "brand"}, {"grid": "grid1"}, {"field": "brand"}):
+        response = column_filter_dictionary(RequestFactory().get("/", query))
+        assert (response.status_code, json.loads(response.content)) == (200, {"values": []})
+    alias = column_filter_dictionary(
+        RequestFactory().get("/", {"grid_id": "grid1", "field": "brand"})
+    )
+    assert json.loads(alias.content) == body
+    register_facet_source(
+        "orm",
+        FacetSource(
+            schema=lambda _ctx: (),
+            apply_filters=lambda _ctx, _exclude: _FakeFacetQuerySet({"A": 1}),
+        ),
+    )
+    with pytest.raises(TypeError, match="'orm' must return a sequence of rows"):
+        dictionary_values("orm", "brand", None)
     clear_facet_sources()

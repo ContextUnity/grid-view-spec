@@ -1,8 +1,13 @@
-"""Default host configuration and route name constants."""
+"""Default host configuration, route name constants, and the synchronous callback rule."""
 
 from __future__ import annotations
 
+import inspect
+from typing import TypeVar
+
 from grid_view_spec.types.host import GridViewHostConfig
+
+T = TypeVar("T")
 
 ROUTE_EXPORT_PDF = "export_pdf"
 ROUTE_EXPORT_XLSX = "export_xlsx"
@@ -15,3 +20,12 @@ DEFAULT_HOST_CONFIG = GridViewHostConfig(
     grid_prefs_route=ROUTE_GRID_PREFS,
     lazy_route=ROUTE_LAZY,
 )
+
+
+def require_sync_result(result: T, source: str) -> T:
+    """Return a callback result; an asynchronous callback is an error, not a value to render."""
+    if inspect.isawaitable(result):
+        if inspect.iscoroutine(result):
+            result.close()
+        raise TypeError(f"{source} is asynchronous; a synchronous callback is required here")
+    return result

@@ -1,8 +1,8 @@
 """Registry of per-grid facet sources backing the column-dictionary endpoint.
 
-Mirrors :mod:`grid_view_spec.backends.django.lazy`'s loader registry but is
-framework-agnostic so both the Django dictionary view and a Starlette route
-(forge) can resolve a grid's filtered source at request time.
+Framework-agnostic, like the loader registry in :mod:`grid_view_spec.hosts.lazy`, so
+both the Django dictionary view and a Starlette route (forge) can resolve a grid's
+filtered source at request time.
 
 A host registers, per grid id, how to obtain:
 
@@ -16,18 +16,19 @@ Registered callbacks receive the request context as ``object``: the registry is
 shared by every host, so a callback that needs a concrete request type narrows
 it with ``isinstance``.
 
-The endpoint counts distinct values with the appropriate adapter
-(:func:`grid_view_spec.backends.django.facets.queryset_value_counts` for ORM,
-:func:`grid_view_spec.search.facets.count_row_values` for rows).
+:func:`dictionary_values` counts distinct values: rows with
+:func:`grid_view_spec.search.facets.count_row_values`, any other source with the
+counter that the host passes
+(:func:`grid_view_spec.backends.django.facets.queryset_value_counts` for the ORM).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from grid_view_spec.search.facets import FacetQuerySet, field_for_filter
+from grid_view_spec.search.facets import FacetQuerySet, count_row_values, field_for_filter
 from grid_view_spec.types.filters_v2 import GridViewFilter
 
 if TYPE_CHECKING:
@@ -88,10 +89,41 @@ def exclude_for_field(
     return field
 
 
+def dictionary_values(
+    grid_id: str,
+    field: str,
+    ctx: object,
+    *,
+    count_queryset: Callable[[FacetQuerySet, str], Mapping[str, int]] | None = None,
+) -> list[dict[str, str | int]]:
+    """Distinct values with counts for one column under every other active filter.
+
+    An unknown grid, an empty grid id, and an empty field have no values.
+    """
+    grid_id, field = grid_id.strip(), field.strip()
+    if not grid_id or not field or grid_id not in _SOURCES:
+        return []
+    source = _SOURCES[grid_id]
+    exclude = exclude_for_field(source, tuple(source.schema(ctx)), field)
+    filtered = source.apply_filters(ctx, exclude)
+    column = source.column_field(field)
+    if isinstance(filtered, Sequence):
+        counts: Mapping[str, int] = count_row_values(filtered, column)
+    elif count_queryset is not None:
+        counts = count_queryset(filtered, column)
+    else:
+        raise TypeError(f"facet source {grid_id!r} must return a sequence of rows on this host")
+    return [
+        {"value": value, "count": count}
+        for value, count in sorted(counts.items(), key=lambda kv: kv[0].lower())
+    ]
+
+
 __all__ = [
     "FacetSource",
     "FacetSourceNotFoundError",
     "clear_facet_sources",
+    "dictionary_values",
     "exclude_for_field",
     "get_facet_source",
     "register_facet_source",

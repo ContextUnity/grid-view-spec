@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
+from django.templatetags.static import static
 from django.utils.safestring import SafeString, mark_safe
+from grid_view_spec.hosts.assets import AgGridUrls, AssetTagPlan, grid_view_asset_version
 from grid_view_spec.render.block_registry import (
     AG_GRID_BUNDLE_IDS,
+    AG_GRID_PLUGINS_BUNDLE_ID,
     CHARTS_BUNDLE_ID,
     CORE_BUNDLE_ID,
     FILTER_WORKSPACE_BUNDLE_ID,
@@ -26,24 +27,17 @@ _ASSETS_CSS_FLAG = "_grid_view_spec_assets_css_emitted"
 _ASSETS_JS_FLAG = "_grid_view_spec_assets_js_emitted"
 _AG_GRID_JS_SUPPLEMENT_FLAG = "_grid_view_spec_ag_grid_js_emitted"
 
-_STATIC_ROOT = Path(__file__).resolve().parents[2] / "static" / "grid_view_spec"
-_OWNED_ASSET_FILES = (
-    "gridviewspec.min.js",
-    "gridviewspec.min.css",
-    "gridviewspec-filter-workspace.min.js",
-    "gridviewspec-filter-workspace.min.css",
-    "gridviewspec-ag-grid.min.js",
-    "gridviewspec-ag-grid-theme.min.css",
-    "gridviewspec-charts.min.js",
-)
-
-
-def grid_view_asset_version() -> str:
-    """Return a stable cache key for the installed GridViewSpec asset set."""
-    try:
-        return str(max((_STATIC_ROOT / name).stat().st_mtime_ns for name in _OWNED_ASSET_FILES))
-    except (OSError, ValueError):
-        return "1"
+__all__ = [
+    "AG_GRID_REQUEST_FLAG",
+    "CHARTS_REQUEST_FLAG",
+    "FILTER_WORKSPACE_REQUEST_FLAG",
+    "build_assets_context",
+    "grid_view_asset_version",
+    "mark_ag_grid_needed",
+    "mark_assets_from_spec",
+    "mark_charts_needed",
+    "mark_filter_workspace_needed",
+]
 
 
 def mark_ag_grid_needed(request: object) -> None:
@@ -75,6 +69,28 @@ def _request_flag(request: object | None, name: str) -> bool:
     return bool(getattr(request, name, False))
 
 
+def _asset_tag_plan(
+    *, ag_grid: bool = False, charts: bool = False, filter_workspace: bool = False, version: str
+) -> AssetTagPlan:
+    from grid_view_spec.backends.django import conf
+    from grid_view_spec.backends.django.grid_preferences import grid_preferences_url
+
+    needed = {
+        AG_GRID_PLUGINS_BUNDLE_ID: ag_grid,
+        CHARTS_BUNDLE_ID: charts,
+        FILTER_WORKSPACE_BUNDLE_ID: filter_workspace,
+    }
+    configured = AgGridUrls(conf.ag_grid_cdn_url(), *conf.ag_grid_stylesheet_urls())
+    return AssetTagPlan(
+        bundles=frozenset(bundle for bundle, wanted in needed.items() if wanted),
+        static_url=static,
+        echarts_url=conf.echarts_cdn_url(),
+        preferences_url=grid_preferences_url(),
+        ag_grid=None if conf.ag_grid_stylesheets_bundled() else configured,
+        version=version,
+    )
+
+
 def build_assets_context(
     request: object | None,
     *,
@@ -82,8 +98,11 @@ def build_assets_context(
     force_core: bool = False,
     force_ag_grid: bool = False,
     force_charts: bool = False,
-) -> dict[str, SafeString | str | bool | tuple[str, ...]]:
-    """Build inclusion-tag context for CSS or JS asset partials."""
+) -> dict[str, SafeString | str | bool | tuple[str, ...] | AssetTagPlan]:
+    """Build inclusion-tag context for CSS or JS asset partials.
+
+    The package templates render ``assets``; the other keys serve project overrides.
+    """
     from grid_view_spec.backends.django.conf import (
         ag_grid_cdn_url,
         ag_grid_stylesheet_urls,
@@ -106,6 +125,8 @@ def build_assets_context(
         if request is not None:
             setattr(request, _ASSETS_CSS_FLAG, True)
         load_ag_grid_css = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
+        load_workspace_css = _request_flag(request, FILTER_WORKSPACE_REQUEST_FLAG)
+        version = grid_view_asset_version()
         ag_grid_css, ag_grid_theme_css = ("", "")
         if load_ag_grid_css:
             from grid_view_spec.backends.django.conf import ag_grid_stylesheet_urls
@@ -113,17 +134,20 @@ def build_assets_context(
             ag_grid_css, ag_grid_theme_css = ag_grid_stylesheet_urls()
         return {
             "include": True,
+            "assets": _asset_tag_plan(
+                ag_grid=load_ag_grid_css, filter_workspace=load_workspace_css, version=version
+            ),
             "load_ag_grid": load_ag_grid_css,
-            "load_filter_workspace": _request_flag(request, FILTER_WORKSPACE_REQUEST_FLAG),
+            "load_filter_workspace": load_workspace_css,
             "ag_grid_bundled": ag_grid_stylesheets_bundled(),
             "ag_grid_css_url": ag_grid_css,
             "ag_grid_theme_css_url": ag_grid_theme_css,
-            "grid_view_asset_version": grid_view_asset_version(),
+            "grid_view_asset_version": version,
         }
 
     if part == "ag_grid":
         load_ag_grid = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
-        empty_ag_grid: dict[str, SafeString | str | bool | tuple[str, ...]] = {
+        empty_ag_grid: dict[str, SafeString | str | bool | tuple[str, ...] | AssetTagPlan] = {
             "include_scripts": False,
             "load_ag_grid": False,
             "ag_grid_bundled": False,
@@ -138,6 +162,7 @@ def build_assets_context(
             setattr(request, _AG_GRID_JS_SUPPLEMENT_FLAG, True)
         return {
             "include_scripts": True,
+            "assets": _asset_tag_plan(ag_grid=True, version=""),
             "load_ag_grid": True,
             "ag_grid_bundled": ag_grid_stylesheets_bundled(),
             "ag_grid_cdn_url": ag_grid_cdn_url(),
@@ -171,8 +196,15 @@ def build_assets_context(
     if request is not None:
         setattr(request, _ASSETS_JS_FLAG, True)
 
+    version = grid_view_asset_version()
     return {
         "include_scripts": include_scripts,
+        "assets": _asset_tag_plan(
+            ag_grid=load_ag_grid,
+            charts=load_charts,
+            filter_workspace=load_filter_workspace,
+            version=version,
+        ),
         "load_charts": load_charts,
         "load_ag_grid": load_ag_grid,
         "load_filter_workspace": load_filter_workspace,
@@ -191,6 +223,6 @@ def build_assets_context(
         "core_bundle": CORE_BUNDLE_ID,
         "charts_bundle": CHARTS_BUNDLE_ID,
         "filter_workspace_bundle": FILTER_WORKSPACE_BUNDLE_ID,
-        "grid_view_asset_version": grid_view_asset_version(),
+        "grid_view_asset_version": version,
         "ag_grid_bundles": AG_GRID_BUNDLE_IDS if load_ag_grid else (),
     }

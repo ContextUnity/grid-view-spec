@@ -143,6 +143,13 @@ def test_django_export_context_delegates_export_context_like() -> None:
     for member in protocol_members:
         assert hasattr(django_ctx, member), f"DjangoExportContext missing {member!r}"
 
+    # ``query`` keeps the first value of a repeated key; the named fields keep the last one.
+    repeated = RequestFactory().get("/export/?status=new&status=paid&builder=a&builder=b%20")
+    from_request = DjangoExportContext.from_request(repeated, table_id="records")
+    assert from_request.query == {"status": "new", "builder": "a"}
+    assert (from_request.builder_key(), from_request.table_id) == ("b", "records")
+    assert from_request.request.GET.getlist("status") == ["new", "paid"]
+
 
 @pytest.mark.parametrize(
     ("query", "names"),

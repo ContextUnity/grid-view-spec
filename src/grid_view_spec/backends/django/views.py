@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -12,18 +11,12 @@ from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import LazyPageLoaderNotFoundError, resolve_lazy_block
 from grid_view_spec.backends.django.throttle import export_throttle
 from grid_view_spec.backends.fragment.html import render_block_fragment
-from grid_view_spec.export.pipeline import (
-    default_pdf_filename,
-    default_xlsx_filename,
-    render_pdf_html,
-    render_xlsx_report,
-)
+from grid_view_spec.hosts.export import render_pdf_document, xlsx_file
+from grid_view_spec.hosts.preferences import save_preferences
 from grid_view_spec.render.spec_renderer import build_render_context
-from grid_view_spec.types.grid_settings import GridSettingsPayload
-from grid_view_spec.types.host import GridPrefs, GridViewHostConfig
-from grid_view_spec.types.json import RowDict, is_json_object
+from grid_view_spec.types.host import GridViewHostConfig
+from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.wire import is_object_list
 
 __all__ = [
     "column_filter_dictionary",
@@ -44,72 +37,10 @@ def django_host(
     return DjangoGridViewHost(request, config=config)
 
 
-def _parse_prefs_payload(body: bytes) -> GridSettingsPayload | None:
-    try:
-        raw = json.loads(body)
-    except json.JSONDecodeError:
-        return None
-    if not is_json_object(raw):
-        return None
-    payload: GridSettingsPayload = {}
-    grid_id = raw.get("grid_id")
-    if isinstance(grid_id, str):
-        payload["grid_id"] = grid_id
-    col_presets = raw.get("colPresets")
-    if is_json_object(col_presets):
-        payload["colPresets"] = col_presets
-    searches = raw.get("searches")
-    if is_object_list(searches):
-        from grid_view_spec.types.json import JsonScalar
-
-        scalar_items: list[JsonScalar] = []
-        for raw_item in searches:
-            if raw_item is None:
-                scalar_items.append(None)
-            elif isinstance(raw_item, str):
-                scalar_items.append(raw_item)
-            elif isinstance(raw_item, bool):
-                scalar_items.append(raw_item)
-            elif isinstance(raw_item, int):
-                scalar_items.append(raw_item)
-            elif isinstance(raw_item, float):
-                scalar_items.append(raw_item)
-        payload["searches"] = scalar_items
-    return payload
-
-
-def _prefs_from_payload(data: GridSettingsPayload, stored: GridPrefs) -> GridPrefs:
-    """Replace only the keys the payload carries: the runtime posts each one on its own."""
-    return GridPrefs(
-        col_presets=data.get("colPresets", stored.col_presets),
-        searches=tuple(data["searches"]) if "searches" in data else stored.searches,
-    )
-
-
 @require_POST
 def save_grid_prefs(request: HttpRequest) -> JsonResponse:
-    data = _parse_prefs_payload(request.body)
-    if data is None:
-        return JsonResponse({"status": "error", "message": "Invalid JSON"}, status=400)
-    grid_id = data.get("grid_id")
-    if not grid_id:
-        return JsonResponse(
-            {"status": "error", "message": "Missing grid_id parameter"},
-            status=400,
-        )
-    host = django_host(request)
-    subject_id = host.current_subject_id()
-    if subject_id is None:
-        return JsonResponse(
-            {
-                "status": "ok",
-                "local_only": True,
-                "message": "Anonymous user: preferences saved in browser localStorage",
-            }
-        )
-    stored = host.get_grid_prefs(subject_id, grid_id)
-    host.save_grid_prefs(subject_id, grid_id, _prefs_from_payload(data, stored))
-    return JsonResponse({"status": "ok"})
+    status, answer = save_preferences(django_host(request), request.body)
+    return JsonResponse(answer, status=status)
 
 
 def render_lazy_block_response(
@@ -168,12 +99,7 @@ def export_pdf(
         entry = get_pdf_export(ctx.builder_key())
     except ExportBuilderNotFoundError as exc:
         raise Http404(str(exc)) from exc
-    html, payload = render_pdf_html(host, ctx, entry)
-    if entry.filename_fn is not None:
-        filename = entry.filename_fn(host, ctx, payload)
-    else:
-        filename = default_pdf_filename(host, ctx, payload)
-
+    html, filename = render_pdf_document(host, ctx, entry)
     return pdf_response_from_html(html, filename)
 
 
@@ -190,12 +116,12 @@ def export_xlsx(
 ) -> HttpResponse:
     from django.conf import settings
     from django.http import Http404
+    from grid_view_spec.backends.django.pdf_response import export_file_response
     from grid_view_spec.export.registry import (
         ExportBuilderNotFoundError,
         ExportTableNotFoundError,
         get_xlsx_export,
     )
-    from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, render_xlsx_workbook
 
     host = host or django_host(request)
     ctx = DjangoExportContext.from_request(request)
@@ -203,21 +129,12 @@ def export_xlsx(
         entry = get_xlsx_export(ctx.builder_key())
     except ExportBuilderNotFoundError as exc:
         raise Http404(str(exc)) from exc
+    engine = str(getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter"))
     try:
-        report, payload = render_xlsx_report(host, ctx, entry)
+        file = xlsx_file(host, ctx, entry, engine=engine)
     except ExportTableNotFoundError as exc:
         return HttpResponse(str(exc), status=400, content_type="text/plain; charset=utf-8")
-    if entry.filename_fn is not None:
-        filename = entry.filename_fn(host, ctx, payload)
-    else:
-        filename = default_xlsx_filename(host, ctx, payload)
-
-    engine = str(getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter"))
-    response = HttpResponse(
-        render_xlsx_workbook(report, engine=engine), content_type=XLSX_CONTENT_TYPE
-    )
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    return response
+    return export_file_response(file, disposition="attachment")
 
 
 @require_GET
@@ -229,33 +146,11 @@ def column_filter_dictionary(req: HttpRequest) -> JsonResponse:
     the column's own (exclude-own). Returns ``{values:[{value,count}]}``.
     """
     from grid_view_spec.backends.django.facets import queryset_value_counts
-    from grid_view_spec.search.facet_registry import (
-        FacetSourceNotFoundError,
-        exclude_for_field,
-        get_facet_source,
-    )
-    from grid_view_spec.search.facets import count_row_values
+    from grid_view_spec.search.facet_registry import dictionary_values
 
-    grid = (req.GET.get("grid") or req.GET.get("grid_id") or "").strip()
-    field = (req.GET.get("field") or "").strip()
-    if not grid or not field:
-        return JsonResponse({"values": []})
-    try:
-        source = get_facet_source(grid)
-    except FacetSourceNotFoundError:
-        return JsonResponse({"values": []})
-    schema = tuple(source.schema(req))
-    exclude = exclude_for_field(source, schema, field)
-    filtered = source.apply_filters(req, exclude)
-    column = source.column_field(field)
-    if isinstance(filtered, Sequence):
-        counts = count_row_values(filtered, column)
-    else:
-        counts = queryset_value_counts(filtered, column)
-    values = [
-        {"value": value, "count": count}
-        for value, count in sorted(counts.items(), key=lambda kv: kv[0].lower())
-    ]
+    grid = req.GET.get("grid") or req.GET.get("grid_id") or ""
+    field = req.GET.get("field") or ""
+    values = dictionary_values(grid, field, req, count_queryset=queryset_value_counts)
     return JsonResponse({"values": values})
 
 

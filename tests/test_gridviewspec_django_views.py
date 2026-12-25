@@ -3,21 +3,42 @@
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Iterator
+from unittest.mock import AsyncMock
 
 import pytest
-from django.contrib.auth.models import User
-from django.http import Http404, HttpResponse
-from django.test import RequestFactory
+from django.contrib.auth.models import AnonymousUser, User
+from django.http import Http404, HttpRequest, HttpResponse
+from django.template import engines
+from django.test import Client, RequestFactory
+from jinja2 import Environment, PackageLoader
+from pytest_django.fixtures import SettingsWrapper
 
+from grid_view_spec.backends.django.assets import (
+    build_assets_context,
+    mark_ag_grid_needed,
+    mark_charts_needed,
+    mark_filter_workspace_needed,
+)
 from grid_view_spec.backends.django.host import DjangoGridViewHost
+from grid_view_spec.backends.django.lazy import clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.backends.django.search import parse_column_filters_from_request
-from grid_view_spec.backends.django.views import django_host, save_grid_prefs
+from grid_view_spec.backends.django.views import (
+    django_host,
+    export_xlsx,
+    load_lazy_block,
+    save_grid_prefs,
+)
 from grid_view_spec.export.registry import (
     GridViewExportJob,
     clear_xlsx_exports,
     register_xlsx_export,
 )
-from grid_view_spec.types.host import GridPrefs
+from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, XlsxReport, XlsxSheet
+from grid_view_spec.hosts import lazy as shared_lazy
+from grid_view_spec.types.host import GridPrefs, GridViewHost
+from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
 
@@ -287,3 +308,170 @@ def test_load_lazy_block_rejects_unknown_block_id() -> None:
     assert response.status_code == 400
     assert b"unknown block_id" in response.content
     clear_lazy_page_loaders()
+
+
+_ORDERS = GridViewSpec(
+    id="orders",
+    blocks=(
+        GridViewTable(
+            id="records", columns=(GridViewColumn(id="name", label="Name", field="name"),)
+        ),
+    ),
+)
+
+
+@pytest.fixture
+def order_pages() -> Iterator[None]:
+    """``orders`` has a default block and reads ``days``; ``bare`` has no default block."""
+
+    def orders(
+        _host: GridViewHost, request: HttpRequest
+    ) -> tuple[GridViewSpec, tuple[RowDict, ...], str]:
+        days = int(request.GET.get("days", "1"))
+        return _ORDERS, ({"name": f"day-{days}"},), "records"
+
+    def bare(
+        _host: GridViewHost, _request: HttpRequest
+    ) -> tuple[GridViewSpec, tuple[RowDict, ...], str]:
+        return _ORDERS, (), ""
+
+    register_lazy_page_loader("orders", orders)
+    register_lazy_page_loader("bare", bare)
+    yield
+    clear_lazy_page_loaders()
+    clear_xlsx_exports()
+
+
+@pytest.mark.parametrize(
+    ("query", "status", "text"),
+    [
+        ("", 400, "missing page query parameter"),
+        ("page=%20", 400, "missing page query parameter"),
+        ("page=unknown", 404, ""),
+        ("page=orders", 200, "day-1"),
+        ("page=orders&block_id=records&days=7", 200, "day-7"),
+        ("page=orders&block_id=other", 400, "unknown block_id: 'other'"),
+        ("page=bare", 400, "lazy request requires block_id query parameter"),
+        ("page=orders&days=x", 400, "invalid literal for int() with base 10: 'x'"),
+    ],
+)
+def test_lazy_endpoint_answers(order_pages: None, query: str, status: int, text: str) -> None:
+    response = Client().get(f"/grid/lazy/?{query}")
+    assert response.status_code == status
+    body = response.content.decode()
+    assert body == text if status == 400 else text in body
+
+
+_INVALID = {"status": "error", "message": "Invalid JSON"}
+_NO_GRID = {"status": "error", "message": "Missing grid_id parameter"}
+
+
+@pytest.mark.parametrize(
+    ("body", "answer"),
+    [
+        (b"{", _INVALID),
+        (b"", _INVALID),
+        (b"[1]", _INVALID),
+        (b'{"grid_id": "\xff"}', _INVALID),
+        (b"[" * 200_000, _INVALID),
+        (b'{"grid_id": "records", "searches": [' + b"1" * 5000 + b"]}", _INVALID),
+        (b"{}", _NO_GRID),
+        (b'{"grid_id": ""}', _NO_GRID),
+        (b'{"grid_id": 7}', _NO_GRID),
+    ],
+    ids=["syntax", "empty", "array", "utf8", "nesting", "digits", "no-id", "empty-id", "int-id"],
+)
+def test_preferences_endpoint_rejects_malformed_bodies(body: bytes, answer: dict[str, str]) -> None:
+    response = Client().post("/grid/preferences/", data=body, content_type="application/json")
+    assert response.status_code == 400
+    assert json.loads(response.content) == answer
+
+
+def test_preferences_endpoint_drops_non_scalar_searches() -> None:
+    user = User.objects.create_user(username="mixed", password="pass")
+    payload = {"grid_id": "records", "searches": ["a", None, True, 2, 1.5, {"b": 1}, ["c"]]}
+    request = RequestFactory().post("/", json.dumps(payload), "application/json")
+    request.user = user
+    assert json.loads(save_grid_prefs(request).content) == {"status": "ok"}
+    prefs = django_host(request).get_grid_prefs(str(user.pk), "records")
+    assert prefs.searches == ("a", None, True, 2, 1.5)
+
+
+def test_asynchronous_callbacks_are_an_error(order_pages: None) -> None:
+    shared_lazy.register_lazy_page_loader("async", AsyncMock(return_value=(_ORDERS, (), "")))
+    register_xlsx_export("async", AsyncMock(return_value=GridViewExportJob(_ORDERS, ())))
+    request = RequestFactory().get("/?page=async&builder=async")
+    request.user = AnonymousUser()
+    for view in (load_lazy_block, export_xlsx):
+        with pytest.raises(TypeError, match="'async' is asynchronous"):
+            view(request)
+
+
+@pytest.mark.parametrize("prebuilt", [False, True])
+def test_xlsx_endpoint_sends_a_named_workbook(order_pages: None, prebuilt: bool) -> None:
+    """A prebuilt workbook needs no table in the spec."""
+    job = (
+        GridViewExportJob(
+            GridViewSpec(id="orders"),
+            (),
+            prebuilt_xlsx=XlsxReport(sheets=[XlsxSheet(name="Data")]),
+        )
+        if prebuilt
+        else GridViewExportJob(_ORDERS, ({"name": "day-1"},))
+    )
+    register_xlsx_export("daily", lambda _host, _ctx: job)
+    request = RequestFactory().get("/", {"builder": "daily"})
+    request.user = AnonymousUser()
+    response = export_xlsx(request)
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == 200
+    assert response["Content-Type"] == XLSX_CONTENT_TYPE
+    assert response["Content-Disposition"] == 'attachment; filename="daily_orders.xlsx"'
+    assert response.content.startswith(b"PK")
+
+
+_CDN = "https://cdn.example/"
+
+
+@pytest.mark.parametrize("cdn", [False, True], ids=["vendored", "cdn"])
+def test_asset_tags_load_in_order_once_in_both_engines(
+    settings: SettingsWrapper, cdn: bool
+) -> None:
+    settings.GRID_VIEW_SPEC_ECHARTS_CDN_URL = f"{_CDN}echarts.js"
+    if cdn:
+        settings.GRID_VIEW_SPEC_AG_GRID_CDN_URL = f"{_CDN}ag.js"
+        settings.GRID_VIEW_SPEC_AG_GRID_CSS_URL = f"{_CDN}ag.css"
+        settings.GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL = f"{_CDN}theme.css"
+    own = "/static/grid_view_spec/"
+    vendor = f"{own}vendor/"
+    urls = {
+        "css": [
+            f"{own}gridviewspec.min.css",
+            f"{own}gridviewspec-filter-workspace.min.css",
+            f"{_CDN}ag.css" if cdn else f"{vendor}ag-grid.css",
+            f"{_CDN}theme.css" if cdn else f"{vendor}ag-theme-quartz.css",
+            f"{own}gridviewspec-ag-grid-theme.min.css",
+        ],
+        "js": [
+            f"{_CDN}ag.js" if cdn else f"{vendor}ag-grid-community.min.js",
+            f"{own}gridviewspec.min.js",
+            f"{own}gridviewspec-filter-workspace.min.js",
+            f"{own}gridviewspec-ag-grid.min.js",
+            f"{_CDN}echarts.js",
+            f"{own}gridviewspec-charts.min.js",
+        ],
+    }
+    request = RequestFactory().get("/")
+    mark_ag_grid_needed(request)
+    mark_charts_needed(request)
+    mark_filter_workspace_needed(request)
+    jinja = Environment(loader=PackageLoader("grid_view_spec"), autoescape=True)
+    for part, expected in urls.items():
+        name = f"grid_view/assets/{part}.html"
+        context = build_assets_context(request, part=part)
+        html = engines["django"].get_template(name).render(context)
+        tags = re.findall(r'<(?:link|script)[^>]* (?:href|src)="([^"?]+)', html)
+        assert tags == expected
+        assert jinja.get_template(name).render(context).split() == html.split()
+        repeated = build_assets_context(request, part=part)
+        assert engines["django"].get_template(name).render(repeated).strip() == ""

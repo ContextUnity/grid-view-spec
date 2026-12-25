@@ -34,6 +34,7 @@ The number has the form `x0x`. The hundreds digit is the layer. The tens digit s
 | `GV-00x` | Spec types, wire format, and column formatters |
 | `GV-10x` | Form declarations and host editor hooks |
 | `GV-20x` | Renderers and AG Grid runtime |
+| `GV-30x` | Host backends, onboarding, and the MCP server |
 
 Set `status: planned` until the first accepted claim.
 Keep one to five tasks. Each task lists real files in `scope`.

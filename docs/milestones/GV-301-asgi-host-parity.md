@@ -16,15 +16,18 @@ owners:
 - docs/reference/python-types.md
 - docs/maintainers/gridviewspec-architecture.md
 - src/grid_view_spec/search/facet_registry.py
+- src/grid_view_spec/export/registry.py
+- src/grid_view_spec/export/pipeline.py
+- docs/llm/grid-view-spec-llm-context.md
 - .agents/skills/grid-view-spec-mcp/SKILL.md
 invariants:
 - 'INV-HOST-SINGLE-OWNER: Preference payload parsing, lazy block resolution, export dispatch, filter-dictionary counting, and the asset plan each have one framework-free owner in hosts/ or an existing core module. Django and ASGI adapters only translate requests, responses, and errors.'
 - 'INV-HOST-LAYERS: hosts/ imports no backend and no web framework. Starlette is imported only under backends/starlette and backends/fastapi; Django only under backends/django.'
-- 'INV-DJANGO-UNCHANGED: Django URL names, settings, template tags, public imports, status codes, and response bodies stay the same.'
-- 'INV-ASGI-NONBLOCKING: Rendering, export builders, and other synchronous host callbacks started by the ASGI adapter do not run on the event loop.'
+- 'INV-DJANGO-UNCHANGED: Django URL names, settings, template tags, public imports, status codes, and response bodies stay the same. The one exception: a preference body that is not UTF-8 or is nested too deeply gets 400 instead of 500.'
+- 'INV-ASGI-NONBLOCKING: Rendering, export builders, and other synchronous host callbacks started by GridView do not run on the event loop. mount_page and page_route keep their current behavior.'
 - 'INV-HOST-ACCESS: The adapter grants no access of its own. Every data route passes the current request to the host callback, and the host can put one guard in front of all routes.'
 acceptance_criteria:
-- 'AC-1: GIVEN a FastAPI or Starlette app with one GridView(app) call, WHEN a route returns grid.page(request, spec=…, rows=…), THEN the response is a complete HTML page that loads exactly the bundles the spec needs, and every asset URL answers 200.'
+- 'AC-1: GIVEN a FastAPI or Starlette app with one GridView(app) call, WHEN a route returns grid.page(request, spec=…, rows=…), THEN the response is a complete HTML page that loads exactly the bundles the spec needs, and every asset URL that the package serves answers 200.'
 - 'AC-2: GIVEN a host with its own Jinja2 page, WHEN the template calls the registered grid_view and grid_view_assets functions, THEN it gets the same block markup and asset tags as grid.page.'
 - 'AC-3: GIVEN the same registered builders, loaders, and facet sources, WHEN Django, Starlette, and FastAPI receive equivalent export, lazy-block, filter-dictionary, and preference requests, THEN status codes, JSON bodies, block markup, and exported cell values match.'
 - 'AC-4: GIVEN no preference store, WHEN a preference save arrives, THEN the answer says local_only and nothing is stored. GIVEN a store and an authenticated subject, THEN a later request reads the saved value, and one subject never reads the value of another.'
@@ -58,7 +61,8 @@ async def orders(request: Request):
 - Facet counts and search on ASGI hosts work on the rows that the host passes. Database search for
   SQLAlchemy or another ORM is outside this milestone.
 - The package ships no preference tables for ASGI hosts. The host supplies a store with `get` and `save`.
-- Authentication stays in the host.
+- Authentication stays in the host. The host can pass one function that names the current user for a
+  request; without it, the user of Starlette's authentication middleware is used.
 - Export throttling stays a Django feature. ASGI hosts limit requests in their own middleware.
 - The browser runtime and the wire format stay unchanged.
 
@@ -140,6 +144,8 @@ Edge cases:
 - an async export builder or page loader -> awaited; a sync one -> run off the event loop
 - repeated query parameters, such as `status=new&status=paid` -> both values reach the builder
 - an anonymous preference save -> `local_only`, no store call
+- the host names the user through its own function, sync or async -> that user's preferences are read and saved
+- no function and no authentication middleware -> anonymous, not an error
 - a file name with non-ASCII characters -> a valid `Content-Disposition` header
 
 ```yaml
@@ -150,6 +156,9 @@ scope:
 - src/grid_view_spec/backends/starlette/**
 - src/grid_view_spec/backends/fastapi/**
 - src/grid_view_spec/mcp/catalog.py
+- src/grid_view_spec/export/registry.py
+- src/grid_view_spec/export/pipeline.py
+- docs/llm/grid-view-spec-llm-context.md
 - tests/test_gridviewspec_asgi.py
 - tests/test_gridviewspec_host_parity.py
 - tests/test_gridviewspec_mcp.py

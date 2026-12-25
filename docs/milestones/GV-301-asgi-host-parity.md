@@ -20,19 +20,31 @@ owners:
 - src/grid_view_spec/export/pipeline.py
 - docs/llm/grid-view-spec-llm-context.md
 - .agents/skills/grid-view-spec-mcp/SKILL.md
+- README.md
+- demo/demo/templates/demo/
+- demo/locale/
+- docs/guides/i18n.md
+- docs/reference/javascript.md
+- docs/reference/template-tags.md
+- frontend/src/column-settings/
+- frontend/src/globals.d.ts
+- src/grid_view_spec/render/block_registry.py
+- src/grid_view_spec/render/spec_renderer.py
+- src/grid_view_spec/types/host.py
 invariants:
 - 'INV-HOST-SINGLE-OWNER: Preference payload parsing, lazy block resolution, export dispatch, filter-dictionary counting, and the asset plan each have one framework-free owner in hosts/ or an existing core module. Django and ASGI adapters only translate requests, responses, and errors.'
 - 'INV-HOST-LAYERS: hosts/ imports no backend and no web framework. Starlette is imported only under backends/starlette and backends/fastapi; Django only under backends/django.'
 - 'INV-DJANGO-UNCHANGED: Django URL names, settings, template tags, public imports, status codes, and response bodies stay the same. The one exception: a preference body that cannot be parsed for any reason gets 400 instead of 500.'
-- 'INV-ASGI-NONBLOCKING: Rendering, export builders, and other synchronous host callbacks started by GridView do not run on the event loop. mount_page and page_route keep their current behavior.'
-- 'INV-HOST-ACCESS: The adapter grants no access of its own. Every data route passes the current request to the host callback, and the host can put one guard in front of all routes. Only an explicit approval from the guard lets a request through; any other result or an error refuses it.'
+- 'INV-ASGI-NONBLOCKING: Rendering, export builders, and other synchronous host callbacks started by GridView do not run on the event loop.'
+- 'INV-HOST-ACCESS: The adapter grants no access of its own. Every data route passes the current request to the host callback, and one guard of the host decides for all of them. Only an explicit approval lets a request through; any other result or an error refuses it. Without a guard, the export, lazy-block, and filter-dictionary routes are closed.'
+- 'INV-ASGI-ONE-WAY: GridView is the only public way to use the package in an ASGI application, and grid.page(template=...) is the only way to use an own page layout.'
 acceptance_criteria:
 - 'AC-1: GIVEN a FastAPI or Starlette app with one GridView(app) call, WHEN a route returns grid.page(request, spec=…, rows=…), THEN the response is a complete HTML page that loads exactly the bundles the spec needs, and every asset URL that the package serves answers 200.'
-- 'AC-2: GIVEN a host with its own Jinja2 page, WHEN the template calls the registered grid_view and grid_view_assets functions, THEN it gets the same block markup and asset tags as grid.page.'
+- 'AC-2: GIVEN a host with its own Jinja2 page, WHEN it renders the page through grid.page(template=...), THEN the functions grid_view and grid_view_assets in that template give the same block markup and asset tags as grid.page.'
 - 'AC-3: GIVEN the same registered builders, loaders, and facet sources, WHEN Django, Starlette, and FastAPI receive equivalent export, lazy-block, filter-dictionary, and preference requests, THEN status codes, JSON bodies, block markup, and exported cell values match.'
 - 'AC-4: GIVEN no preference store, WHEN a preference save arrives, THEN the answer says local_only and nothing is stored. GIVEN a store and an authenticated subject, THEN a later request reads the saved value, and one subject never reads the value of another.'
 - 'AC-5: GIVEN a cross-origin or malformed preference save, WHEN it reaches the ASGI route, THEN it is rejected with a 4xx status and the store is unchanged.'
-- 'AC-6: GIVEN existing code that uses mount_page, page_route, or grid_static_mount, WHEN it runs on the new version, THEN it behaves as before.'
+- 'AC-6: GIVEN the package, WHEN a developer looks for the ASGI entry point, THEN mount_page, page_route, StarletteGridViewHost, and the SortableJS settings no longer exist, and the documentation names their replacement.'
 depends_on: []
 ---
 
@@ -79,7 +91,7 @@ no FastAPI, so no test calls `mount_page`.
 | `register_lazy_page_loader` | nszu `doctors_list.py`, the demo, `test_gridviewspec_django_views.py` |
 | `DjangoExportContext` | the demo, nszu tests, `test_gridviewspec_export.py` |
 | `build_assets_context` | Django template tags |
-| `mount_page`, `page_route`, `grid_static_mount`, `StarletteGridViewHost` | ContextUnity Forge, `mcp/catalog.py`, `README.md`, the MCP skill, host documentation, the demo install page |
+| `mount_page`, `page_route`, `grid_static_mount`, `StarletteGridViewHost` (removed) | ContextUnity Forge, `mcp/catalog.py`, `README.md`, the MCP skill, host documentation, the demo install page |
 
 ## Tasks in this milestone
 
@@ -113,7 +125,7 @@ depends_on: []
 
 ### task: asgi-pages-and-assets
 
-Deliver `GridView`, `page`, the static mount, and the Jinja2 functions.
+Deliver `GridView`, `page`, and the static mount.
 
 Edge cases:
 
@@ -147,17 +159,15 @@ Edge cases:
 - repeated query parameters, such as `status=new&status=paid` -> both values reach the builder
 - an anonymous preference save -> `local_only`, no store call
 - the guard returns false, returns an unexpected value, or raises -> the request is refused
-- no guard -> the documentation states that every registered builder, loader, and facet source is public
+- no guard -> 403 for data routes, and a log message that says how to open them; preferences keep working
+- a synchronous or asynchronous preference store -> loaded before rendering, so that no render thread waits
+- a page with several specs -> the preferences of all of them are loaded
 - a lazy loader raises `ValueError` -> 400, as in Django
 - the host names the user through its own function, sync or async -> that user's preferences are read and saved
 - no function and no authentication middleware -> anonymous, not an error
 - a file name with non-ASCII characters -> a valid `Content-Disposition` header
 - a stored preference of the current user -> `grid.page`, `grid.fragment`, and the template functions render with
   it, saved searches included
-- a host with a strict Content Security Policy -> lazy-block and error responses carry the request's nonce on
-  every inline script
-- a template that the app renders itself -> the documentation names the innermost GridView as the one that
-  renders, and says that macros are imported with context
 
 ```yaml
 task_ref: asgi-service-routes
@@ -179,6 +189,17 @@ scope:
 - docs/concepts/backends.md
 - docs/reference/python-types.md
 - .agents/skills/grid-view-spec-mcp/SKILL.md
+- README.md
+- demo/demo/templates/demo/**
+- demo/locale/**
+- docs/guides/i18n.md
+- docs/reference/javascript.md
+- docs/reference/template-tags.md
+- frontend/src/column-settings/**
+- frontend/src/globals.d.ts
+- src/grid_view_spec/render/block_registry.py
+- src/grid_view_spec/render/spec_renderer.py
+- src/grid_view_spec/types/host.py
 depends_on:
 - asgi-pages-and-assets
 ```

@@ -79,7 +79,7 @@ no FastAPI, so no test calls `mount_page`.
 | `register_lazy_page_loader` | nszu `doctors_list.py`, the demo, `test_gridviewspec_django_views.py` |
 | `DjangoExportContext` | the demo, nszu tests, `test_gridviewspec_export.py` |
 | `build_assets_context` | Django template tags |
-| `mount_page`, `page_route`, `grid_static_mount`, `StarletteGridViewHost` | `mcp/catalog.py`, `README.md`, the MCP skill, host documentation, the demo install page |
+| `mount_page`, `page_route`, `grid_static_mount`, `StarletteGridViewHost` | ContextUnity Forge, `mcp/catalog.py`, `README.md`, the MCP skill, host documentation, the demo install page |
 
 ## Tasks in this milestone
 
@@ -152,6 +152,12 @@ Edge cases:
 - the host names the user through its own function, sync or async -> that user's preferences are read and saved
 - no function and no authentication middleware -> anonymous, not an error
 - a file name with non-ASCII characters -> a valid `Content-Disposition` header
+- a stored preference of the current user -> `grid.page`, `grid.fragment`, and the template functions render with
+  it, saved searches included
+- a host with a strict Content Security Policy -> lazy-block and error responses carry the request's nonce on
+  every inline script
+- a template that the app renders itself -> the documentation names the innermost GridView as the one that
+  renders, and says that macros are imported with context
 
 ```yaml
 task_ref: asgi-service-routes
@@ -160,6 +166,8 @@ target: |
 scope:
 - src/grid_view_spec/backends/starlette/**
 - src/grid_view_spec/backends/fastapi/**
+- src/grid_view_spec/hosts/lazy.py
+- src/grid_view_spec/hosts/export.py
 - src/grid_view_spec/mcp/catalog.py
 - src/grid_view_spec/export/registry.py
 - src/grid_view_spec/export/pipeline.py

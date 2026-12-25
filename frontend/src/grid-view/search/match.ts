@@ -6,7 +6,7 @@ import { SearchProfile, defaultSearchProfile, guardQueryForProfile } from "./con
 import { tokenizeSmartQuery } from "./smart-query";
 import {
   extractNumericValues,
-  hasSmartSyntax,
+  isNumericExpression,
   matchColumnExpression,
   matchQueryTerm,
   parseNumberForColumnFilter,
@@ -21,114 +21,57 @@ export {
   termIsExpression,
 } from "./term-match";
 
-function termIsCellScoped(term: string): boolean {
-  const t = String(term ?? "").trim();
-  return termIsExpression(t) || t.indexOf("%") >= 0;
-}
+type SmartAndTerm = ReturnType<typeof tokenizeSmartQuery>[number][number];
 
-function matchExprTermsOnSameCell(cell: string, terms: string[]): boolean {
-  if (!terms.length) return true;
-  const numericTerms = terms.filter((t) => termIsExpression(t) && t.indexOf("%") < 0);
-  const otherTerms = terms.filter((t) => numericTerms.indexOf(t) < 0);
-  for (const term of otherTerms) {
-    if (!matchColumnExpression(cell, term)) return false;
-  }
-  if (!numericTerms.length) return true;
-  const numbers = extractNumericValues(cell);
-  if (!numbers.length) return false;
-  return numbers.some((value) =>
-    numericTerms.every((term) => matchColumnExpression(String(value), term))
+/** One number of the cell satisfies every expression. */
+function cellMatchesNumericTerms(cell: string, terms: string[]): boolean {
+  return extractNumericValues(cell).some((value) =>
+    terms.every((term) => matchColumnExpression(String(value), term))
   );
 }
 
+/** Inner term, the cells it searches, and whether a `label:` chose them. */
 function scopedCellsForTerm(
-  term: string,
-  haystack: string,
+  item: SmartAndTerm,
   cells: string[],
   cellsByKey: Readonly<Record<string, string>> | undefined,
   columns: readonly ColumnSearchMeta[] | undefined
-): { inner: string; scopedCells: string[] } {
-  // A term searches its own `label:` scope, or every cell.
-  if (!cellsByKey || !columns?.length) return { inner: term, scopedCells: cells };
-  const { scope, inner } = parseScopedTerm(term, columns);
-  if (!scope) return { inner: term, scopedCells: cells };
-  return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells) };
+): { inner: string; scopedCells: string[]; hasScope: boolean } {
+  const everyCell = { inner: item.term, scopedCells: cells, hasScope: false };
+  if (item.quoted || !cellsByKey || !columns?.length) return everyCell;
+  const { scope, inner } = parseScopedTerm(item.term, columns);
+  if (!scope) return everyCell;
+  return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells), hasScope: true };
 }
 
-function innerTermForMatch(term: string, columns: readonly ColumnSearchMeta[] | undefined): string {
-  if (!columns?.length) return term;
-  return parseScopedTerm(term, columns).inner;
+/** An expression reads each cell on its own; plain text reads the joined cells. */
+function matchTermInCells(cells: string[], term: string, quoted: boolean): boolean {
+  if (!quoted) {
+    if (term.length > 1 && term.startsWith("!")) {
+      return !matchTermInCells(cells, term.slice(1).trim(), false);
+    }
+    if (termIsExpression(term)) return cells.some((cell) => matchColumnExpression(cell, term));
+  }
+  return matchQueryTerm(cells.join(" "), term, { quoted });
 }
 
+/** AND one group; its unscoped comparisons must hold for one number of one cell. */
 function matchSmartGroup(
-  andTerms: ReturnType<typeof tokenizeSmartQuery>[number],
-  haystack: string,
+  andTerms: SmartAndTerm[],
   cells: string[],
   cellsByKey?: Readonly<Record<string, string>>,
   columns?: readonly ColumnSearchMeta[]
 ): boolean {
-  const positives = andTerms.filter((item) => !item.exclude);
-  const excludes = andTerms.filter((item) => item.exclude);
-
-  for (const item of excludes) {
-    const { inner, scopedCells } = scopedCellsForTerm(
-      item.term,
-      haystack,
-      cells,
-      cellsByKey,
-      columns
-    );
-    if (matchQueryTerm(scopedCells.join(" "), inner, { quoted: item.quoted })) return false;
-  }
-  if (!positives.length) return true;
-
-  const textTerms = positives.filter(
-    (item) => !termIsCellScoped(innerTermForMatch(item.term, columns))
-  );
-  const exprTerms = positives.filter((item) =>
-    termIsCellScoped(innerTermForMatch(item.term, columns))
-  );
-
-  for (const item of textTerms) {
-    const resolved = scopedCellsForTerm(
-      item.term,
-      haystack,
-      cells,
-      cellsByKey,
-      columns
-    );
-    if (!matchQueryTerm(resolved.scopedCells.join(" "), resolved.inner, { quoted: item.quoted })) {
+  const sameCell: string[] = [];
+  for (const item of andTerms) {
+    const { inner, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+    if (!hasScope && !item.quoted && !item.exclude && isNumericExpression(inner)) {
+      sameCell.push(inner);
+    } else if (matchTermInCells(scopedCells, inner, item.quoted) === item.exclude) {
       return false;
     }
   }
-  if (!exprTerms.length) return true;
-
-  const innerExprs = exprTerms.map((item) => innerTermForMatch(item.term, columns));
-  const hasTermScope = exprTerms.some(
-    (item) => !!parseScopedTerm(item.term, columns ?? []).scope
-  );
-  if (
-    !hasTermScope &&
-    exprTerms.length > 1 &&
-    innerExprs.every((term) => termIsExpression(term) && term.indexOf("%") < 0)
-  ) {
-    return cells.some((cell) => matchExprTermsOnSameCell(cell, innerExprs));
-  }
-
-  for (const item of exprTerms) {
-    const resolved = scopedCellsForTerm(
-      item.term,
-      haystack,
-      cells,
-      cellsByKey,
-      columns
-    );
-    const matched = resolved.scopedCells.some((cell) =>
-      matchQueryTerm(cell, resolved.inner, { quoted: item.quoted })
-    );
-    if (!matched) return false;
-  }
-  return true;
+  return !sameCell.length || cells.some((cell) => cellMatchesNumericTerms(cell, sameCell));
 }
 
 export interface SmartHaystackOptions {
@@ -153,7 +96,7 @@ export function matchSmartHaystackClient(
   for (const andTerms of groups) {
     if (!andTerms.length) continue;
     if (
-      matchSmartGroup(andTerms, hay, cells, options?.cellsByKey, options?.columns)
+      matchSmartGroup(andTerms, cells, options?.cellsByKey, options?.columns)
     ) {
       return true;
     }
@@ -176,11 +119,5 @@ export function matchColumnFilter(
   ) {
     return false;
   }
-  const hay = String(cellText ?? "").trim();
-  const cells = options?.cells ? [...options.cells] : [hay];
-
-  if (!hasSmartSyntax(q) && termIsExpression(q)) {
-    return cells.some((cell) => matchColumnExpression(cell, q));
-  }
-  return matchSmartHaystackClient(hay, q, options);
+  return matchSmartHaystackClient(String(cellText ?? "").trim(), q, options);
 }

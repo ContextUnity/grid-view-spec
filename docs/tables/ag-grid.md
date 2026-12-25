@@ -240,14 +240,22 @@ from grid_view_spec.backends.django.ag_grid import (
     parse_infinite_params,
 )
 from grid_view_spec.backends.django.search import apply_queryset_search
+from grid_view_spec.types import GridViewColumn
 
 FIELD_MAP = {"sku": "sku", "name": "name", "cost": "cost"}
+PRODUCT_COLUMNS = (
+    GridViewColumn(id="sku", label="SKU"),
+    GridViewColumn(id="name", label="Name"),
+    GridViewColumn(id="cost", label="Cost", type="currency"),
+)
 
 
 def products_data(request: HttpRequest) -> JsonResponse:
     params = parse_infinite_params(request)  # default_page_size=100
     qs = Product.objects.all()
-    qs = apply_queryset_search(qs, params.search_query, fields=("sku", "name"))
+    qs = apply_queryset_search(
+        qs, params.search_query, columns=PRODUCT_COLUMNS, field_map=FIELD_MAP
+    )
     qs = apply_grid_filters(qs, params.filters, FIELD_MAP)
     qs = apply_grid_sort(qs, params.sort_model, FIELD_MAP)
     page = qs[params.start_row : params.end_row]

@@ -71,6 +71,13 @@ export function termIsExpression(term: unknown): boolean {
   return t.indexOf("%") >= 0;
 }
 
+/** True for a comparison or a range, not for a text operator around one. */
+export function isNumericExpression(term: unknown): boolean {
+  const t = String(term ?? "").trim();
+  if (!termIsExpression(t) || /^[!^]|\$$/.test(t)) return false;
+  return NUMERIC_OPS.some((op) => t.startsWith(op)) || parseRangeBounds(t) !== null;
+}
+
 export function hasSmartSyntax(raw: unknown): boolean {
   const text = String(raw ?? "");
   if (text.indexOf('"') >= 0) return true;
@@ -170,7 +177,8 @@ export function matchQueryTerm(
   if (!quoted && t.length > 1 && t.charAt(0) === "!") {
     return !matchQueryTerm(hay, t.slice(1).trim(), options);
   }
+  if (quoted) return literalContains(hay, t);
   if (termIsExpression(t)) return matchColumnExpression(hay, t);
-  if (quoted || t.indexOf(" ") >= 0) return literalContains(hay, t);
+  if (t.indexOf(" ") >= 0) return literalContains(hay, t);
   return spaceInsensitiveContains(hay, t);
 }

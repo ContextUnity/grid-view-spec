@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
@@ -218,16 +219,18 @@ def build_expr_q(db_field: str, expr: str, *, numeric: bool = False) -> Q | None
     if numeric:
         bounds = parse_range_bounds(q)
         if bounds is not None:
+            if not all(math.isfinite(bound) for bound in bounds):
+                return None
             return Q(**{f"{db_field}__gte": bounds[0], f"{db_field}__lte": bounds[1]})
         for op in NUMERIC_OPS:
             if q.startswith(op):
                 num = parse_search_number(q[len(op) :].strip())
-                if num is None:
+                if num is None or not math.isfinite(num):
                     return None
                 suffix = _NUMERIC_OP_LOOKUPS[op]
                 return Q(**{db_field if suffix == "" else f"{db_field}{suffix}": num})
         num = parse_search_number(q)
-        return Q(**{db_field: num}) if num is not None else None
+        return Q(**{db_field: num}) if num is not None and math.isfinite(num) else None
     # Text operators (safe on text columns).
     if len(q) > 1 and q[0] == "^":
         return Q(**{f"{db_field}__istartswith": q[1:].strip()})

@@ -19,7 +19,7 @@ Hosts already own that logic; this module only counts and builds options.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, TypeVar
 
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
@@ -31,16 +31,10 @@ if TYPE_CHECKING:
 FACETABLE_TYPES: frozenset[str] = frozenset({"select", "multiselect", "set"})
 
 
-class FacetValuesQuery(Protocol):
-    """Result of ``QuerySet.values(field)``: grouped rows after ``annotate``."""
-
-    def annotate(self, **kwargs: object) -> Iterable[Mapping[str, object]]: ...
-
-
 class FacetQuerySet(Protocol):
     """Minimal ORM surface for faceting (Django ``QuerySet`` satisfies it)."""
 
-    def values(self, *fields: str) -> FacetValuesQuery: ...
+    def values(self, *fields: str) -> object: ...
 
 
 def facet_value(raw: object) -> str:
@@ -190,7 +184,6 @@ def apply_faceted_options(
 __all__ = [
     "FACETABLE_TYPES",
     "FacetQuerySet",
-    "FacetValuesQuery",
     "apply_faceted_options",
     "build_faceted_options",
     "compute_facets",

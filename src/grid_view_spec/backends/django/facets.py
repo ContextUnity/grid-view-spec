@@ -9,8 +9,8 @@ faceting). Option building is shared with the row core via
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Protocol, TypeGuard
 
 from django.db.models import Count
 from grid_view_spec.search.facets import (
@@ -26,10 +26,23 @@ if TYPE_CHECKING:
 __all__ = ["FacetQuerySet", "compute_queryset_facets", "queryset_value_counts"]
 
 
+class _GroupedRows(Protocol):
+    """Result of ``QuerySet.values(field)``, ready to count each group."""
+
+    def annotate(self, **kwargs: Count) -> Iterable[Mapping[str, object]]: ...
+
+
+def _is_grouped_rows(value: object) -> TypeGuard[_GroupedRows]:
+    return callable(getattr(value, "annotate", None))
+
+
 def queryset_value_counts(qs: FacetQuerySet, field: str) -> dict[str, int]:
     """Distinct value counts for ``field`` via a single grouped DB aggregate."""
     counts: dict[str, int] = {}
-    for row in qs.values(field).annotate(_facet_n=Count("pk")):
+    grouped = qs.values(field)
+    if not _is_grouped_rows(grouped):
+        raise TypeError("a facet source must be a Django QuerySet or a sequence of rows")
+    for row in grouped.annotate(_facet_n=Count("pk")):
         key = facet_value(row.get(field))
         if not key:
             continue

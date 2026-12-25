@@ -8,6 +8,7 @@ __all__ = [
     "NUMERIC_OPS",
     "extract_numeric_values",
     "has_smart_syntax",
+    "is_numeric_expression",
     "match_column_expression",
     "match_query_term",
     "numeric_expr_matches_value",
@@ -102,6 +103,14 @@ def term_is_expression(term: str) -> bool:
     return "%" in t
 
 
+def is_numeric_expression(term: str) -> bool:
+    """True for a comparison or a range, not for a text operator around one."""
+    t = str(term or "").strip()
+    if not term_is_expression(t) or t[0] in "^!" or t[-1] == "$":
+        return False
+    return t.startswith(NUMERIC_OPS) or parse_range_bounds(t) is not None
+
+
 def has_smart_syntax(raw: str) -> bool:
     """True when *raw* uses smart modifiers (``+``, ``-``, ``,``, ``/``, ``\\``, or quotes)."""
     text = str(raw or "")
@@ -190,8 +199,10 @@ def match_query_term(haystack: str, term: str, *, quoted: bool = False) -> bool:
     # Negation: !<term> matches when the cell does NOT match <term> (text or expr).
     if not quoted and len(t) > 1 and t[0] == "!":
         return not match_query_term(hay, t[1:].strip(), quoted=quoted)
+    if quoted:
+        return _literal_contains(hay, t)
     if term_is_expression(t):
         return match_column_expression(hay, t)
-    if quoted or " " in t:
+    if " " in t:
         return _literal_contains(hay, t)
     return _space_insensitive_contains(hay, t)

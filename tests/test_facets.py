@@ -187,6 +187,25 @@ def test_queryset_value_counts_groups() -> None:
     assert queryset_value_counts(qs, "brand") == {"A": 2, "B": 1}
 
 
+@pytest.mark.django_db
+def test_dictionary_endpoint_counts_a_queryset() -> None:
+    from django.contrib.auth.models import User
+    from django.db.models import QuerySet
+
+    def apply_filters(_ctx: object, _exclude: str | None) -> QuerySet[User]:
+        return User.objects.exclude(username="hidden")
+
+    User.objects.bulk_create(
+        User(username=name, last_name=group)
+        for name, group in (("a", "Tents"), ("b", "Tents"), ("c", ""), ("hidden", "Packs"))
+    )
+    register_facet_source("users", FacetSource(schema=lambda _ctx: (), apply_filters=apply_filters))
+    request = RequestFactory().get("/", {"grid": "users", "field": "last_name"})
+    body: object = json.loads(column_filter_dictionary(request).content)
+    clear_facet_sources()
+    assert body == {"values": [{"value": "Tents", "count": 2}]}
+
+
 def test_compute_queryset_facets_uses_exclude() -> None:
     from grid_view_spec.backends.django.facets import compute_queryset_facets
 

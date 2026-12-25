@@ -10,7 +10,7 @@ import pytest
 
 from grid_view_spec.search.column_scope import ColumnSearchMeta
 from grid_view_spec.search.contract import SearchProfile, guard_query_for_profile
-from grid_view_spec.search.smart import match_smart_haystack
+from grid_view_spec.search.engine import match_toolbar_query
 from grid_view_spec.search.term_match import (
     match_column_expression,
     match_query_term,
@@ -70,7 +70,7 @@ def test_column_scope_conformance_fixtures(case: _ScopeCase) -> None:
     """Python side of the fixtures the JS conformance runner also evaluates."""
     cells = list(case["cells_by_key"].values())
 
-    got = match_smart_haystack(
+    got = match_toolbar_query(
         " ".join(cells),
         case["query"],
         cells=cells,

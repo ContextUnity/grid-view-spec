@@ -14,12 +14,7 @@ from grid_view_spec.search.contract import (
     guard_query_for_profile,
 )
 from grid_view_spec.search.smart import match_smart_haystack
-from grid_view_spec.search.term_match import (
-    has_smart_syntax,
-    match_column_expression,
-    parse_search_number,
-    term_is_expression,
-)
+from grid_view_spec.search.term_match import parse_search_number
 from grid_view_spec.types.wire import is_object_dict, is_object_list
 
 __all__ = [
@@ -80,9 +75,6 @@ def match_column_filter(
         return False
     hay = str(cell_text or "").strip()
     cell_list = list(cells) if cells is not None else [hay]
-
-    if not has_smart_syntax(q) and term_is_expression(q):
-        return any(match_column_expression(cell, q) for cell in cell_list)
 
     return match_smart_haystack(
         hay,

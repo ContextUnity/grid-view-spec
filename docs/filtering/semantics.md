@@ -1,8 +1,9 @@
 # Filter semantics
 
 Toolbar search and column filters share one expression syntax. The browser engine
-(`frontend/src/grid-view/search/`) and the Python engine (`grid_view_spec.search`) implement it. Database filtering supports a part of it; see
-[Server filtering](server.md).
+(`frontend/src/grid-view/search/`) and the Python engine (`grid_view_spec.search`) implement it. A Django queryset
+supports the toolbar syntax when the search receives the table columns; see
+[Server filtering](server.md#toolbar-search-q).
 
 ## Search profiles
 
@@ -50,7 +51,7 @@ table do the same through `grid_view_spec.search.row_filter.filter_rows_for_expo
 | `alpha+beta` | AND inside one group |
 | `-term` | Exclude term |
 | `!term` | Negate one term; the term may be an expression, for example `!>10` |
-| `"literal phrase"` | Quoted literal |
+| `"literal phrase"` | Quoted literal; operators and `label:` inside it are plain text |
 | `>10`, `>=10`, `<20`, `<=20`, `=20` | Numeric comparison |
 | `10..20` | Inclusive numeric range |
 | `^fin`, `fin%` | Starts with |

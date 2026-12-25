@@ -1384,6 +1384,11 @@
     if (t2.length > 1 && t2.charAt(t2.length - 1) === "$") return true;
     return t2.indexOf("%") >= 0;
   }
+  function isNumericExpression(term) {
+    const t2 = String(term != null ? term : "").trim();
+    if (!termIsExpression(t2) || /^[!^]|\$$/.test(t2)) return false;
+    return NUMERIC_OPS.some((op) => t2.startsWith(op)) || parseRangeBounds(t2) !== null;
+  }
   function hasSmartSyntax(raw) {
     const text = String(raw != null ? raw : "");
     if (text.indexOf('"') >= 0) return true;
@@ -1461,8 +1466,9 @@
     if (!quoted && t2.length > 1 && t2.charAt(0) === "!") {
       return !matchQueryTerm(hay, t2.slice(1).trim(), options);
     }
+    if (quoted) return literalContains(hay, t2);
     if (termIsExpression(t2)) return matchColumnExpression(hay, t2);
-    if (quoted || t2.indexOf(" ") >= 0) return literalContains(hay, t2);
+    if (t2.indexOf(" ") >= 0) return literalContains(hay, t2);
     return spaceInsensitiveContains(hay, t2);
   }
 
@@ -1610,88 +1616,38 @@
   }
 
   // src/grid-view/search/match.ts
-  function termIsCellScoped(term) {
-    const t2 = String(term != null ? term : "").trim();
-    return termIsExpression(t2) || t2.indexOf("%") >= 0;
+  function cellMatchesNumericTerms(cell, terms) {
+    return extractNumericValues(cell).some(
+      (value) => terms.every((term) => matchColumnExpression(String(value), term))
+    );
   }
-  function matchExprTermsOnSameCell(cell, terms) {
-    if (!terms.length) return true;
-    const numericTerms = terms.filter((t2) => termIsExpression(t2) && t2.indexOf("%") < 0);
-    const otherTerms = terms.filter((t2) => numericTerms.indexOf(t2) < 0);
-    for (const term of otherTerms) {
-      if (!matchColumnExpression(cell, term)) return false;
+  function scopedCellsForTerm(item, cells, cellsByKey, columns) {
+    const everyCell = { inner: item.term, scopedCells: cells, hasScope: false };
+    if (item.quoted || !cellsByKey || !(columns == null ? void 0 : columns.length)) return everyCell;
+    const { scope, inner } = parseScopedTerm(item.term, columns);
+    if (!scope) return everyCell;
+    return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells), hasScope: true };
+  }
+  function matchTermInCells(cells, term, quoted) {
+    if (!quoted) {
+      if (term.length > 1 && term.startsWith("!")) {
+        return !matchTermInCells(cells, term.slice(1).trim(), false);
+      }
+      if (termIsExpression(term)) return cells.some((cell) => matchColumnExpression(cell, term));
     }
-    if (!numericTerms.length) return true;
-    const numbers = extractNumericValues(cell);
-    if (!numbers.length) return false;
-    return numbers.some(
-      (value) => numericTerms.every((term) => matchColumnExpression(String(value), term))
-    );
+    return matchQueryTerm(cells.join(" "), term, { quoted });
   }
-  function scopedCellsForTerm(term, haystack, cells, cellsByKey, columns) {
-    if (!cellsByKey || !(columns == null ? void 0 : columns.length)) return { inner: term, scopedCells: cells };
-    const { scope, inner } = parseScopedTerm(term, columns);
-    if (!scope) return { inner: term, scopedCells: cells };
-    return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells) };
-  }
-  function innerTermForMatch(term, columns) {
-    if (!(columns == null ? void 0 : columns.length)) return term;
-    return parseScopedTerm(term, columns).inner;
-  }
-  function matchSmartGroup(andTerms, haystack, cells, cellsByKey, columns) {
-    const positives = andTerms.filter((item) => !item.exclude);
-    const excludes = andTerms.filter((item) => item.exclude);
-    for (const item of excludes) {
-      const { inner, scopedCells } = scopedCellsForTerm(
-        item.term,
-        haystack,
-        cells,
-        cellsByKey,
-        columns
-      );
-      if (matchQueryTerm(scopedCells.join(" "), inner, { quoted: item.quoted })) return false;
-    }
-    if (!positives.length) return true;
-    const textTerms = positives.filter(
-      (item) => !termIsCellScoped(innerTermForMatch(item.term, columns))
-    );
-    const exprTerms = positives.filter(
-      (item) => termIsCellScoped(innerTermForMatch(item.term, columns))
-    );
-    for (const item of textTerms) {
-      const resolved = scopedCellsForTerm(
-        item.term,
-        haystack,
-        cells,
-        cellsByKey,
-        columns
-      );
-      if (!matchQueryTerm(resolved.scopedCells.join(" "), resolved.inner, { quoted: item.quoted })) {
+  function matchSmartGroup(andTerms, cells, cellsByKey, columns) {
+    const sameCell = [];
+    for (const item of andTerms) {
+      const { inner, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+      if (!hasScope && !item.quoted && !item.exclude && isNumericExpression(inner)) {
+        sameCell.push(inner);
+      } else if (matchTermInCells(scopedCells, inner, item.quoted) === item.exclude) {
         return false;
       }
     }
-    if (!exprTerms.length) return true;
-    const innerExprs = exprTerms.map((item) => innerTermForMatch(item.term, columns));
-    const hasTermScope = exprTerms.some(
-      (item) => !!parseScopedTerm(item.term, columns != null ? columns : []).scope
-    );
-    if (!hasTermScope && exprTerms.length > 1 && innerExprs.every((term) => termIsExpression(term) && term.indexOf("%") < 0)) {
-      return cells.some((cell) => matchExprTermsOnSameCell(cell, innerExprs));
-    }
-    for (const item of exprTerms) {
-      const resolved = scopedCellsForTerm(
-        item.term,
-        haystack,
-        cells,
-        cellsByKey,
-        columns
-      );
-      const matched = resolved.scopedCells.some(
-        (cell) => matchQueryTerm(cell, resolved.inner, { quoted: item.quoted })
-      );
-      if (!matched) return false;
-    }
-    return true;
+    return !sameCell.length || cells.some((cell) => cellMatchesNumericTerms(cell, sameCell));
   }
   function matchSmartHaystackClient(haystack, query, options) {
     const raw = String(query != null ? query : "").trim();
@@ -1702,7 +1658,7 @@
     if (!groups.length) return matchQueryTerm(hay, raw);
     for (const andTerms of groups) {
       if (!andTerms.length) continue;
-      if (matchSmartGroup(andTerms, hay, cells, options == null ? void 0 : options.cellsByKey, options == null ? void 0 : options.columns)) {
+      if (matchSmartGroup(andTerms, cells, options == null ? void 0 : options.cellsByKey, options == null ? void 0 : options.columns)) {
         return true;
       }
     }
@@ -1718,12 +1674,7 @@
     })) {
       return false;
     }
-    const hay = String(cellText != null ? cellText : "").trim();
-    const cells = (options == null ? void 0 : options.cells) ? [...options.cells] : [hay];
-    if (!hasSmartSyntax(q) && termIsExpression(q)) {
-      return cells.some((cell) => matchColumnExpression(cell, q));
-    }
-    return matchSmartHaystackClient(hay, q, options);
+    return matchSmartHaystackClient(String(cellText != null ? cellText : "").trim(), q, options);
   }
 
   // src/grid-view/search/filter-engine.ts

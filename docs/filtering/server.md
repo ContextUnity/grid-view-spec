@@ -67,10 +67,35 @@ AG Grid sends `filters` instead; `apply_grid_filters` translates it to ORM looku
 ```python
 from grid_view_spec.backends.django.search import apply_queryset_search
 
+qs = apply_queryset_search(
+    qs,
+    request.GET.get("q", ""),
+    columns=table.columns,
+    field_map={"name": "name", "category": "category__name", "price": "price"},
+)
+```
+
+`columns` are the `GridViewColumn` entries of the table. The helper searches the `searchable` ones and
+supports the whole [toolbar syntax](semantics.md#toolbar-search-q), including `price:>300`, `10..20`,
+`^prefix`, `suffix$`, and `!term`.
+
+`field_map` maps a column id to its ORM path. Columns that it does not name are not searched, so leave out
+values that Python computes. Without `field_map`, the path is the column's `field` or `id`.
+
+The database compares stored values, which gives these rules:
+
+- Comparisons and ranges read only columns of type `number` and `currency`, and those must be numeric in the
+  database. In rows held in memory they also read numbers inside text.
+- Several comparisons without a label, such as `>10+<20`, must hold for the same column.
+- A phrase with spaces must be inside one column.
+
+### Search by field names
+
+```python
 qs = apply_queryset_search(qs, request.GET.get("q", ""), fields=("name", "code"))
 ```
 
-The helper applies the combiners `,` `/` `\` (OR), `+` (AND), `-term` (exclude), and `"quoted"`
+With `fields` the helper knows neither labels nor types. It applies the combiners `,` `/` `\` (OR), `+` (AND), `-term` (exclude), and `"quoted"`
 phrases. A plain word ignores spaces in the stored value. It searches every other operator literally:
 `>10`, `10..20`, `^prefix`, `suffix$`, `%x%`, `!term`, and `label:term`. Pass
 `term_q=lambda term: Q(...)` to translate terms yourself; it then receives every term.

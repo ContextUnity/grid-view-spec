@@ -157,5 +157,16 @@
     "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
     "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
     "expect": true
-  }
+  },
+  {"id": "scoped_range_alone_reads_its_column", "query": "region:200..400", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "scoped_suffix_alone", "query": "product:bag$", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": true},
+  {"id": "prefix_and_suffix_of_one_cell", "query": "^north+bag$", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": true},
+  {"id": "prefix_and_suffix_of_two_cells", "query": "^euro+bag$", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": true},
+  {"id": "prefix_exclude_reads_each_cell", "query": "-^north", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "suffix_exclude_reads_each_cell", "query": "-wind$", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": true},
+  {"id": "suffix_negation_reads_each_cell", "query": "!bag$", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "range_negation_reads_each_cell", "query": "!200..400", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "quoted_comparison_is_text", "query": "\">100\"", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "quoted_label_is_text", "query": "\"price:300\"", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": false},
+  {"id": "text_operator_with_comparison", "query": "^north+>200", "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}, {"key": "price", "label": "Price"}], "cells_by_key": {"region": "Europe", "product": "Northwind Bag", "price": "300"}, "expect": true}
 ]

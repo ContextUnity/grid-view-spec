@@ -13,6 +13,8 @@ All notable changes to this project are documented here.
 - `KpiSpec.currency_formatter`, and `GridViewConfig.currency_formatter` as the default for every
   currency column and KPI item of a spec.
 - `search_mode="toolbar"`: toolbar search without per-column filters.
+- `apply_queryset_search(columns=..., field_map=...)` runs the whole toolbar syntax in the database:
+  `label:term`, comparisons, ranges, `^prefix`, `suffix$`, wildcards, and `!term`.
 - `compute_facets` in `grid_view_spec.search.facets`.
 - JSON Schema `$defs` for nested shapes, including `GridViewColumn`, `GridViewEditor`,
   `GridViewTableEdit`, `GridViewDataSource`, `GridViewColumnSource`, `GridViewChart`, `KpiSpec`,
@@ -85,6 +87,9 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Toolbar search, in the browser and in Python: a lone `label:10..20` or `label:suffix$` reads only its
+  column; `^prefix+suffix$` matches; `-^prefix`, `-suffix$`, and `!suffix$` test each cell; a quoted
+  `">100"` or `"label:term"` is plain text.
 - The AG Grid server endpoint answers HTTP 400 to malformed `filters` or `sort` JSON instead of
   ignoring it.
 - NaN and infinity in `data-*` JSON payloads are written as `null`, so the browser can parse them.
@@ -252,13 +257,13 @@ All notable changes to this project are documented here.
 - Shipped PDF/XLSX export through package-owned export pipelines.
 - Django preferences use the `grid_view_spec_gridpreference` table.
 
-[2.0.0]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.0.0
-[2.0.1]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.0.1
-[2.0.2]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.0.2
-[2.0.3]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.0.3
-[2.0.4]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.0.4
-[2.1.0]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.1.0
-[2.1.1]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.1.1
-[2.1.2]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.1.2
-[2.2.0]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.2.0
-[2.1.3]: https://github.com/alpiua/grid-view-spec/releases/tag/v2.1.3
+[2.0.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.0.0
+[2.0.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.0.1
+[2.0.2]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.0.2
+[2.0.3]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.0.3
+[2.0.4]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.0.4
+[2.1.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.0
+[2.1.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.1
+[2.1.2]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.2
+[2.2.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.2.0
+[2.1.3]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.3

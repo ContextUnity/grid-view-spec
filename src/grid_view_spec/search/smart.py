@@ -14,6 +14,7 @@ from grid_view_spec.search.column_scope import (
 from grid_view_spec.search.term_match import (
     extract_numeric_values,
     has_smart_syntax,
+    is_numeric_expression,
     match_column_expression,
     match_query_term,
     numeric_expr_matches_value,
@@ -143,129 +144,59 @@ def parse_smart_query(text: str) -> tuple[dict[int, list[str]], dict[int, list[s
     return dict(positives), dict(negatives)
 
 
-def _term_is_cell_scoped(term: str) -> bool:
-    t = str(term or "").strip()
-    return term_is_expression(t) or "%" in t
-
-
-def _match_expr_terms_on_same_cell(cell: str, terms: list[str]) -> bool:
-    if not terms:
-        return True
-    numeric_terms = [t for t in terms if term_is_expression(t) and "%" not in t]
-    other_terms = [t for t in terms if t not in numeric_terms]
-    for term in other_terms:
-        if not match_column_expression(cell, term):
-            return False
-    if not numeric_terms:
-        return True
-    numbers = extract_numeric_values(cell)
-    if not numbers:
-        return False
+def _cell_matches_numeric_terms(cell: str, terms: Sequence[str]) -> bool:
+    """One number of *cell* satisfies every expression in *terms*."""
     return any(
-        all(numeric_expr_matches_value(value, term) for term in numeric_terms) for value in numbers
+        all(numeric_expr_matches_value(value, term) for term in terms)
+        for value in extract_numeric_values(cell)
     )
 
 
 def _scoped_cells_for_term(
-    term: str,
+    item: SmartAndTerm,
     *,
-    haystack: str,
     cells: list[str],
     cells_by_key: Mapping[str, str] | None,
     columns: Sequence[ColumnSearchMeta] | None,
-) -> tuple[str, list[str]]:
-    """Cells one term searches: its own ``label:`` scope, or every cell."""
-    if cells_by_key is None or columns is None or not columns:
-        return term, cells
-    scope, inner = parse_scoped_term(term, columns)
+) -> tuple[str, list[str], bool]:
+    """Inner term, the cells it searches, and whether a ``label:`` chose them."""
+    if item["quoted"] or cells_by_key is None or not columns:
+        return item["term"], cells, False
+    scope, inner = parse_scoped_term(item["term"], columns)
     if scope is None:
-        return inner, cells
-    return inner, cells_for_scope(scope, cells_by_key, columns, all_cells=cells)
+        return inner, cells, False
+    return inner, cells_for_scope(scope, cells_by_key, columns, all_cells=cells), True
 
 
-def _inner_term_for_match(
-    term: str,
-    columns: Sequence[ColumnSearchMeta] | None,
-) -> str:
-    if columns:
-        _, inner = parse_scoped_term(term, columns)
-        return inner
-    return term
+def _match_term_in_cells(cells: list[str], term: str, *, quoted: bool) -> bool:
+    """An expression reads each cell on its own; plain text reads the joined cells."""
+    if not quoted:
+        if len(term) > 1 and term[0] == "!":
+            return not _match_term_in_cells(cells, term[1:].strip(), quoted=False)
+        if term_is_expression(term):
+            return any(match_column_expression(cell, term) for cell in cells)
+    return match_query_term(" ".join(cells), term, quoted=quoted)
 
 
 def _match_smart_group(
     and_terms: list[SmartAndTerm],
-    haystack: str,
     cells: list[str],
     *,
     cells_by_key: Mapping[str, str] | None = None,
     columns: Sequence[ColumnSearchMeta] | None = None,
 ) -> bool:
-    positives = [item for item in and_terms if not item["exclude"]]
-    excludes = [item for item in and_terms if item["exclude"]]
-
-    for item in excludes:
-        inner, scoped_cells = _scoped_cells_for_term(
-            item["term"],
-            haystack=haystack,
-            cells=cells,
-            cells_by_key=cells_by_key,
-            columns=columns,
+    """AND one group; its unscoped comparisons must hold for one number of one cell."""
+    same_cell: list[str] = []
+    for item in and_terms:
+        inner, scoped_cells, has_scope = _scoped_cells_for_term(
+            item, cells=cells, cells_by_key=cells_by_key, columns=columns
         )
-        scoped_hay = " ".join(scoped_cells)
-        if match_query_term(scoped_hay, inner, quoted=item["quoted"]):
+        free = not (has_scope or item["quoted"] or item["exclude"])
+        if free and is_numeric_expression(inner):
+            same_cell.append(inner)
+        elif _match_term_in_cells(scoped_cells, inner, quoted=item["quoted"]) == item["exclude"]:
             return False
-
-    if not positives:
-        return True
-
-    text_terms = [
-        item
-        for item in positives
-        if not _term_is_cell_scoped(_inner_term_for_match(item["term"], columns))
-    ]
-    expr_terms = [
-        item
-        for item in positives
-        if _term_is_cell_scoped(_inner_term_for_match(item["term"], columns))
-    ]
-
-    for item in text_terms:
-        inner, scoped_cells = _scoped_cells_for_term(
-            item["term"],
-            haystack=haystack,
-            cells=cells,
-            cells_by_key=cells_by_key,
-            columns=columns,
-        )
-        scoped_hay = " ".join(scoped_cells)
-        if not match_query_term(scoped_hay, inner, quoted=item["quoted"]):
-            return False
-
-    if not expr_terms:
-        return True
-
-    inner_exprs = [_inner_term_for_match(item["term"], columns) for item in expr_terms]
-    has_term_scope = any(parse_scoped_term(item["term"], columns or ())[0] for item in expr_terms)
-    if (
-        not has_term_scope
-        and len(expr_terms) > 1
-        and all(term_is_expression(t) and "%" not in t for t in inner_exprs)
-    ):
-        return any(_match_expr_terms_on_same_cell(cell, inner_exprs) for cell in cells)
-
-    for item in expr_terms:
-        inner, scoped_cells = _scoped_cells_for_term(
-            item["term"],
-            haystack=haystack,
-            cells=cells,
-            cells_by_key=cells_by_key,
-            columns=columns,
-        )
-        matched = any(match_query_term(cell, inner, quoted=item["quoted"]) for cell in scoped_cells)
-        if not matched:
-            return False
-    return True
+    return not same_cell or any(_cell_matches_numeric_terms(cell, same_cell) for cell in cells)
 
 
 def match_smart_haystack(
@@ -294,7 +225,6 @@ def match_smart_haystack(
             continue
         if _match_smart_group(
             and_terms,
-            hay,
             cell_list,
             cells_by_key=cell_map,
             columns=col_list,

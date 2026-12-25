@@ -6,7 +6,7 @@ import json
 
 import pytest
 from django.contrib.auth.models import User
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.test import RequestFactory
 
 from grid_view_spec.backends.django.host import DjangoGridViewHost
@@ -145,6 +145,7 @@ def test_export_views_accept_host_parameter() -> None:
     request.user = AnonymousUser()
     response = export_xlsx(request, host=host)
     assert response.status_code == 400
+    assert isinstance(response, HttpResponse)
     assert b"simple table" in response.content
     clear_xlsx_exports()
 
@@ -196,6 +197,7 @@ def test_export_views_use_vnext_registry_entries() -> None:
     response = export_pdf(request, host=DjangoGridViewHost(request))
     assert response.status_code == 200
     assert response["Content-Type"].startswith("application/pdf")
+    assert isinstance(response, HttpResponse)
     assert response.content.startswith(b"%PDF")
     clear_pdf_exports()
 

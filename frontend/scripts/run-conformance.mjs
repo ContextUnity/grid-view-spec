@@ -7,6 +7,7 @@ import {
   matchColumnFilter,
   matchSetFilter,
   matchSmartHaystack,
+  matchToolbarQuery,
   resolveKpis,
   verifyAgGridColumnStateFallback,
   verifyPageStateContract,
@@ -74,7 +75,7 @@ for (const case_ of load("smart_search_conformance.json")) {
 for (const case_ of load("column_scope_conformance.json")) {
   const options = smartHaystackOptions(case_);
   const haystack = options?.cells ? options.cells.join(" ") : "";
-  const got = matchSmartHaystack(haystack, case_.query, options);
+  const got = matchToolbarQuery(haystack, case_.query, options);
   if (got !== case_.expect) {
     console.error(
       `scope ${case_.id}: query=${JSON.stringify(case_.query)} expected ${case_.expect} got ${got}`

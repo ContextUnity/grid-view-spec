@@ -148,6 +148,31 @@ def _is_valid_grouping(groups: list[str]) -> bool:
     return all(len(g) == 3 and g.isdigit() for g in groups[1:])
 
 
+def _mixed_separator_number(body: str, *, thousands: str, decimal: str) -> str | None:
+    """Normalize a number that uses both a grouping and a decimal separator."""
+    int_part, dec_part = body.rsplit(decimal, 1)
+    if not dec_part.isdigit():
+        return None
+    if thousands in int_part:
+        groups = int_part.split(thousands)
+        if not _is_valid_grouping(groups):
+            return None
+        int_part = "".join(groups)
+    elif not int_part.isdigit():
+        return None
+    return f"{int_part}.{dec_part}"
+
+
+def _single_separator_number(body: str, separator: str, grouping: str) -> str | None:
+    """Normalize a number with one kind of separator, grouping or decimal by locale."""
+    groups = body.split(separator)
+    if len(groups) > 2 or (grouping == separator and _is_valid_grouping(groups)):
+        return "".join(groups) if _is_valid_grouping(groups) else None
+    if len(groups) == 2 and groups[0].isdigit() and groups[1].isdigit():
+        return f"{groups[0]}.{groups[1]}"
+    return None
+
+
 def _parse_number_to_decimal(
     value: object,
     *,
@@ -232,69 +257,22 @@ def _parse_number_to_decimal(
     has_comma = "," in body
     has_dot = "." in body
 
+    number: str | None
     if has_comma and has_dot:
-        last_comma = body.rfind(",")
-        last_dot = body.rfind(".")
-        if last_comma > last_dot:
-            # 1.234,56 format: dots are thousands, comma is decimal
-            int_part, dec_part = body.rsplit(",", 1)
-            if not dec_part.isdigit():
-                return None
-            if "." in int_part:
-                groups = int_part.split(".")
-                if not _is_valid_grouping(groups):
-                    return None
-                int_clean = "".join(groups)
-            else:
-                if not int_part.isdigit():
-                    return None
-                int_clean = int_part
-            normalized = f"{sign}{int_clean}.{dec_part}"
+        # Whichever separator comes last is the decimal one: 1.234,56 or 1,234.56.
+        if body.rfind(",") > body.rfind("."):
+            number = _mixed_separator_number(body, thousands=".", decimal=",")
         else:
-            # 1,234.56 format: commas are thousands, dot is decimal
-            int_part, dec_part = body.rsplit(".", 1)
-            if not dec_part.isdigit():
-                return None
-            if "," in int_part:
-                groups = int_part.split(",")
-                if not _is_valid_grouping(groups):
-                    return None
-                int_clean = "".join(groups)
-            else:
-                if not int_part.isdigit():
-                    return None
-                int_clean = int_part
-            normalized = f"{sign}{int_clean}.{dec_part}"
+            number = _mixed_separator_number(body, thousands=",", decimal=".")
     elif has_comma:
-        groups = body.split(",")
-        if len(groups) > 2:
-            if not _is_valid_grouping(groups):
-                return None
-            normalized = f"{sign}{''.join(groups)}"
-        elif rule.grouping == "," and _is_valid_grouping(groups):
-            normalized = f"{sign}{''.join(groups)}"
-        else:
-            if len(groups) == 2 and groups[0].isdigit() and groups[1].isdigit():
-                normalized = f"{sign}{groups[0]}.{groups[1]}"
-            else:
-                return None
+        number = _single_separator_number(body, ",", rule.grouping)
     elif has_dot:
-        groups = body.split(".")
-        if len(groups) > 2:
-            if not _is_valid_grouping(groups):
-                return None
-            normalized = f"{sign}{''.join(groups)}"
-        elif rule.grouping == "." and _is_valid_grouping(groups):
-            normalized = f"{sign}{''.join(groups)}"
-        else:
-            if len(groups) == 2 and groups[0].isdigit() and groups[1].isdigit():
-                normalized = f"{sign}{groups[0]}.{groups[1]}"
-            else:
-                return None
+        number = _single_separator_number(body, ".", rule.grouping)
     else:
-        if not body.isdigit():
-            return None
-        normalized = f"{sign}{body}"
+        number = body if body.isdigit() else None
+    if number is None:
+        return None
+    normalized = f"{sign}{number}"
 
     try:
         parsed = Decimal(normalized)
@@ -423,13 +401,10 @@ class CurrencyFormatter:
         except Exception:
             return fallback
 
-    def format(
-        self, value: object, *, empty_value: str | None = None, currency: object = None
-    ) -> str:
-        """Format ``value`` to a currency string; returns ``empty_value`` on failure."""
+    def format(self, value: object, *, currency: object = None) -> str:
+        """Format ``value`` to a currency string; ``empty_value`` when it cannot be formatted."""
         prefix, symbol, suffix, _ = self.format_parts(value, currency=currency)
-        result = prefix + symbol + suffix
-        return empty_value if empty_value is not None and result == self.empty_value else result
+        return prefix + symbol + suffix
 
     def __call__(self, value: object, *, currency: object = None) -> str:
         """Callable interface delegating to :meth:`format`."""

@@ -173,18 +173,14 @@ def _scoped_cells_for_term(
     cells: list[str],
     cells_by_key: Mapping[str, str] | None,
     columns: Sequence[ColumnSearchMeta] | None,
-    active_scope: str | None = None,
-) -> tuple[str, list[str], str | None]:
+) -> tuple[str, list[str]]:
+    """Cells one term searches: its own ``label:`` scope, or every cell."""
     if cells_by_key is None or columns is None or not columns:
-        return term, cells, active_scope
-    hint, inner = parse_scoped_term(term, columns)
-    scope = hint or active_scope
-    if hint:
-        active_scope = hint
+        return term, cells
+    scope, inner = parse_scoped_term(term, columns)
     if scope is None:
-        return inner, cells, active_scope
-    scoped = cells_for_scope(scope, cells_by_key, columns, all_cells=cells)
-    return inner, scoped, active_scope
+        return inner, cells
+    return inner, cells_for_scope(scope, cells_by_key, columns, all_cells=cells)
 
 
 def _inner_term_for_match(
@@ -205,25 +201,16 @@ def _match_smart_group(
     cells_by_key: Mapping[str, str] | None = None,
     columns: Sequence[ColumnSearchMeta] | None = None,
 ) -> bool:
-    active_scope: str | None = None
     positives = [item for item in and_terms if not item["exclude"]]
     excludes = [item for item in and_terms if item["exclude"]]
 
-    for item in and_terms:
-        if item["exclude"]:
-            continue
-        hint, _ = parse_scoped_term(item["term"], columns or ())
-        if hint:
-            active_scope = hint
-
     for item in excludes:
-        inner, scoped_cells, _ = _scoped_cells_for_term(
+        inner, scoped_cells = _scoped_cells_for_term(
             item["term"],
             haystack=haystack,
             cells=cells,
             cells_by_key=cells_by_key,
             columns=columns,
-            active_scope=active_scope,
         )
         scoped_hay = " ".join(scoped_cells)
         if match_query_term(scoped_hay, inner, quoted=item["quoted"]):
@@ -244,13 +231,12 @@ def _match_smart_group(
     ]
 
     for item in text_terms:
-        inner, scoped_cells, active_scope = _scoped_cells_for_term(
+        inner, scoped_cells = _scoped_cells_for_term(
             item["term"],
             haystack=haystack,
             cells=cells,
             cells_by_key=cells_by_key,
             columns=columns,
-            active_scope=active_scope,
         )
         scoped_hay = " ".join(scoped_cells)
         if not match_query_term(scoped_hay, inner, quoted=item["quoted"]):
@@ -263,20 +249,18 @@ def _match_smart_group(
     has_term_scope = any(parse_scoped_term(item["term"], columns or ())[0] for item in expr_terms)
     if (
         not has_term_scope
-        and not active_scope
         and len(expr_terms) > 1
         and all(term_is_expression(t) and "%" not in t for t in inner_exprs)
     ):
         return any(_match_expr_terms_on_same_cell(cell, inner_exprs) for cell in cells)
 
     for item in expr_terms:
-        inner, scoped_cells, active_scope = _scoped_cells_for_term(
+        inner, scoped_cells = _scoped_cells_for_term(
             item["term"],
             haystack=haystack,
             cells=cells,
             cells_by_key=cells_by_key,
             columns=columns,
-            active_scope=active_scope,
         )
         matched = any(match_query_term(cell, inner, quoted=item["quoted"]) for cell in scoped_cells)
         if not matched:

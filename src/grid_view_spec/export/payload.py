@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from grid_view_spec.export.columns import ResolvedExportTable, resolve_export_table
-from grid_view_spec.export.context import ExportRequestContext
 from grid_view_spec.export.meta import build_export_meta_lines
 from grid_view_spec.export.print import GridViewTablePrintContext, grid_table_print_context
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.json import RowDict
@@ -59,7 +59,11 @@ def build_export_payload(
     # GridViewCharts chart from the SAME resolved rows the table uses, so the chart
     # matches the (filtered) table exactly. Host-supplied images win.
     chart_rows = resolved.rows if resolved is not None else bound_rows
-    images = tuple(chart_images) if chart_images else _auto_chart_images(spec, chart_rows)
+    images = tuple(chart_images or ())
+    if not images:
+        from grid_view_spec.export.charts_png import chart_images_for_spec
+
+        images = chart_images_for_spec(spec, chart_rows)
     title = ctx.title.strip() if ctx.title.strip() else _spec_title(spec)
     return GridViewExportPayload(
         spec=spec,
@@ -71,9 +75,3 @@ def build_export_payload(
         resolved=resolved,
         chart_images=images,
     )
-
-
-def _auto_chart_images(spec: GridViewSpec, rows: tuple[RowDict, ...]) -> tuple[str, ...]:
-    from grid_view_spec.export.charts_png import chart_images_for_spec
-
-    return chart_images_for_spec(spec, rows)

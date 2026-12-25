@@ -20,7 +20,7 @@ dialog.cm-dialog-root[open] {
 }
 
 dialog.cm-dialog-root::backdrop {
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--cm-backdrop);
   backdrop-filter: blur(2px);
 }
 
@@ -29,8 +29,8 @@ dialog.cm-dialog-root::backdrop {
   display: flex;
   flex-direction: column;
   width: min(32rem, calc(100vw - 2rem));
-  background: var(--cm-surface, #ffffff);
-  border: 1px solid var(--cm-border, #e5e7eb);
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
   border-radius: 16px;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.32), 0 4px 16px rgba(0, 0, 0, 0.16);
   overflow: hidden;
@@ -53,7 +53,7 @@ dialog.cm-dialog-root::backdrop {
   align-items: center;
   justify-content: space-between;
   padding: 16px 20px;
-  border-bottom: 1px solid var(--cm-border, #e5e7eb);
+  border-bottom: 1px solid var(--cm-border);
 }
 
 .cm-dialog-title {
@@ -61,7 +61,7 @@ dialog.cm-dialog-root::backdrop {
   font-size: 1rem;
   font-weight: 650;
   letter-spacing: -0.01em;
-  color: var(--cm-text, #111827);
+  color: var(--cm-text);
 }
 
 .cm-dialog-close-btn {
@@ -73,7 +73,7 @@ dialog.cm-dialog-root::backdrop {
   padding: 0;
   font-size: 1.25rem;
   line-height: 1;
-  color: var(--cm-muted, #6b7280);
+  color: var(--cm-muted);
   background: transparent;
   border: none;
   border-radius: 8px;
@@ -82,15 +82,15 @@ dialog.cm-dialog-root::backdrop {
 }
 
 .cm-dialog-close-btn:hover {
-  color: var(--cm-text, #111827);
-  background: var(--cm-hover, rgba(0, 0, 0, 0.05));
+  color: var(--cm-text);
+  background: var(--cm-hover);
 }
 
 .cm-dialog-body {
   padding: 20px;
   font-size: 0.9375rem;
   line-height: 1.55;
-  color: var(--cm-text, #4b5563);
+  color: var(--cm-text);
 }
 
 .cm-dialog-footer {
@@ -99,8 +99,8 @@ dialog.cm-dialog-root::backdrop {
   justify-content: flex-end;
   gap: 8px;
   padding: 14px 20px;
-  background: var(--cm-bg, #f9fafb);
-  border-top: 1px solid var(--cm-border, #e5e7eb);
+  background: var(--cm-bg);
+  border-top: 1px solid var(--cm-border);
 }
 
 .cm-dialog-btn-cancel,
@@ -123,46 +123,46 @@ dialog.cm-dialog-root::backdrop {
 .cm-dialog-close-btn:focus-visible,
 .cm-dialog-btn-cancel:focus-visible,
 .cm-dialog-btn-confirm:focus-visible {
-  outline: 2px solid var(--cm-primary, #2563eb);
+  outline: 2px solid var(--cm-primary);
   outline-offset: 2px;
 }
 
 .cm-dialog-btn-cancel {
-  background: var(--cm-surface, #ffffff);
-  border-color: var(--cm-border, #d1d5db);
-  color: var(--cm-text, #374151);
+  background: var(--cm-surface);
+  border-color: var(--cm-border);
+  color: var(--cm-text);
 }
 
 .cm-dialog-btn-cancel:hover {
-  background: var(--cm-hover, #f3f4f6);
+  background: var(--cm-hover);
 }
 
 .cm-dialog-btn-confirm.cm-btn-danger {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #ffffff;
+  background: var(--cm-danger);
+  border-color: var(--cm-danger);
+  color: var(--cm-primary-contrast);
 }
 
 .cm-dialog-btn-confirm.cm-btn-danger:hover {
-  background: #b91c1c;
+  background: var(--cm-danger);
 }
 
 .cm-dialog-btn-confirm.cm-btn-primary {
-  background: var(--cm-primary, #2563eb);
-  border-color: var(--cm-primary, #2563eb);
-  color: #ffffff;
+  background: var(--cm-primary);
+  border-color: var(--cm-primary);
+  color: var(--cm-primary-contrast);
 }
 
 .cm-dialog-btn-confirm.cm-btn-warning {
-  background: #d97706;
-  border-color: #d97706;
-  color: #ffffff;
+  background: var(--cm-warning);
+  border-color: var(--cm-warning);
+  color: var(--cm-primary-contrast);
 }
 
 .cm-dialog-btn-confirm.cm-btn-default {
-  background: var(--cm-surface, #ffffff);
-  border-color: var(--cm-border, #d1d5db);
-  color: var(--cm-text, #111827);
+  background: var(--cm-surface);
+  border-color: var(--cm-border);
+  color: var(--cm-text);
 }
 
 /* ── Toast Notification Container ─────────────────────────────────────── */
@@ -186,8 +186,8 @@ dialog.cm-dialog-root::backdrop {
   align-items: flex-start;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--cm-surface, #ffffff);
-  border: 1px solid var(--cm-border, #e5e7eb);
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
   border-radius: var(--cm-toast-radius, 8px);
   box-shadow: var(--cm-toast-shadow, 0 4px 16px rgba(0, 0, 0, 0.16));
   pointer-events: auto;
@@ -227,14 +227,14 @@ dialog.cm-dialog-root::backdrop {
 .cm-toast-title {
   font-size: 0.8125rem;
   font-weight: 600;
-  color: var(--cm-text, #111827);
+  color: var(--cm-text);
   margin-bottom: 2px;
 }
 
 .cm-toast-message {
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--cm-muted, #4b5563);
+  color: var(--cm-muted);
   word-break: break-word;
 }
 
@@ -244,15 +244,15 @@ dialog.cm-dialog-root::backdrop {
   padding: 3px 8px;
   font-size: 0.75rem;
   font-weight: 600;
-  color: var(--cm-primary, #2563eb);
+  color: var(--cm-primary);
   background: transparent;
-  border: 1px solid var(--cm-border, #e5e7eb);
+  border: 1px solid var(--cm-border);
   border-radius: 4px;
   cursor: pointer;
 }
 
 .cm-toast-action-btn:hover {
-  background: var(--cm-hover, rgba(0, 0, 0, 0.05));
+  background: var(--cm-hover);
 }
 
 .cm-toast-close {
@@ -265,7 +265,7 @@ dialog.cm-dialog-root::backdrop {
   padding: 0;
   font-size: 1rem;
   line-height: 1;
-  color: var(--cm-muted, #9ca3af);
+  color: var(--cm-muted);
   background: transparent;
   border: none;
   border-radius: 3px;
@@ -273,33 +273,33 @@ dialog.cm-dialog-root::backdrop {
 }
 
 .cm-toast-close:hover {
-  color: var(--cm-text, #111827);
+  color: var(--cm-text);
 }
 
 /* Tone variants */
 .cm-toast-info .cm-toast-icon {
-  color: #2563eb;
+  color: var(--cm-primary);
 }
 
 .cm-toast-success {
-  border-left: 4px solid #16a34a;
+  border-left: 4px solid var(--cm-success);
 }
 .cm-toast-success .cm-toast-icon {
-  color: #16a34a;
+  color: var(--cm-success);
 }
 
 .cm-toast-warning {
-  border-left: 4px solid #d97706;
+  border-left: 4px solid var(--cm-warning);
 }
 .cm-toast-warning .cm-toast-icon {
-  color: #d97706;
+  color: var(--cm-warning);
 }
 
 .cm-toast-error,
 .cm-toast-danger {
-  border-left: 4px solid #dc2626;
+  border-left: 4px solid var(--cm-danger);
 }
 .cm-toast-error .cm-toast-icon,
 .cm-toast-danger .cm-toast-icon {
-  color: #dc2626;
+  color: var(--cm-danger);
 }

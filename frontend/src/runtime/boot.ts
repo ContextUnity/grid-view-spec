@@ -18,7 +18,9 @@ import { initImageRenderers } from "./renderers/image";
 import { unloadAgGridStyles } from "./asset-loader";
 import { bootAgGridSpecFromDocument } from "./table-ag-grid";
 import { bindDelegatedGridActions } from "../grid-view/actions";
+import { runIsolated } from "../grid-view/dom-utils";
 import { installConfirmationInterceptors } from "../grid-view/confirmation-interceptor";
+import { isOwnOriginUrl } from "../grid-view/link-url";
 import type { GridViewPublic } from "../grid-view/types";
 
 type BootScope = Document | Element | null | undefined;
@@ -37,6 +39,8 @@ async function fetchAndReplace(placeholder: HTMLElement, gv: GridViewPublic): Pr
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
     const url = new URL(endpoint, window.location.href);
+    // The response becomes page HTML, so it may only come from this origin.
+    if (!isOwnOriginUrl(url.href)) throw new Error("lazy endpoint requires the current page origin");
     const pageParams = new URLSearchParams(window.location.search);
     pageParams.forEach((value, key) => {
       if (!url.searchParams.has(key)) {
@@ -47,6 +51,7 @@ async function fetchAndReplace(placeholder: HTMLElement, gv: GridViewPublic): Pr
       method,
       signal: ctrl.signal,
       credentials: "same-origin",
+      mode: "same-origin", // a redirect to another origin is a network error
     });
     window.clearTimeout(timer);
 
@@ -58,7 +63,8 @@ async function fetchAndReplace(placeholder: HTMLElement, gv: GridViewPublic): Pr
     placeholder.replaceWith(wrapper);
     bootScope(wrapper, gv);
     wrapper.replaceWith(...Array.from(wrapper.childNodes));
-  } catch {
+  } catch (error) { // allow-discard: the block shows its error state; reported
+    console.error("lazy block failed to load:", endpoint, error);
     placeholder.classList.add("cm-lazy-error");
     delete placeholder.dataset.cmLazyLoading;
     delete placeholder.dataset.cmLazyInit;
@@ -173,28 +179,23 @@ export function bootScope(scope: BootScope, gv?: GridViewPublic): void {
   // meta payload) must not abort the rest of boot, or a single bad block would
   // silently kill search, column settings, charts, etc. for the whole scope.
   // Failures are logged so the offending step is visible in the console.
-  const safe = (name: string, fn: () => void): void => {
-    try {
-      fn();
-    } catch (err) {
-      console.error("[GridView] boot step failed: " + name, err);
-    }
-  };
+  const bootStep = (name: string, fn: () => void): void =>
+    runIsolated("[GridView] boot step failed: " + name, fn);
 
-  safe("initLazyBlocks", () => initLazyBlocks(root, gridView));
-  safe("initAllSimpleTables", () => initAllSimpleTables(root));
-  safe("initTableEdit", () => initTableEdit(root));
-  safe("initFilterBars", () => initFilterBars(root));
-  safe("initButtonEllipsisTips", () => initButtonEllipsisTips(root));
-  safe("initTabGroups", () => initTabGroups(root));
-  safe("initNavTrees", () => initNavTrees(root));
-  safe("initContentActions", () => initContentActions(root));
-  safe("bindDelegatedGridActions", () => bindDelegatedGridActions());
-  safe("initGalleryBlocks", () => initGalleryBlocks(root));
-  safe("initImageRenderers", () => initImageRenderers(root));
-  safe("initAllKpi", () => gridView.initAllKpi(root));
-  safe("bootChartsWhenReady", () => bootChartsWhenReady(root, gridView));
-  safe("bootAgGridInScope", () => bootAgGridInScope(root, gridView));
+  bootStep("initLazyBlocks", () => initLazyBlocks(root, gridView));
+  bootStep("initAllSimpleTables", () => initAllSimpleTables(root));
+  bootStep("initTableEdit", () => initTableEdit(root));
+  bootStep("initFilterBars", () => initFilterBars(root));
+  bootStep("initButtonEllipsisTips", () => initButtonEllipsisTips(root));
+  bootStep("initTabGroups", () => initTabGroups(root));
+  bootStep("initNavTrees", () => initNavTrees(root));
+  bootStep("initContentActions", () => initContentActions(root));
+  bootStep("bindDelegatedGridActions", () => bindDelegatedGridActions());
+  bootStep("initGalleryBlocks", () => initGalleryBlocks(root));
+  bootStep("initImageRenderers", () => initImageRenderers(root));
+  bootStep("initAllKpi", () => gridView.initAllKpi(root));
+  bootStep("bootChartsWhenReady", () => bootChartsWhenReady(root, gridView));
+  bootStep("bootAgGridInScope", () => bootAgGridInScope(root, gridView));
 }
 
 /** Boot a single root element or re-scan a document fragment. */

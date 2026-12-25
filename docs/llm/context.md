@@ -1,6 +1,6 @@
 # LLM context bundle
 
-Single markdown file with **all user-facing documentation** for this package — suitable for pasting into an agent session, RAG indexing, or project rules.
+Single markdown file with the core documentation pages of this package — suitable for pasting into an agent session, RAG indexing, or project rules.
 
 ## Download
 
@@ -18,14 +18,23 @@ Local preview (regenerates bundle + serves docs):
 Regenerate bundle only:
 
 ```bash
-uv sync --group dev --extra docs
+uv sync --group dev
 uv run python scripts/build_llm_context.py
 ```
 
 ## What is included
 
-Home, getting started, user guides (Simple Table, AG-Grid, charts), architecture, reference
-(template tags, JavaScript API, **Python types**), export patterns, and changelog.
+The page list is `SOURCES` in `scripts/build_llm_context.py`:
+
+- home, getting started, and the concept pages;
+- the spec contract, layout, and validation;
+- the block catalog and the page composer;
+- tables overview, simple table, and AG Grid;
+- filter semantics and the export page pattern;
+- Python types, template tags, and the JavaScript API;
+- i18n and the changelog.
+
+Other pages, such as charts, forms, facets, and the host contract, are on the documentation site only.
 
 ## Regenerate
 
@@ -36,7 +45,7 @@ uv run python scripts/build_llm_context.py
 git add docs/llm/grid-view-spec-llm-context.md
 ```
 
-CI runs the same script before `mkdocs build`.
+CI runs the same script before `mkdocs build` and fails when the committed bundle differs.
 
 ## For agents
 

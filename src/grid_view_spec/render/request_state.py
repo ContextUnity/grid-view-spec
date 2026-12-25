@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from grid_view_spec.export.context import ExportRequestContext
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTable
@@ -41,9 +41,9 @@ def search_backend_for_table(
     index: Mapping[str, object] | None = None,
 ) -> str:
     """Return toolbar search backend bound to *table_id* (defaults to client)."""
-    from grid_view_spec.render.refs import block_index
+    from grid_view_spec.validate.refs import build_block_index
 
-    blocks = index if index is not None else block_index(spec)
+    blocks = index if index is not None else build_block_index(spec)
     for block in blocks.values():
         if not isinstance(block, GridViewToolbar) or block.search is None:
             continue
@@ -79,7 +79,7 @@ def table_rows_for_render(
         return tuple(page_rows)
     if search_backend == "server":
         return tuple(page_rows)
-    from grid_view_spec.export.rows import filter_rows_for_export
+    from grid_view_spec.search.row_filter import filter_rows_for_export
 
     return filter_rows_for_export(page_rows, table, export_ctx)
 

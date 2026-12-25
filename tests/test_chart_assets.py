@@ -9,6 +9,7 @@ from grid_view_spec.render.chart_spec import grid_view_chart_to_chart_spec
 from grid_view_spec.render.charts_bind import build_chart_runtime, resolve_chart_data
 from grid_view_spec.types.chart_server import ChartSpec, ChartType
 from grid_view_spec.types.content import GridViewChart, GridViewCharts, GridViewTemplate
+from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.spec import GridViewSpec
 
 
@@ -81,6 +82,34 @@ def test_donut_group_by_aggregates_visible_table_rows() -> None:
     ]
 
 
+def test_series_chart_group_by_aggregates_each_series_per_group() -> None:
+    chart = GridViewChart(
+        id="dept",
+        type="bar",
+        x="dept",
+        y=("rev", "cost"),
+        options={"group_by": "dept", "aggregate": "avg"},
+    )
+    spec = grid_view_chart_to_chart_spec(chart)
+    rows = (
+        {"dept": "A", "rev": 10, "cost": 4},
+        {"dept": "A", "rev": 6, "cost": None},
+        {"dept": "B", "rev": 7},
+        {"dept": "C", "cost": 3},
+    )
+
+    resolved = resolve_chart_data(spec, rows)
+    bind = build_chart_runtime(spec, rows).to_dict().get("bind")
+
+    assert resolved.get("categories") == ["A", "B", "C"]
+    assert [point.get("values") for point in resolved.get("series") or []] == [
+        [8.0, 7.0, 0.0],
+        [4.0, 0.0, 3.0],
+    ]
+    assert bind is not None
+    assert (bind.get("groupBy"), bind.get("aggregate")) == ("dept", "avg")
+
+
 def test_donut_group_by_uses_its_group_key_not_the_display_label() -> None:
     spec = ChartSpec(
         id="status",
@@ -119,12 +148,19 @@ def test_donut_palette_has_eight_distinct_colors_and_preserves_first_three() -> 
     assert len(set(colors)) == 8
 
 
-@pytest.mark.parametrize("theme", ["auto", "registered-site-theme"])
-def test_chart_runtime_carries_theme_from_chart_options(theme: str) -> None:
+@pytest.mark.parametrize(
+    ("options", "theme"),
+    [
+        ({}, "auto"),
+        ({"echarts_theme": "auto"}, "auto"),
+        ({"echarts_theme": "registered-site-theme"}, "registered-site-theme"),
+    ],
+)
+def test_chart_runtime_carries_theme_from_chart_options(options: JsonObject, theme: str) -> None:
     chart = GridViewChart(
         id="collections",
         type="donut",
-        options={"echarts_theme": theme},
+        options=options,
     )
 
     spec = grid_view_chart_to_chart_spec(chart)

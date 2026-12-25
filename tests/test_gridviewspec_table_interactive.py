@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import re
+
+import pytest
+
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.render.row_template import interpolate_row_fields, row_link_url
@@ -10,10 +14,17 @@ from grid_view_spec.types.actions import (
     GridViewButtonAction,
     GridViewConfirmConfig,
     GridViewLinkAction,
+    GridViewSelectOption,
 )
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableEdit
+from grid_view_spec.types.table_v2 import (
+    GridViewColumn,
+    GridViewEditor,
+    GridViewTable,
+    GridViewTableEdit,
+)
+from grid_view_spec.validate import validate_spec
 
 
 def test_interpolate_row_fields_replaces_placeholders() -> None:
@@ -37,11 +48,11 @@ def test_table_edit_config_json_serializes_editable_columns() -> None:
                 label="Dept",
                 field="department_id",
                 editable=True,
-                extra={
-                    "editor": "select",
-                    "display_field": "department",
-                    "options": ({"value": "", "label": "None"},),
-                },
+                editor=GridViewEditor(
+                    type="select",
+                    display_field="department",
+                    options=(GridViewSelectOption(value="", label="None"),),
+                ),
             ),
         ),
     )
@@ -80,11 +91,16 @@ def test_table_renders_row_action_button_and_detail_column() -> None:
                 id="row",
                 label="",
                 action="open_record_modal",
+                params={"status": "{status}", "tab": "history"},
             ),
         ),
     )
     html = render_grid_view_spec(spec, (), host=InMemoryHost())
     assert 'data-cm-row-action="open_record_modal"' in html
+    assert (
+        'data-cm-row-params="{&#34;status&#34;:&#34;Вкл&#34;,&#34;tab&#34;:&#34;history&#34;}"'
+        in html
+    )
     assert 'data-cm-row-id="99"' in html
     assert 'data-cm-cell-action="open_record_modal"' in html
     assert "Деталі" in html
@@ -92,17 +108,44 @@ def test_table_renders_row_action_button_and_detail_column() -> None:
     assert "__html" not in html
 
 
-def test_table_renders_row_action_link_href() -> None:
+@pytest.mark.parametrize(
+    ("target", "href", "rendered"),
+    [
+        ("", "/doctors/{id}/", "/doctors/5/"),
+        ("_blank", "/doctors/{id}/", "/doctors/5/"),
+        # Row values are checked after interpolation.
+        ("", "{url}", None),
+    ],
+)
+def test_table_renders_row_action_link_href(target: str, href: str, rendered: str | None) -> None:
     spec = _table_spec(
         GridViewTable(
             id="doctors",
-            columns=(GridViewColumn(id="name", label="N", field="name"),),
-            rows=({"id": 5, "name": "Doc"},),
-            row_action=GridViewLinkAction(id="row", label="", href="/doctors/{id}/"),
+            columns=(
+                GridViewColumn(id="name", label="N", field="name", type="link"),
+                GridViewColumn(id="visits", label="V", field="visits", renderer="period_pills"),
+            ),
+            rows=(
+                {
+                    "id": 5,
+                    "name": "Doc",
+                    "url": " JavaScript:alert(1)",
+                    "name__url": "java\nscript:alert(2)",
+                    "visits": [{"label": "May", "url": "data:text/html,alert(3)"}],
+                },
+            ),
+            row_action=GridViewLinkAction(id="row", label="", href=href, target=target),
         ),
     )
     html = render_grid_view_spec(spec, (), host=InMemoryHost())
-    assert 'data-cm-row-url="/doctors/5/"' in html
+    assert validate_spec(spec).ok
+    assert ('data-cm-row-url="/doctors/5/"' in html) is (rendered is not None)
+    assert ("data-cm-row-url=" in html) is (rendered is not None)
+    assert (f'data-cm-row-target="{target}"' in html) is bool(target)
+    # The refused cell and pill URLs leave their text without a link.
+    assert "Doc" in html
+    assert "May" in html
+    assert re.search(r'href="[^"]*(script|data):', html, re.IGNORECASE) is None
 
 
 def test_table_renders_one_typed_confirmation_for_row_and_cell_actions() -> None:
@@ -151,16 +194,15 @@ def test_table_renders_editable_select_cell() -> None:
                     label="Dept",
                     field="department_id",
                     editable=True,
-                    extra={
-                        "editor": "select",
-                        "skin": "department",
-                        "display_field": "department",
-                        "empty_label": "—",
-                        "options": (
-                            {"value": "", "label": "Clear"},
-                            {"value": "1", "label": "A"},
+                    editor=GridViewEditor(
+                        type="select",
+                        display_field="department",
+                        empty_label="—",
+                        options=(
+                            GridViewSelectOption(value="", label="Clear"),
+                            GridViewSelectOption(value="1", label="A"),
                         ),
-                    },
+                    ),
                 ),
             ),
             rows=({"id": 1, "department_id": 1, "department": "A"},),
@@ -169,5 +211,5 @@ def test_table_renders_editable_select_cell() -> None:
     html = render_grid_view_spec(spec, (), host=InMemoryHost())
     assert "data-cm-table-edit=" in html
     assert "data-cm-cell-edit" in html
-    assert "cm-dept-cell" in html
+    assert 'class="cm-cell-edit"' in html
     assert "data-cm-inline-edit" in html

@@ -14,8 +14,8 @@
 .cm-field-date-range { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem .6rem; align-items: center; }
 .cm-field-subcontrol { color: var(--cm-muted); font-size: .75rem; }
 .cm-field-help { color: var(--cm-muted); font-size: .75rem; }
-.cm-field-errors { display: flex; flex-direction: column; gap: .15rem; color: var(--cm-danger, #dc2626); font-size: .75rem; }
-.cm-field [aria-invalid=true] { border-color: var(--cm-danger, #dc2626); }
+.cm-field-errors { display: flex; flex-direction: column; gap: .15rem; color: var(--cm-danger); font-size: .75rem; }
+.cm-field [aria-invalid=true] { border-color: var(--cm-danger); }
 .cm-field-widget-slot { display: block; min-height: .25rem; }
-.cm-form-submit { align-self: flex-start; padding: .55rem 1rem; border: 1px solid var(--cm-primary, #6366f1); border-radius: 7px; color: #fff; background: var(--cm-primary, #6366f1); cursor: pointer; }
+.cm-form-submit { align-self: flex-start; padding: .55rem 1rem; border: 1px solid var(--cm-primary); border-radius: 7px; color: var(--cm-primary-contrast); background: var(--cm-primary); cursor: pointer; }
 @media (max-width: 700px) { .cm-form-grid, .cm-fieldset, .cm-field-locale-group { grid-template-columns: 1fr; } }

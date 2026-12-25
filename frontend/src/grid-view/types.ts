@@ -3,8 +3,14 @@
 import type { ChartRuntimeDict, RowDict } from "../types/chart-bind";
 import type { KpiSpecDict, ResolvedKpiDict } from "../types/kpi-bind";
 import type { PageStateApi } from "../page-state/types";
-import type { GridActionContext, GridDropContext, GridDropHandler } from "./registry-api";
-import type { CurrencyParts } from "../runtime/renderers/builtins";
+import type {
+  GridActionContext,
+  GridCommitContext,
+  GridCommitHandler,
+  GridDropContext,
+  GridDropHandler,
+} from "./registry-api";
+import type { CurrencyParts } from "../types/currency";
 
 export type FilterState = Record<string, string | string[]>;
 
@@ -154,14 +160,7 @@ export interface GridViewPublic {
   formatCurrencyParts: (value: unknown, formatter: unknown, currency?: unknown) => CurrencyParts;
   registerCommit: (
     name: string,
-    fn: (ctx: {
-      rowId?: string;
-      gridId?: string;
-      columnId?: string;
-      field?: string;
-      oldValue?: string;
-      newValue?: string;
-    }) => void | boolean | Promise<void | boolean>
+    fn: GridCommitHandler
   ) => void;
   registerAction: (
     name: string,
@@ -171,14 +170,7 @@ export interface GridViewPublic {
   invokeDrop: (name: string, ctx: GridDropContext) => Promise<boolean>;
   invokeCommit: (
     name: string,
-    ctx: {
-      rowId?: string;
-      gridId?: string;
-      columnId?: string;
-      field?: string;
-      oldValue?: string;
-      newValue?: string;
-    }
+    ctx: GridCommitContext
   ) => Promise<boolean>;
   invokeAction: (
     name: string,

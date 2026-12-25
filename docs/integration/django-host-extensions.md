@@ -22,7 +22,7 @@ In the host base template, keep this **fixed order** at the end of `<body>`:
 | Block | When it runs | Put here |
 |-------|----------------|----------|
 | `{% block scripts %}` | Before `GridView` bundle | Alpine page factories (`stockPage()`), mixins, `window.*` JSON blobs |
-| `{% grid_view_spec_assets part='js' %}` | Loads `gridviewspec.min.js`, optional AG Grid plugin, schedules `GridView.bootScope` on `DOMContentLoaded` | Do not skip on grid pages |
+| `{% grid_view_spec_assets part='js' %}` | Loads `gridviewspec.min.js` and the AG Grid and chart bundles the page needs, schedules `GridView.bootScope` on `DOMContentLoaded` | Do not skip on grid pages |
 | `{% block after_grid_view_js %}` | Immediately after bundle parse, **before** `DOMContentLoaded` grid boot | `registerRenderer`, `registerAction`, grid post-wire (`refreshCells`) |
 
 **Do not** call `registerRenderer` inside `{% block scripts %}` — `GridView` does not exist yet.
@@ -57,16 +57,21 @@ Host side (`after_grid_view_js`):
   gv.registerRenderer("stock_cart", function (params) {
     var data = params && params.data;
     if (!data) return "";
-    return (
-      '<button type="button" data-cm-cell-action="open_stock_cart"' +
-      ' data-cm-row-id="' + String(data.id) + '">' + data.quantity + "</button>"
-    );
+    var button = document.createElement("button");
+    button.type = "button";
+    button.dataset.cmCellAction = "open_stock_cart";
+    button.dataset.cmRowId = String(data.id);
+    button.textContent = data.quantity;
+    return button;
   });
 })();
 ```
 
-Built-in registry ids: `money`, `link`, `badge`, `date`, `button`, `image` (see MCP
-`gridview_catalog` → `registries.renderers`). Anything else must be registered by the host.
+Return a DOM element, or an HTML string in which you escape every row value.
+
+Built-in AG Grid renderer ids: `money`, `link`, `badge`, `date`, `button`, `image`, `thumbnail`
+(see MCP `gridview_catalog` → `registries.ag_grid_renderers`). Anything else must be registered
+by the host.
 
 `column.extra` maps to AG Grid `cellRendererParams` (e.g. `action`, `record_key`, `badges`,
 `ag_filter`).
@@ -141,7 +146,8 @@ function stockPage() {
 
 ## Row lookup (AG Grid infinite model)
 
-Infinite datasource requires `getRowId` (package boot sets it from `data.id`). In actions, resolve
+Infinite datasource requires `getRowId` (package boot sets it from `data.id`, so give every
+row a unique `id`). In actions, resolve
 row data safely:
 
 ```javascript
@@ -181,14 +187,20 @@ Use **`GridViewCounter`** on `GridViewToolbar.counters`, not a hidden `#row-coun
 Toolbar template emits:
 
 ```html
-<span data-cm-count data-cm-count-for="stock" data-cm-count-field="row_total">0</span>
+<span class="cm-toolbar-counter-value" data-cm-count data-cm-count-for="stock">0</span>
 ```
 
 Wire the table:
 
 ```python
+from grid_view_spec.types import (
+    GridViewCounter,
+    GridViewDataSource,
+    GridViewTable,
+    GridViewToolbar,
+)
+
 _STOCK_TABLE_ID = "stock"
-_ROW_FIELD = "row_total"
 
 toolbar = GridViewToolbar(
     id="stock_toolbar",
@@ -198,35 +210,44 @@ toolbar = GridViewToolbar(
             id="stock_row_count",
             label="products",
             value=0,
-            field=_ROW_FIELD,
         ),
-        # …static counters (FX badges) without `field`
+        GridViewCounter(id="usd_rate", label="USD", value="41.20", server_only=True),
     ),
-    ...
 )
 
-table = ag_grid_table(
-    table_id=_STOCK_TABLE_ID,
-    endpoint="/stock/api/",
+table = GridViewTable(
+    id=_STOCK_TABLE_ID,
+    backend="ag_grid",
+    datasource=GridViewDataSource(endpoint="/stock/api/"),
     columns=columns,
-    row_count_selector=(
-        f'[data-cm-count-for="{_STOCK_TABLE_ID}"][data-cm-count-field="{_ROW_FIELD}"]'
-    ),
 )
 ```
 
-`row_count_selector` → `table.extra.row_count_selector` → AG Grid boot `rowCountSelector`. On each
-infinite fetch `onLastRow` updates that element’s `textContent`.
+After each fetch the runtime writes the table's total to **every** counter whose toolbar `target`
+is the table. Mark static counters (FX rates, badges) `server_only=True`, or the total overwrites
+them.
 
-When multiple counters share `data-cm-count-for`, **`field` disambiguates** the row-total counter
-from static badges.
+To update an element outside the toolbar, set `extra={"row_count_selector": "#row-count"}` on the
+table. The runtime writes the row count to the first match.
 
 ---
 
 ## Page overlays vs toolbar z-index
 
-Package toolbar search uses `z-index: 200` (`[data-cm-toolbar-search-root]`). Host modals that use
-Tailwind `z-50` (50) will render **under** the search bar.
+Package layers read these tokens:
+
+| Token | Value | Layer |
+|-------|-------|-------|
+| `--cm-z-search` | `10` | Toolbar search, idle |
+| `--cm-z-filter-panel` | `250` | Column filter panel |
+| `--cm-z-search-active` | `260` | Toolbar search, focused |
+| `--cm-z-settings` | `1300` | Column settings |
+| `--cm-z-lightbox` | `1400` | Gallery |
+| `--cm-z-dialog` | `1500` | Confirmation dialog |
+| `--cm-z-toast` | `1600` | Notifications |
+
+Host modals that use Tailwind `z-50` (50) render **under** an open filter panel and the focused
+search.
 
 In host CSS, raise page overlays above toolbar chrome:
 
@@ -236,7 +257,7 @@ In host CSS, raise page overlays above toolbar chrome:
 }
 ```
 
-Popovers (not full-screen): e.g. `z-index: 250`. Package column-settings overlay uses `1300+`.
+Keep host overlays below `1300` so package dialogs and notifications stay on top.
 
 ---
 
@@ -255,20 +276,19 @@ Common host needs and their tokens:
 | Section divider under header | `--cm-table-header-divider` |
 | Header font size | `--cm-table-header-font-size` |
 | Sort/filter icon idle / hover opacity | `--cm-table-icon-idle-opacity`, `--cm-table-icon-hover-opacity` |
-| Filter control always visible (not hover) | `--cm-th-filter-slot-flex: 0 0 auto; --cm-th-filter-slot-width: auto; --cm-th-filter-slot-overflow: visible` |
+| Filter control only on hover (default: always visible) | `--cm-th-filter-slot-flex: 0 0 0; --cm-th-filter-slot-width: 0px; --cm-th-filter-slot-overflow: hidden` |
 | Lock a column's sort+filter controls | `--cm-th-controls-visibility` / `--cm-th-controls-pointer-events` set on `th[data-cm-col-key="…"]` |
 
-See [Table backend parity plan](../plans/archive/table-backend-parity-plan.md#header-control-hooks)
-for the full token list and behavioral hooks.
+See [Theming with CSS tokens](theming.md) for the token list and scoping rules.
 
 ## Checklist (new grid page)
 
 1. `page_data` → `GridViewSpec` with `GridViewTable(backend="ag_grid")`, toolbar `target=table_id`.
-2. `{% render_grid_view_spec page.grid %}` in template shell.
+2. `{% render_grid_view_spec page.grid %}` in template shell; add rows as the second argument for simple tables.
 3. `validate_spec` / MCP `gridview_validate` → `ok: true`.
 4. Custom `renderer` ids registered in `after_grid_view_js`.
 5. Alpine ref on `window._*Ref` if actions/modals need component methods.
-6. Row counter: `GridViewCounter` + `row_count_selector`, not hidden nav spans.
+6. Row counter: `GridViewCounter` on the toolbar that targets the table; static counters use `server_only=True`.
 7. Modals: z-index above toolbar (see above).
 8. Nav slots: `nav_center` / `nav_right` in base layout, not inside `{% include %}`.
 
@@ -281,5 +301,5 @@ A host typically wires these pieces together:
 - `host/shared/_base.html` — script order, nav blocks
 - `host/shared/_grid_page.html` — `render_grid_view_spec page.grid`
 - `host/pages/stock.html` — page hooks + Alpine cart/detail
-- `host/views/stock_page_data.py` — counters + `row_count_selector`
+- `host/views/stock_page_data.py` — spec, columns, counters
 - `host/static/host/css/cm-host.css` — host tokens, modal z-index, filter panel `50vh`

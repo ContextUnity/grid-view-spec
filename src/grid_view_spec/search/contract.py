@@ -19,12 +19,10 @@ from grid_view_spec.search.term_match import (
 __all__ = [
     "SearchProfile",
     "SearchToken",
-    "bind_search_profile_for_column",
     "bind_search_profile_for_toolbar",
     "classify_query_tokens",
     "classify_term_tokens",
     "column_filter_wire_for_column",
-    "column_is_searchable",
     "default_search_profile",
     "enabled_tokens",
     "guard_query_for_profile",
@@ -182,14 +180,6 @@ def profile_allows_token(profile: SearchProfile, token: SearchToken) -> bool:
 
 def bind_search_profile_for_toolbar() -> SearchProfile:
     return SearchProfile.TOOLBAR
-
-
-def bind_search_profile_for_column(col: Column) -> SearchProfile:
-    return token_profile_for_column(col)
-
-
-def column_is_searchable(col: Column) -> bool:
-    return col.searchable and resolve_column_filter(col.column_filter) != "nosearch"
 
 
 def classify_term_tokens(term: str, *, quoted: bool = False) -> frozenset[SearchToken]:

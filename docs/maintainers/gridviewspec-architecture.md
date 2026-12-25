@@ -32,8 +32,8 @@ adapter, not the architectural center. Any Python UI stack may render the same s
 
 **Package identity:** framework-agnostic **`grid-view-spec`** (dist) / `grid_view_spec` (import).
 Wire schema: `grid-view-spec.v2.json`. Django adapter: **`grid_view_spec.backends.django`**.
-Optional extras (`[django]`, `[starlette]`, `[fastapi]`, `[pdf]`, `[xlsx]`) gate install surfaces;
-core runtime depends on `jinja2` only.
+Optional extras (`[django]`, `[starlette]`, `[fastapi]`, `[mcp]`, `[static-charts]`, `[pdf]`,
+`[xlsx]`, `[xlsx-all]`) gate install surfaces; core runtime depends on `jinja2` only.
 
 ## Root Contract
 
@@ -41,8 +41,12 @@ Every value carried by a spec is JSON-serializable. The package defines one leaf
 all contracts (full rules in **Typing Boundaries**):
 
 ```python
-JsonValue = str | int | float | bool | None | Mapping[str, "JsonValue"] | tuple["JsonValue", ...]
+JsonScalar = str | int | float | bool | None
+JsonValue = JsonScalar | Mapping[str, "JsonValue"] | list["JsonValue"] | tuple["JsonValue", ...]
 ```
+
+Contracts below spell `JsonObject` (`dict[str, JsonValue]`) fields as `Mapping[str, JsonValue]` and
+inline the `Literal` aliases of `grid_view_spec.types`.
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -67,9 +71,11 @@ class GridViewMeta:
 Title precedence (one rule, no ambiguity):
 
 - `GridViewMeta.title/subtitle/icon` — **document/shell identity** (browser tab, SEO, breadcrumb
-  source); not a visible page heading on its own;
+  source) for the host shell; the renderer does not print it;
 - `GridViewHeader` block — the **visible** page/entity identity rendered in layout;
-- `GridViewBlockBase.title` — heading of one specific block (table/cards/charts section);
+- `GridViewBlockBase.title` — the renderer prints it for `GridViewHeader` and for callout and banner
+  `GridViewContent`; a filter drawer uses it as its label and a table export as the fallback document
+  title. Other blocks do not render it: place a `GridViewHeader(presentation="section")` above them;
 - when a `GridViewHeader` block exists, it owns the visible page title; `meta.title` stays
   document-level;
 - `GridViewSpec.title` — optional **export/report title** (distinct from `GridViewMeta.title`,
@@ -157,7 +163,7 @@ class GridViewBlockBase:
     id: str
     type: str
     title: str = ""
-    extra: Mapping[str, JsonValue] = field(default_factory=dict)  # rare options; documented keys + strict_unknown_config
+    extra: Mapping[str, JsonValue] = field(default_factory=dict)  # rare options with documented keys
     style: GridViewStyle = field(default_factory=GridViewStyle)
     trusted_style: GridViewTrustedStyle | None = None
     lazy: GridViewLazyBlock | None = None
@@ -165,7 +171,8 @@ class GridViewBlockBase:
 
 The block-level bag is named **`extra`** everywhere (never `config`); `config` is reserved for the
 spec-level `GridViewConfig`. All block subclasses and `GridViewColumn` reuse this same `extra`
-contract (`Mapping[str, JsonValue]`, documented keys, `strict_unknown_config`).
+contract (`Mapping[str, JsonValue]`, documented keys). The validator checks that `extra` values are
+serializable; it does not reject unknown `extra` keys.
 
 Rules:
 
@@ -222,13 +229,15 @@ class GridViewFact:
 Entity rules:
 
 - `GridViewEntity.title` / `subtitle` — core identity (doctor name, department name, position);
-- `GridViewFact` — simple atomic `label + value` pairs only (code, status, short metadata); no lists,
+- `GridViewFact` (`GridViewEntity.facts`) — wire data for simple atomic `label + value` pairs only (code, status, short metadata); no lists,
   no per-row badges, no HTML;
 - `GridViewEntity.links` — entity-level actions (`GridViewLinkAction`);
+- the bundled header template prints entity `title` and `subtitle` only; `facts`, `links`, and
+  `GridViewHeader.actions` travel on the wire and need host markup in the `content` template;
 - `GridViewHeader.nav` — back/breadcrumbs via `GridViewNav` block id;
 - `GridViewHeader.content` — optional id of a `GridViewTemplate` block for complex aside/split
-  chrome (lists, badges, custom host markup); renderer mounts it in the entity header aside slot
-  when `presentation="entity"` or `presentation="split"`;
+  chrome (lists, badges, custom host markup); the renderer mounts it, and `nav`, in the entity header
+  when `presentation="entity"`; other presentations print `title` and `subtitle`;
 - do not model lists (for example doctor departments with type badges) as multiple `GridViewFact`
   rows or raw HTML in `facts.value`; use `content` → `GridViewTemplate(mode="file")`;
 - simple pages (department summary title only) use `entity` without `content` and without `facts`.
@@ -349,13 +358,13 @@ GridViewFilters(
     schema=(
         GridViewFilter(
             id="period",
-            label="Період",
+            label="Period",
             param="period",
             type="multiselect",
             select_all=True,
             options=(
                 GridViewFilterOption(value="2024", label="2024", children=(
-                    GridViewFilterOption(value="2024-01", label="Січень"),
+                    GridViewFilterOption(value="2024-01", label="January"),
                 )),
             ),
         ),
@@ -388,6 +397,12 @@ class GridViewFilters(GridViewBlockBase):
     fragment_target: str = ""
     fragment_swap: str = "outerHTML"
     facets: bool = False  # True → exclude-own facet recomputation (see filtering/facets.md)
+    facets_refresh_mode: Literal["spec", "in_place"] = "spec"
+    facet_params: tuple[str, ...] = ()
+    facets_endpoint: str = ""
+    drawer_layout: Literal["compact", "workspace"] = "compact"
+    drawer_sections: tuple[GridViewFilterDrawerSection, ...] = ()
+    drawer_search: bool = True
 
 @dataclass(frozen=True, slots=True)
 class GridViewFilter:
@@ -399,6 +414,7 @@ class GridViewFilter:
         "number",
         "number_range",
         "select",
+        "grouped_select",
         "multiselect",
         "set",
         "date",
@@ -415,6 +431,16 @@ class GridViewFilter:
     all_exclusive: bool = False
     presets: GridViewSetPresets = field(default_factory=GridViewSetPresets)
     default: GridViewFilterValue | None = None
+    drawer_control: Literal["default", "checklist", "tree", "range", "toggle"] = "default"
+
+@dataclass(frozen=True, slots=True)
+class GridViewFilterDrawerSection:
+    id: str
+    label: str
+    filter_ids: tuple[str, ...]
+    searchable: bool = False
+    list_size: Literal["sm", "md", "lg"] = "md"
+    panel: Literal["filters", "settings"] = "filters"
 
 @dataclass(frozen=True, slots=True)
 class GridViewFilterOption:
@@ -423,6 +449,8 @@ class GridViewFilterOption:
     children: tuple[GridViewFilterOption, ...] = ()
     exclusive: bool = False
     meta: Mapping[str, JsonValue] = field(default_factory=dict)
+    count: int | None = None       # rows matching the option in the filtered table
+    disabled: bool = False
 
 @dataclass(frozen=True, slots=True)
 class GridViewSetPresets:
@@ -454,6 +482,7 @@ SetFilterModel = (
 | `type` | Options from | State in | Typical use |
 |---|---|---|---|
 | `select` | host `options` (fixed) | `GridViewFilterState` → `str` | one period year |
+| `grouped_select` | host `options` + `children` groups | `GridViewFilterState` → `str` | one value from a grouped list |
 | `multiselect` | host `options` + `children` groups | `GridViewFilterState` → `tuple[str,…]` | period checklist in page toolbar |
 | `set` | row scan or `options_endpoint` | `col_q` → `SetFilterModel` | column checklist, AG-Grid set filter |
 | `text`, `number`, … | n/a | `GridViewFilterState` → scalar | free input in page toolbar |
@@ -483,7 +512,7 @@ GridViewColumn(
         id="pkg",
         param="package",  # column key in col_q
         type="set",
-        label="Пакет",
+        label="Package",
         presets=GridViewSetPresets(select_all=True, empty=True, non_empty=True, auto_empty=True),
     ),
 )
@@ -530,8 +559,10 @@ Department summary: `page_filters.target=None`; host applies state to KPI/cards/
 3. Column filter     GridViewColumn.filter — col_q
 ```
 
-`GridViewTable.search_mode` only declares the *scope* of the single bound search
-(`global`/`per_column`/`disabled`), not a second search surface. A table is the search `target`/
+`GridViewTable.search_mode` declares the *scope* of the single bound search
+(`global`/`toolbar`/`column`/`disabled`), not a second search surface. `global` renders the
+bound toolbar search input and the column filter controls, `toolbar` only the search input,
+`column` only the column filter controls, `disabled` neither. A table is the search `target`/
 `bind` of at most one toolbar (validator **error** otherwise). Search is not a filter.
 
 Search is not a filter:
@@ -568,10 +599,13 @@ class GridViewActionBase:
     type: str
     label: str = ""
     icon: str = ""
+    variant: Literal["default", "primary", "ghost", "segment", "soft", "shadow"] = "default"
+    tone: GridViewSemanticTone = ""
     target: str = ""
     disabled: bool = False
     reason: str = ""
     params: Mapping[str, JsonValue] = field(default_factory=dict)
+    confirm: GridViewConfirmConfig | str | None = None
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GridViewExportAction(GridViewActionBase):
@@ -597,6 +631,14 @@ class GridViewButtonAction(GridViewActionBase):
     action: str = ""
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class GridViewSelectAction(GridViewActionBase):
+    type: Literal["select"] = "select"
+    action: str = ""
+    button_label: str = ""
+    options: tuple[GridViewSelectOption, ...] = ()   # value + label
+    default: str | int | None = None
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class GridViewMenuAction(GridViewActionBase):
     type: Literal["menu"] = "menu"
     items: tuple["GridViewAction", ...] = ()
@@ -606,6 +648,7 @@ GridViewAction = (
     | GridViewOverlayAction
     | GridViewLinkAction
     | GridViewButtonAction
+    | GridViewSelectAction
     | GridViewMenuAction
 )
 ```
@@ -616,7 +659,6 @@ Action rules:
 
 - `GridViewExportAction` is the export contract;
 - table settings are declared on `GridViewTable.settings`, not as a separate action type;
-- `GridViewTable.settings` declares table settings capabilities;
 - the table/table-toolbar renderer shows settings UI when `GridViewTable.settings` is set;
 - settings gear placement is renderer-owned; `GridViewButtonAction(action="table_settings")` is not a supported action;
 - `GridViewOverlayAction(overlay="overlay_id")` is the trigger for overlays;
@@ -634,7 +676,7 @@ class GridViewTable(GridViewBlockBase):
     rows: tuple[Mapping[str, JsonValue], ...] = ()
     datasource: GridViewDataSource | None = None
     header: GridViewTableHeader = field(default_factory=GridViewTableHeader)
-    search_mode: Literal["global", "per_column", "disabled"] = "global"
+    search_mode: Literal["global", "toolbar", "column", "disabled"] = "global"
     sort: GridViewSortState = field(default_factory=GridViewSortState)
     settings: GridViewTableSettings | None = None
     edit: GridViewTableEdit | None = None
@@ -647,7 +689,7 @@ class GridViewTable(GridViewBlockBase):
     pagination: GridViewTablePagination | None = None
     striped: bool = False
     hide_sole_section_header: bool = True
-    # rare/back-end-specific options use the inherited `extra` bag (documented keys + strict_unknown_config)
+    # rare/back-end-specific options use the inherited `extra` bag (documented keys)
 
 @dataclass(frozen=True, slots=True)
 class GridViewTablePagination:
@@ -687,14 +729,13 @@ class GridViewColumnSource:
     depends_on: tuple[str, ...] = ()    # filter ids that trigger a column refetch
     params: Mapping[str, JsonValue] = field(default_factory=dict)
     anchor: str = ""                    # static column id after which dynamic columns insert
-    merge: Literal["append", "replace"] = "append"
 
 @dataclass(frozen=True, slots=True)
 class GridViewTableEdit:
     mode: Literal["cell", "row"] = "cell"
     commit_endpoint: str = ""           # server commit (XOR with commit_callback)
     commit_callback: str = ""           # host-registered JS hook id; package owns the edit UI
-    confirm: bool = False               # row mode: explicit save/cancel lifecycle
+    confirm: bool = False               # simple backend, row mode: Edit/Done lifecycle
 
 @dataclass(frozen=True, slots=True)
 class GridViewTableHeader:
@@ -713,7 +754,7 @@ class GridViewColumn:
     label: str
     field: str = ""
     type: Literal["text", "number", "currency", "date", "datetime", "boolean", "link"] = "text"
-    renderer: str = ""                  # built-in (badge/tag/link/money/progress/…) or registered id
+    renderer: str = ""                  # built-in (badge/tag/link/money/…) or registered id
     width: str = ""
     min_width: str = ""
     align: Literal["", "left", "center", "right"] = ""
@@ -722,11 +763,23 @@ class GridViewColumn:
     exportable: bool = True
     wrap: bool = False
     menu_group: str = ""
-    editable: bool = False              # cell editor derived from `type`; see GridViewTableEdit
+    editable: bool = False              # see GridViewTableEdit
+    editor: GridViewEditor | None = None  # text|number|select|checkbox|date; default follows `type`
     filter: GridViewFilter | None = None
     hidden: bool = False
     pinned: Literal["", "left", "right"] = ""
     extra: Mapping[str, JsonValue] = field(default_factory=dict)
+    currency_formatter: CurrencyFormatter | None = None    # default: GridViewConfig.currency_formatter
+    date_time_formatter: DateTimeFormatter | None = None
+
+@dataclass(frozen=True, slots=True)
+class GridViewEditor:
+    type: Literal["text", "number", "select", "checkbox", "date"] = "text"
+    options: tuple[GridViewSelectOption, ...] = ()   # required for type="select"
+    display_field: str = ""
+    empty_label: str = ""
+    placeholder: str = ""
+    validators: tuple[GridViewValidator, ...] = ()
 
 @dataclass(frozen=True, slots=True)
 class GridViewDataSource:
@@ -759,13 +812,16 @@ Table data rules:
 - **there is no table-owned toolbar field**; in-card chrome is a `table-card` area with a toolbar
   whose `target=this_table_id` (see Toolbar section);
 - `search_mode` declares the scope of the single bound toolbar search
-  (`global`/`per_column`/`disabled`); it is not a second search surface;
+  (`global`/`toolbar`/`column`/`disabled`); it is not a second search surface;
 - `sort` is URL-synced multi-sort state, symmetric to `GridViewFilterState`;
 - **editing**: set `edit=GridViewTableEdit(...)` and mark `GridViewColumn.editable=True`. The package
-  owns the editor widget (derived from `column.type`), dirty/validation state, and CSS; the host only
-  persists via `commit_endpoint` (server) or `commit_callback` (registered JS hook). `mode="cell"`
-  edits one cell; `mode="row"` runs an edit/save/cancel lifecycle. This replaces passing inline edit
-  JS through `GridViewTable.assets` (host-only exception);
+  owns the editor widget on both backends (`GridViewColumn.editor`, or derived from `column.type`),
+  browser validation, and CSS; the host only validates and persists via `commit_endpoint` (server)
+  or `commit_callback` (registered JS hook). One commit covers one row: `mode="cell"` commits one
+  column, `mode="row"` commits every changed column of the row, and the host may answer with the
+  saved `row`. Both backends commit through `commitRowChanges` in `grid-view/table-edit.ts`; see
+  [Inline editing](../tables/editing.md). This replaces passing inline edit JS through
+  `GridViewTable.assets` (host-only exception);
 - **cell rendering**: `GridViewColumn.renderer` names a built-in package renderer or a host-registered
   renderer id (registry, like editors/validators) — never inline JS. Raw template-per-cell columns
   are deferred; use a `GridViewTemplate` block or `assets` only as a documented domain exception;
@@ -773,7 +829,7 @@ Table data rules:
 - `assets` loads host/domain JS/CSS tied to this table context only when no typed contract fits
   (documented exception, not the default);
 - promoted behaviors are typed fields (`footer`, `empty_message`, `per_page`, `striped`); rare options
-  live in `extra` with documented keys + `strict_unknown_config` (see Typing Boundaries).
+  live in `extra` with documented keys (see Typing Boundaries).
 
 Canonical flow:
 
@@ -781,7 +837,7 @@ Canonical flow:
 GridViewSpec -> renderer/export
 ```
 
-Internal renderer state may use an implementation detail such as:
+The renderer resolves a spec into an internal state object (`render/context.py`):
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -789,6 +845,7 @@ class GridViewRenderContext:
     spec: GridViewSpec
     blocks: Mapping[str, GridViewResolvedBlock]
     assets: GridViewAssetPlan
+    tab_panes: Mapping[str, TabPaneState] = field(default_factory=dict)
 ```
 
 `GridViewRenderContext` is not public page contract.
@@ -823,8 +880,8 @@ Charts rules:
   simple table. That primary table re-renders sibling static charts from its currently-visible
   rows; later summary tables in the same spec do not overwrite those charts. There is no
   per-chart filter binding.
-- `GridViewChart.options` is not an open bag: only documented keys below are valid; bridge
-  and validator reject unknown keys when `strict_unknown_config=True`.
+- `GridViewChart.options` is not an open bag: only the keys below are documented, and the validator
+  rejects any other key when `strict_unknown_config=True`.
 
 Documented `GridViewChart.options` keys:
 
@@ -833,7 +890,7 @@ Documented `GridViewChart.options` keys:
 | `series` | `list[{key, label?, color?, series_type?}]` | Multi-series bar/line |
 | `label_key` | `str` | pie/donut label field |
 | `value_key` | `str` | pie/donut value field |
-| `group_by` | `str` | Group rows before aggregate |
+| `group_by` | `str` | Group rows before aggregate; with `series`/`y`, each series is aggregated per group |
 | `aggregate` | `str` | sum, count, … |
 | `height` | `int` | Chart height px |
 | `orientation` | `"vertical"` \| `"horizontal"` | Bar orientation |
@@ -844,7 +901,7 @@ Documented `GridViewChart.options` keys:
 | `tooltip_kind` | `str` | e.g. `packages` |
 | `y_axis_format` | `str` | `number` \| `percent` \| `symbol` |
 | `y_axis_symbol` | `str` | with `y_axis_format=symbol` |
-| `echarts_theme` | `str` | runtime default `dark` |
+| `echarts_theme` | `str` | runtime default `auto` (follows `<html data-theme>`) |
 
 `ChartRuntimeConfig.bind` is built by renderer from `x`, `y`, `data`, and `options`; never stored in
 the public spec.
@@ -855,6 +912,17 @@ class GridViewKpi(GridViewBlockBase):
     type: Literal["kpi"] = "kpi"
     items: tuple[KpiSpec, ...]
     presentation: Literal["strip", "cards", "compact"] = "strip"
+
+@dataclass(frozen=True, slots=True)
+class KpiSpec:
+    label: str
+    format: ColumnFormat = ColumnFormat.NUMBER          # text | number | currency | percent
+    aggregate: KpiAggregate = KpiAggregate.COUNT
+    column_key: str | None = None
+    tone: Literal["default", "muted", "success", "warning", "danger"] = "default"
+    icon: str | None = None
+    value: str | int | float | None = None              # precomputed value; overrides aggregate
+    currency_formatter: CurrencyFormatter | None = None  # default: GridViewConfig.currency_formatter
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GridViewCards(GridViewBlockBase):
@@ -1010,26 +1078,31 @@ class GridViewTab:
     active: bool = False
     disabled: bool = False
     badge: str = ""
+    badge_tone: GridViewSemanticTone = ""
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GridViewNav(GridViewBlockBase):
     type: Literal["nav"] = "nav"
-    presentation: Literal["breadcrumbs", "tabs", "sidebar", "menu", "back"] = "menu"
-    items: tuple[GridViewNavItem, ...]
+    presentation: Literal["breadcrumbs", "tabs", "sidebar", "menu", "back", "tree"] = "menu"
+    items: tuple[GridViewNavItem, ...] = ()
+    levels: tuple[GridViewNavLevel, ...] = ()        # tree only: per-level type, counts, drag and drop
+    search_placeholder: str = ""
+    allow_create: bool = False
+    saved_searches: bool = False
 
 @dataclass(frozen=True, slots=True)
 class GridViewNavItem:
     id: str
     label: str
-    href: str = ""
+    href: str = ""                      # relative, http, https, mailto, or tel; others fail validation
     icon: str = ""
     active: bool = False
     disabled: bool = False
-
-Nav rules:
-
-- page back/breadcrumbs use `GridViewNav` referenced by `GridViewHeader.nav` or placed in layout;
-- `GridViewNav` is a generic navigation block (back, breadcrumbs, sidebar, menu), not header-only.
+    count: int | None = None
+    type: str = ""
+    parent_id: str | None = None
+    children: tuple[GridViewNavItem, ...] = ()
+    extra: Mapping[str, JsonValue] = field(default_factory=dict)
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GridViewContent(GridViewBlockBase):
@@ -1039,6 +1112,11 @@ class GridViewContent(GridViewBlockBase):
     tone: GridViewSemanticTone = ""
     dismissible: bool = False
 ```
+
+Nav rules:
+
+- page back/breadcrumbs use `GridViewNav` referenced by `GridViewHeader.nav` or placed in layout;
+- `GridViewNav` is a generic navigation block (back, breadcrumbs, sidebar, menu, tree), not header-only.
 
 Content rules:
 
@@ -1178,8 +1256,9 @@ Host asset scopes (same `GridViewTemplateAsset` type, different mount point):
 | Table block | `GridViewTable.assets` | behavior around one table (doctor dept inline edit) |
 | Template block | `GridViewTemplate.assets` | JS/CSS for a custom fragment/modal body |
 
-Renderer collects assets from config + rendered blocks, dedupes by `asset.id`, emits script/style
-tags once. Package bundles still come from the build manifest, not from these fields.
+The renderer collects `GridViewConfig.assets` and `GridViewTable.assets`, dedupes by `asset.id`, and
+emits script/style tags once. It does not emit `GridViewTemplate.assets`: declare the scripts of a
+template block in `GridViewConfig.assets`, or load them in the host template. Package bundles still come from the build manifest, not from these fields.
 
 Rules:
 
@@ -1216,11 +1295,13 @@ class GridViewOverlay(GridViewBlockBase):
 
 Rules:
 
-- exactly one of `spec` / `content` is required unless lazy placeholder is used;
-- use `spec` when overlay body is composed from typed grid-view blocks;
-- use `content` as the id of a `GridViewTemplate` block from the same `spec.blocks`;
+- set one of `spec` / `content`; the validator rejects both together (`INVALID_OVERLAY`);
+- use `content` as the id of a `GridViewTemplate` block from the same `spec.blocks`; the HTML renderer
+  mounts it as the overlay body;
+- `spec` holds a nested `GridViewSpec`. The validator checks it, and the bundled overlay template
+  renders its layout as the dialog body;
 - overlays are opened by `GridViewOverlayAction`, not by an embedded trigger contract;
-- lazy endpoint may replace `spec` or the referenced content block.
+- a lazy overlay replaces its placeholder with the HTML its endpoint returns.
 
 ## Style
 
@@ -1245,8 +1326,9 @@ class GridViewTrustedStyle:
 
 Rules:
 
-- area style controls placement/container constraints;
-- block style controls block presentation;
+- area style controls placement/container constraints; the renderer applies `width`, `gap`, `padding`,
+  and `surface` of an area as `cm-area-*` classes;
+- block style describes block presentation on the wire; the bundled block templates do not read it;
 - config is behavior, not sizing;
 - style is token-based and LLM-safe;
 - `min_width` and `min_height` are allowed because tables, sidebars, charts, and split
@@ -1258,7 +1340,7 @@ Rules:
 
 ## Semantic UI (tones, callouts, actions)
 
-Shared enum **`GridViewSemanticTone`**: `default | info | success | warning | danger` (wire aliases
+Shared enum **`GridViewSemanticTone`**: `"" | default | info | success | warning | danger` (wire aliases
 `error`→`danger`, `warn`→`warning`).
 
 | Surface | Fields |
@@ -1315,21 +1397,26 @@ Field meaning:
 - `block.lazy.method` / `placeholder` / `mode` / `timeout_ms` are `None`-defaulted overrides that fall
   back to `GridViewLazyDefaults`.
 
-Simple runtime:
+Runtime:
 
 ```text
 render spec
-  -> show block shell / skeleton
-  -> JS calls lazy endpoint when trigger fires
-  -> endpoint returns GridViewLazyResponse
-  -> JS applies mode: replace / merge / append
+  -> show block shell / placeholder
+  -> JS calls the endpoint when the trigger fires (load | visible), with the page query string
+  -> endpoint returns an HTML fragment
+  -> JS replaces the placeholder with the fragment and boots the widgets in it
 ```
 
-Runtime may internally use request ids, abort controllers, stale-response guards,
-and retries. Those are implementation details, not public spec fields.
+The runtime sends `method`, applies `timeout_ms`, and marks a failed placeholder with
+`cm-lazy-error`. The response becomes page HTML, so the runtime requests only the page's own http(s)
+origin and fails on a redirect to another origin. It does not start a `manual` trigger, does not send `params`, and always replaces:
+`mode` is a wire field without a runtime effect. Put parameters in the `endpoint` query string.
 
 Django endpoint security is not described by `GridViewSpec`: CSRF, auth, permissions,
 and template allowlists live in the host endpoint.
+
+`GridViewLazyResponse` is the typed response shape for headless hosts. The bundled Django view
+returns HTML instead of this object, and the browser runtime does not read it.
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -1344,19 +1431,6 @@ class GridViewLazyResponse:
     next_cursor: str = ""
 ```
 
-Schema-first lazy:
-
-- table: columns known, rows lazy;
-- charts: chart specs/options known, data lazy;
-- kpi/cards: labels known, values lazy;
-- overlay: shell known, nested spec or referenced template/raw content lazy.
-
-Mode rules:
-
-- `replace`: response returns `block`, `spec`, or `html`; target block content is replaced.
-- `merge`: response returns `data`; renderer updates known shell, e.g. table rows, chart data, KPI values.
-- `append`: response returns `data` and optional `next_cursor`; renderer appends rows/items.
-
 ## Config
 
 ```python
@@ -1367,16 +1441,18 @@ class GridViewConfig:
     assets: tuple[GridViewTemplateAsset, ...] = ()
     lazy: GridViewLazyDefaults = field(default_factory=GridViewLazyDefaults)
     page_state_scope: str = ""
+    currency_formatter: CurrencyFormatter | None = None  # default for currency columns and KPI items
 ```
 
-`template` is a shell override for the whole `GridViewSpec`. For block-level custom content,
-use `GridViewTemplate`.
+`template` names a host shell for the whole `GridViewSpec`. It is wire metadata for the host: the
+package renderer always uses its own `spec.html`. For block-level custom content, use
+`GridViewTemplate`.
 
 Config rules:
 
 - `GridViewConfig` controls renderer behavior only;
-- package static bundles (`grid-view.min.js`, `ag-grid-boot`, …) are manifest-driven from block
-  types, not listed in `config.assets`;
+- package static bundles (`gridviewspec`, `gridviewspec-charts`, `gridviewspec-ag-grid`, …) are
+  planned from block types (`render/block_registry.py`), not listed in `config.assets`;
 - `config.assets` is for **page-wide** host JS/CSS that is not tied to one block (page init,
   layout helpers, styles spanning header+toolbar+tables);
 - export is represented by `GridViewExportAction`;
@@ -1430,9 +1506,7 @@ class GridViewHost(Protocol):
     def save_grid_prefs(
         self, subject_id: str, grid_id: str, prefs: GridPrefs, /
     ) -> None: ...
-    def filter_state_from_request(
-        self, spec: GridViewSpec, /
-    ) -> Mapping[str, GridViewFilterState]: ...
+    def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]: ...
     def current_subject_id(self) -> str | None: ...
 ```
 
@@ -1443,6 +1517,7 @@ Rules:
   "no callables in a spec" Typing Boundary. `types/host.py` defines a Protocol + config dataclasses
   only; the spec stays JSON-serializable.
 - `GridViewHost` does not fetch domain rows; host `page_data` supplies `rows` / chart `data`.
+- `GridViewHostConfig` and `append_query` (route URL with a stable query order) live in the same module.
 - `render_host_template` serves `GridViewTemplate(mode="file")` paths owned by the host app.
 - `url_for` names are backend-defined (`export_pdf`, `export_xlsx`, `grid_prefs`, `lazy`, …); the
   package documents the route contract, not Django URL names.
@@ -1452,13 +1527,13 @@ Rules:
 
 ### Server-side data ops are host-owned (agnostic split)
 
-The package already separates two kinds of search/filter logic; the agnostic refactor makes the line
-explicit:
+Search and filter logic lives on two sides of the framework line:
 
 | Logic | Location | Framework posture |
 |---|---|---|
-| Row/haystack filter, smart-match, KPI/chart bind | `search/`, `render/` core | **agnostic** — operates on `rows: Sequence[RowDict]` |
-| ORM queryset search/filter (`django.db.models.Q`, `HttpRequest`) | `search/server.py`, `ag_grid/server.py` | **Django** — moves under `backends/django/` (optional `[django]`) |
+| Smart-match, column filters, row filter, facet counts | `search/` (`engine`, `smart`, `row_filter`, `facets`) | **agnostic** — operates on `Sequence[RowDict]` |
+| KPI/chart bind | `render/` (`bind`, `charts_bind`, `chart_runtime`) | **agnostic** |
+| ORM queryset search, filters, and facet counts (`django.db.models.Q`, `HttpRequest`) | `backends/django/` (`queryset_search.py`, `search.py`, `facets.py`, `ag_grid/server.py`) | **Django** — optional `[django]` |
 
 Non-Django hosts (Starlette, FastAPI) run their own server-side filtering and pass resolved
 `rows` to the renderer. `GridViewHost.filter_state_from_request` only **reads selection state**; it
@@ -1466,13 +1541,13 @@ does not execute ORM queries. This keeps core import-free of `django.db`.
 
 ### i18n is host-provided
 
-`GridViewHost.translate` replaces direct `{% translate %}` / `gettext` in package templates. The JS
-catalog (`JS_I18N_KEYS`) stays, but `get_js_i18n_catalog_json` resolves each key through
-`host.translate` instead of Django `gettext`, so the Jinja2/Starlette path needs no Django
-translation machinery. The Django backend wires `host.translate` to `gettext` for parity.
+Package templates resolve every string through `GridViewHost.translate`.
+`grid_view_spec.i18n` owns the JavaScript key list (`JS_I18N_KEYS`), and
+`get_js_i18n_catalog_json(host)` resolves each key through the same method, so the Jinja2/Starlette
+path needs no Django translation machinery. `DjangoGridViewHost.translate` calls `gettext`.
 
-`GridViewHostConfig` (env / dataclass) replaces `django.conf.settings` for CDN pins, export route
-names, and default locale. Django settings remain one config source via `DjangoGridViewHost`.
+`GridViewHostConfig` carries the locale, route names, and CDN URLs of a non-Django host. The Django
+backend reads `GRID_VIEW_SPEC_*` settings through `backends/django/conf.py`.
 
 ### Core renderer API
 
@@ -1489,41 +1564,43 @@ def render_grid_view_spec(
     rows: Sequence[RowDict],
     *,
     host: GridViewHost,
-    backend: RenderBackend = "html",
-) -> str | GridViewRenderContext:
+    backend: Literal["html", "context", "json"] = "html",
+) -> str | GridViewRenderContext | WireObject:
     ...
 ```
 
 `GridViewRenderContext` is an internal resolved tree (spec, blocks, assets, resolved KPIs/charts).
-It is the single input for HTML, JSON, PDF, and lazy partial responses.
+It is the input for HTML, JSON, and lazy partial responses. Export builds its own
+`GridViewExportPayload` from the spec and rows.
 
 Renderer behavior:
 
-1. Build block index from `spec.blocks`.
-2. Validate duplicate ids and missing refs.
-3. Resolve KPI/chart/table runtimes from `rows`.
-4. If `spec.config.template`, render shell via host template backend with `spec`.
-5. Else render default root shell from package `templates/grid_view/spec/`.
-6. Render `layout.root` recursively.
-7. For each area, render referenced block ids.
-8. Block may reference other blocks by id: `filters`, `actions`, `nav`, `content`, `charts.filters`,
-   `target`, `bind` (there is no `table.toolbar` ref — toolbars bind to tables via `target`).
-9. Overlay renders shell and nested `GridViewSpec` or referenced `GridViewTemplate` block.
-10. Lazy response updates block/overlay/spec/html/data by stable id.
+1. Build the block index from `spec.blocks`.
+2. Read filter state from the host and resolve KPI/chart/table runtimes from `rows`.
+3. Render the root shell `templates/grid_view/spec/spec.html`.
+4. Render `layout.root` recursively; for each area, render its referenced block ids. An id without a
+   block renders nothing.
+5. A block may reference other blocks by id: `filters`, `actions`, `nav`, `content`,
+   `charts.filters`, `target`, `bind` (there is no `table.toolbar` ref — toolbars bind to tables via
+   `target`).
+
+The renderer does not validate. The host calls `validate_spec(spec)` first; duplicate ids and missing
+references are its diagnostics.
 
 ### Host backends (HTML and headless)
 
 | Backend | Module | Role |
 |---|---|---|
 | **Jinja2** | `backends/jinja2/` | Canonical HTML renderer; `Environment` + package templates |
-| **Django** | `backends/django/` | `{% render_grid_view_spec %}` shim over Jinja2/core; ORM prefs adapter |
-| **Starlette** | `backends/starlette/` | Route helpers: page, lazy partial, export, prefs JSON |
-| **FastAPI** | `backends/fastapi/` | Thin wrapper over Starlette helpers |
-| **JSON** | `backends/json/` | `GridViewRenderContext` wire output for MCP, agents, SPA shells |
+| **Django** | `backends/django/` | `{% render_grid_view_spec %}` shim over Jinja2/core; ORM prefs adapter; prefs, export, lazy, and facet views |
+| **Starlette** | `backends/starlette/` | `page_route` for the page fragment and `grid_static_mount` for the bundles |
+| **FastAPI** | `backends/fastapi/` | `mount_page` over the Starlette helper |
+| **JSON** | `backends/json/` | Re-exports `render_context_to_wire` (`render/context_wire.py`) for agents and SPA shells |
 | **Fragment** | `backends/fragment/` | HTMX partial HTML (one block/area, no full shell) |
 
-**Jinja2 is canonical.** Django and Starlette backends call the same `render/jinja.py` entrypoint;
-they differ only in request lifecycle, prefs storage, and `url_for` wiring.
+**Jinja2 is canonical.** Django and Starlette backends call the same
+`backends/jinja2/renderer.py` entrypoint over the `render/jinja.py` environment;
+they differ in request lifecycle, prefs storage, bundled routes, and `url_for` wiring.
 
 Primary public surfaces per host:
 
@@ -1534,7 +1611,7 @@ html = render_grid_view_spec(spec, rows, host=host)  # backend="html" default
 
 ```django
 {% load grid_view_spec %}
-{% render_grid_view_spec spec %}
+{% render_grid_view_spec spec rows %}
 ```
 
 Django hosts that add custom renderers, actions, Alpine page refs, or toolbar row counters must
@@ -1543,33 +1620,39 @@ follow [Django host extensions](../integration/django-host-extensions.md) (`scri
 z-index above toolbar search).
 
 ```python
-# Headless / Lab Mode / MCP consumers
+# Headless consumers
 wire = render_grid_view_spec(spec, rows, host=host, backend="json")
 ```
 
 ### Prefs storage adapters
 
-`GridPreference` (Django ORM) becomes one adapter behind `GridViewHost.get_grid_prefs` /
-`save_grid_prefs`:
+`GridViewHost.get_grid_prefs` / `save_grid_prefs` hide the storage:
 
-| Adapter | Use case |
-|---|---|
-| `DjangoOrmPrefs` | Django hosts with ORM prefs storage |
-| `SqlitePrefs` | local dev, single-file deployments |
-| `MemoryPrefs` | tests |
-| `RedisPrefs` | optional production cache (host-owned) |
+| Adapter | Module | Use case |
+|---|---|---|
+| `DjangoOrmPrefs` | `backends/django/prefs.py` | `GridPreference` rows of the authenticated user |
+| `MemoryPrefs` | `hosts/memory.py` | tests, scripts, and the default Starlette/FastAPI host |
+
+All `StarletteGridViewHost` instances share one `MemoryPrefs` per process, keyed by the authenticated
+user and grid; it is lost on restart and not shared between workers. An anonymous visitor has no
+subject (`current_subject_id()` returns `None`). A host that needs durable preferences implements the
+two methods over its own storage.
 
 ### Optional install extras
 
 ```toml
 [project.optional-dependencies]
 django = ["django>=4.2,<6.0"]
-starlette = ["starlette>=0.40", "jinja2>=3.1"]
-fastapi = ["fastapi>=0.115", "jinja2>=3.1"]
+mcp = ["fastmcp>=4.0.5"]
+starlette = ["starlette>=0.40"]
+fastapi = ["fastapi>=0.115", "starlette>=0.40"]
+static-charts = ["matplotlib>=3.8"]
+pdf = ["weasyprint>=62", "jinja2>=3.1"]
+xlsx = ["xlsxwriter>=3.2.0"]
+xlsx-all = ["xlsxwriter>=3.2.0", "openpyxl>=3.1"]
 ```
 
-Core runtime dependency target: `jinja2` only (plus existing export extras). Django is not required
-for Jinja2/JSON/Starlette hosts.
+The core runtime depends on `jinja2` only. Django is not required for Jinja2/JSON/Starlette hosts.
 
 ### Widget backends (not HTTP frameworks)
 
@@ -1580,7 +1663,8 @@ Distinct from host backends — these are **block-level table modes** inside `Gr
 | `simple` | Server-rendered HTML table |
 | `ag_grid` | Client AG-Grid datasource |
 
-Do not confuse `GridViewTable.backend` with `RenderBackend` / `GridViewHost` adapters.
+Do not confuse `GridViewTable.backend` with the `backend` argument of `render_grid_view_spec` or with
+`GridViewHost` adapters.
 
 ## A2UI Projection
 
@@ -1590,9 +1674,11 @@ A2UI is a projection layer over `GridViewSpec`, not a competing page-builder con
 def to_a2ui_catalog() -> A2UICatalog: ...
 def to_a2ui_surface(spec: GridViewSpec) -> A2UISurface: ...
 def from_a2ui_intent(intent: A2UIIntent, *, policy: GridViewPolicy) -> GridViewResult: ...
-def apply_a2ui_patch(spec: GridViewSpec, patch: A2UIPatch) -> GridViewResult: ...
-def validate_spec(spec: GridViewSpec, *, policy: GridViewPolicy) -> GridViewResult: ...
-def normalize_spec(spec: GridViewSpec, *, policy: GridViewPolicy) -> GridViewResult: ...
+def apply_a2ui_patch(
+    spec: GridViewSpec, patch: A2UIPatch, *, policy: GridViewPolicy | None = None
+) -> GridViewResult: ...
+def validate_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -> GridViewResult: ...
+def normalize_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -> GridViewResult: ...
 ```
 
 `GridViewPolicy` is the package's single capability-gating policy (the MCP `GridViewMcpPolicy` is the
@@ -1604,12 +1690,23 @@ class GridViewPolicy:
     allow_template_file: bool = True     # GridViewTemplate(mode="file") is an official contract
     allow_raw_html: bool = False         # GridViewTemplate(mode="raw") — trusted only
     allow_trusted_css_vars: bool = False # GridViewTrustedStyle.css_vars
-    strict_unknown_config: bool = False  # when True, reject undocumented extra/options keys
+    strict_unknown_config: bool = False  # when True, reject undocumented chart option keys
     registered_renderers: tuple[str, ...] = ()
     registered_validators: tuple[str, ...] = ()
+    allow_template_assets: bool = False  # config.assets and block assets from wire input
+    allow_external_endpoints: bool = False  # off-host form and commit endpoints from wire input
 ```
 
-Patch contract (the single mutation surface; also the MCP `A2UIPatch` schema target):
+Enforcement differs per field. `wire_policy_diagnostics` owns the raw-HTML, template-assets, and
+external-endpoint rules for untrusted input: `spec_from_wire`, the MCP `validate`, `normalize`, and
+`apply_patch` tools, A2UI intents, and A2UI patches call it (`POLICY_DENIED`). Intents and patches
+also apply the template-file and css-vars flags. `validate_spec` applies `allow_trusted_css_vars`,
+`strict_unknown_config`, and the two registries, so host-built Python specs keep raw HTML, assets,
+and off-host endpoints. The same-site rule is `is_same_site_url` in `types/link_url.py`; the browser
+counterpart `isOwnOriginUrl` guards lazy requests and the CSRF header, and both share the
+`tests/fixtures/link_url_conformance.json` fixture.
+
+Patch contract (the single mutation surface; also the `A2UIPatch` schema target):
 
 ```python
 @dataclass(frozen=True, slots=True)
@@ -1662,15 +1759,14 @@ Rules:
 - **`from_a2ui_intent` is policy-gated:** trusted capabilities (`GridViewTemplate` file/raw,
   `GridViewTrustedStyle.css_vars`) stay off unless `policy` explicitly allows them; the produced spec
   passes the same validator as hand-authored specs.
-- the MCP `gridview_apply_patch` tool delegates to `apply_a2ui_patch`; the two share the op set and
-  error codes (no divergent patch logic).
+- the MCP `gridview_apply_patch` tool delegates to `apply_a2ui_patch`; the two share the op set. The
+  tool reads its own JSON op shape (`set`, `after`); see [the MCP reference](../grid-view-spec.mcp).
 
 ## Composer Contract
 
 ```text
 Need page identity?        -> GridViewHeader(type=header)
 Need entity identity?      -> GridViewHeader + GridViewEntity
-Need simple entity facts?  -> GridViewEntity.facts (label/value pairs only)
 Need complex entity aside? -> GridViewHeader.content -> GridViewTemplate block id
 Need breadcrumbs/back/nav? -> GridViewNav referenced by header.nav or placed in layout
 Need a toolbar?            -> GridViewToolbar in layout (always a layout block)
@@ -1690,17 +1786,17 @@ Need custom cell render?   -> GridViewColumn.renderer (built-in or registered id
 Need column checklist?     -> GridViewColumn.filter with type=set
 Need page-wide host JS/CSS? -> GridViewConfig.assets
 Need table domain JS/CSS?  -> GridViewTable.assets (exception only)
-Need fragment JS/CSS?      -> GridViewTemplate.assets
+Need fragment JS/CSS?      -> GridViewConfig.assets or the host template itself
 Need charts?               -> GridViewCharts (no toolbar block)
-Need KPI/cards?            -> GridViewKpi / GridViewCards
+Need KPI/cards?            -> GridViewKpi / GridViewCards / GridViewCardGroups
 Need a declarative form?   -> GridViewForm (typed fields + validators)
 Need a bespoke form/tool?  -> GridViewTemplate (wizard/calculator/custom upload only)
 Need tabs?                 -> GridViewTabs
-Need modal/drawer/popover? -> GridViewOverlay(spec=GridViewSpec) or GridViewOverlay(content="template_block_id")
+Need modal/drawer/popover? -> GridViewOverlay(content="template_block_id")
 Need formula/info/empty?   -> GridViewContent
 Need custom host content?  -> GridViewTemplate(mode="file"|"raw")
 Need placement?            -> GridViewLayout + GridViewArea by block ids
-Need custom shell?         -> GridViewConfig.template
+Need custom shell?         -> host page template around the rendered fragment
 ```
 
 Hard separation:
@@ -1713,10 +1809,9 @@ Hard separation:
 - inline editing -> `GridViewTable.edit` + `GridViewColumn.editable` (package owns widgets, host commits);
 - declarative form -> `GridViewForm`; bespoke form -> `GridViewTemplate`;
 - page host assets -> `GridViewConfig.assets`;
-- block host assets -> `GridViewTable.assets` / `GridViewTemplate.assets`;
+- table host assets -> `GridViewTable.assets`;
 - package bundles -> build manifest from block types (not listed in spec assets);
 - overlay behavior -> `GridViewOverlay`;
-- typed overlay content -> nested `GridViewSpec`;
 - custom overlay/block content -> `GridViewTemplate` block referenced by id.
 
 ## Acceptance
@@ -1738,35 +1833,41 @@ Hard separation:
 - Lazy split into `GridViewLazyDefaults` (global) and `GridViewLazyBlock` (per-block, presence=lazy).
 - Block ids are globally unique across the whole spec tree (incl. nested overlay/lazy specs).
 - Table thead grouping (`GridViewTableHeader`) is separate from toolbars and page filters.
-- Entity header: simple pairs in `GridViewEntity.facts`; complex aside via `GridViewHeader.content`
+- Entity header: title and subtitle from `GridViewEntity`; aside via `GridViewHeader.content`
   → `GridViewTemplate`.
-- Host extras assets: page `GridViewConfig.assets`; block `GridViewTable` / `GridViewTemplate`.
-- Overlay renders nested `GridViewSpec` or referenced `GridViewTemplate`.
+- Host extras assets: page `GridViewConfig.assets`; table `GridViewTable.assets`.
+- Overlay renders the referenced `GridViewTemplate`.
 - `GridViewTemplate` is first-class custom file/raw template content.
-- Lazy load works schema-first.
+- A lazy block renders a placeholder and swaps in the HTML of its endpoint.
 - Export/settings/open-overlay behavior uses typed actions and arbitrary params.
 - A2UI projection is adapter-only.
 - MCP contract: `docs/grid-view-spec.mcp`.
 
-## Registries (cell renderers and cell editors)
+## Registries (renderers, commits, actions, drops)
 
 Hosts extend behavior through **named, registered units**, never inline JS in the spec. This keeps
 the spec serializable, deterministic, and LLM/A2UI-safe.
 
 ```text
 GridView.registerRenderer(name, fn)   # cell renderer for GridViewColumn.renderer
-GridView.registerEditor(name, fn)     # custom cell editor (beyond type-derived editors)
 GridView.registerCommit(name, fn)     # commit hook for GridViewTableEdit.commit_callback
+GridView.registerAction(name, fn)     # handler for button, select, row, and cell actions
+GridView.registerDrop(name, fn)       # drop handler of a tree GridViewNav
 ```
 
 Registry rules:
 
 - the contract carries **only the string id**; the function lives in host JS registered before boot;
-- the package ships built-in renderers (`badge`, `tag`, `link`, `money`, `progress`, `date`,
-  `image`/`thumbnail`, …) and type-derived table editors; hosts register only what is missing;
-- an unknown renderer id is a validation **error**; form validators are declarative metadata and
+- the package ships built-in renderers (`badge`, `button`, `chip`, `date`, `image`, `link`, `money`,
+  `period_pills`, `progress`, `select`, `tag`, `thumbnail`); hosts register only what is missing;
+- `chip`, `period_pills`, `progress`, `select`, and `tag` render in simple tables only; on an AG Grid
+  table they are an `UNKNOWN_RENDERER` error unless the policy registers them;
+- any other unknown renderer id is an error only when `GridViewPolicy.registered_renderers` is set;
+  without it the validator cannot know the host's registry;
+- editors are the closed set of `GridViewEditor.type`; there is no editor registry;
+- form validators are declarative metadata and
   do not resolve through a browser registry or package-owned validator runtime;
-- registries are the mechanism behind `GridViewColumn.renderer` and `GridViewTableEdit`, not form
+- registries are the mechanism behind `GridViewColumn.renderer`, `GridViewTableEdit`, and actions, not form
   lifecycle, persistence, or widget mounting.
 
 ## Typing Boundaries (Python / TS / CSS)
@@ -1781,7 +1882,8 @@ at runtime the frontend still narrows untrusted wire JSON through hand-written t
 `JsonValue` is the package's serializable-leaf alias used across the contract:
 
 ```python
-JsonValue = str | int | float | bool | None | Mapping[str, "JsonValue"] | tuple["JsonValue", ...]
+JsonScalar = str | int | float | bool | None
+JsonValue = JsonScalar | Mapping[str, "JsonValue"] | list["JsonValue"] | tuple["JsonValue", ...]
 ```
 
 **Python (package owns the contract):**
@@ -1789,10 +1891,12 @@ JsonValue = str | int | float | bool | None | Mapping[str, "JsonValue"] | tuple[
 - the package owns all `GridView*` dataclasses (`frozen=True, slots=True, kw_only=True` for blocks);
 - spec values are strictly **JSON-serializable** — `JsonValue`, `Mapping[str, JsonValue]`, tuples,
   enums-as-`Literal`; **no ORM objects, no `request`, no callables** inside a spec;
-- non-serializable behavior is expressed as a **registered name** (renderer/editor/commit id) or an
+- non-serializable behavior is expressed as a **registered name** (renderer/commit/action id) or an
   `endpoint`, never an inlined function; form custom-validator names remain server metadata;
-- bare `object` is not used at boundaries; rare options use documented `extra: Mapping[str, JsonValue]`
-  with `strict_unknown_config`;
+- rare options use documented `extra: Mapping[str, JsonValue]` keys;
+- an enum field outside its list fails wire decoding with a `ValueError` naming the field and the
+  accepted values; `spec_from_wire` turns it into an `INVALID_WIRE` diagnostic;
+- `types.json.json_attr` writes every `data-*` JSON payload and writes non-finite numbers as `null`;
 - the host owns ORM/querysets, `page_data`, export builders, and registry registration.
 
 **TypeScript (runtime mirror):**
@@ -1805,20 +1909,23 @@ JsonValue = str | int | float | bool | None | Mapping[str, "JsonValue"] | tuple[
   narrow `unknown` / `Record<string, unknown>` to the shapes the renderer needs;
 - drift is prevented by `npm run gen:types:check` (in `scripts/ci-gate.sh`) and
   `tests/test_ts_schema_parity.py`; the generated dir is exempt from eslint but type-checked by `tsc`;
-- `frontend/tsconfig.json` runs `noImplicitAny: true` (strict) across all `src`; the strict gate
-  (`tsconfig.strict.json`) additionally enforces `noImplicitThis`;
-- runtime registries (renderers/editors/commit) are keyed by the same string ids the contract uses;
+- `frontend/tsconfig.json` runs with `strict: true` across all `src`; `npm run typecheck:strict` checks
+  the same tree with `tsconfig.strict.json`;
+- runtime registries (renderers/commits/actions/drops) are keyed by the same string ids the contract uses;
 - filter/search semantics parity with Python is guarded by conformance fixtures
   (`tests/fixtures/*.json` + `npm run test:conformance` / `test:chart-conformance`);
 - one boot path: `GridView.boot(root)` / `GridView.bootScope(root)`; no free-form host JS in the spec.
-  `bootScope(root)` calls `initAllSimpleTables(root)` then `initTableEdit(root)` — both must run together.
-  Calling `initAllSimpleTables` standalone skips the inline-edit layer (`GridViewTableEdit`); `.cm-table-edit-toggle` will not appear in DOM.
+  `bootScope(root)` calls `initAllSimpleTables(root)` and then `initTableEdit(root)`. Calling
+  `initAllSimpleTables` alone leaves inline editing (`GridViewTableEdit`) unbound.
 
 **CSS (package owns presentation):**
 
-- the package owns generic `cm-*` / `grid-view-*` classes, the `table-card` area preset, and
-  `grid-view.min.css`;
-- styling is driven by the `GridViewStyle` token allowlist; the host owns only domain classes;
+- the package owns the `cm-*` classes, the `table-card` area preset, and the bundles
+  `gridviewspec.min.css`, `gridviewspec-ag-grid-theme.min.css`, and
+  `gridviewspec-filter-workspace.min.css`;
+- `frontend/styles/tokens.css` holds the light and dark palettes; every other stylesheet reads colours
+  from `--cm-*` tokens. See [Theming with CSS tokens](../integration/theming.md);
+- areas take the `GridViewStyle` token allowlist; the host owns only domain classes;
 - `GridViewTrustedStyle.css_vars` is a gated host escape hatch, off for LLM/A2UI generation;
 - no raw `class_name` / `custom_css` in the base contract.
 
@@ -1830,7 +1937,7 @@ JsonValue = str | int | float | bool | None | Mapping[str, "JsonValue"] | tuple[
 - `test_gridviewspec_schema_drift`: encoded wire conforms to `grid-view-spec.v2.json` (incl. `card_groups`, `pagination`, `section`, forms);
 - `test_ts_schema_parity`: the committed TS types in `frontend/src/types/generated/` match what the schema regenerates (no drift);
 - `test_css_token_allowlist_matches_grid_view_style_literals`: `GridViewStyle` tokens stay within the allowlist;
-- `test_unknown_renderer_when_registry_set`: unknown renderer ids are errors; form validator ids remain server-authoritative metadata.
+- `test_unknown_renderer_when_registry_set`: an unknown renderer id is an error when the policy registers renderers.
 
 > Note: the wire schema (`grid-view-spec.v2.json`) is the single source of truth for cross-language
 > payloads. The TS frontend **generates** its wire/authoring types from it (`npm run gen:types` →
@@ -1844,14 +1951,41 @@ Top-level modules under `src/grid_view_spec/`:
 
 | Module | Responsibility |
 |---|---|
-| `types/` | The frozen dataclass contract — `spec`, `layout`, `blocks`/`block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `result`, `a2ui`, `host`, `json`, `wire`. |
-| `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `block_registry`, `bind`, `chart_runtime`, `column_settings`, `table_edit`, `row_template`, `ag_grid`, `action_urls`, `refs`, `request_state`, `lazy`, `a2ui`, `jinja`, `context`. |
-| `backends/` | Host adapters: `jinja2/` (canonical HTML), `django/` (template tags, host, prefs, views, search, lazy, export), `starlette/`, `fastapi/`, `json/` (wire), `fragment/` (HTMX partials). |
-| `templates/grid_view/spec/` | Canonical Jinja2 block templates (`spec.html`, `block.html`, one per block type). |
-| `validate/` | `validate_spec`, `normalize`, ref checks, chart-option checks, diagnostic `codes`. |
-| `export/` | `GridViewSpec`-driven export: columns, rows, meta, HTML, PDF/XLSX `print`, builder `registry`, `pipeline`, `context`. |
-| `hosts/` | `GridViewHostConfig` defaults and `MemoryPrefs`/`InMemoryHost` for tests. |
-| `mcp/` | Read-mostly MCP server: `catalog`, `schema`, `validate`, `normalize`, `examples`, `a2ui`, `envelope`, `server`. |
+| `types/` | The frozen dataclass contract. Spec: `spec`, `spec_meta`, `layout`, `blocks`, `block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `semantic`. Formatters: `formatters`, `date_time_formatter`, `numbers`. Charts: `chart_server`, `chart_wire`, `chart_palette`. AG Grid and settings payloads: `ag_grid`, `grid_settings`. Boundaries: `host`, `export_context` (`ExportRequestContext`), `result`, `a2ui`, `json`, `wire`. |
+| `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs`, `chart_options`, diagnostic `codes`. |
+| `wire_decode.py` | Decode a JSON wire object back into the dataclass spec. |
+| `search/` | Framework-agnostic search: `engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, `syntax_tips`, `row_filter` (`q` + `col_q` over rows), `facets` (`compute_facets`, `compute_row_facets`), `facet_registry`. |
+| `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `context`, `context_wire` (JSON form of the context), `block_registry`, `bind`, `charts_bind`, `chart_runtime`, `chart_spec`, `table_chart`, `column_settings`, `table_edit`, `row_template`, `tab_panes`, `ag_grid`, `action_urls`, `refs`, `request_state`, `a2ui`, `jinja`. |
+| `export/` | `GridViewSpec`-driven export: `columns`, `meta`, `payload`, `html`, `print`, `charts_png`, `static_charts`, `pdf/`, `xlsx` (`render_xlsx_workbook`, no Django), builder `registry`, `pipeline`, `context`. |
+| `hosts/` | Default `GridViewHostConfig` and route names, `MemoryPrefs`, `InMemoryHost`. |
+| `i18n.py` | JavaScript i18n key list and host-resolved catalog. |
+| `backends/` | Host adapters: `jinja2/` (canonical HTML), `django/` (template tags, host, prefs, views, search, facets, lazy, export, AG Grid), `starlette/`, `fastapi/`, `json/` (context wire), `fragment/` (HTMX partials). |
+| `mcp/` | Read-mostly MCP server: `server`, `catalog`, `contracts`, `schema`, `validate`, `normalize`, `examples`, `fixtures`, `a2ui`, `envelope`. |
+| `templates/grid_view/` | `spec/` — Jinja2 block templates (`spec.html`, `block.html`, one per block type); `assets/` — Django asset-tag templates. |
+| `templates/export/` | Jinja2 templates of the PDF report. |
+| `static/grid_view_spec/` | Built JS/CSS bundles and vendored AG Grid; built from `frontend/`, not edited by hand. |
 | `schema/` | `grid-view-spec.v2.json` — the single source of truth for the wire contract. |
 | `frontend/src/types/generated/` | TS types generated from the schema (`npm run gen:types`); re-exported via `frontend/src/types/spec.ts`. Do not hand-edit. |
-| `wire_decode.py` | Decode a JSON wire object back into the dataclass spec. |
+
+## Layer Rules
+
+Import directions are enforced by `acdd lint` from `.acdd/lint/zones.yaml` and
+`.acdd/lint/rules.yaml`.
+
+> [!IMPORTANT]
+> Invariant: a lower Python layer never imports a higher one:
+> `types` → `validate`, `search` → `render`, `export`, `hosts` → `backends`, `mcp`.
+
+| Rule | Constraint |
+|---|---|
+| `ARCH-GVS-TYPES-LEAF` | `types/` imports no other package layer |
+| `ARCH-GVS-VALIDATE-BELOW-RENDER` | `validate/`, `wire_decode.py`, and `search/` do not import `render/`, `export/`, `hosts/`, `mcp/`, or `backends/` |
+| `ARCH-GVS-RENDER-NO-BACKENDS` | `render/`, `export/`, and `hosts/` do not import `backends/` or `mcp/` |
+| `ARCH-GVS-CORE-NO-DJANGO` | Only `backends/django/` imports Django |
+| `ARCH-GVS-MCP-NO-DJANGO-BACKEND` | `mcp/` imports neither Django nor `backends/django/` |
+| `ARCH-GVS-PY-ZONE-DAG`, `ARCH-GVS-MODULES-ACYCLIC` | Layers and modules form no import cycle (warning) |
+| `ARCH-GVS-NO-ANY-CAST` | No `Any` or `cast` in the package |
+| `ARCH-GVS-NO-GENERIC-HELPERS` | No `helpers.py` or `utils.py` modules in the package |
+| `ARCH-GVS-TS-CORE-NO-AG-GRID` | `frontend/src/grid-view/`, `runtime/`, and `page-state/` do not import AG Grid bundle code |
+| `ARCH-GVS-TS-NO-ANY` | No `as any` or double casts outside the generated types |
+| `ARCH-GVS-TS-NO-CONSOLE-LOG` | No `console.log` or `console.debug` in `frontend/src/` (warning) |

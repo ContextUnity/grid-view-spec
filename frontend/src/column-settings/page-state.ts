@@ -1,25 +1,17 @@
+import { isRecord } from "../grid-view/dom-guards";
 /** Renderer-neutral page-state bridge for table column adapters. */
 
-import { PageState } from "../page-state/page-state";
+import { isSafeKey, PageState } from "../page-state/page-state";
 import type { JsonValue, PageStateHandle } from "../page-state/types";
 import type { ColumnStateItem, StoredColumnPreset } from "./types";
 
 const WIDTH_PATTERN = /^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/i;
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export interface PageColumnStore {
   handle: PageStateHandle;
   columnsNamespace: string;
   presetsNamespace: string;
   agGridNamespace: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function isSafeKey(key: string): boolean {
-  return !FORBIDDEN_KEYS.has(key);
 }
 
 /** Accept only JSON-shaped data from legacy localStorage values. */

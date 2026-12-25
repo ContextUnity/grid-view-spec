@@ -1,7 +1,6 @@
 """GridViewSpec export package."""
 
 from grid_view_spec.export.columns import ResolvedExportTable, resolve_export_table
-from grid_view_spec.export.context import ExportRequestContext
 from grid_view_spec.export.html import register_export_template_dir, spec_to_html
 from grid_view_spec.export.payload import GridViewExportPayload, build_export_payload
 from grid_view_spec.export.pipeline import render_pdf_html, render_xlsx_report
@@ -22,6 +21,7 @@ from grid_view_spec.export.xlsx import (
     XlsxRow,
     XlsxSheet,
 )
+from grid_view_spec.types.export_context import ExportRequestContext
 
 __all__ = [
     "ExportRequestContext",

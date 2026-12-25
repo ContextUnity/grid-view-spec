@@ -1,17 +1,37 @@
 from __future__ import annotations
 
+import re
 from dataclasses import replace
 
-from grid_view_spec.types.content import GridViewTab, GridViewTabs, GridViewTemplate
+import pytest
+
+from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.types.actions import (
+    GridViewActions,
+    GridViewExportAction,
+    GridViewLinkAction,
+    GridViewMenuAction,
+)
+from grid_view_spec.types.blocks import GridViewBlock
+from grid_view_spec.types.content import (
+    GridViewCard,
+    GridViewCards,
+    GridViewTab,
+    GridViewTabs,
+    GridViewTemplate,
+)
 from grid_view_spec.types.filters_v2 import GridViewFilters, GridViewFilterState
+from grid_view_spec.types.form import GridViewForm
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.nav import GridViewNav, GridViewNavItem
 from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.result import GridViewPolicy
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTablePagination
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 from grid_view_spec.validate import codes as c
-from grid_view_spec.validate import validate_spec
+from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
 from tests.gridviewspec_fixtures import header_with_template_spec, minimal_valid_spec
 
 
@@ -629,3 +649,84 @@ def test_no_callables_or_orm_in_spec() -> None:
     result_orm = validate_spec(spec_orm)
     assert not result_orm.ok
     assert any(d.code == c.NON_SERIALIZABLE_VALUE for d in result_orm.diagnostics)
+
+
+_UNSAFE_URL = "javascript:alert(1)"
+_COLUMNS = (GridViewColumn(id="n", label="N", field="n"),)
+
+
+@pytest.mark.parametrize(
+    ("block", "path"),
+    [
+        (
+            GridViewActions(
+                id="a", items=(GridViewLinkAction(id="l", label="L", href=_UNSAFE_URL),)
+            ),
+            "blocks.a.actions.l.href",
+        ),
+        (
+            GridViewActions(
+                id="a",
+                items=(
+                    GridViewMenuAction(
+                        id="m",
+                        label="M",
+                        items=(
+                            GridViewExportAction(
+                                id="e", label="E", format="csv", endpoint=_UNSAFE_URL
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            "blocks.a.actions.e.endpoint",
+        ),
+        (
+            GridViewNav(
+                id="nav",
+                items=(
+                    GridViewNavItem(
+                        id="p",
+                        label="P",
+                        children=(GridViewNavItem(id="k", label="K", href=_UNSAFE_URL),),
+                    ),
+                ),
+            ),
+            "blocks.nav.items.k.href",
+        ),
+        (
+            GridViewCards(id="c", cards=(GridViewCard(id="one", href=_UNSAFE_URL),)),
+            "blocks.c.cards.one.href",
+        ),
+        (GridViewForm(id="f", endpoint=_UNSAFE_URL), "blocks.f.endpoint"),
+        (
+            GridViewTable(
+                id="t",
+                columns=_COLUMNS,
+                row_action=GridViewLinkAction(id="row", label="", href=_UNSAFE_URL),
+            ),
+            "blocks.t.actions.row.href",
+        ),
+        (
+            GridViewTable(
+                id="t",
+                columns=_COLUMNS,
+                pagination=GridViewTablePagination(page_endpoint=_UNSAFE_URL),
+            ),
+            "blocks.t.pagination.page_endpoint",
+        ),
+    ],
+    ids=["link", "export-in-menu", "nav-child", "card", "form", "row-action", "pagination"],
+)
+def test_unsafe_link_url_is_rejected_and_never_rendered(block: GridViewBlock, path: str) -> None:
+    spec = GridViewSpec(
+        id="page",
+        blocks=(block,),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(block.id,))),
+    )
+    for result in (validate_spec(spec), spec_from_wire(spec_to_wire(spec))):
+        assert not result.ok
+        found = [item.path for item in result.diagnostics if item.code == c.UNSAFE_LINK_URL]
+        assert found == [path]
+    html = render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
+    assert re.search(r'(href|action|data-href|data-cm-row-url)="javascript:', html) is None

@@ -4,11 +4,11 @@ import {
   parseColumnFilterEntry,
   parseCellFilterTokens,
 } from "./search/filter-engine";
+import { isSafeLinkUrl } from "./link-url";
 import { isToolbarQueryCommitReady } from "./search/query-commit";
 import { headerSearchProfile } from "./search/column-filter-state";
 import { tokenizeSmartQuery } from "./search/smart-query";
 import {
-  buildRowHaystackFromDom,
   collectRowCellValuesFromDom,
   collectRowCellsByKeyFromDom,
   collectSearchColumnsFromTable,
@@ -19,12 +19,8 @@ import {
   syncColumnFilterChrome,
   headerFilterMatch,
 } from "./search/column-filter-state";
-import { initColumnFilters } from "./column-filters";
-import { initTableCellUi } from "./table-cell-ui";
-import { initSimpleTableColumnResize } from "./simple-table-column-resize";
 import { ChartsBridge } from "./charts-bridge";
-import { initSimpleTableColumnSettings } from "./actions";
-import { queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
+import { cssEscape, formatRecordCount, queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
 import { invokeAction } from "./registry-api";
 import { confirmAndInvokeFromElement } from "./action-confirmation";
 import { asHTMLElement, eventTargetElement, isRecord } from "./dom-guards";
@@ -61,6 +57,26 @@ function isRowDict(value: unknown): value is RowDict {
 
 function isChartRuntimeDict(value: unknown): value is ChartRuntimeDict {
   return isRecord(value);
+}
+
+/**
+ * Sum one column over ``rows``; null when no cell holds a number.
+ * ``textFallback`` also reads cells that carry no export or sort value.
+ */
+function sumColumn(rows: ArrayLike<Element>, colKey: string, textFallback = false): number | null {
+  const selector = 'td[data-cm-col-key="' + cssEscape(colKey) + '"]';
+  let sum: number | null = null;
+  Array.from(rows).forEach((row) => {
+    const cell = asHTMLElement(row.querySelector(selector));
+    const raw =
+      cell?.dataset.cmExportRaw ??
+      cell?.dataset.cmSortVal ??
+      (textFallback ? cell?.textContent : null) ??
+      "";
+    const parsed = parseFloat(String(raw).replace(/[^\d.-]/g, ""));
+    if (!Number.isNaN(parsed)) sum = (sum ?? 0) + parsed;
+  });
+  return sum;
 }
 
 function asHtmlTable(el: Element | null | undefined): HTMLTableElement | null {
@@ -108,9 +124,7 @@ export function resolveDataTable(
 export function clearSimpleTableFiltersForGrid(gridId: string): boolean {
   if (!gridId) return false;
   const esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(gridId)
-      : gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(gridId);
   const shell = document.getElementById("cm-table-" + gridId);
   let table = resolveDataTable(shell);
   if (!table)
@@ -290,9 +304,11 @@ export class SimpleTable {
         )
           return;
         const url = row.dataset.cmRowUrl;
-        if (url) {
+        if (url && isSafeLinkUrl(url)) {
+          const linkTarget = row.dataset.cmRowTarget;
           confirmAndInvokeFromElement(row, () => {
-            window.location.href = url;
+            if (linkTarget) window.open(url, linkTarget, linkTarget === "_blank" ? "noopener,noreferrer" : "");
+            else window.location.href = url;
           });
         }
       });
@@ -315,6 +331,7 @@ export class SimpleTable {
           invokeAction(action, {
             rowId: row.dataset.cmRowId,
             gridId: this.w.getAttribute("data-grid-id") || undefined,
+            params: rowActionParams(row),
             event,
             source: "row",
           });
@@ -453,9 +470,7 @@ export class SimpleTable {
     const active = this.hasActiveFilters();
     const gridId = this._gridId();
     const esc =
-      typeof CSS !== "undefined" && CSS.escape
-        ? CSS.escape(gridId)
-        : gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      cssEscape(gridId);
     const buttons = gridId
       ? document.querySelectorAll<HTMLElement>(
           '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' +
@@ -513,9 +528,7 @@ export class SimpleTable {
     query: string,
   ): string {
     var esc =
-      typeof CSS !== "undefined" && CSS.escape
-        ? CSS.escape(colKey)
-        : colKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      cssEscape(colKey);
     var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
     const cellEl = asHTMLElement(cell);
     if (!cellEl) return "";
@@ -570,27 +583,8 @@ export class SimpleTable {
             el.innerHTML = el.dataset.cmSectionHtml;
             return;
           }
-          let sum = 0;
-          let hasNum = false;
-          const esc =
-            typeof CSS !== "undefined" && CSS.escape
-              ? CSS.escape(key)
-              : key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-          visibleRows.forEach((row) => {
-            const bodyCell = row.querySelector<HTMLElement>(
-              'td[data-cm-col-key="' + esc + '"]',
-            );
-            const raw =
-              bodyCell?.dataset.cmExportRaw ??
-              bodyCell?.dataset.cmSortVal ??
-              "";
-            const parsed = parseFloat(String(raw).replace(/[^\d.-]/g, ""));
-            if (!Number.isNaN(parsed)) {
-              sum += parsed;
-              hasNum = true;
-            }
-          });
-          if (!hasNum) {
+          const sum = sumColumn(visibleRows, key);
+          if (sum === null) {
             el.innerHTML = '<span class="cm-muted">—</span>';
             return;
           }
@@ -673,7 +667,8 @@ export class SimpleTable {
     try {
       const parsed: unknown = JSON.parse(this.table.dataset.cmClientFilters || "{}");
       if (isClientFilterState(parsed)) clientFilters = parsed;
-    } catch {
+    } catch (error) { // allow-discard: other filters still apply; reported
+      console.error("client filters are not valid JSON:", this.table.dataset.cmClientFilters, error);
       clientFilters = {};
     }
     const clientFilterKeys = Object.keys(clientFilters).filter((key) => {
@@ -691,9 +686,7 @@ export class SimpleTable {
           const entry = parseColumnFilterEntry(colFilters[key]);
           if (!entry) return true;
           var esc =
-            typeof CSS !== "undefined" && CSS.escape
-              ? CSS.escape(key)
-              : key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            cssEscape(key);
           const th = table.querySelector('th[data-cm-col-key="' + esc + '"]');
           const td = row.querySelector<HTMLElement>(
             'td[data-cm-col-key="' + esc + '"]',
@@ -716,7 +709,7 @@ export class SimpleTable {
       if (match && globalActive) {
         const cellsByKey = collectRowCellsByKeyFromDom(row);
         const rowCells = Object.values(cellsByKey);
-        match = matchToolbarQuery(buildRowHaystackFromDom(row), globalQ, {
+        match = matchToolbarQuery(collectRowCellValuesFromDom(row).join(" "), globalQ, {
           cells: rowCells.length ? rowCells : collectRowCellValuesFromDom(row),
           cellsByKey,
           columns: searchColumns,
@@ -725,9 +718,7 @@ export class SimpleTable {
       if (match && clientFilterKeys.length) {
         match = clientFilterKeys.every((key) => {
           const esc =
-            typeof CSS !== "undefined" && CSS.escape
-              ? CSS.escape(key)
-              : key.replace(/\\/g, "\\\\").replace(/\"/g, '\\\"');
+            cssEscape(key);
           const cell = row.querySelector<HTMLElement>('td[data-cm-col-key="' + esc + '"]');
           const cellValue = cell?.dataset.cmExportRaw ?? cell?.textContent?.trim() ?? "";
           const selected = clientFilters[key];
@@ -758,35 +749,16 @@ export class SimpleTable {
       if (!counter) return;
       const totalAttr = counter.dataset.cmCountTotal;
       if (totalAttr) {
-        counter.textContent = String(shownRows) + "/" + totalAttr;
+        counter.textContent = formatRecordCount(shownRows, totalAttr);
         return;
       }
       const field = counter.dataset.cmCountField;
       if (field) {
-        let sum = 0;
-        this.tbody
-          .querySelectorAll(".cm-row:not([hidden])")
-          .forEach((rowEl) => {
-            const row = asHTMLElement(rowEl);
-            if (!row) return;
-            const esc =
-              typeof CSS !== "undefined" && CSS.escape
-                ? CSS.escape(field)
-                : field.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-            const cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
-            const cellEl = asHTMLElement(cell);
-            const raw =
-              cellEl?.dataset.cmExportRaw ??
-              cellEl?.dataset.cmSortVal ??
-              cellEl?.textContent ??
-              "";
-            const parsed = parseFloat(String(raw).replace(/[^\d.-]/g, ""));
-            if (!Number.isNaN(parsed)) sum += parsed;
-          });
-        counter.textContent = String(Math.round(sum) === sum ? sum : sum);
+        const sum = sumColumn(this.tbody.querySelectorAll(".cm-row:not([hidden])"), field, true) ?? 0;
+        counter.textContent = formatRecordCount(sum);
         return;
       }
-      counter.textContent = String(shownRows);
+      counter.textContent = formatRecordCount(shownRows);
     });
   }
   _syncTableFooter(active: boolean): void {
@@ -814,32 +786,8 @@ export class SimpleTable {
           cell.innerHTML = cell.dataset.cmFooterHtml;
           return;
         }
-        let sum = 0;
-        let hasNum = false;
-        this.tbody
-          .querySelectorAll(".cm-row:not([hidden])")
-          .forEach((rowEl) => {
-            const row = asHTMLElement(rowEl);
-            if (!row) return;
-            const esc =
-              typeof CSS !== "undefined" && CSS.escape
-                ? CSS.escape(key)
-                : key.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-            const bodyCell = row.querySelector(
-              'td[data-cm-col-key="' + esc + '"]',
-            );
-            const bodyCellEl = asHTMLElement(bodyCell);
-            const raw =
-              bodyCellEl?.dataset.cmExportRaw ??
-              bodyCellEl?.dataset.cmSortVal ??
-              "";
-            const parsed = parseFloat(String(raw).replace(/[^\d.-]/g, ""));
-            if (!Number.isNaN(parsed)) {
-              sum += parsed;
-              hasNum = true;
-            }
-          });
-        if (!hasNum) {
+        const sum = sumColumn(this.tbody.querySelectorAll(".cm-row:not([hidden])"), key);
+        if (sum === null) {
           cell.textContent = "—";
           return;
         }
@@ -867,8 +815,8 @@ export class SimpleTable {
       try {
         const parsed: unknown = JSON.parse(raw);
         if (isRowDict(parsed)) rows.push(parsed);
-      } catch {
-        /* ignore malformed row payload */
+      } catch (error) { // allow-discard: the other rows still chart; the failure is reported
+        console.error("chart row payload is not valid JSON:", raw, error);
       }
     });
     // The renderer marks exactly one simple table as the spec's chart source.
@@ -877,59 +825,34 @@ export class SimpleTable {
     const scope = this.w.closest("[data-cm-grid-view-spec]") ?? this.w;
     scope.querySelectorAll("[data-cm-chart-config]").forEach((node) => {
       const el = asHTMLElement(node);
-      if (!el || el.dataset.cmChartInteractive) return;
+      // A chart that declares its own `data` is not bound to table rows.
+      if (!el || el.dataset.cmChartInteractive || el.dataset.cmChartOwnData) return;
       let config: ChartRuntimeDict;
       try {
         const parsed: unknown = JSON.parse(el.dataset.cmChartConfig || "{}");
         if (!isChartRuntimeDict(parsed)) return;
         config = parsed;
-      } catch {
+      } catch (error) {
+        console.error("chart config is not valid JSON:", el.dataset.cmChartConfig, error);
         return;
       }
       if (config.dataSource === "grid_filtered") return;
       ChartsBridge.refreshChartWrap(node, config, rows);
     });
   }
-  _search(_text: string): void {
-    this.applyAllFilters();
-  }
 }
-export function initAllSimpleTables(
-  root: Document | Element | null | undefined,
-): void {
-  const scope = root && "querySelectorAll" in root ? root : document;
-  // Isolate each sub-step: a throw in one (e.g. column filters) must not prevent
-  // column settings, cell UI, or initial filtering from initializing.
-  const safe = (name: string, fn: () => void): void => {
-    try {
-      fn();
-    } catch (err) {
-      console.error("[GridView] simple-table init failed: " + name, err);
-    }
-  };
-  safe("initColumnFilters", () => initColumnFilters(scope));
-  const settingsRoots =
-    scope instanceof Element && scope.matches('[data-cm-column-settings="1"]')
-      ? [scope, ...Array.from(scope.querySelectorAll('[data-cm-column-settings="1"]'))]
-      : Array.from(scope.querySelectorAll('[data-cm-column-settings="1"]'));
-  settingsRoots.forEach((shell) => {
-    safe("initSimpleTableColumnSettings", () =>
-      initSimpleTableColumnSettings(shell),
-    );
-  });
-  safe("initSimpleTableColumnResize", () => initSimpleTableColumnResize(scope));
-  safe("initTableCellUi", () => initTableCellUi(scope));
-  safe("applyFiltersInScope", () => applyFiltersInScope(scope));
-}
-export function attachSimpleTableGlobals() {
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () =>
-      initAllSimpleTables(document),
-      { once: true },
-    );
-  } else {
-    initAllSimpleTables(document);
+
+/** Row action params rendered per row (`data-cm-row-params`), for the action handler. */
+function rowActionParams(row: HTMLElement): Record<string, unknown> | undefined {
+  const raw = row.dataset.cmRowParams;
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch (error) {
+    console.error("row action params are not valid JSON:", raw, error);
+    return undefined;
   }
-  // htmx:afterSwap re-boot is owned solely by installRuntimeBoot() — binding it
-  // here too caused redundant concurrent bootScope passes per swap.
 }

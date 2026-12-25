@@ -1,2 +1,2 @@
 /** Simple table block runtime. */
-export { initAllSimpleTables, attachSimpleTableGlobals } from "../grid-view/simple-table";
+export { initAllSimpleTables, attachSimpleTableGlobals } from "../grid-view/simple-table-boot";

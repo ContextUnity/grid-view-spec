@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  isOwnOriginUrl,
+  isSafeLinkUrl,
   matchColumnFilter,
   matchSetFilter,
   matchSmartHaystack,
@@ -18,6 +20,20 @@ function load(name) {
 }
 
 let failures = 0;
+
+for (const case_ of load("link_url_conformance.json")) {
+  const got = isSafeLinkUrl(case_.url);
+  if (got !== case_.safe) {
+    console.error(`link_url ${JSON.stringify(case_.url)}: expected ${case_.safe} got ${got}`);
+    failures += 1;
+  }
+  // What Python calls same-site is exactly what a browser keeps on the page's origin.
+  const own = isOwnOriginUrl(case_.url, "https://page.test/list/");
+  if (own !== case_.same_site) {
+    console.error(`same_site ${JSON.stringify(case_.url)}: expected ${case_.same_site} got ${own}`);
+    failures += 1;
+  }
+}
 
 for (const case_ of load("filter_conformance.json")) {
   const got = matchColumnFilter(case_.cell, case_.query);
@@ -120,4 +136,4 @@ if (failures) {
   process.exit(1);
 }
 
-console.log("JS conformance: filter + smart_search + column_scope + set_filter + kpi + page_state passed");
+console.log("JS conformance: filter + smart_search + column_scope + set_filter + kpi + page_state + link_url passed");

@@ -1,16 +1,9 @@
 /** Build search syntax help tooltip HTML for a profile. */
 
+import { escapeHtml } from "./escape-html";
 import { i18n } from "./i18n";
 import type { SearchProfile } from "./search/contract";
 import { SEARCH_TIP_ROWS, tipRowIdsForProfile } from "./search/syntax-tips";
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
 
 function tipCellText(keyOrLiteral: string): string {
   if (keyOrLiteral.startsWith("search.")) {

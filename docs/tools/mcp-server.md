@@ -55,10 +55,10 @@ Point your MCP client at the installed command. Example `.mcp.json`:
 If the client does not inherit your shell `PATH`, use the full path from `which gridviewspec-mcp`.
 Template: [`.mcp.json.example`](https://github.com/alpiua/grid-view-spec/blob/main/.mcp.json.example) in the repository root.
 
-Optional policy flags in `args`:
+Optional policy flags in `args`, described in the [policy reference](../grid-view-spec.mcp):
 
 ```json
-"args": ["--policy-allow-raw-html", "--policy-strict-unknown-config"]
+"args": ["--policy-allow-trusted-css-vars", "--policy-strict-unknown-config"]
 ```
 
 Fallback when only a venv Python is available:
@@ -74,11 +74,12 @@ Tool names are prefixed with `gridview_`.
 
 ## Typical workflow
 
-1. `gridview_catalog` — block types, layout rules, **host backends**, **`GridViewHost` protocol**, **HTTP routes** (prefs/export)  
+1. `gridview_catalog` — block types, layout rules, accepted values (`enums`), diagnostic codes, **host backends**, **`GridViewHost` protocol**, **HTTP routes** (prefs/export)
 2. `gridview_examples` — start from a fixture (`minimal_valid_spec`, …)  
 3. Draft or patch a spec  
 4. `gridview_validate` — fix until `ok: true`  
 5. `gridview_normalize` — stable field order before commit  
+6. `gridview_apply_patch` — small edits to a valid spec
 
 Human-readable host contract: [Host contract](../integration/host-contract.md).
 
@@ -86,15 +87,47 @@ Human-readable host contract: [Host contract](../integration/host-contract.md).
 
 | Tool | Purpose |
 |------|---------|
-| `gridview_catalog` | Blocks, area types, registries, `host_backends`, `host_protocol`, `http_routes`, `table_backends` |
-| `gridview_schema` | JSON Schema for `GridViewSpec` or a `$defs` target |
-| `gridview_validate` | Structural and policy validation |
+| `gridview_catalog` | Blocks, area types, registries, `integration_docs`, rules, `enums`, `diagnostic_codes`, `host_backends`, `host_protocol`, `http_routes`, `table_backends` |
+| `gridview_schema` | JSON Schema for `GridViewSpec` or a `$defs` target (`GridViewTable`, `GridViewColumn`, `GridViewEditor`, `KpiSpec`, …) |
+| `gridview_validate` | Structural and policy validation; an unknown block type or enum value answers `invalid_wire` |
 | `gridview_normalize` | Defaults and ordering |
 | `gridview_examples` | Fixture specs |
 | `gridview_a2ui_catalog` | A2UI projection catalog |
 | `gridview_apply_patch` | Apply atomic patch operations |
 
 Every tool returns the same envelope: `{ ok, tool, data, diagnostics }`.
+
+## Patch operations
+
+`gridview_apply_patch` takes `spec` and `patch`, a list of operations applied in order:
+
+| `op` | Fields | Effect |
+|------|--------|--------|
+| `add_block` | `block`, optional `area_id`, `after` | Adds a block; its id comes from `block.id`. With `area_id` it is placed there, else place it with `place_block` |
+| `update_block` | `block_id`, `set` | Shallow merge of `set` into the block |
+| `remove_block` | `block_id` | Removes the block |
+| `place_block`, `move_block` | `block_id`, `area_id`, optional `after` | Puts the block into an area behind the block id in `after`; appends when `after` is absent or unknown |
+| `unplace_block` | `block_id`, `area_id` | Takes the block out of the area |
+
+```json
+[
+  { "op": "add_block", "block": { "type": "content", "id": "note", "role": "callout", "body": "Draft data" } },
+  { "op": "place_block", "block_id": "note", "area_id": "root" },
+  { "op": "update_block", "block_id": "orders", "set": { "search_mode": "toolbar" } }
+]
+```
+
+Each operation reads the spec that the earlier operations produced. The patch is atomic: when an
+operation fails or the patched spec has errors, the answer carries the input spec and the diagnostics.
+
+`gridview_validate`, `gridview_normalize`, and `gridview_apply_patch` answer `POLICY_DENIED` unless
+the matching flag allows the content:
+
+| Content | Flag |
+|---|---|
+| `mode="raw"` template block | `--policy-allow-raw-html` |
+| `config.assets` or block `assets` | `--policy-allow-template-assets` |
+| Form `endpoint` or `commit_endpoint` with a scheme or a host | `--policy-allow-external-endpoints` |
 
 Full request/response shapes: [grid-view-spec.mcp](../grid-view-spec.mcp) in the repository.
 

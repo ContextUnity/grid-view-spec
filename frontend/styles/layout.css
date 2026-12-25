@@ -1,5 +1,19 @@
 /* Page and shell layout. */
 
+/* Code hides these with the `hidden` attribute while their class sets `display`. Do not widen
+   this to every package class: row editing reveals `hidden` inputs through CSS. */
+.cm-gallery-overlay[hidden],
+.cm-gallery-prev[hidden],
+.cm-gallery-next[hidden],
+.cm-btn[hidden],
+.cm-filter-drawer-card[hidden],
+.cm-filter-drawer-option[hidden],
+.cm-multiselect-option[hidden],
+.cm-filter-field[hidden],
+.cm-filter-grouped-select[hidden] {
+    display: none !important;
+}
+
 .cm-dashboard-page {
     display: flex;
     flex-direction: column;

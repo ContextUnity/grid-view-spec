@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 
 from grid_view_spec.render.chart_spec import grid_view_chart_to_chart_spec
 from grid_view_spec.render.charts_bind import build_chart_runtime
 from grid_view_spec.render.table_chart import chart_rows_from_table_data, table_row_chart_payload
 from grid_view_spec.types.content import GridViewChart
-from grid_view_spec.types.json import JsonObject, RowDict
-
-
-def json_attr(value: object) -> str:
-    """Serialize JSON for HTML ``data-*`` attributes."""
-    return json.dumps(value, ensure_ascii=False, default=str)
+from grid_view_spec.types.json import JsonObject, RowDict, json_attr
 
 
 def chart_rows_for_table(rows: Sequence[RowDict]) -> tuple[RowDict, ...]:
@@ -47,5 +41,6 @@ def chart_render_payload(chart: GridViewChart, rows: Sequence[RowDict]) -> JsonO
         "id": chart.id,
         "config_json": json_attr(runtime.to_dict()),
         "rows_json": json_attr(row_payload),
+        "own_data": bool(chart.data),
         "height": runtime.height,
     }

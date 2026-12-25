@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+from grid_view_spec.mcp.contracts import (
+    CONTRACT_RULES,
+    diagnostic_codes,
+    enums,
+)
 from grid_view_spec.mcp.envelope import McpEnvelope, envelope
 from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS
 from grid_view_spec.mcp.schema import SCHEMA_TARGETS, available_targets
+from grid_view_spec.types.form import GRIDVIEW_FIELD_TYPES, GRIDVIEW_VALIDATOR_KINDS
+from grid_view_spec.types.table_v2 import GRIDVIEW_EDITOR_TYPES
+from grid_view_spec.validate.validate import AG_GRID_RENDERERS, BUILTIN_RENDERERS
 
 TOOL_NAME = "gridview_catalog"
 
@@ -38,48 +46,6 @@ AREA_TYPES: tuple[str, ...] = (
     "table-card",
 )
 
-RENDERERS: tuple[str, ...] = (
-    "badge",
-    "tag",
-    "link",
-    "money",
-    "progress",
-    "date",
-    "image",
-    "thumbnail",
-    "button",
-    "chip",
-    "period_pills",
-    "select",
-)
-
-VALIDATORS: tuple[str, ...] = (
-    "required",
-    "email",
-    "url",
-    "number",
-    "integer",
-    "min",
-    "max",
-    "min_length",
-    "max_length",
-    "pattern",
-    "domain",
-    "custom",
-)
-
-EDITOR_TYPES: tuple[str, ...] = (
-    "text",
-    "textarea",
-    "number",
-    "select",
-    "multiselect",
-    "date",
-    "date_range",
-    "boolean",
-    "file",
-)
-
 HOST_BACKENDS: tuple[dict[str, str], ...] = (
     {
         "id": "django",
@@ -102,7 +68,7 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
     },
     {
         "id": "jinja2",
-        "render_entry": "grid_view_spec.backends.jinja2.render_html(spec, rows, host=…)",
+        "render_entry": "grid_view_spec.backends.jinja2.renderer.render_html(spec, rows, host=…)",
         "install": "grid-view-spec core (no Django)",
         "prefs": "Any GridViewHost implementation; no bundled HTTP",
         "export_http": "Host responsibility",
@@ -110,9 +76,16 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
     },
     {
         "id": "starlette",
-        "render_entry": ("grid_view_spec.backends.starlette — StarletteGridViewHost, page_route()"),
+        "render_entry": (
+            "grid_view_spec.backends.starlette.host.StarletteGridViewHost, "
+            "grid_view_spec.backends.starlette.routes.page_route(); static files via "
+            "grid_view_spec.backends.starlette.static.grid_static_mount()"
+        ),
         "install": 'pip install "grid-view-spec[starlette]"',
-        "prefs": "InMemoryHost / MemoryPrefs in-process only; no default POST route",
+        "prefs": (
+            "grid_view_spec.hosts.memory MemoryPrefs shared per process, lost on restart; "
+            "no default POST route"
+        ),
         "export_http": "No bundled ASGI export routes",
         "docs": "docs/integration/host-contract.md",
     },
@@ -127,8 +100,22 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
         "docs": "docs/integration/host-contract.md",
     },
     {
+        "id": "fragment",
+        "render_entry": (
+            "grid_view_spec.backends.fragment.html — render_block_fragment (one block for "
+            "lazy/HTMX swaps), render_filter_bar_oob"
+        ),
+        "install": "grid-view-spec core (no Django)",
+        "prefs": "Uses the GridViewHost passed by the caller",
+        "export_http": "N/A",
+        "docs": "docs/integration/host-contract.md",
+    },
+    {
         "id": "wire",
-        "render_entry": "grid_view_spec.backends.json — spec_to_wire, validation, MCP tools",
+        "render_entry": (
+            "grid_view_spec.validate.spec_to_wire / validate_spec, "
+            "grid_view_spec.wire_decode.decode_spec, MCP tools"
+        ),
         "install": 'pip install "grid-view-spec[mcp]" for gridviewspec-mcp CLI',
         "prefs": "N/A at wire layer",
         "export_http": "N/A",
@@ -345,7 +332,6 @@ RULES: tuple[str, ...] = (
         "no extra pip/npm dependency; host may listen to gridview:gallery-open / "
         "gridview:gallery-close"
     ),
-    "inline editing uses GridViewTable.edit + GridViewColumn.editable",
     "GridViewForm is the declarative form; GridViewTemplate is bespoke host content only",
     "spec values must be JSON-serializable (JsonValue); no callables, ORM, or request",
     "GridViewTemplate is trusted file/raw template content",
@@ -376,7 +362,8 @@ RULES: tuple[str, ...] = (
         "implement GridViewHost + routes if needed"
     ),
     (
-        "AG Grid column.renderer uses package builtins (money, link, badge, date, button); "
+        "AG Grid column.renderer uses the package builtins listed in "
+        "enums['GridViewColumn.renderer (ag_grid)']; "
         "pass renderer params via column.extra → cellRendererParams"
     ),
     (
@@ -394,11 +381,15 @@ def run_catalog() -> McpEnvelope:
             "blocks": list(BLOCKS),
             "area_types": list(AREA_TYPES),
             "registries": {
-                "renderers": list(RENDERERS),
-                "validators": list(VALIDATORS),
-                "editor_types": list(EDITOR_TYPES),
+                "renderers": sorted(BUILTIN_RENDERERS),
+                "ag_grid_renderers": sorted(AG_GRID_RENDERERS),
+                "validators": sorted(GRIDVIEW_VALIDATOR_KINDS),
+                "editor_types": sorted(GRIDVIEW_EDITOR_TYPES),
+                "field_types": sorted(GRIDVIEW_FIELD_TYPES),
             },
-            "rules": list(RULES),
+            "rules": [*RULES, *CONTRACT_RULES],
+            "enums": enums(),
+            "diagnostic_codes": diagnostic_codes(),
             "host_backends": list(HOST_BACKENDS),
             "host_protocol": HOST_PROTOCOL,
             "table_backends": list(TABLE_BACKENDS),

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import build_render_context
 from grid_view_spec.types.chart_server import KpiAggregate
@@ -198,7 +200,10 @@ def test_charts_data_uses_bound_rows() -> None:
     assert "Alpha" in str(payload.get("rows_json"))
 
 
-def test_chart_bound_table_rows_keep_the_chart_fields_used_by_the_spec() -> None:
+@pytest.mark.parametrize(("qty", "wire_qty"), [(12, 12), (float("nan"), None)])
+def test_chart_bound_table_rows_keep_the_chart_fields_used_by_the_spec(
+    qty: float, wire_qty: int | None
+) -> None:
     spec = GridViewSpec(
         id="orders_chart",
         blocks=(
@@ -224,11 +229,14 @@ def test_chart_bound_table_rows_keep_the_chart_fields_used_by_the_spec() -> None
     )
     ctx = build_render_context(
         spec,
-        ({"status": "shipped", "qty": 12},),
+        ({"status": "shipped", "qty": qty},),
         host=InMemoryHost(),
     )
     bound_row = ctx.blocks["orders"].rows[0]
-    assert json.loads(str(bound_row["__chart_row_json__"])) == {"status": "shipped", "qty": 12}
+    assert json.loads(str(bound_row["__chart_row_json__"])) == {
+        "status": "shipped",
+        "qty": wire_qty,
+    }
 
 
 def test_only_the_primary_simple_table_is_a_client_chart_source() -> None:

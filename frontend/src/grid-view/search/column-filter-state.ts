@@ -14,10 +14,6 @@ function asRoot(scope: Scope): Document | Element {
   return scope && "querySelector" in scope ? scope : document;
 }
 
-function isHTMLElement(value: unknown): value is HTMLElement {
-  return value instanceof HTMLElement;
-}
-
 function isStringRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
@@ -67,7 +63,8 @@ export function parseColumnFiltersFromUrl(): FilterState {
       if (entry) out[key] = serializeColumnFilterEntry(entry);
     });
     return out;
-  } catch {
+  } catch (error) { // allow-discard: the table opens unfiltered; reported
+    console.warn("col_q URL payload is not valid JSON:", raw, error);
     return {};
   }
 }
@@ -79,12 +76,6 @@ export function tableFilterShell(el: Element | null | undefined): Element | null
     el.closest("[data-cm-table]")?.closest(".cm-page-table-layout") ||
     undefined
   );
-}
-
-export function tableUsesServerFilters(shell: Element | null | undefined): boolean {
-  if (!shell) return false;
-  const page = shell.closest(".cm-page-table-layout, .cm-dashboard-page");
-  return !!(page && page.querySelector("[data-cm-filter-bar]"));
 }
 
 export function syncColumnFilterChrome(table: Element | null | undefined): void {
@@ -100,22 +91,14 @@ export function syncColumnFilterChrome(table: Element | null | undefined): void 
 }
 
 export function headerFilterUi(th: Element | null | undefined): "list" | "search" | "none" {
-  const cf = resolveColumnFilter(isHTMLElement(th) ? th.dataset.cmColumnFilter : undefined);
+  const cf = resolveColumnFilter(th instanceof HTMLElement ? th.dataset.cmColumnFilter : undefined);
   if (cf === "list") return "list";
   if (cf === "nosearch") return "none";
   return "search";
 }
 
-/** @deprecated use headerFilterUi */
-export function headerFilterKind(th: Element | null | undefined): "expr" | "set" | "none" {
-  const ui = headerFilterUi(th);
-  if (ui === "list") return "set";
-  if (ui === "none") return "none";
-  return "expr";
-}
-
 export function headerFilterMatch(th: Element | null | undefined): "exact" | "any_token" {
-  return isHTMLElement(th) && th.dataset.cmFilterMatch === "any_token" ? "any_token" : "exact";
+  return th instanceof HTMLElement && th.dataset.cmFilterMatch === "any_token" ? "any_token" : "exact";
 }
 
 export { tokenProfileForHeader as headerSearchProfile } from "./contract";

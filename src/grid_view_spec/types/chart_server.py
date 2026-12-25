@@ -93,7 +93,7 @@ class ChartSpec:
     tooltip_kind: str | None = None
     y_axis_format: str | None = None
     y_axis_symbol: str | None = None
-    echarts_theme: str = "dark"
+    echarts_theme: str = "auto"
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +105,7 @@ class ChartRuntimeConfig:
     bind: ChartBindDict
     title: str | None = None
     overlay: ChartOverlay | None = None
-    echarts_theme: str = "dark"
+    echarts_theme: str = "auto"
 
     def to_dict(self) -> ChartRuntimeDict:
         payload: ChartRuntimeDict = ChartRuntimeDict(

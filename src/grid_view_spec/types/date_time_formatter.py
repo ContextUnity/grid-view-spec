@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, DecimalException
@@ -52,18 +53,10 @@ def _parse_value(value: object) -> _TemporalValue:
     if isinstance(value, time):
         return value
     if isinstance(value, str):
-        try:
-            return date.fromisoformat(value)
-        except ValueError:
-            pass
-        try:
-            return datetime.fromisoformat(value)
-        except ValueError:
-            pass
-        try:
-            return time.fromisoformat(value)
-        except ValueError as exc:
-            raise ValueError("Value is not a supported ISO date or time") from exc
+        for parse in (date.fromisoformat, datetime.fromisoformat, time.fromisoformat):
+            with suppress(ValueError):
+                return parse(value)
+        raise ValueError("Value is not a supported ISO date or time")
     if isinstance(value, bool):
         raise ValueError("Boolean values are not epoch numbers")
     if isinstance(value, (int, float, Decimal)):

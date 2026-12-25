@@ -27,9 +27,11 @@ Professional brief for coding agents working on **grid-view-spec** (PyPI `grid-v
 ## Django host checklist
 
 ```python
-INSTALLED_APPS = ["grid_view_spec.backends.django"]
+INSTALLED_APPS += ["grid_view_spec.backends.django"]
 urlpatterns = [path("", include("grid_view_spec.backends.django.urls"))]
 ```
+
+Run `python manage.py migrate grid_view_spec_django` for saved column presets.
 
 ```django
 {% load grid_view_spec %}
@@ -45,7 +47,7 @@ Export registration in `AppConfig.ready()` — see [export/page-pattern.md](../e
 ## Invariants
 
 1. **One loader per screen** for HTML + export
-2. **`validate_spec(spec)`** before render
+2. **`validate_spec(spec)`** before render; it returns a `GridViewResult`, so check `result.ok`
 3. **Filter state in GET** — export reads same params as HTML
 4. **No numbers from LLM in spec JSON** — rows come from host SQL only
 5. Import types from `grid_view_spec.*` — no parallel local type trees

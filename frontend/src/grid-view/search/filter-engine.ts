@@ -1,3 +1,4 @@
+import { isRecord } from "../dom-guards";
 /**
  * Unified filter semantics — single entry for toolbar q, col_q, and AG-Grid set filters.
  * Python mirror: grid_view_spec.search.engine
@@ -12,7 +13,7 @@ import {
 } from "./match";
 import {
   SearchProfile,
-  bindSearchProfileForHeader,
+  tokenProfileForHeader,
   isCommitReadyForProfile,
   isFilterQueryCommitReady,
 } from "./query-commit";
@@ -29,10 +30,6 @@ export type SetFilterModel =
 
 export type ColumnFilterEntry = string | SetFilterModel;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
 export function isSetFilterModel(value: unknown): value is SetFilterModel {
   if (!isRecord(value)) return false;
   if (value.mode === "empty" || value.mode === "non_empty") return true;
@@ -42,11 +39,6 @@ export function isSetFilterModel(value: unknown): value is SetFilterModel {
 export function isEmptyCellValue(val: unknown): boolean {
   const tv = String(val === null || val === undefined ? "" : val).trim();
   return tv === "" || tv === "-" || tv === "—" || tv === "–" || tv === "[]";
-}
-
-/** A numeric cell whose value is 0 — treated as empty for numeric columns. */
-function isNumericZeroCell(val: unknown): boolean {
-  return parseNumberForColumnFilter(val) === 0;
 }
 
 export function normalizeFilterMatch(match: unknown): FilterMatch {
@@ -65,24 +57,24 @@ export function cellTokensFromText(cellText: unknown, match: FilterMatch): strin
   return [trimmed];
 }
 
+/** Trimmed ``data-cm-filter-tokens`` entries, or null when the cell declares no token list. */
+export function readDatasetTokens(td: HTMLElement): string[] | null {
+  const raw = td.dataset.cmFilterTokens;
+  if (raw === undefined) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((t) => String(t ?? "").trim()) : null;
+  } catch (error) { // allow-discard: the cell text is filtered instead; the failure is reported
+    console.warn("filter token list is not valid JSON:", raw, error);
+    return null;
+  }
+}
+
 export function parseCellFilterTokens(td: HTMLElement | null, match: FilterMatch): string[] {
   if (!td) return [];
   if (td.dataset.cmFilterEmpty === "1") return [];
-  if (match === "any_token") {
-    const raw = td.dataset.cmFilterTokens;
-    if (raw !== undefined) {
-      try {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          return parsed
-            .map((t) => String(t ?? "").trim())
-            .filter((t) => !isEmptyCellValue(t));
-        }
-      } catch {
-        /* fall through */
-      }
-    }
-  }
+  const tokens = match === "any_token" ? readDatasetTokens(td) : null;
+  if (tokens) return tokens.filter((t) => !isEmptyCellValue(t));
   const text = (td.dataset.cmSortVal || td.dataset.cmExportRaw || td.textContent || "").trim();
   return cellTokensFromText(text, match);
 }
@@ -111,7 +103,7 @@ export function matchSetFilter(
   if ("mode" in model) {
     // Numeric columns treat 0 as empty.
     const isEmpty =
-      tokens.length === 0 || (options?.numeric === true && isNumericZeroCell(cellText));
+      tokens.length === 0 || (options?.numeric === true && parseNumberForColumnFilter(cellText) === 0);
     if (model.mode === "empty") return isEmpty;
     if (model.mode === "non_empty") return !isEmpty;
   }
@@ -139,8 +131,7 @@ export function parseColumnFilterEntry(raw: unknown): ColumnFilterEntry | null {
       try {
         const parsed: unknown = JSON.parse(text);
         return parseColumnFilterEntry(parsed);
-      } catch {
-        /* expr fallback */
+      } catch { // allow-discard: text that is not JSON is treated as an expression
       }
     }
     return text;
@@ -189,7 +180,7 @@ export function isExprFilterCommitReady(
   query: unknown,
   th?: Element | null
 ): boolean {
-  return isCommitReadyForProfile(query, bindSearchProfileForHeader(th));
+  return isCommitReadyForProfile(query, tokenProfileForHeader(th));
 }
 
 export { SearchProfile, guardQueryForProfile } from "./contract";

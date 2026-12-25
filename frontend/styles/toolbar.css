@@ -11,6 +11,18 @@
     padding: var(--cm-toolbar-padding-y) 0;
 }
 
+/* GridViewToolbar.presentation: density only. */
+.cm-toolbar-outside.cm-toolbar-compact {
+    padding: calc(var(--cm-toolbar-padding-y) / 2) 0;
+}
+
+.cm-toolbar-outside.cm-toolbar-panel {
+    padding: var(--cm-toolbar-padding-y) 12px;
+    border: 1px solid var(--cm-border) !important;
+    border-radius: 8px;
+    background: var(--cm-surface);
+}
+
 /* ── Toolbar ──────────────────────────────────────────────────────────── */
 .cm-toolbar {
     display: flex;
@@ -242,7 +254,7 @@
     pointer-events: auto;
 }
 .cm-toolbar-search-clear:hover {
-    color: #ef4444;
+    color: var(--cm-danger);
     background: var(--cm-hover);
 }
 .cm-toolbar-search-clear.cm-tip-host {
@@ -424,19 +436,19 @@
 }
 .cm-toolbar-more-icon--pdf,
 .cm-toolbar-more-item--pdf .cm-toolbar-more-icon {
-    color: #ef4444 !important;
+    color: var(--cm-danger) !important;
 }
 .cm-toolbar-more-icon--xlsx,
 .cm-toolbar-more-item--xlsx .cm-toolbar-more-icon {
-    color: #22c55e !important;
+    color: var(--cm-success) !important;
 }
 .cm-toolbar-more-icon--csv,
 .cm-toolbar-more-item--csv .cm-toolbar-more-icon {
-    color: #60a5fa !important;
+    color: var(--cm-info) !important;
 }
 .cm-toolbar-more-icon--preset,
 .cm-toolbar-more-item--preset .cm-toolbar-more-icon {
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 85%, var(--cm-text)) !important;
+    color: color-mix(in srgb, var(--cm-primary) 85%, var(--cm-text)) !important;
 }
 .cm-toolbar-more-icon--settings,
 .cm-toolbar-more-item--settings .cm-toolbar-more-icon {
@@ -498,7 +510,7 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--cm-primary, #6366f1);
+    background: var(--cm-primary);
 }
 .cm-toolbar-filters-toggle.is-active-open {
     background: var(--cm-hover);
@@ -613,7 +625,7 @@
     .cm-toolbar-filters-mobile-reset {
         background: transparent;
         border: none;
-        color: var(--cm-primary, #6366f1);
+        color: var(--cm-primary);
         font-size: 0.78rem;
         font-weight: 600;
         cursor: pointer;

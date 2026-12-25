@@ -12,6 +12,14 @@ from django.test import RequestFactory
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.search import parse_column_filters_from_request
 from grid_view_spec.backends.django.views import django_host, save_grid_prefs
+from grid_view_spec.export.registry import (
+    GridViewExportJob,
+    clear_xlsx_exports,
+    register_xlsx_export,
+)
+from grid_view_spec.types.host import GridPrefs
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
 
 pytestmark = pytest.mark.django_db
 
@@ -23,28 +31,50 @@ def test_django_search_helpers_importable() -> None:
     assert filters["name"] == "a"
 
 
-def test_save_grid_prefs_uses_host_protocol() -> None:
+_STORED_PRESETS = {"name": {"visible": True}}
+_STORED_SEARCHES = ("alpha",)
+
+
+@pytest.mark.parametrize(
+    ("follow_up", "presets", "searches"),
+    [
+        ({}, _STORED_PRESETS, _STORED_SEARCHES),
+        ({"searches": ["beta"]}, _STORED_PRESETS, ("beta",)),
+        ({"colPresets": {"wide": {}}}, {"wide": {}}, _STORED_SEARCHES),
+        ({"searches": []}, _STORED_PRESETS, ()),
+        ({"colPresets": {}}, {}, _STORED_SEARCHES),
+    ],
+    ids=["no-keys", "searches-only", "presets-only", "clear-searches", "clear-presets"],
+)
+def test_save_grid_prefs_uses_host_protocol(
+    follow_up: dict[str, object],
+    presets: dict[str, object],
+    searches: tuple[str, ...],
+) -> None:
+    """The runtime posts each preference key on its own; an absent key keeps its value."""
     user = User.objects.create_user(username="prefs_user", password="pass")
     factory = RequestFactory()
-    body = json.dumps(
-        {
-            "grid_id": "records",
-            "colPresets": {"name": {"visible": True}},
-            "searches": ["alpha"],
-        }
-    )
-    request = factory.post("/grid/prefs/", data=body, content_type="application/json")
-    request.user = user
-    response = save_grid_prefs(request)
-    assert response.status_code == 200
-    host = django_host(request)
-    subject_id = host.current_subject_id()
-    assert subject_id is not None
-    prefs = host.get_grid_prefs(subject_id, "records")
+
+    def save(payload: dict[str, object]) -> GridPrefs:
+        body = json.dumps({"grid_id": "records", **payload})
+        request = factory.post("/grid/prefs/", data=body, content_type="application/json")
+        request.user = user
+        response = save_grid_prefs(request)
+        assert response.status_code == 200
+        host = django_host(request)
+        subject_id = host.current_subject_id()
+        assert subject_id is not None
+        return host.get_grid_prefs(subject_id, "records")
+
+    prefs = save({"colPresets": _STORED_PRESETS, "searches": list(_STORED_SEARCHES)})
     name_preset = prefs.col_presets.get("name") or {}
     assert isinstance(name_preset, dict)
     assert name_preset.get("visible") is True
     assert prefs.searches == ("alpha",)
+
+    prefs = save(follow_up)
+    assert prefs.col_presets == presets
+    assert prefs.searches == searches
 
 
 def test_save_grid_prefs_anonymous_user() -> None:
@@ -96,6 +126,27 @@ def test_export_views_accept_host_parameter() -> None:
     request.user = AnonymousUser()
     with pytest.raises(Http404):
         export_xlsx(request, host=host)
+
+    grid_only = GridViewSpec(
+        id="grid_only",
+        blocks=(
+            GridViewTable(
+                id="records",
+                backend="ag_grid",
+                columns=(GridViewColumn(id="name", label="Name", field="name"),),
+                datasource=GridViewDataSource(endpoint="/rows/"),
+            ),
+        ),
+    )
+    register_xlsx_export(
+        "grid_only", lambda _host, _ctx: GridViewExportJob(spec=grid_only, rows=())
+    )
+    request = factory.get("/export/xlsx/?builder=grid_only")
+    request.user = AnonymousUser()
+    response = export_xlsx(request, host=host)
+    assert response.status_code == 400
+    assert b"simple table" in response.content
+    clear_xlsx_exports()
 
 
 def test_export_views_use_vnext_registry_entries() -> None:

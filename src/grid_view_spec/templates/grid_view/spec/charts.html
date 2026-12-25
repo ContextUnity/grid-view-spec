@@ -6,6 +6,7 @@
     data-cm-chart-config="{{ payload.config_json | e }}"
     data-cm-chart-rows="{{ payload.rows_json | e }}"
     data-cm-chart-id="{{ payload.id | e }}"
+    {%- if payload.own_data %} data-cm-chart-own-data="1"{% endif %}
     style="height: {{ payload.height }}px;"
   >
     <div class="cm-chart-empty is-hidden" data-cm-chart-empty aria-live="polite">{{ host.translate('chart.empty') | e }}</div>

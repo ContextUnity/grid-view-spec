@@ -16,7 +16,7 @@ def test_tab_pane_registry_marks_inactive_areas() -> None:
     spec = tabs_area_refs_spec()
     registry = build_tab_pane_registry(spec)
     assert registry["errors_area"].active is True
-    assert registry["emz_area"].active is False
+    assert registry["visits_area"].active is False
     assert registry["finances_area"].active is False
 
 
@@ -25,8 +25,8 @@ def test_tabs_render_nav_and_hidden_panes() -> None:
     html = render_grid_view_spec(tabs_area_refs_spec(), (), host=host, backend="html")
     assert "data-cm-tab-group" in html
     assert 'data-cm-tab-target="errors_area"' in html
-    assert 'data-cm-tab-pane="emz_area"' in html
-    assert "cm-tab-pane hidden" in html or 'data-cm-tab-pane="emz_area" class="cm-area' in html
+    assert 'data-cm-tab-pane="visits_area"' in html
+    assert "cm-tab-pane hidden" in html or 'data-cm-tab-pane="visits_area" class="cm-area' in html
     assert "cm-tab-badge" in html
     assert 'data-cm-tab-url-param="tab"' in html
 

@@ -9,18 +9,38 @@ export type GridActionContext = {
   source?: "row" | "cell" | "batch" | "keyboard";
 };
 
+export type GridEditValue = string | number | boolean | null;
+
+export type GridEditChange = {
+  columnId: string;
+  field: string;
+  oldValue: GridEditValue;
+  newValue: GridEditValue;
+};
+
+/**
+ * One commit covers one row. `changes` lists every edited column; the first
+ * change is also spread on the context for single-column handlers.
+ */
 export type GridCommitContext = {
   rowId?: string;
   gridId?: string;
   columnId?: string;
   field?: string;
-  oldValue?: string;
-  newValue?: string;
+  oldValue?: GridEditValue;
+  newValue?: GridEditValue;
+  changes?: GridEditChange[];
 };
+
+/** A handler may return `false` to reject, or an object carrying the saved row. */
+export type GridCommitOutcome =
+  | void
+  | boolean
+  | { ok?: boolean; status?: string; message?: string; row?: Record<string, unknown> };
 
 export type GridCommitHandler = (
   ctx: GridCommitContext
-) => void | boolean | Promise<void | boolean>;
+) => GridCommitOutcome | Promise<GridCommitOutcome>;
 
 export type GridDropContext = {
   treeId: string;
@@ -68,7 +88,8 @@ export async function invokeDrop(name: string, ctx: GridDropContext): Promise<bo
   if (typeof fn !== "function") return false;
   try {
     return (await fn(ctx)) === true;
-  } catch {
+  } catch (error) { // allow-discard: the drop is refused; reported
+    console.error("drop handler failed:", name, error);
     return false;
   }
 }
@@ -78,13 +99,22 @@ export function invokeAction(name: string, ctx: GridActionContext): void {
   if (typeof fn === "function") fn(ctx);
 }
 
+/** Run a registered commit handler and return what it answered (`false` when missing). */
+export async function invokeCommitOutcome(
+  name: string,
+  ctx: GridCommitContext
+): Promise<GridCommitOutcome> {
+  const fn = _commits.get(name);
+  if (typeof fn !== "function") return false;
+  return fn(ctx);
+}
+
 export async function invokeCommit(
   name: string,
   ctx: GridCommitContext
 ): Promise<boolean> {
-  const fn = _commits.get(name);
-  if (typeof fn !== "function") return false;
-  const result = await fn(ctx);
+  const result = await invokeCommitOutcome(name, ctx);
+  if (result && typeof result === "object") return result.ok !== false && result.status !== "error";
   return result !== false;
 }
 

@@ -1,23 +1,19 @@
-import { getGlobal, replaceUrlPreservingState } from "./dom-utils";
+import { cssEscape, getGlobal, inputsUnder, replaceUrlPreservingState } from "./dom-utils";
 import { invokeGridAction } from "./registry";
 import { invokeAction } from "./registry-api";
 import { asHtmlInput, asHTMLElement, eventTargetElement } from "./dom-guards";
 import {
   cancelPendingFilterTimers,
   navigateFilterState,
-  selectedFilterValues,
   ToolbarSearch,
   syncToolbarSearchChrome,
 } from "./filter-bar";
+import {
+  selectedFilterValues,
+} from "./filter-url";
 import { clearSimpleTableFiltersForGrid } from "./simple-table";
 import { confirmAndInvokeFromElement, isDisabledElement } from "./action-confirmation";
 import { continueConfirmedLink, installConfirmationInterceptors } from "./confirmation-interceptor";
-
-function cssAttr(value: string): string {
-  return typeof CSS !== "undefined" && CSS.escape
-    ? CSS.escape(value)
-    : value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
 
 function hasActiveToolbarSearch(toolbar: Element | null): boolean {
   if (!toolbar) return false;
@@ -54,23 +50,19 @@ function clearToolbarSearchState(
   filterBar: Element | null,
   replaceUrl = true,
 ): void {
-  const inputs = new Set<HTMLInputElement>();
-  const collect = (root: ParentNode | null | undefined): void => {
-    root
-      ?.querySelectorAll<HTMLInputElement>("[data-cm-toolbar-search], [data-cm-search]")
-      .forEach((input) => inputs.add(input));
-  };
-  collect(scope?.closest(".cm-toolbar-unified, [data-cm-toolbar]"));
-  collect(filterBar);
-  if (gridId) {
-    const escaped = cssAttr(gridId);
-    collect(
-      document.querySelector(
-        '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + escaped + '"]',
-      ),
-    );
-    collect(document.querySelector('[data-grid-id="' + escaped + '"]'));
-  }
+  const escaped = gridId ? cssEscape(gridId) : "";
+  const inputs = inputsUnder("[data-cm-toolbar-search], [data-cm-search]", [
+    scope?.closest(".cm-toolbar-unified, [data-cm-toolbar]"),
+    filterBar,
+    ...(escaped
+      ? [
+          document.querySelector(
+            '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + escaped + '"]',
+          ),
+          document.querySelector('[data-grid-id="' + escaped + '"]'),
+        ]
+      : []),
+  ]);
   inputs.forEach((input) => {
     input.value = "";
     delete input.dataset.cmSearchCommitted;
@@ -91,7 +83,7 @@ function syncClearAllButtons(): void {
     const toolbarFilterActive = !!toolbar?.querySelector(
       '[data-cm-multiselect] input[type="checkbox"]:checked'
     );
-    const table = gridId ? document.querySelector<HTMLElement>('[data-grid-id="' + cssAttr(gridId) + '"]') : null;
+    const table = gridId ? document.querySelector<HTMLElement>('[data-grid-id="' + cssEscape(gridId) + '"]') : null;
     const simpleActive = !!table?.querySelector(".cm-col-filter-btn.is-active");
     const model = handle?.gridApi?.getFilterModel?.() ?? {};
     const agActive = Object.keys(model).length > 0;
@@ -214,6 +206,139 @@ export function handleToolbarSavedSearchClick(e: Event): void {
   }
 }
 
+function handleCellActionClick(e: Event, target: Element): boolean {
+  const cellBtn = target.closest<HTMLElement>("[data-cm-cell-action]");
+  if (!cellBtn) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (isDisabledElement(cellBtn)) return true;
+  const cellAction = cellBtn.getAttribute("data-cm-cell-action");
+  if (cellAction) {
+    confirmAndInvokeFromElement(cellBtn, () => {
+      invokeAction(cellAction, {
+        rowId: cellBtn.getAttribute("data-cm-row-id") || undefined,
+        gridId: cellBtn.closest("[data-grid-id]")?.getAttribute("data-grid-id") || undefined,
+        event: e,
+        source: "cell",
+      });
+    });
+  }
+  return true;
+}
+
+function handleConfirmedLinkClick(e: Event, target: Element): boolean {
+  const confirmedLink = target.closest<HTMLAnchorElement>("a[data-cm-confirm]");
+  if (!confirmedLink) return false;
+  e.preventDefault();
+  e.stopPropagation();
+  if (isDisabledElement(confirmedLink)) return true;
+  confirmAndInvokeFromElement(confirmedLink, () => {
+    continueConfirmedLink(confirmedLink);
+  });
+  return true;
+}
+
+function batchTargetTableId(actBtn: HTMLElement): string | undefined {
+  const toolbar = actBtn.closest(".cm-toolbar-unified, [data-cm-toolbar]");
+  return (
+    actBtn.getAttribute("data-cm-action-target") ||
+    toolbar?.getAttribute("data-cm-toolbar-target") ||
+    actBtn.closest("[data-grid-id]")?.getAttribute("data-grid-id") ||
+    undefined
+  );
+}
+
+function batchSelectedValue(actBtn: HTMLElement): string | undefined {
+  const selectRef = actBtn.getAttribute("data-cm-action-select-ref");
+  if (!selectRef) return undefined;
+  return actBtn.parentElement?.querySelector<HTMLSelectElement>(
+    `[data-cm-action-select="${selectRef}"]`
+  )?.value;
+}
+
+function handleBatchActionClick(e: Event, target: Element): boolean {
+  const actBtn = target.closest<HTMLElement>("[data-cm-action]");
+  if (!actBtn) return false;
+  if (isDisabledElement(actBtn)) {
+    e.preventDefault();
+    e.stopPropagation();
+    return true;
+  }
+  const actionName = actBtn.getAttribute("data-cm-action");
+  if (!actionName || actionName === "show_content") return false;
+  e.preventDefault();
+  e.stopPropagation();
+  const gridId = batchTargetTableId(actBtn);
+  const selectedValue = batchSelectedValue(actBtn);
+  confirmAndInvokeFromElement(actBtn, () => {
+    invokeAction(actionName, { gridId, selectedValue, event: e, source: "batch" });
+  });
+  return true;
+}
+
+const COLUMN_ACTIONS = new Map([
+  ["toggle", "toggleColSelector"],
+  ["toggle-modal", "openColSelectorModal"],
+  ["close", "closeColSelectorModal"],
+  ["reset", "resetColumnsToDefault"],
+  ["savePreset", "saveCurrentPreset"],
+]);
+
+function handleColumnActionClick(target: Element): boolean {
+  const colBtn = target.closest("[data-cm-col-action]");
+  if (!colBtn) return false;
+  const method = COLUMN_ACTIONS.get(colBtn.getAttribute("data-cm-col-action") || "");
+  if (method) invokeGridAction(colBtn.getAttribute("data-cm-grid-id"), method);
+  return true;
+}
+
+function closeMoreMenus(target: Element): void {
+  document.querySelectorAll<HTMLDetailsElement>("details.cm-toolbar-more-menu[open]").forEach((menu) => {
+    if (!menu.contains(target) || target.closest(".cm-toolbar-more-item")) {
+      menu.removeAttribute("open");
+    }
+  });
+}
+
+function closeToolbarCenters(): void {
+  document.querySelectorAll(".cm-toolbar-center.is-open").forEach((el) => el.classList.remove("is-open"));
+  document.querySelectorAll("[data-cm-filters-toggle].is-active-open").forEach((el) => el.classList.remove("is-active-open"));
+}
+
+function toggleToolbarCenter(filtersToggle: HTMLElement): void {
+  const targetId = filtersToggle.dataset.cmTarget;
+  const center = targetId
+    ? document.getElementById(targetId)
+    : filtersToggle.closest(".cm-toolbar-unified")?.querySelector(".cm-toolbar-center");
+  if (!center) return;
+  const isOpen = center.classList.contains("is-open");
+  closeToolbarCenters();
+  if (!isOpen) {
+    center.classList.add("is-open");
+    filtersToggle.classList.add("is-active-open");
+  }
+}
+
+function handleToolbarFiltersClick(target: Element): void {
+  const filtersToggle = target.closest<HTMLElement>("[data-cm-filters-toggle]");
+  if (filtersToggle) {
+    toggleToolbarCenter(filtersToggle);
+    return;
+  }
+  if (target.closest("[data-cm-filters-close]") || !target.closest(".cm-toolbar-center")) {
+    closeToolbarCenters();
+  }
+}
+
+function handleDocumentClick(e: Event): void {
+  const target = eventTargetElement(e.target);
+  if (!target) return;
+  if (handleCellActionClick(e, target) || handleConfirmedLinkClick(e, target)) return;
+  if (handleBatchActionClick(e, target) || handleColumnActionClick(target)) return;
+  closeMoreMenus(target);
+  handleToolbarFiltersClick(target);
+}
+
 export function bindDelegatedGridActions(): void {
   installConfirmationInterceptors();
   if (getGlobal()._cmGridActionsBound) {
@@ -226,124 +351,7 @@ export function bindDelegatedGridActions(): void {
   document.addEventListener("cm-filter-change", () => window.setTimeout(syncClearAllButtons, 0));
   document.addEventListener("cm-grid-state-change", () => window.setTimeout(syncClearAllButtons, 0));
   window.setTimeout(syncClearAllButtons, 0);
-  document.addEventListener("click", (e) => {
-    const target = eventTargetElement(e.target);
-    if (!target) return;
-    const cellBtn = target.closest<HTMLElement>("[data-cm-cell-action]");
-    if (cellBtn) {
-      e.preventDefault();
-      e.stopPropagation();
-      if (isDisabledElement(cellBtn)) return;
-      const cellAction = cellBtn.getAttribute("data-cm-cell-action");
-      if (cellAction) {
-        confirmAndInvokeFromElement(cellBtn, () => {
-            invokeAction(cellAction, {
-              rowId: cellBtn.getAttribute("data-cm-row-id") || undefined,
-              gridId: cellBtn.closest("[data-grid-id]")?.getAttribute("data-grid-id") || undefined,
-              event: e,
-              source: "cell",
-            });
-        });
-      }
-      return;
-    }
-    const confirmedLink = target.closest<HTMLAnchorElement>("a[data-cm-confirm]");
-    if (confirmedLink) {
-      if (isDisabledElement(confirmedLink)) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      e.preventDefault();
-      e.stopPropagation();
-      confirmAndInvokeFromElement(confirmedLink, () => {
-        continueConfirmedLink(confirmedLink);
-      });
-      return;
-    }
-    const actBtn = target.closest<HTMLElement>("[data-cm-action]");
-    if (actBtn) {
-      if (isDisabledElement(actBtn)) {
-        e.preventDefault();
-        e.stopPropagation();
-        return;
-      }
-      const actionName = actBtn.getAttribute("data-cm-action");
-      if (actionName && actionName !== "show_content") {
-        e.preventDefault();
-        e.stopPropagation();
-        const toolbar = actBtn.closest(".cm-toolbar-unified, [data-cm-toolbar]");
-        const targetTableId =
-          actBtn.getAttribute("data-cm-action-target") ||
-          toolbar?.getAttribute("data-cm-toolbar-target") ||
-          actBtn.closest("[data-grid-id]")?.getAttribute("data-grid-id") ||
-          undefined;
-        const selectRef = actBtn.getAttribute("data-cm-action-select-ref");
-        let selectedValue: string | undefined = undefined;
-        if (selectRef) {
-          const selectEl = actBtn.parentElement?.querySelector<HTMLSelectElement>(
-            `[data-cm-action-select="${selectRef}"]`
-          );
-          selectedValue = selectEl?.value;
-        }
-        confirmAndInvokeFromElement(actBtn, () => {
-          invokeAction(actionName, {
-            gridId: targetTableId,
-            selectedValue,
-            event: e,
-            source: "batch",
-          });
-        });
-        return;
-      }
-    }
-    const colBtn = target.closest("[data-cm-col-action]");
-    if (colBtn) {
-      const colAction = colBtn.getAttribute("data-cm-col-action");
-      const colGridId = colBtn.getAttribute("data-cm-grid-id");
-      if (colAction === "toggle") invokeGridAction(colGridId, "toggleColSelector");
-      else if (colAction === "toggle-modal") invokeGridAction(colGridId, "openColSelectorModal");
-      else if (colAction === "close") invokeGridAction(colGridId, "closeColSelectorModal");
-      else if (colAction === "reset") invokeGridAction(colGridId, "resetColumnsToDefault");
-      else if (colAction === "savePreset") invokeGridAction(colGridId, "saveCurrentPreset");
-      return;
-    }
-    const openMoreMenus = document.querySelectorAll<HTMLDetailsElement>("details.cm-toolbar-more-menu[open]");
-    if (openMoreMenus.length > 0) {
-      openMoreMenus.forEach((menu) => {
-        if (!menu.contains(target) || target.closest(".cm-toolbar-more-item")) {
-          menu.removeAttribute("open");
-        }
-      });
-    }
-    const filtersToggle = target.closest<HTMLElement>("[data-cm-filters-toggle]");
-    if (filtersToggle) {
-      const targetId = filtersToggle.dataset.cmTarget;
-      const center = targetId
-        ? document.getElementById(targetId)
-        : filtersToggle.closest(".cm-toolbar-unified")?.querySelector(".cm-toolbar-center");
-      if (center) {
-        const isOpen = center.classList.contains("is-open");
-        document.querySelectorAll(".cm-toolbar-center.is-open").forEach((el) => el.classList.remove("is-open"));
-        document.querySelectorAll("[data-cm-filters-toggle].is-active-open").forEach((el) => el.classList.remove("is-active-open"));
-        if (!isOpen) {
-          center.classList.add("is-open");
-          filtersToggle.classList.add("is-active-open");
-        }
-      }
-      return;
-    }
-    const filtersClose = target.closest("[data-cm-filters-close]");
-    if (filtersClose) {
-      document.querySelectorAll(".cm-toolbar-center.is-open").forEach((el) => el.classList.remove("is-open"));
-      document.querySelectorAll("[data-cm-filters-toggle].is-active-open").forEach((el) => el.classList.remove("is-active-open"));
-      return;
-    }
-    if (!target.closest(".cm-toolbar-center") && !target.closest("[data-cm-filters-toggle]")) {
-      document.querySelectorAll(".cm-toolbar-center.is-open").forEach((el) => el.classList.remove("is-open"));
-      document.querySelectorAll("[data-cm-filters-toggle].is-active-open").forEach((el) => el.classList.remove("is-active-open"));
-    }
-  });
+  document.addEventListener("click", handleDocumentClick);
   document.addEventListener("input", (e) => {
     const inp = asHtmlInput(eventTargetElement(e.target)?.closest("[data-cm-grid-search]") ?? null);
     if (!inp) return;
@@ -351,10 +359,7 @@ export function bindDelegatedGridActions(): void {
     invokeGridAction(inp.getAttribute("data-cm-grid-id"), "onQuickFilterChanged");
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      document.querySelectorAll(".cm-toolbar-center.is-open").forEach((el) => el.classList.remove("is-open"));
-      document.querySelectorAll("[data-cm-filters-toggle].is-active-open").forEach((el) => el.classList.remove("is-active-open"));
-    }
+    if (e.key === "Escape") closeToolbarCenters();
     if (e.key !== "Enter") return;
     const inp = asHtmlInput(
       eventTargetElement(e.target)?.closest(
@@ -371,54 +376,56 @@ export function bindDelegatedGridActions(): void {
   }
 }
 
+function setDisplay(el: HTMLElement | null, value: string): void {
+  if (el) el.style.display = value;
+}
+
+/** Width the toolbar needs to show search, filters, counters and actions on one row. */
+function requiredToolbarWidth(toolbar: HTMLElement, searchField: HTMLElement | null): number {
+  const left = toolbar.querySelector<HTMLElement>(".cm-toolbar-left");
+  const searchActions = left?.querySelector<HTMLElement>(".cm-toolbar-search-actions");
+  const leftW = (searchField ? 220 : (left?.scrollWidth || 0)) + (searchActions?.scrollWidth || 0);
+  const centerW = toolbar.querySelector<HTMLElement>(".cm-toolbar-center")?.scrollWidth || 0;
+  const countersW = toolbar.querySelector<HTMLElement>(".cm-toolbar-counters")?.offsetWidth || 0;
+  const actionsW = toolbar.querySelector<HTMLElement>(".cm-toolbar-desktop-actions")?.offsetWidth || 160;
+  return leftW + centerW + countersW + actionsW + 40;
+}
+
+function layoutToolbar(toolbar: HTMLElement): void {
+  const width = toolbar.clientWidth;
+  if (width === 0) return;
+
+  const searchField = toolbar.querySelector<HTMLElement>(".cm-toolbar-left .cm-toolbar-search-field");
+  const hasSearch = !!searchField;
+  const desktopActions = toolbar.querySelector<HTMLElement>(".cm-toolbar-desktop-actions");
+  const moreMenu = toolbar.querySelector<HTMLElement>(".cm-toolbar-more-menu");
+  const filtersToggle = toolbar.querySelector<HTMLElement>(".cm-toolbar-filters-toggle");
+
+  toolbar.classList.toggle("cm-toolbar--no-search", !hasSearch);
+
+  if (hasSearch && window.innerWidth <= 768) {
+    toolbar.classList.add("cm-toolbar--mobile");
+    toolbar.classList.remove("cm-toolbar--actions-collapsed");
+    setDisplay(filtersToggle, "");
+    setDisplay(desktopActions, "");
+    setDisplay(moreMenu, "");
+    return;
+  }
+
+  toolbar.classList.remove("cm-toolbar--mobile");
+  setDisplay(filtersToggle, "none");
+  const shouldCollapse = width < requiredToolbarWidth(toolbar, searchField);
+  toolbar.classList.toggle("cm-toolbar--actions-collapsed", shouldCollapse);
+  setDisplay(desktopActions, shouldCollapse ? "none" : "");
+  setDisplay(moreMenu, shouldCollapse ? "block" : "");
+}
+
 export function initResponsiveToolbars(): void {
   const toolbars = document.querySelectorAll<HTMLElement>(".cm-toolbar-unified");
   toolbars.forEach((toolbar) => {
     if (toolbar.dataset.cmResponsiveInit) return;
     toolbar.dataset.cmResponsiveInit = "1";
-
-    const left = toolbar.querySelector<HTMLElement>(".cm-toolbar-left");
-    const center = toolbar.querySelector<HTMLElement>(".cm-toolbar-center");
-    const desktopActions = toolbar.querySelector<HTMLElement>(".cm-toolbar-desktop-actions");
-    const moreMenu = toolbar.querySelector<HTMLElement>(".cm-toolbar-more-menu");
-    const filtersToggle = toolbar.querySelector<HTMLElement>(".cm-toolbar-filters-toggle");
-
-    const update = () => {
-      const width = toolbar.clientWidth;
-      if (width === 0) return;
-
-      const searchField = left?.querySelector<HTMLElement>(".cm-toolbar-search-field");
-      const hasSearch = !!searchField;
-
-      toolbar.classList.toggle("cm-toolbar--no-search", !hasSearch);
-
-      const isMobile = hasSearch && window.innerWidth <= 768;
-
-      if (isMobile) {
-        toolbar.classList.add("cm-toolbar--mobile");
-        toolbar.classList.remove("cm-toolbar--actions-collapsed");
-        if (filtersToggle) filtersToggle.style.display = "";
-        if (desktopActions) desktopActions.style.display = "";
-        if (moreMenu) moreMenu.style.display = "";
-        return;
-      }
-
-      toolbar.classList.remove("cm-toolbar--mobile");
-      if (filtersToggle) filtersToggle.style.display = "none";
-      const searchActions = left?.querySelector<HTMLElement>(".cm-toolbar-search-actions");
-      const leftW = (searchField ? 220 : (left?.scrollWidth || 0)) + (searchActions?.scrollWidth || 0);
-      const centerW = center?.scrollWidth || 0;
-      const counters = toolbar.querySelector<HTMLElement>(".cm-toolbar-counters");
-      const countersW = counters && counters.offsetWidth > 0 ? counters.offsetWidth : 0;
-      const actionsW = desktopActions && desktopActions.offsetWidth > 0 ? desktopActions.offsetWidth : 160;
-      const requiredW = leftW + centerW + countersW + actionsW + 40;
-
-      const shouldCollapse = width < requiredW;
-      toolbar.classList.toggle("cm-toolbar--actions-collapsed", shouldCollapse);
-      if (desktopActions) desktopActions.style.display = shouldCollapse ? "none" : "";
-      if (moreMenu) moreMenu.style.display = shouldCollapse ? "block" : "";
-    };
-
+    const update = () => layoutToolbar(toolbar);
     update();
 
     if (typeof ResizeObserver !== "undefined") {
@@ -427,12 +434,4 @@ export function initResponsiveToolbars(): void {
       window.addEventListener("resize", update);
     }
   });
-}
-
-export function initSimpleTableColumnSettings(wrapper: Element): unknown {
-  const fn = getGlobal().GridView?.initSimpleTableColumnSettings;
-  if (typeof fn === "function" && fn !== initSimpleTableColumnSettings) {
-    return fn(wrapper);
-  }
-  return null;
 }

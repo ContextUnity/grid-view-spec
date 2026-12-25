@@ -9,6 +9,7 @@ from grid_view_spec.types.actions import (
     GridViewLinkAction,
     GridViewMenuAction,
     GridViewOverlayAction,
+    GridViewSelectOption,
 )
 from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.chart_server import KpiAggregate
@@ -66,6 +67,7 @@ from grid_view_spec.types.table_v2 import (
     GridViewColumnGroup,
     GridViewColumnSource,
     GridViewDataSource,
+    GridViewEditor,
     GridViewSort,
     GridViewSortState,
     GridViewTable,
@@ -287,7 +289,7 @@ def rich_spec() -> GridViewSpec:
                     groups=(GridViewColumnGroup(id="g1", label="G", columns=("name",)),),
                     groups_order=("g1",),
                 ),
-                search_mode="per_column",
+                search_mode="column",
                 sort=GridViewSortState(by=(GridViewSort(column="name", direction="desc"),)),
                 settings=("drawer", "modal"),
                 edit=GridViewTableEdit(mode="row", commit_endpoint="/c", confirm=True),
@@ -308,7 +310,7 @@ def rich_spec() -> GridViewSpec:
                         x="day",
                         y=("a", "b"),
                         data=({"day": "mon", "a": 1},),
-                        options={"legend": True},
+                        options={"echarts_theme": "auto", "stacked": True},
                     ),
                 ),
                 presentation="tabs",
@@ -412,7 +414,7 @@ def rich_spec() -> GridViewSpec:
             ),
             GridViewTemplate(
                 id="tpl1",
-                mode="raw",
+                mode="file",
                 template="t.html",
                 context={"c": 1},
                 html="<b>x</b>",
@@ -546,8 +548,8 @@ def tabs_area_refs_spec() -> GridViewSpec:
         columns=(GridViewColumn(id="name", label="Name", field="name", renderer="link"),),
         rows=({"name": "Alice", "name__url": "/a/"},),
     )
-    emz_table = GridViewTable(
-        id="emz_table",
+    visits_table = GridViewTable(
+        id="visits_table",
         backend="simple",
         columns=(GridViewColumn(id="name", label="Doctor", field="name"),),
         rows=({"name": "Bob"},),
@@ -563,7 +565,7 @@ def tabs_area_refs_spec() -> GridViewSpec:
         extra={"url_param": "tab"},
         tabs=(
             GridViewTab(id="errors", label="Errors", area="errors_area", active=True, badge="1"),
-            GridViewTab(id="emz", label="EMZ", area="emz_area", badge="2"),
+            GridViewTab(id="visits", label="Visits", area="visits_area", badge="2"),
             GridViewTab(
                 id="finances",
                 label="Finances",
@@ -582,7 +584,7 @@ def tabs_area_refs_spec() -> GridViewSpec:
             page_tabs,
             errors_toolbar,
             errors_table,
-            emz_table,
+            visits_table,
             finances_tpl,
         ),
         layout=GridViewLayout(
@@ -597,9 +599,9 @@ def tabs_area_refs_spec() -> GridViewSpec:
                         blocks=("errors_toolbar", "errors_table"),
                     ),
                     GridViewArea(
-                        id="emz_area",
+                        id="visits_area",
                         type="table-card",
-                        blocks=("emz_table",),
+                        blocks=("visits_table",),
                     ),
                     GridViewArea(
                         id="finances_area",
@@ -956,17 +958,58 @@ def dynamic_columns_table_spec() -> GridViewSpec:
 
 
 def inline_edit_table_spec() -> GridViewSpec:
-    """Row-mode edit with ``commit_endpoint`` (XOR) and one ``editable=True`` column."""
+    """Row-mode edit with ``commit_endpoint`` (XOR) and one column per editor type."""
     return GridViewSpec(
         id="inline_edit_table",
         blocks=(
             GridViewTable(
                 id="edit_table",
                 columns=(
-                    GridViewColumn(id="name", label="Name", field="name", editable=True),
+                    GridViewColumn(
+                        id="name",
+                        label="Name",
+                        field="name",
+                        editable=True,
+                        editor=GridViewEditor(
+                            placeholder="Product name",
+                            validators=(
+                                GridViewValidator(kind="required"),
+                                GridViewValidator(kind="max_length", value=80),
+                            ),
+                        ),
+                    ),
+                    GridViewColumn(
+                        id="category",
+                        label="Category",
+                        field="category_id",
+                        editable=True,
+                        editor=GridViewEditor(
+                            type="select",
+                            options=(
+                                GridViewSelectOption(value="tents", label="Tents"),
+                                GridViewSelectOption(value="packs", label="Packs"),
+                            ),
+                            display_field="category_label",
+                            empty_label="No category",
+                        ),
+                    ),
+                    # Without ``editor`` the control follows the column type.
+                    GridViewColumn(
+                        id="price", label="Price", field="price", type="currency", editable=True
+                    ),
+                    GridViewColumn(
+                        id="restock", label="Restock", field="restock", type="date", editable=True
+                    ),
+                    GridViewColumn(
+                        id="active", label="Active", field="active", type="boolean", editable=True
+                    ),
                     GridViewColumn(id="note", label="Note", field="note"),
                 ),
-                edit=GridViewTableEdit(mode="row", commit_endpoint="/commit"),
+                search_mode="toolbar",
+                edit=GridViewTableEdit(mode="row", commit_endpoint="/products/{id}/commit"),
+                row_action=GridViewLinkAction(
+                    id="open", label="Open", href="/products/", params={"id": "{id}"}
+                ),
             ),
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("edit_table",))),

@@ -1,5 +1,7 @@
 import { enableDragReorder, DragReorderHandle } from "../grid-view/drag-drop";
-import { colPanelIsHidden, colT, getColSelectorPanel, getCookie, setColPanelHidden } from "./helpers";
+import { colPanelIsHidden, getColSelectorPanel, setColPanelHidden } from "./helpers";
+import { t } from "../grid-view/i18n";
+import { postPreferences } from "../page-state/page-state";
 import type {
   ColumnAdapter,
   ColumnDescriptor,
@@ -7,7 +9,6 @@ import type {
   ColumnSettingsOptions,
   ColumnStateItem,
   PageStateHooks,
-  SavedColumnPreset,
   SortableInstance,
   SortableStatic,
   StoredColumnPreset,
@@ -21,10 +22,6 @@ import {
   type PageColumnStore,
 } from "./page-state";
 import { renderDrawerColumnSettings } from "./drawer-settings";
-
-function isSavedColumnPreset(value: StoredColumnPreset): value is SavedColumnPreset {
-  return !Array.isArray(value);
-}
 
 export class ColumnSettingsHost implements ColumnSettingsHandle {
   gridId: string;
@@ -65,10 +62,15 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     if (!preset) return;
     const columns = Array.isArray(preset) ? preset : preset.columns;
     this.adapter.applyColumnState(columns, true);
-    if (isSavedColumnPreset(preset) && preset.pageState && this.pageStateHooks.applyPageState) {
+    if (!Array.isArray(preset) && preset.pageState && this.pageStateHooks.applyPageState) {
       this.pageStateHooks.applyPageState(preset.pageState);
     }
     this.activePresetName = name;
+    this.commitColumnView();
+  }
+
+  /** Persist the applied column view and redraw every control that shows it. */
+  private commitColumnView(): void {
     this.saveState();
     this.syncExportLinks();
     this.refreshColumnSettings();
@@ -204,7 +206,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     dd.innerHTML = "";
     const header = document.createElement("div");
     header.className = "cm-col-presets-dropdown-header";
-    header.textContent = colT("column_settings.presets", "Presets");
+    header.textContent = t("column_settings.presets", "Presets");
     dd.appendChild(header);
 
     const list = document.createElement("div");
@@ -215,7 +217,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
       defaultItem.className = "cm-col-preset-dropdown-item cm-col-preset-dropdown-item--default";
       defaultItem.innerHTML = `
         <svg class="cm-col-preset-dropdown-item-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-        <span class="cm-col-preset-dropdown-item-name">${colT("column_settings.preset_default", "Default")}</span>
+        <span class="cm-col-preset-dropdown-item-name">${t("column_settings.preset_default", "Default")}</span>
       `;
       defaultItem.onclick = (e) => {
         e.stopPropagation();
@@ -229,22 +231,14 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     presetNames.forEach((name) => {
       const item = document.createElement("div");
       item.className = "cm-col-preset-dropdown-item";
-      const isActive = this.activePresetName === name;
-      if (isActive) {
-        item.classList.add("is-active");
-      }
-      item.innerHTML = `
-        <svg class="cm-col-preset-dropdown-item-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-        <span class="cm-col-preset-dropdown-item-name" style="flex: 1;"></span>
-        ${isActive ? '<svg class="cm-col-preset-active-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ""}
-      `;
-      const nameSpan = item.querySelector<HTMLElement>(".cm-col-preset-dropdown-item-name");
-      if (nameSpan) nameSpan.textContent = name;
-      item.onclick = (e) => {
-        e.stopPropagation();
-        this.applyPreset(name);
-        this.closePresetsDropdown();
-      };
+      this.fillPresetEntry(
+        item,
+        name,
+        "cm-col-preset-dropdown-item-icon",
+        14,
+        'class="cm-col-preset-dropdown-item-name" style="flex: 1;"',
+        () => this.closePresetsDropdown(),
+      );
       list.appendChild(item);
     });
     dd.appendChild(list);
@@ -258,7 +252,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     settingsBtn.className = "cm-col-preset-dropdown-action";
     settingsBtn.innerHTML = `
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-      <span>${colT("column_settings.title", "Column Settings")}...</span>
+      <span>${t("column_settings.title", "Column Settings")}...</span>
     `;
     settingsBtn.onclick = (e) => {
       e.stopPropagation();
@@ -267,13 +261,35 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     dd.appendChild(settingsBtn);
   }
 
+  /** Icon, label and active check of one preset menu entry; a click applies it. */
+  private fillPresetEntry(
+    item: HTMLElement,
+    name: string,
+    iconClass: string,
+    iconSize: number,
+    labelAttributes: string,
+    close: () => void,
+  ): void {
+    const isActive = this.activePresetName === name;
+    item.classList.toggle("is-active", isActive);
+    item.innerHTML = `
+      <svg class="${iconClass}" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      <span ${labelAttributes}></span>
+      ${isActive ? '<svg class="cm-col-preset-active-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ""}
+    `;
+    const label = item.querySelector<HTMLElement>("span");
+    if (label) label.textContent = name;
+    item.onclick = (e) => {
+      e.stopPropagation();
+      this.applyPreset(name);
+      close();
+    };
+  }
+
   resetColumnsToDefault(): void {
     this.adapter.resetColumnState();
     this.activePresetName = null;
-    this.refreshColumnSettings();
-    this.saveState();
-    this.syncExportLinks();
-    this.renderSavedPresets();
+    this.commitColumnView();
   }
 
   mountColumnSettings(container: HTMLElement): void {
@@ -319,7 +335,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     target.innerHTML = "";
     const descriptors = this.adapter.getDescriptors();
     const groups: Record<string, ColumnDescriptor[]> = {};
-    const mainLabel = colT("column_settings.main_group", "Main");
+    const mainLabel = t("column_settings.main_group", "Main");
 
     descriptors.forEach((desc) => {
       const groupName = desc.isGroup ? desc.label : desc.menuGroup || mainLabel;
@@ -399,13 +415,13 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
       const rightControls = document.createElement("div");
       rightControls.className = "cm-col-settings-group-actions";
       const lbl = document.createElement("span");
-      lbl.textContent = colT("column_settings.select", "Select:") + " ";
+      lbl.textContent = t("column_settings.select", "Select:") + " ";
       rightControls.appendChild(lbl);
       (["All", "None", "Standard"] as const).forEach((kind) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "cm-col-settings-action-link";
-        btn.textContent = colT("column_settings." + kind.toLowerCase(), kind);
+        btn.textContent = t("column_settings." + kind.toLowerCase(), kind);
         btn.onclick = (e) => {
           e.preventDefault();
           groupCols.forEach((desc) => {
@@ -522,7 +538,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     if (presetNames.length === 0) {
       const emptyMsg = document.createElement("div");
       emptyMsg.className = "cm-col-presets-empty";
-      emptyMsg.textContent = colT(
+      emptyMsg.textContent = t(
         "column_settings.no_presets_hint",
         "No saved presets yet. Configure columns above, enter a name, and click Save."
       );
@@ -541,7 +557,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
       const applyBtn = document.createElement("button");
       applyBtn.type = "button";
       applyBtn.className = "cm-col-preset-apply-btn";
-      applyBtn.textContent = colT("column_settings.load", colT("column_settings.apply", "Load"));
+      applyBtn.textContent = t("column_settings.load", t("column_settings.apply", "Load"));
       applyBtn.onclick = (e) => {
         e.stopPropagation();
         this.applyPreset(name);
@@ -583,7 +599,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
 
         const header = document.createElement("div");
         header.className = "cm-toolbar-more-header";
-        header.textContent = colT("column_settings.presets", "Presets");
+        header.textContent = t("column_settings.presets", "Presets");
         moreContainer.appendChild(header);
 
         if (this.activePresetName) {
@@ -593,7 +609,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
           defaultItem.role = "menuitem";
           defaultItem.innerHTML = `
             <svg class="cm-toolbar-more-icon cm-toolbar-more-icon--preset" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-            <span>${colT("column_settings.preset_default", "Default")}</span>
+            <span>${t("column_settings.preset_default", "Default")}</span>
           `;
           defaultItem.onclick = (e) => {
             e.stopPropagation();
@@ -608,24 +624,15 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
           const item = document.createElement("button");
           item.type = "button";
           item.className = "cm-toolbar-more-item cm-toolbar-more-item--preset";
-          const isActive = this.activePresetName === name;
-          if (isActive) {
-            item.classList.add("is-active");
-          }
           item.role = "menuitem";
-          item.innerHTML = `
-            <svg class="cm-toolbar-more-icon cm-toolbar-more-icon--preset" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            <span style="flex: 1; text-align: left;"></span>
-            ${isActive ? '<svg class="cm-col-preset-active-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' : ""}
-          `;
-          const nameSpan = item.querySelector<HTMLElement>("span");
-          if (nameSpan) nameSpan.textContent = name;
-          item.onclick = (e) => {
-            e.stopPropagation();
-            this.applyPreset(name);
-            const details = item.closest("details");
-            if (details) details.removeAttribute("open");
-          };
+          this.fillPresetEntry(
+            item,
+            name,
+            "cm-toolbar-more-icon cm-toolbar-more-icon--preset",
+            16,
+            'style="flex: 1; text-align: left;"',
+            () => item.closest("details")?.removeAttribute("open"),
+          );
           moreContainer.appendChild(item);
         });
 
@@ -666,16 +673,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
   saveColPresetsToServer(): void {
     if (this.pageColumnStore) putPageColumnPresets(this.pageColumnStore, this.savedColPresets);
     if (!this.preferencesUrl) return;
-    fetch(this.preferencesUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": getCookie("csrftoken") || "",
-      },
-      body: JSON.stringify({ grid_id: this.gridId, colPresets: this.savedColPresets }),
-    }).catch((err) => {
-      console.error("column presets save failed", err);
-    });
+    postPreferences(this.preferencesUrl, { grid_id: this.gridId, colPresets: this.savedColPresets });
   }
 
   syncExportLinks(): void {
@@ -689,7 +687,8 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
         if (syncFn) {
           try {
             syncFn(link, gridId);
-          } catch {
+          } catch (error) { // allow-discard: a later change or export click retries; reported
+            console.warn("export link sync failed:", gridId, error);
             // The AG Grid column API is not ready during its first grid event.
             // A later filter/change or the export click repeats this sync.
           }

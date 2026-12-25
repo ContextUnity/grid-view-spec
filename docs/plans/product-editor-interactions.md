@@ -2,7 +2,7 @@
 id: product-editor-interactions
 title: "Declarative product editor host contract"
 doc_type: plan
-profile: spec_planning
+workflow: spec_planning
 status: planned
 ---
 

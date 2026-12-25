@@ -7,6 +7,11 @@ doc_type: api
 
 Import from **`grid_view_spec`** at host boundaries. Do not copy type trees locally.
 
+The package root exports `GridViewSpec`, `GridViewBlock`, `GridViewTable`, `GridViewToolbar`,
+`CurrencyFormatter`, `DateTimeFormatter`, `format_datetime_value`, `normalize_spec`,
+`validate_spec`, `spec_from_wire`, `spec_to_wire`, and `__version__`. Everything else comes from the
+modules below.
+
 ## Core spec
 
 ```python
@@ -46,6 +51,38 @@ from grid_view_spec.types import (
 )
 ```
 
+`GridViewCardGroups` and `GridViewCardGroup` are not re-exported; import them from
+`grid_view_spec.types.content`.
+
+## Other `grid_view_spec.types` exports
+
+| Topic | Names |
+|-------|-------|
+| Actions | `GridViewAction`, `GridViewButtonAction`, `GridViewLinkAction`, `GridViewMenuAction`, `GridViewOverlayAction`, `GridViewSelectAction`, `GridViewSelectOption`, `GridViewConfirmConfig`, `GridViewConfirmTone` |
+| Tables | `GridViewColumnSource`, `GridViewDataSource`, `GridViewEditor`, `GridViewSort`, `GridViewSortState`, `GridViewTableEdit`, `GridViewTableFooter`, `GridViewTableHeader`, `GridViewTableSettings` |
+| Filters | `GridViewFilterOption`, `GridViewFilterState`, `GridViewFilterValue`, `GridViewFilterDrawerPanel`, `GridViewFilterDrawerSection`, `GridViewSetPresets`, `SetFilterModel` |
+| Forms | `GridViewFieldset`, `GridViewFieldCondition`, `GridViewValidator`, `GridViewLocale`, `GridViewTranslationEnvelope` |
+| Header, navigation, tabs | `GridViewEntity`, `GridViewFact`, `GridViewNavItem`, `GridViewNavLevel`, `GridViewTab` |
+| Content and media | `GridViewTemplate`, `GridViewTemplateAsset`, `GridViewImageVariant` |
+| KPI and charts | `KpiSpec`, `KpiAggregate`, `ChartType`, `ChartDataSource`, `ColumnFormat`, `CHART_PALETTE`, `chart_palette_color` |
+| Layout and page | `GridViewStyle`, `GridViewTrustedStyle`, `GridViewMeta`, `GridViewBlock`, `GridViewBlockBase`, `GridViewBlockType`, `BlockType` |
+| Lazy blocks | `GridViewLazyBlock`, `GridViewLazyDefaults`, `GridViewLazyResponse` |
+| Host | `GridViewHost`, `GridViewHostConfig`, `GridPrefs` |
+| Validation | `GridViewResult`, `GridViewDiagnostic`, `GridViewPolicy` |
+| Wire shapes | `ChartSpecWire`, `ChartOverlayWire`, `SeriesSpecWire`, `ColumnSpecWire`, `KpiSpecWire` |
+| A2UI | `A2UICatalog`, `A2UIIntent`, `A2UIPatch`, `A2UIPatchOp`, `A2UISurface` |
+
+## Validation and wire
+
+```python
+from grid_view_spec import normalize_spec, spec_from_wire, spec_to_wire, validate_spec
+
+result = validate_spec(spec)
+result.ok, result.diagnostics
+```
+
+`validate_spec` and `spec_from_wire` return `GridViewResult`. See [JSON Schema](json-schema.md).
+
 ## Export
 
 ```python
@@ -59,6 +96,14 @@ from grid_view_spec.export.xlsx import XlsxReport, XlsxSheet
 
 Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
 
+`grid_view_spec.export` re-exports these names and adds:
+
+| Purpose | Names |
+|---------|-------|
+| Registry | `get_pdf_export`, `get_xlsx_export`, `clear_pdf_exports`, `clear_xlsx_exports`, `register_export_template_dir` |
+| Pipeline | `ExportRequestContext`, `GridViewExportPayload`, `ResolvedExportTable`, `build_export_payload`, `resolve_export_table`, `render_pdf_html`, `render_xlsx_report`, `spec_to_html` |
+| Workbook layout | `XlsxCell`, `XlsxRow`, `XlsxColWidth`, `XlsxMergeRange` |
+
 ## Django backend
 
 ```python
@@ -70,25 +115,57 @@ from grid_view_spec.backends.django.ag_grid import (
     apply_grid_filters,
     apply_grid_sort,
     parse_active_col_ids,
+    resolve_export_columns,
 )
+from grid_view_spec.backends.django.facets import compute_queryset_facets
+from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
 from grid_view_spec.backends.django.hrefs import export_pdf_href, export_xlsx_href
 from grid_view_spec.backends.django.models import GridPreference
 ```
 
+`grid_view_spec.backends.django` exports `DjangoGridViewHost`, `DjangoOrmPrefs`, `django_host`, and
+the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_response`,
+`save_grid_prefs`. Import `GridPreference` only after Django has loaded its apps.
+
+## Other hosts
+
+```python
+from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
+from grid_view_spec.backends.jinja2.renderer import render_html
+from grid_view_spec.backends.starlette.host import StarletteGridViewHost
+from grid_view_spec.backends.starlette.routes import page_route
+from grid_view_spec.backends.starlette.static import grid_static_mount
+from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
+```
+
+See [Host contract](../integration/host-contract.md).
+
 ## Search (ORM)
 
 ```python
-from grid_view_spec.backends.django.search import apply_queryset_search
-from grid_view_spec.search.smart import parse_smart_query, apply_smart_queryset_search
+from grid_view_spec.backends.django.search import (
+    apply_queryset_search,
+    parse_column_filters_from_request,
+)
+from grid_view_spec.backends.django.queryset_search import apply_smart_queryset_search
+from grid_view_spec.search.smart import parse_smart_query
 from grid_view_spec.search.column import parse_column_filters
+from grid_view_spec.search.facet_registry import FacetSource, register_facet_source
+from grid_view_spec.search.facets import apply_faceted_options, compute_row_facets
 ```
 
 ## Render
 
 ```python
 from grid_view_spec.render import render_grid_view_spec, build_render_context
+
+html = render_grid_view_spec(spec, rows, host=host)
 ```
+
+`backend="context"` returns the `GridViewRenderContext` and `backend="json"` a wire dictionary.
+The module also exports the context types `GridViewAssetPlan` and `GridViewResolvedBlock`.
 
 Strict typing: package ships `py.typed`; run `basedpyright --warnings` on host code that constructs specs.
 

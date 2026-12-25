@@ -18,7 +18,7 @@ class PdfBackend(Protocol):
     def render_html(self, html: str, *, options: PdfOptions | None = None) -> bytes: ...
 
 
-class WeasyPrintBackend:
+class WeasyPrintBackend(PdfBackend):
     def render_html(self, html: str, *, options: PdfOptions | None = None) -> bytes:
         import weasyprint
 

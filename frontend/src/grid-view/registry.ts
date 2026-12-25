@@ -1,3 +1,4 @@
+import { cssEscape } from "./dom-utils";
 import type { ByIdRegistry, GridHandle } from "./types";
 
 const _byGridId = new Map<string, GridHandle>();
@@ -15,9 +16,7 @@ export const byId: ByIdRegistry = {
     const id = String(gridId);
     if (_byGridId.has(id)) return _byGridId.get(id) ?? null;
     const esc =
-      typeof CSS !== "undefined" && CSS.escape
-        ? CSS.escape(id)
-        : id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      cssEscape(id);
     const shell = document.querySelector<HTMLElement>(`[data-grid-id="${esc}"]`);
     if (shell?._colSettings) return shell._colSettings;
     return null;

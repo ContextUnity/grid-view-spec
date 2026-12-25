@@ -7,12 +7,12 @@ template). Documented ``GridViewTable.extra`` keys map to camelCase JS config ke
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 
+from grid_view_spec.render.table_edit import column_editor_config, table_edit_config
 from grid_view_spec.types.formatters import CurrencyFormatter, DateTimeFormatter
-from grid_view_spec.types.json import JsonObject, JsonValue
-from grid_view_spec.types.table_v2 import GridViewTable
+from grid_view_spec.types.json import JsonObject, JsonValue, json_script
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 
 
 def currency_formatter_config(formatter: CurrencyFormatter) -> JsonObject:
@@ -43,6 +43,60 @@ def date_time_formatter_config(formatter: DateTimeFormatter) -> JsonObject:
     }
 
 
+def _ag_filter(col: GridViewColumn, block: GridViewTable) -> object:
+    if block.search_mode in ("toolbar", "disabled"):
+        return "none"
+    default = "smart" if col.filter and col.filter.type == "set" else ""
+    return col.extra.get("ag_filter", default)
+
+
+def _column_config(col: GridViewColumn, block: GridViewTable) -> dict[str, object]:
+    config: dict[str, object] = {
+        "id": col.id,
+        "field": col.field or col.id,
+        "label": col.label,
+        "hidden": col.hidden,
+        "type": col.type or "text",
+        "renderer": col.renderer,
+        "editable": col.editable,
+        "width": col.width,
+        "minWidth": col.min_width,
+        "sortable": col.sortable,
+        "pinned": col.pinned or "",
+        "menuGroup": col.menu_group,
+        "agFilter": _ag_filter(col, block),
+        "checkboxSelection": bool(col.extra.get("checkbox_selection")),
+        "extra": dict(col.extra),
+    }
+    if editor := column_editor_config(col):
+        config["editor"] = editor
+    if col.filter is not None and col.filter.type == "set" and col.filter.options:
+        config["filterLabels"] = {opt.value: opt.label for opt in col.filter.options}
+    if col.currency_formatter is not None:
+        config["currencyFormatter"] = currency_formatter_config(col.currency_formatter)
+    if col.type in {"date", "datetime"} and col.date_time_formatter is not None:
+        config["dateTimeFormatter"] = date_time_formatter_config(col.date_time_formatter)
+    return config
+
+
+def _row_behaviour_config(extra: Mapping[str, object]) -> dict[str, object]:
+    """Optional row selection, dragging and sizing keys from ``GridViewTable.extra``."""
+    config: dict[str, object] = {}
+    if extra.get("row_selection"):
+        config["rowSelection"] = extra["row_selection"]
+    if extra.get("row_click_selection") == "toggle":
+        config["rowClickSelection"] = "toggle"
+    if extra.get("row_drag_entire_row"):
+        config["rowDragEntireRow"] = True
+    if extra.get("row_drag_multi_row"):
+        config["rowDragMultiRow"] = True
+    if extra.get("fit_columns"):
+        config["fitColumns"] = True
+    if extra.get("row_height"):
+        config["rowHeight"] = extra["row_height"]
+    return config
+
+
 def ag_grid_spec_config(
     block: GridViewTable,
     block_id: str,
@@ -60,38 +114,7 @@ def ag_grid_spec_config(
         "gridId": block_id,
         "containerId": f"cm-ag-grid-container-{block_id}",
         "groupsOrder": list(block.header.groups_order),
-        "columns": [
-            {
-                "id": col.id,
-                "field": col.field or col.id,
-                "label": col.label,
-                "hidden": col.hidden,
-                "type": col.type or "text",
-                "renderer": col.renderer,
-                "editable": col.editable,
-                "width": col.width,
-                "minWidth": col.min_width,
-                "sortable": col.sortable,
-                "pinned": col.pinned or "",
-                "menuGroup": col.menu_group,
-                "agFilter": col.extra.get(
-                    "ag_filter", "smart" if col.filter and col.filter.type == "set" else ""
-                ),
-                "checkboxSelection": bool(col.extra.get("checkbox_selection")),
-                "extra": dict(col.extra),
-                **(
-                    {"currencyFormatter": currency_formatter_config(col.currency_formatter)}
-                    if col.currency_formatter is not None
-                    else {}
-                ),
-                **(
-                    {"dateTimeFormatter": date_time_formatter_config(col.date_time_formatter)}
-                    if col.type in {"date", "datetime"} and col.date_time_formatter is not None
-                    else {}
-                ),
-            }
-            for col in block.columns
-        ],
+        "columns": [_column_config(col, block) for col in block.columns],
         "presets": dict(presets) if presets is not None else {},
         "syncUrlState": extra.get("sync_url_state", True),
         "urlPageStateKeys": url_page_state_keys,
@@ -115,20 +138,12 @@ def ag_grid_spec_config(
             "params": dict(src.params),
             "anchor": src.anchor,
         }
-    if extra.get("row_selection"):
-        config["rowSelection"] = extra["row_selection"]
-    if extra.get("row_click_selection") == "toggle":
-        config["rowClickSelection"] = "toggle"
-    if extra.get("row_drag_entire_row"):
-        config["rowDragEntireRow"] = True
-    if extra.get("row_drag_multi_row"):
-        config["rowDragMultiRow"] = True
-    if extra.get("fit_columns"):
-        config["fitColumns"] = True
-    if extra.get("row_height"):
-        config["rowHeight"] = extra["row_height"]
+    config.update(_row_behaviour_config(extra))
     if searches:
         config["searches"] = list(searches)
+    edit = table_edit_config(block)
+    if edit is not None:
+        config["edit"] = edit
     return config
 
 
@@ -140,7 +155,4 @@ def ag_grid_spec_config_json(
     searches: Sequence[str] = (),
 ) -> str:
     """Serialize :func:`ag_grid_spec_config` to a JSON string for the template."""
-    serialized = json.dumps(
-        ag_grid_spec_config(block, block_id, presets=presets, searches=searches)
-    )
-    return serialized.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    return json_script(ag_grid_spec_config(block, block_id, presets=presets, searches=searches))

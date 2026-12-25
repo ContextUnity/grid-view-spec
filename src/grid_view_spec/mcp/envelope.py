@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
+from grid_view_spec.wire_decode import WireDepthError
 
 McpDiagnosticSeverity = Literal["error", "warning", "info"]
 
@@ -34,6 +36,8 @@ class GridViewMcpPolicy:
     strict_unknown_config: bool = False
     registered_renderers: tuple[str, ...] = ()
     registered_validators: tuple[str, ...] = ()
+    allow_template_assets: bool = False
+    allow_external_endpoints: bool = False
 
     def to_grid_view_policy(self) -> GridViewPolicy:
         return GridViewPolicy(
@@ -43,6 +47,8 @@ class GridViewMcpPolicy:
             strict_unknown_config=self.strict_unknown_config,
             registered_renderers=self.registered_renderers,
             registered_validators=self.registered_validators,
+            allow_template_assets=self.allow_template_assets,
+            allow_external_endpoints=self.allow_external_endpoints,
         )
 
 
@@ -62,3 +68,16 @@ def envelope(
 ) -> McpEnvelope:
     ok = not any(item["severity"] == "error" for item in diagnostics)
     return {"ok": ok, "tool": tool, "data": data, "diagnostics": diagnostics}
+
+
+def invalid_wire_envelope(tool: str, spec: Mapping[str, object], error: Exception) -> McpEnvelope:
+    """Envelope for a spec that cannot be decoded from its wire form."""
+    diagnostic: McpDiagnostic = {
+        "severity": "error",
+        "code": "invalid_wire",
+        "path": "",
+        "message": str(error),
+    }
+    # Input refused for its depth cannot be serialized back to the client.
+    data: dict[str, object] = {} if isinstance(error, WireDepthError) else {"spec": dict(spec)}
+    return envelope(tool, data, [diagnostic])

@@ -1,4 +1,4 @@
-"""JSON wire backend for resolved render contexts."""
+"""JSON wire form of a resolved render context."""
 
 from __future__ import annotations
 

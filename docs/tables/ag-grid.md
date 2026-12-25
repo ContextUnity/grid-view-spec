@@ -1,46 +1,84 @@
 # AG-Grid integration
 
-Extension layer for [AG Grid Community](https://www.ag-grid.com/) 31.x in Django: toolbar,
-`AgGridHost`, browser-local page state, infinite-model HTTP contract, server XLSX sync.
+`GridViewTable(backend="ag_grid")` renders an [AG Grid Community](https://www.ag-grid.com/) 31.x
+table: toolbar, browser-local page state, infinite-model HTTP contract, server XLSX sync.
 
 | Component | Owner |
 |-----------|-------|
-| `gridApi`, `columnDefs`, cell renderers, filter components | Host |
+| `GridViewTable` spec, or `columnDefs` for a hand-wired grid | Host |
 | JSON data API, ORM field maps, row serialization | Host |
 | `AgGridPageSpec`, XLSX column resolution | Host (spec) + package (helpers) |
-| `AgGridHost`, toolbar, modal, search bar | Package |
-| `GridView.AgGrid`, `grid_view_spec.backends.django.ag_grid` | Package |
+| Boot, `GridView.AgGrid.Host`, filters, toolbar, column settings | Package |
+| `grid_view_spec.backends.django.ag_grid` | Package |
 | `GridPreference` (named presets, saved searches) | Package model; host mounts save URL |
 
-## CDN pins (`conf.py`)
+## Declare the table
 
-AG-Grid and SortableJS load from CDN on AG-Grid pages. Versions are **pinned in Django settings**, not hardcoded in templates — host apps can override for self-hosting or semver bumps without forking JS.
+```python
+from grid_view_spec.types import GridViewColumn, GridViewDataSource, GridViewTable
+
+GridViewTable(
+    id="products",
+    backend="ag_grid",
+    columns=(
+        GridViewColumn(id="sku", label="SKU"),
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="cost", label="Cost", type="currency", hidden=True),
+    ),
+    datasource=GridViewDataSource(endpoint="/api/products/"),
+    settings=("modal",),
+    extra={"cache_block_size": 100, "row_height": 48},
+)
+```
+
+The render emits the container `#cm-ag-grid-container-<id>` and a JSON boot config; the runtime
+loads the AG Grid assets and creates the grid. With a `datasource` the grid uses the infinite row
+model; without one it uses the client-side row model and the host supplies the row data.
+The endpoint is read with `GET`. Rows need an `id` key.
+
+| `GridViewTable.extra` key | Default | Effect |
+|---------------------------|---------|--------|
+| `sync_url_state` | `True` | Mirror search and filters to the page URL |
+| `url_page_state_keys` | `()` | URL parameters sent with every data request |
+| `filters_selector` | `""` | CSS selector of the filter bars whose values are sent with every data request |
+| `row_count_selector` | `""` | Element that receives the total row count |
+| `xlsx_export_selector` | `""` | Export link kept in sync with the grid |
+| `cache_block_size` | `100` | Rows per block |
+| `dictionary_url` | — | Set-filter endpoint; see [Faceted set filter](#faceted-set-filter-package-dictionary-endpoint) |
+| `columns_var` | — | Global JavaScript path of host `columnDefs`; replaces `columns` |
+| `row_selection` | — | AG Grid `rowSelection` |
+| `row_click_selection` | — | `"toggle"` toggles a row on click |
+| `row_drag_entire_row`, `row_drag_multi_row` | `False` | Row dragging |
+| `fit_columns` | `False` | Fit the columns to the grid width |
+| `row_height` | `60` | Row height in pixels |
+
+Column options: [Columns and renderers](columns.md#backend-options-in-extra).
+
+## Script and style sources
+
+The package ships AG Grid 31.3.4 as static files under `grid_view_spec/vendor/`, so AG Grid pages
+work without a CDN. ECharts loads from jsDelivr on pages with charts. Django settings replace the
+sources:
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
-| `GRID_VIEW_SPEC_AG_GRID_VERSION` | `31.3.4` | AG-Grid Community semver (jsDelivr URL built automatically) |
-| `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | *(built from version)* | Full script URL override (self-hosted mirror) |
-| `GRID_VIEW_SPEC_SORTABLE_VERSION` | `1.15.2` | SortableJS for column-settings drag-reorder |
-| `GRID_VIEW_SPEC_SORTABLE_CDN_URL` | *(built from version)* | Full Sortable script URL override |
-| `GRID_VIEW_SPEC_ECHARTS_VERSION` | `5.5.1` | ECharts semver (host base template) |
-| `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | *(built from version)* | Full ECharts script URL override |
+| `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | bundled file | AG Grid script URL |
+| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | bundled files | AG Grid stylesheet URLs; set both |
+| `GRID_VIEW_SPEC_AG_GRID_VERSION` | `31.3.4` | Version of the jsDelivr stylesheets used when only the script URL is replaced |
+| `GRID_VIEW_SPEC_ECHARTS_VERSION` | `5.5.1` | ECharts version |
+| `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | *(built from version)* | ECharts script URL |
 
 ```python
 # settings.py — optional overrides
-GRID_VIEW_SPEC_AG_GRID_VERSION = "31.3.4"
-# GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://static.myapp.example/vendor/ag-grid-community.min.js"
-GRID_VIEW_SPEC_SORTABLE_VERSION = "1.15.2"
+GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://static.myapp.example/vendor/ag-grid-community.min.js"
+GRID_VIEW_SPEC_AG_GRID_CSS_URL = "https://static.myapp.example/vendor/ag-grid.css"
+GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL = "https://static.myapp.example/vendor/ag-theme-quartz.css"
 GRID_VIEW_SPEC_ECHARTS_VERSION = "5.5.1"
 ```
 
-Host base template (charts):
-
-```django
-<script src="{{ echarts_cdn_url }}"></script>
-{# or in view context: from grid_view_spec.backends.django.conf import echarts_cdn_url #}
-```
-
-Python helpers: `grid_view_spec.backends.django.conf.ag_grid_cdn_url()`, `sortable_cdn_url()`, `echarts_cdn_url()`.
+`{% grid_view_spec_assets %}` emits the tags. A base template that loads a script itself uses the
+template tags `{% ag_grid_cdn_url %}` and `{% echarts_cdn_url %}`. The Python helpers of the same
+names live in `grid_view_spec.backends.django.conf`.
 
 ## Architecture
 
@@ -48,13 +86,13 @@ Python helpers: `grid_view_spec.backends.django.conf.ag_grid_cdn_url()`, `sortab
 flowchart TB
   subgraph browser
     AG[gridApi infinite model]
-    MGR[AgGridHost]
+    MGR[GridView.AgGrid.Host]
     AJS[GridView.AgGrid]
     LS[(GridView.PageState)]
   end
 
   subgraph host_django
-    COL[columnDefs TS/JS]
+    COL[GridViewTable spec]
     VIEW[page view]
     API[GET data API]
     XLSX[GET export/xlsx builder]
@@ -93,8 +131,9 @@ flowchart TB
 
 | Field | Type | Rule |
 |-------|------|------|
-| `data` | `object[]` | One object per row; keys = `columnDefs[].field` / `colId` |
-| `lastRow` | `int` | Total row count after server filters (not page size) |
+| `data` | `object[]` | One object per row; keys = column `field` |
+| `lastRow` | `int`, optional | Total row count after server filters (not page size); without it the grid keeps asking for blocks |
+| `totalCount` | `int`, optional | Count shown in the toolbar counters instead of `lastRow` |
 
 Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column order, not `Object.keys(row)`.
 
@@ -106,29 +145,46 @@ Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column or
 | `endRow` | `createInfiniteDatasource` | int | Block end (exclusive) |
 | `filters` | AG Grid `filterModel` | JSON object | Server-side column filters |
 | `sort` | AG Grid sort model | JSON array | Server-side sort |
-| `q` | Search bar (`manager._searchText`) | string | Quick search |
+| `q` | Toolbar search, else URL `q` | string | Quick search |
 | `cols` | Visible columns | comma-separated | Multi-column search scope |
 | `export_cols` | `syncExportHref` only | comma-separated | XLSX column ids (not sent on infinite fetch) |
 | `action` | Host | string | e.g. `dictionary` for set-filter values |
 | `field` | Host | string | Column id when `action=dictionary` |
 
-Host-specific params (period, tab, …) pass via `getExtraParams` in JS and replay in export builders.
+Host-specific params (period, tab, …) come from `url_page_state_keys` and `filters_selector`, or from
+`getExtraParams` in a hand-wired grid, and replay in export builders.
 
 ### Filter JSON (`filters` param)
 
-Set filter (custom or AG set):
+Set filter:
 
 ```json
 { "status": { "values": ["Active", "Pending"] } }
 ```
 
-Text filter:
+Expression filter, the default column filter. `numeric` is `true` for `number` and `currency` columns:
+
+```json
+{ "cost": { "filterType": "cm-expr", "expr": ">10", "numeric": true } }
+```
+
+Empty and non-empty cells:
+
+```json
+{ "cost": { "mode": "empty", "numeric": true } }
+```
+
+Text filter of a host-defined column:
 
 ```json
 { "sku": { "filterType": "text", "type": "contains", "filter": "abc" } }
 ```
 
 Supported text `type` values in `apply_grid_filters`: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
+
+`apply_grid_filters` translates one expression per column: `!negation`, `^prefix`, `suffix$`, and `%`
+wildcards on text columns; comparisons, `10..20` ranges, and plain numbers on numeric columns. A blank
+or `-` text value and a `0` numeric value count as empty. It ignores columns missing from `field_map`.
 
 Pass `format_filter_value(col_id, display_value)` when DB values differ from filter labels.
 
@@ -138,16 +194,21 @@ Pass `format_filter_value(col_id, display_value)` when DB values differ from fil
 [{ "colId": "registered_esoz", "sort": "desc" }]
 ```
 
-Only the first entry is applied; host supplies `field_map: colId → ORM path`.
+`apply_grid_sort` applies the first entry, keeps nulls last, and breaks ties by `-id`
+(`tie_breaker`). The host supplies `field_map: colId → ORM path`.
 
 ### Dictionary action
+
+A host endpoint can serve set-filter values itself, for example under `action=dictionary`:
 
 ```
 GET /api/products/?action=dictionary&field=record_match_status
 → { "values": ["…", "…"] }
 ```
 
-Wire `dictionaryUrl` in `gridOptions.context`.
+Set `extra={"dictionary_url": "/api/products/?action=dictionary"}`. The grid requests it with `field`,
+`grid`, the current page parameters, and `q`. Without a dictionary URL the checklist lists the loaded
+rows.
 
 ### Faceted set filter (package dictionary endpoint)
 
@@ -159,33 +220,45 @@ GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current params>
 → { "values": [{"value": "Adult", "count": 42}, …] }
 ```
 
-```javascript
-gridOptions.context = {
-  gridId: "doctors",
-  dictionaryUrl: "/grid/filter-dictionary/",
-  // …
-};
+```python
+extra={"dictionary_url": "/grid/filter-dictionary/"}
 ```
 
 Register a `FacetSource` per grid at startup so the endpoint can resolve the filtered
 source and count distinct values — see [Faceted filtering](../filtering/facets.md) for the
-full callback contract and an NSZU example. Mount the route via
+full callback contract and an example. Mount the route via
 `include("grid_view_spec.backends.django.urls")` — [Django integration](../integration/django.md).
 
 ### Python: `InfiniteGridParams`
 
 ```python
+from django.http import HttpRequest, JsonResponse
+
 from grid_view_spec.backends.django.ag_grid import (
     apply_grid_filters,
     apply_grid_sort,
     parse_infinite_params,
 )
+from grid_view_spec.backends.django.search import apply_queryset_search
 
-params = parse_infinite_params(request)  # default_page_size=100
-# params.start_row, params.end_row, params.search_query
-# params.visible_cols, params.filters, params.sort_model
-# params.action, params.action_field
+FIELD_MAP = {"sku": "sku", "name": "name", "cost": "cost"}
+
+
+def products_data(request: HttpRequest) -> JsonResponse:
+    params = parse_infinite_params(request)  # default_page_size=100
+    qs = Product.objects.all()
+    qs = apply_queryset_search(qs, params.search_query, fields=("sku", "name"))
+    qs = apply_grid_filters(qs, params.filters, FIELD_MAP)
+    qs = apply_grid_sort(qs, params.sort_model, FIELD_MAP)
+    page = qs[params.start_row : params.end_row]
+    return JsonResponse({
+        "data": list(page.values("id", "sku", "name", "cost")),
+        "lastRow": qs.count(),
+    })
 ```
+
+`params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
+raises `BadRequest`, which Django answers with status 400.
 
 ## AgGridPageSpec contract
 
@@ -208,11 +281,12 @@ PRODUCTS_PAGE_SPEC = AgGridPageSpec(
 | `label` | — | XLSX header, UI labels |
 | `hide` | `False` | Default visibility when no live grid snapshot |
 | `exportable` | `True` | Included in export resolution |
+| `column_filter` | `default` | Column filter kind |
 
 | `resolve_export_columns(spec, request)` input | Result |
 |-----------------------------------------------|--------|
 | `export_cols=a,b,c` (subset of exportable ids) | Those ids in request order |
-| `export_cols` absent or empty | All columns with `exportable=True` and `hide=False` |
+| `export_cols` absent, empty, or without any exportable id | All columns with `exportable=True` and `hide=False` |
 
 Constant: `EXPORT_COLS_PARAM = "export_cols"`.
 
@@ -226,19 +300,19 @@ Load assets once per page (base template, outside HTMX swaps):
 {% grid_view_spec_assets part='js' force_core=True %}
 ```
 
-AG Grid Community + SortableJS from CDN in the same base template.
+`render_grid_view_spec` marks the assets a page needs, so AG Grid files load only on AG Grid pages.
 
 ### Boot sequence
 
 ```mermaid
 sequenceDiagram
-  participant T as scripts.html
-  participant M as AgGridHost
+  participant T as GridView boot
+  participant M as AgGrid.Host
   participant G as gridApi
   participant A as GridView.AgGrid
   participant S as data API
 
-  T->>M: initGrid(container, gridOptions)
+  T->>M: initGrid()
   M->>M: resolve page state and native initialState
   M->>G: createGrid(initialState)
   Note over G: restored columns are present before first paint
@@ -250,14 +324,14 @@ sequenceDiagram
 ```
 
 ```javascript
-// This is a later dynamic-column update, after createGrid has made manager.gridApi.
-// PageState is resolved before grid creation and is not reapplied here.
-manager.gridApi.setGridOption("columnDefs", ProductColumns);
-manager.gridApi.setGridOption(
+// A later update by host code, after the grid is created.
+const host = GridView.byId.get("products");
+host.gridApi.setGridOption("columnDefs", ProductColumns);
+host.gridApi.setGridOption(
   "datasource",
   GridView.AgGrid.createInfiniteDatasource({
     url: "/api/products-data/",
-    manager: manager,
+    gridId: "products",
     getExtraParams: () => ({ period: "2025-01" }),
     onLastRow: (count) => { /* toolbar counter */ },
   })
@@ -267,20 +341,25 @@ manager.gridApi.setGridOption(
 Refreshing definitions keeps live width, visibility, pin, and order state for retained
 column ids; newly returned ids follow the refreshed definition order and removed ids
 disappear. Do not reapply startup `PageState` after a runtime refresh. See
-[Dynamic columns](columns.md) for the source and anchor contract.
+[Dynamic columns](columns.md#dynamic-columns) for the source and anchor contract.
 
 ### `gridOptions.context`
 
+A rendered spec fills the context itself. A hand-wired grid sets it:
+
 | Key | Default | Contract |
 |-----|---------|----------|
-| `gridId` | — | Equals `grid_id` in `scripts.html` and `GridPreference.grid_id` |
+| `gridId` | — | Equals the block id and `GridPreference.grid_id` |
 | `syncUrlState` | `true` | `history.replaceState` for `q`, `filters`, `urlPageStateKeys` |
 | `urlPageStateKeys` | keys from `getPageState()` | Domain params mirrored to URL |
 | `getPageState()` | — | Returns `{ period: ["2024-01"], … }` for filter bar |
 | `applyPageState(state, opts)` | — | Restores domain filter bar |
-| `onFilterChanged(manager)` | — | Hook after AG filter change (export sync) |
-| `onDataReload(manager)` | — | Hook after manual search reload; otherwise export links are synced automatically |
+| `onFilterChange(host)` or `onFilterChanged(host)` | — | Hook after AG filter change (export sync) |
+| `onDataReload(host)` | — | Hook after manual search reload; otherwise export links are synced automatically |
 | `dictionaryUrl` | — | Base URL for set-filter dictionary fetch |
+
+`document` receives `cm-grid-ready` after the grid is created and `cm-grid-state-change` when its
+state changes, both with `detail.gridId`.
 
 The rendered spec identity and optional `GridViewConfig.page_state_scope` select
 browser page state. GridViewSpec does not read renderer-specific browser keys.
@@ -288,14 +367,15 @@ browser page state. GridViewSpec does not read renderer-specific browser keys.
 ### Export href sync
 
 ```javascript
-GridView.AgGrid.syncExportHref(linkEl, manager, {
+GridView.AgGrid.syncExportHref(linkEl, host, {
   getExtraParams: () => ({ period: "2025-01" }),
   exportColumns: true,  // writes export_cols (default true)
 });
 ```
 
 `syncExportHref` accepts either a runtime handle or a grid id string. `syncExportLinks`
-updates every `[data-cm-export-sync][data-cm-grid-id="…"]` link for the grid.
+updates every `[data-cm-export-sync][data-cm-grid-id="…"]` link for the grid. Both write the search,
+filters, sort, and visible columns of the grid.
 
 ```javascript
 GridView.AgGrid.syncExportHref(linkEl, "products", {
@@ -304,7 +384,8 @@ GridView.AgGrid.syncExportHref(linkEl, "products", {
 GridView.AgGrid.syncExportLinks("products");
 ```
 
-Call on first load and on filter/column/search changes; invoke again in link `onclick` before navigation.
+Toolbar export links stay in sync without host code. A host link outside the toolbar calls
+`syncExportHref` on first load and after filter, column, and search changes.
 
 | `syncExportHref` option | Default | Effect |
 |-------------------------|---------|--------|
@@ -313,52 +394,35 @@ Call on first load and on filter/column/search changes; invoke again in link `on
 
 ## Page wiring
 
-### Template (GridViewSpec v2)
+### Template
 
 ```django
 {% load grid_view_spec %}
 {% render_grid_view_spec page.spec page.rows %}
-{% grid_view_spec_assets part='ag_grid' %}
 ```
 
-For hand-wired AG-Grid pages (without full spec render), load assets in base layout:
+Render the spec before the asset tags run, or call
+`grid_view_spec.backends.django.assets.mark_assets_from_spec(request, spec)` in the view when the
+styles are emitted in `<head>`. `{% grid_view_spec_assets part='ag_grid' %}` adds only the AG Grid
+scripts; use it when the page shell already emitted the core bundle.
 
-```django
-{% grid_view_spec_assets part='css' %}
-{# … page body with #products-grid … #}
-{% grid_view_spec_assets part='js' force_core=True %}
-{% grid_view_spec_assets part='ag_grid' %}
-```
+### Saved presets and searches
 
-Column settings and export hrefs use `{% grid_view_spec_assets %}` with toolbar blocks.
-
-### Host view
-
-```python
-import json
-from grid_view_spec.backends.django.models import GridPreference
-
-def products_view(request):
-    presets, searches = {}, []
-    if request.user.is_authenticated:
-        pref = GridPreference.objects.filter(user=request.user, grid_id="products").first()
-        if pref:
-            presets, searches = pref.col_presets, pref.searches
-    return render(request, "products.html", {
-        "ag_grid_presets": json.dumps(presets),
-        "ag_grid_searches": json.dumps(searches),
-    })
-```
+`DjangoGridViewHost` loads the presets and searches of the signed-in user for the block id and passes
+them to the grid. The view does not add them to the template context.
 
 ### Save preferences URL (host-mounted)
 
-Package ships `save_grid_settings` view; host registers it with name **`api_grid_preferences`**:
+Include `grid_view_spec.backends.django.urls`, or register the view under the name
+**`api_grid_preferences`**:
 
 ```python
-from grid_view_spec.backends.django.views import save_grid_settings
+from django.urls import path
+
+from grid_view_spec.backends.django.views import save_grid_prefs
 
 urlpatterns = [
-    path("api/grid/preferences/", save_grid_settings, name="api_grid_preferences"),
+    path("api/grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
 ]
 ```
 
@@ -366,25 +430,27 @@ urlpatterns = [
 
 ```django
 <a href="{% export_xlsx_href 'products' period=period_filter %}"
-   id="products-xlsx"
-   onclick="syncProductsExport();">XLSX</a>
+   data-cm-export-sync data-cm-grid-id="products">XLSX</a>
 ```
 
 ```python
-register_xlsx_export("products_page", build_products_xlsx_job, filename_fn=…)
+from grid_view_spec.export import register_xlsx_export
+
+register_xlsx_export("products", build_products_xlsx_job)
 ```
+
+See [XLSX export](../export/xlsx.md) for the builder contract.
 
 ## Persistence
 
-Column settings UI lives in `grid-view.min.js` (`GridView.createColumnSettings`).
-`AgGridHost` binds it after `gridApi` initialization; Simple Table uses the DOM
-adapter. See [Column settings](settings.md).
+Column settings live in the core bundle (`GridView.createColumnSettings`). The grid host binds them
+after it creates the grid; the simple table uses the DOM adapter. See [Column settings](settings.md).
 
 AG Grid uses two persistence mechanisms:
 
 | Mechanism | Identity | Contents |
 |-----------|----------|----------|
-| Browser-local `GridView.PageState` | `spec.id` + optional scope + namespace | `grid.<block-id>.columns` and `grid.<block-id>.ag_grid` snapshots |
+| Browser-local `GridView.PageState` | `spec.id` + optional scope + namespace | `grid.<block-id>.columns`, `grid.<block-id>.ag_grid`, and `grid.<block-id>.presets` |
 | Named `GridPreference` | Authenticated user + `grid_id` | User-named column presets and saved search bookmarks |
 
 The URL is not a persistence mechanism. It carries shareable request state. URL
@@ -403,54 +469,32 @@ layout without writing it to Django. Named presets and searches use
 | AG filters | URL `?filters=` → browser-local page state |
 | Host URL state | Host URL value → host page-state namespace |
 
-See [Page state](../persistence/page-state.md) for namespaces and compatibility.
+See [Page state](../persistence/page-state.md) for namespaces.
 See [Saved preferences](../persistence/preferences.md) for the named-preference API.
 
 ## Integration checklist
 
 | # | Requirement |
 |---|-------------|
-| 1 | AG Grid + Sortable CDN in base template |
-| 2 | `{% grid_view_spec_assets part='js' force_core=True %}` once per page |
-| 3 | `grid_id` = `context.gridId` = `GridPreference.grid_id` |
-| 4 | `ag_grid_presets`, `ag_grid_searches` in view context |
-| 5 | `api_grid_preferences` → `save_grid_settings`; `migrate grid_view_spec_django` |
-| 6 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
-| 7 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + `syncExportHref` |
-| 8 | Late `columnDefs`: `reapplyPersistedState()` before datasource |
+| 1 | `{% grid_view_spec_assets part='css' %}` and `part='js' force_core=True` once per page |
+| 2 | Block id = `GridPreference.grid_id` = facet source id |
+| 3 | `include("grid_view_spec.backends.django.urls")`; `migrate grid_view_spec_django` |
+| 4 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
+| 5 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + a registered builder |
 
 ## Runtime constraints
 
 | Rule | Detail |
 |------|--------|
-| HTMX | AG Grid CDN and bundle load outside swapped fragments |
+| HTMX | The core bundle loads outside swapped fragments; it loads AG Grid on demand after a swap |
 | Search | Infinite model uses server `q`; not `quickFilterText` |
 | Export | Server XLSX via registered builder — [XLSX export](../export/xlsx.md) |
 | License | AG Grid Community 31.x APIs only |
 
-## Filtered KPI strip
+## KPI and charts on grid rows
 
-```django
-{% render_grid_kpi_strip kpi_specs columns=4 %}
-```
-
-```javascript
-GridView.bindGridKpis({ gridAdapter: GridView.createAgGridAdapter(gridApi) });
-```
-
-See [KPI and charts](../visualization/kpi-charts.md).
-
-## Reference: host integration
-
-| Layer | Module |
-|-------|--------|
-| Spec | `dashboard/items/ag_grid/spec.py` |
-| API | `ag_grid/api.py`, `queryset.py`, `fields.py`, `serializers.py` |
-| XLSX | `export.py` — builder key `items_grid` |
-| Columns | your frontend `columnDefs` |
-| Templates | `_grid_options.html`, `_grid_scripts.html`, `_toolbar.html` |
-
-Typical config: `grid_id="items"`, data endpoint `GET /api/items/data/`.
+`GridView.createAgGridAdapter(gridApi)` exposes the filtered rows of a grid to KPI strips and charts.
+See [KPI and charts](../visualization/kpi-charts.md#bind-to-ag-grid-rows).
 
 ## API reference
 

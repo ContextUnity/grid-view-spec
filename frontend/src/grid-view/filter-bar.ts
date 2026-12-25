@@ -1,18 +1,33 @@
+import { postPreferences } from "../page-state/page-state";
 import { i18n } from "./i18n";
 import { byId, invokeGridAction } from "./registry";
-import { cssEscape, getGlobal, positionFixedOverlay, replaceUrlPreservingState } from "./dom-utils";
+import {
+  cssEscape,
+  formatRecordCount,
+  getGlobal,
+  inputsUnder,
+  positionFixedOverlay,
+  replaceUrlPreservingState,
+} from "./dom-utils";
 import { parseSmartQuery } from "./search/smart-query";
 import { collectColumnFiltersObject, serializeColumnFilters, matchColumnFilter } from "./search/column-filter-state";
 import { initColumnFilters, navigateWithTableFilters } from "./column-filters";
 import { Charts } from "./charts";
 import { Kpi } from "./kpi";
-import { applyClientFilterState, initAllSimpleTables, applyFiltersInScope } from "./simple-table";
+import { applyClientFilterState, applyFiltersInScope } from "./simple-table";
+import { initAllSimpleTables } from "./simple-table-boot";
 import { initButtonEllipsisTips } from "./table-cell-ui";
 import { asHTMLElement, asHtmlInput, isRecord } from "./dom-guards";
 import { resolveToolbarSearchInputForCtx } from "./toolbar-search-input";
 import { initFilterDrawers } from "./filter-drawer";
-
-type FilterState = Record<string, string | string[]>;
+import {
+  selectedFilterValues,
+  filterNavigateHref,
+  buildFilterUrl,
+  withActiveTableColumns,
+  MS_VALUE_CHECKBOX,
+  type FilterState,
+} from "./filter-url";
 
 interface FilterBarOptions {
   navigate?: boolean;
@@ -29,8 +44,6 @@ interface ToolbarSearchContext {
   container: HTMLElement | null;
 }
 
-const MS_VALUE_CHECKBOX =
-  'input[type="checkbox"]:checked:not([data-ui-only])';
 const MS_COUNTABLE =
   'input[type="checkbox"]:not([data-period-all]):not([data-select-all]):not([data-ui-only]):not([data-exclusive-solo])';
 // Leave enough time for a deliberate sequence of checkbox clicks before a
@@ -57,63 +70,6 @@ export function setMultiselectTriggerLabel(root: Element, text: string): void {
   const label = trigger.querySelector(".cm-multiselect-trigger__label");
   if (label) label.textContent = text;
   else trigger.textContent = text;
-}
-
-export function selectedFilterValues(root: Element): FilterState {
-  const state: FilterState = {};
-  root.querySelectorAll("[data-cm-multiselect]").forEach((msEl) => {
-    const ms = asHTMLElement(msEl);
-    if (!ms) return;
-    const param = ms.dataset.filterParam || ms.dataset.filterId || "period";
-    const vals = Array.from(ms.querySelectorAll<HTMLInputElement>(MS_VALUE_CHECKBOX)).map((cb) => cb.value);
-    if (ms.dataset.cmSingleselect === "1") {
-      state[param] = vals[0] || "";
-    } else {
-      state[param] = vals;
-    }
-  });
-  root.querySelectorAll("[data-cm-period-multiselect]").forEach((msEl) => {
-    const ms = asHTMLElement(msEl);
-    if (!ms) return;
-    const param = ms.dataset.filterParam || ms.dataset.filterId || "period";
-    const periodFilter = getGlobal().CMPeriodFilter;
-    const vals =
-      periodFilter && typeof periodFilter.selectedValues === "function"
-        ? periodFilter.selectedValues(ms)
-        : [];
-    if (ms.dataset.cmSingleselect === "1") {
-      state[param] = vals[0] || "";
-    } else {
-      state[param] = vals;
-    }
-  });
-  root.querySelectorAll("select[data-filter-id]").forEach((selEl) => {
-    if (!(selEl instanceof HTMLSelectElement)) return;
-    const param = selEl.name || selEl.dataset.filterId;
-    if (param) state[param] = selEl.value;
-  });
-  const groupedValues = new Map<string, string[]>();
-  root.querySelectorAll<HTMLSelectElement>("select[data-cm-grouped-select]").forEach((select) => {
-    const param = select.name || select.closest<HTMLElement>("[data-filter-id]")?.dataset.filterParam;
-    if (!param) return;
-    const selected = groupedValues.get(param) || [];
-    if (select.value) selected.push(select.value);
-    groupedValues.set(param, selected);
-  });
-  groupedValues.forEach((values, param) => {
-    // Preserve an explicit empty state so buildFilterUrl removes a prior CSV
-    // value rather than leaving it in the browser URL.
-    state[param] = values;
-  });
-  root.querySelectorAll<HTMLInputElement>("[data-cm-filter-input]").forEach((input) => {
-    const field = asHTMLElement(input.closest("[data-filter-id]"));
-    const param = field?.dataset.filterParam || field?.dataset.filterId || input.name;
-    if (!param) return;
-    state[param] = input.type === "checkbox" ? (input.checked ? input.value || "1" : "") : input.value;
-  });
-  const search = asHtmlInput(root.querySelector("[data-cm-search]"));
-  if (search && search.name) state[search.name] = search.value;
-  return state;
 }
 
 export function _updateMultiSelectLabel(ms: HTMLElement): void {
@@ -203,12 +159,6 @@ export function applyFilterValues(root: Element, state: FilterState): void {
     const fallback = Array.from(select.options).find((option) => !option.disabled);
     select.value = selected?.value || fallback?.value || "";
   });
-}
-
-export function filterNavigateHref() {
-  const url = new URL(window.location.href);
-  url.pathname = url.pathname.replace(/\/fragment\/?$/, "/");
-  return url.href;
 }
 
 function resolveToolbarGridId(anchor: Element | null | undefined): string {
@@ -484,6 +434,28 @@ function prepareMultiselectUpdate(
   });
 }
 
+interface FilterControls {
+  selects: HTMLSelectElement[];
+  inputs: HTMLInputElement[];
+  textareas: HTMLTextAreaElement[];
+}
+
+function filterControls(root: HTMLElement): FilterControls {
+  return {
+    selects: Array.from(root.querySelectorAll<HTMLSelectElement>("select")),
+    inputs: Array.from(root.querySelectorAll<HTMLInputElement>("input")),
+    textareas: Array.from(root.querySelectorAll<HTMLTextAreaElement>("textarea")),
+  };
+}
+
+function sameControlCounts(current: FilterControls, next: FilterControls): boolean {
+  return (
+    current.selects.length === next.selects.length &&
+    current.inputs.length === next.inputs.length &&
+    current.textareas.length === next.textareas.length
+  );
+}
+
 function prepareFilterControlUpdate(
   currentRoot: HTMLElement,
   nextRoot: HTMLElement,
@@ -507,22 +479,14 @@ function prepareFilterControlUpdate(
     return;
   }
 
-  const currentSelects = Array.from(currentRoot.querySelectorAll<HTMLSelectElement>("select"));
-  const nextSelects = Array.from(nextRoot.querySelectorAll<HTMLSelectElement>("select"));
-  const currentInputs = Array.from(currentRoot.querySelectorAll<HTMLInputElement>("input"));
-  const nextInputs = Array.from(nextRoot.querySelectorAll<HTMLInputElement>("input"));
-  const currentTextareas = Array.from(currentRoot.querySelectorAll<HTMLTextAreaElement>("textarea"));
-  const nextTextareas = Array.from(nextRoot.querySelectorAll<HTMLTextAreaElement>("textarea"));
-  if (
-    currentSelects.length !== nextSelects.length ||
-    currentInputs.length !== nextInputs.length ||
-    currentTextareas.length !== nextTextareas.length
-  ) {
+  const current = filterControls(currentRoot);
+  const next = filterControls(nextRoot);
+  if (!sameControlCounts(current, next)) {
     throw new Error("Facet response changes the filter control structure");
   }
 
-  currentSelects.forEach((currentSelect, index) => {
-    const nextSelect = nextSelects[index];
+  current.selects.forEach((currentSelect, index) => {
+    const nextSelect = next.selects[index];
     if (
       currentSelect.name !== nextSelect.name ||
       currentSelect.multiple !== nextSelect.multiple ||
@@ -541,8 +505,8 @@ function prepareFilterControlUpdate(
     });
   });
 
-  currentInputs.forEach((currentInput, index) => {
-    const nextInput = nextInputs[index];
+  current.inputs.forEach((currentInput, index) => {
+    const nextInput = next.inputs[index];
     if (
       currentInput.type !== nextInput.type ||
       currentInput.name !== nextInput.name ||
@@ -563,8 +527,8 @@ function prepareFilterControlUpdate(
     });
   });
 
-  currentTextareas.forEach((currentTextarea, index) => {
-    const nextTextarea = nextTextareas[index];
+  current.textareas.forEach((currentTextarea, index) => {
+    const nextTextarea = next.textareas[index];
     if (currentTextarea.name !== nextTextarea.name) {
       throw new Error("Facet response changes the text control structure");
     }
@@ -619,35 +583,27 @@ function canReuseFilterControlRoot(currentRoot: HTMLElement, nextRoot: HTMLEleme
     });
   }
 
-  const currentSelects = Array.from(currentRoot.querySelectorAll<HTMLSelectElement>("select"));
-  const nextSelects = Array.from(nextRoot.querySelectorAll<HTMLSelectElement>("select"));
-  const currentInputs = Array.from(currentRoot.querySelectorAll<HTMLInputElement>("input"));
-  const nextInputs = Array.from(nextRoot.querySelectorAll<HTMLInputElement>("input"));
-  const currentTextareas = Array.from(currentRoot.querySelectorAll<HTMLTextAreaElement>("textarea"));
-  const nextTextareas = Array.from(nextRoot.querySelectorAll<HTMLTextAreaElement>("textarea"));
-  if (
-    currentSelects.length !== nextSelects.length ||
-    currentInputs.length !== nextInputs.length ||
-    currentTextareas.length !== nextTextareas.length
-  ) {
+  const current = filterControls(currentRoot);
+  const next = filterControls(nextRoot);
+  if (!sameControlCounts(current, next)) {
     return false;
   }
   return (
-    currentSelects.every(
+    current.selects.every(
       (currentSelect, index) =>
-        currentSelect.name === nextSelects[index].name &&
-        currentSelect.multiple === nextSelects[index].multiple &&
+        currentSelect.name === next.selects[index].name &&
+        currentSelect.multiple === next.selects[index].multiple &&
         currentSelect.hasAttribute("data-cm-grouped-select") ===
-          nextSelects[index].hasAttribute("data-cm-grouped-select"),
+          next.selects[index].hasAttribute("data-cm-grouped-select"),
     ) &&
-    currentInputs.every(
+    current.inputs.every(
       (currentInput, index) =>
-        currentInput.type === nextInputs[index].type &&
-        currentInput.name === nextInputs[index].name &&
+        currentInput.type === next.inputs[index].type &&
+        currentInput.name === next.inputs[index].name &&
         currentInput.hasAttribute("data-cm-filter-input") ===
-          nextInputs[index].hasAttribute("data-cm-filter-input"),
+          next.inputs[index].hasAttribute("data-cm-filter-input"),
     ) &&
-    currentTextareas.every((currentTextarea, index) => currentTextarea.name === nextTextareas[index].name)
+    current.textareas.every((currentTextarea, index) => currentTextarea.name === next.textareas[index].name)
   );
 }
 
@@ -757,7 +713,7 @@ function restoreFilterFocus(bar: HTMLElement, snapshot: FilterFocusSnapshot | nu
   ) {
     try {
       target.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
-    } catch {
+    } catch { // allow-discard: inputs without a text selection keep focus
       // Inputs without a text selection keep focus without a selection range.
     }
   }
@@ -991,9 +947,7 @@ function applyClientFacetFilters(bar: HTMLElement, state: FilterState): void {
   const target = asHTMLElement(bar.closest(".cm-filters, .cm-toolbar-unified"))?.dataset.target;
   if (!target || !clientParams.size) return;
   const escaped =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(target)
-      : target.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(target);
   applyClientFilterState(document.querySelector("#cm-table-" + escaped), clientState);
 }
 
@@ -1030,6 +984,7 @@ async function refreshFacetsInPlace(
     const requestUrl = resolveFacetsFetchUrl(bar, pageUrl);
     const response = await fetch(requestUrl.href, {
       credentials: "same-origin",
+      mode: "same-origin", // a redirect to another origin is a network error
       headers: { Accept: "text/html" },
       signal: controller.signal,
     });
@@ -1044,8 +999,9 @@ async function refreshFacetsInPlace(
     reconciliations.forEach((reconcile) => reconcile());
     multiselectPanelToRestore = null;
     dispatchFacetRefreshComplete(bar, state, pageRequestUrl.href);
-  } catch {
+  } catch (error) { // allow-discard: the page navigates instead; reported
     if (generation !== facetRefreshGeneration) return;
+    console.warn("facet refresh failed:", pageUrl, error);
     window.location.href = pageUrl;
   } finally {
     if (generation === facetRefreshGeneration) activeFacetRefreshController = null;
@@ -1060,12 +1016,8 @@ function syncToolbarCounterFromTable(gridId: string): void {
   const footer = asHTMLElement(block.querySelector("[data-cm-pagination-total]"));
   const total = footer?.dataset?.cmPaginationTotal || counter.dataset.cmCountTotal || "";
   const shown = block.querySelectorAll("tbody .cm-row:not([hidden])").length;
-  if (total) {
-    counter.textContent = String(shown) + "/" + total;
-    counter.dataset.cmCountTotal = total;
-  } else {
-    counter.textContent = String(shown);
-  }
+  counter.textContent = formatRecordCount(shown, total);
+  if (total) counter.dataset.cmCountTotal = total;
 }
 
 export function navigateFilterState(
@@ -1161,25 +1113,19 @@ function syncToolbarSearchFromUrl(
     asHTMLElement(filterBar?.closest(".cm-filters, .cm-toolbar-unified"))?.dataset.target ||
     asHTMLElement(specRoot?.querySelector("[data-grid-id]"))?.dataset.gridId ||
     "";
-  const inputs = new Set<HTMLInputElement>();
-  const collect = (root: ParentNode | null | undefined): void => {
-    root
-      ?.querySelectorAll<HTMLInputElement>("[data-cm-toolbar-search]")
-      .forEach((input) => inputs.add(input));
-  };
-  collect(specRoot);
-  if (gridId) {
-    collect(
-      document.querySelector(
-        `[data-cm-toolbar-search-root][data-cm-table-grid-id="${cssEscape(gridId)}"]`,
-      ),
-    );
-    collect(
-      document.querySelector(
-        `[data-cm-toolbar-search-root][data-cm-search-scope-id="${cssEscape(gridId)}"]`,
-      ),
-    );
-  }
+  const inputs = inputsUnder("[data-cm-toolbar-search]", [
+    specRoot,
+    ...(gridId
+      ? [
+          document.querySelector(
+            `[data-cm-toolbar-search-root][data-cm-table-grid-id="${cssEscape(gridId)}"]`,
+          ),
+          document.querySelector(
+            `[data-cm-toolbar-search-root][data-cm-search-scope-id="${cssEscape(gridId)}"]`,
+          ),
+        ]
+      : []),
+  ]);
   inputs.forEach((input) => {
     const paramName = input.name || "q";
     const value = nextSearch.get(paramName) ?? "";
@@ -1237,54 +1183,6 @@ function toolbarSearchUsesFragmentNavigation(searchInput: HTMLInputElement): boo
   // Faceted pages route search through a server refresh so option counts update.
   if (specWantsFacets(searchInput)) return true;
   return !!tableFragmentConfig(resolveToolbarGridId(searchInput));
-}
-
-export function buildFilterUrl(baseUrl: string, state: FilterState): string {
-  const url = new URL(baseUrl, window.location.origin);
-  Object.entries(state).forEach(([key, val]) => {
-    if (val === "" || val == null || (Array.isArray(val) && val.length === 0)) {
-      url.searchParams.delete(key);
-      return;
-    }
-    if (Array.isArray(val)) url.searchParams.set(key, val.join(","));
-    else url.searchParams.set(key, String(val));
-  });
-  return url.pathname + url.search;
-}
-
-export function activeExportColIds(gridId: string): string {
-  if (!gridId) return "";
-  const gridView = getGlobal().GridView;
-  const handle =
-    gridView?.byId && typeof gridView.byId.get === "function" ? gridView.byId.get(gridId) : null;
-  if (handle && isRecord(handle) && isRecord(handle.adapter)) {
-    const getDisplayed = handle.adapter.getDisplayedColumnIds;
-    if (typeof getDisplayed === "function") {
-      const ids = getDisplayed.call(handle.adapter);
-      if (Array.isArray(ids)) return ids.map(String).join(",");
-    }
-  }
-  return "";
-}
-
-export function withActiveTableColumns(urlString: string, scopeEl: Element | null | undefined): string {
-  const url = new URL(urlString, window.location.origin);
-  const anchor =
-    scopeEl && scopeEl.closest
-      ? scopeEl.closest("[data-cm-toolbar-search-root], .cm-dashboard-page, .cm-page-table-layout")
-      : null;
-  const toolbarRoot = asHTMLElement(
-    anchor?.querySelector("[data-cm-toolbar-search-root][data-cm-table-grid-id]")
-  );
-  const tableShell = asHTMLElement(anchor?.querySelector("[data-cm-table-shell][data-grid-id]"));
-  const gridId = toolbarRoot?.dataset.cmTableGridId || tableShell?.dataset.gridId || "";
-  const cols = activeExportColIds(gridId);
-  if (cols) url.searchParams.set("export_cols", cols);
-  else url.searchParams.delete("export_cols");
-  const colQ = serializeColumnFilters(anchor || document);
-  if (colQ) url.searchParams.set("col_q", colQ);
-  else url.searchParams.delete("col_q");
-  return url.pathname + url.search;
 }
 
 export function cancelPendingFilterTimers(
@@ -1527,9 +1425,7 @@ export function bindFilterBar(barEl: Element, opts?: FilterBarOptions) {
     }
     if (target && clientParams.size) {
       const escaped =
-        typeof CSS !== "undefined" && CSS.escape
-          ? CSS.escape(target)
-          : target.replace(/\\/g, "\\\\").replace(/\"/g, '\\\"');
+        cssEscape(target);
       applyClientFilterState(document.querySelector("#cm-table-" + escaped), clientState);
     }
     // When we won't navigate, sync the URL BEFORE notifying listeners: AG-Grid
@@ -1551,19 +1447,6 @@ export function bindFilterBar(barEl: Element, opts?: FilterBarOptions) {
   bindFilterControlListeners(bar);
   return { getState: () => selectedFilterValues(bar), buildUrl: buildFilterUrl };
 }
-
-export function getCsrfToken() {
-  if (!document.cookie) return "";
-  const parts = document.cookie.split(";");
-  for (let i = 0; i < parts.length; i++) {
-    const c = parts[i].trim();
-    if (c.indexOf("csrftoken=") === 0) {
-      return decodeURIComponent(c.substring("csrftoken=".length));
-    }
-  }
-  return "";
-}
-
 
 export function setSavedSearchPanelOpen(dropdown: HTMLElement | null, open: boolean) {
   if (!dropdown) return;
@@ -1602,9 +1485,7 @@ export const ToolbarSearch = {
     if (!root || !root.matches("[data-cm-toolbar-search-root]")) {
       if (!scopeId) return null;
       var esc =
-        typeof CSS !== "undefined" && CSS.escape
-          ? CSS.escape(scopeId)
-          : scopeId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        cssEscape(scopeId);
       root = asHTMLElement(
         document.querySelector(
           '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + esc + '"]'
@@ -1638,8 +1519,8 @@ export const ToolbarSearch = {
           });
           if (fromAttr.length) return fromAttr;
         }
-      } catch (e) {
-        /* ignore broken attribute encoding */
+      } catch (error) { // allow-discard: the toolbar works without them; the failure is reported
+        console.error("saved searches attribute is not valid JSON:", raw, error);
       }
     }
     return [];
@@ -1651,15 +1532,7 @@ export const ToolbarSearch = {
     if (host) host.savedQuickSearches = items;
     var url = (getGlobal().GridView && getGlobal().GridView.preferencesUrl) || "";
     if (!url) return;
-    fetch(url, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        "X-CSRFToken": getCsrfToken(),
-      },
-      body: JSON.stringify({ grid_id: ctx.prefId, searches: items }),
-    }).catch(function () {});
+    postPreferences(url, { grid_id: ctx.prefId, searches: items });
   },
   apply: function (ctx: ToolbarSearchContext | null, text: string, onPick?: (text: string) => void): void {
     if (!ctx || !ctx.input) return;
@@ -1694,12 +1567,11 @@ export const ToolbarSearch = {
     if (!ctx || !ctx.container) return;
     const container = ctx.container;
     container.innerHTML = "";
-    const i18n = (getGlobal() as unknown as { GridViewI18n?: Record<string, string> }).GridViewI18n;
 
     if (!items.length) {
       const empty = document.createElement("div");
       empty.className = "cm-toolbar-search-saved-empty p-2 text-slate-400 dark:text-gray-500 text-center text-[11px]";
-      empty.textContent = i18n?.["search.no_saved_searches"] || "No saved searches";
+      empty.textContent = i18n.t("search.no_saved_searches", "No saved searches");
       container.appendChild(empty);
       if (ctx.input) syncToolbarSearchChrome(ctx.input);
       return;
@@ -1780,9 +1652,7 @@ export const ToolbarSearch = {
           if (!dd || dd.classList.contains("is-hidden")) return;
           var scopeFor = dd.dataset.cmSavedDropdownFor || "";
           var esc =
-            typeof CSS !== "undefined" && CSS.escape
-              ? CSS.escape(scopeFor)
-              : scopeFor.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            cssEscape(scopeFor);
           if (!scopeFor) return;
           var root = document.querySelector(
             '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + esc + '"]'
@@ -1816,15 +1686,19 @@ export function syncToolbarSearchChrome(input: HTMLInputElement | null | undefin
   saveBtn?.classList.toggle("is-active", !!(val && saved.includes(val)));
 }
 
-export function serverToolbarSearchNavigate(searchInput: HTMLInputElement): () => void {
-  const scopeId =
-    asHTMLElement(searchInput.closest("[data-cm-toolbar-search-root]"))?.dataset.cmSearchScopeId || "";
+/** The filter bar a toolbar search input drives, and its mirrored hidden search field. */
+function toolbarSearchFilterBinding(searchInput: HTMLInputElement) {
   const shell =
     searchInput.closest(".cm-dashboard-page, .cm-page-table-layout, .cm-simple-wrapper, .cm-table-shell") ||
     document;
   const filterBar = shell.querySelector("[data-cm-filter-bar]");
   const searchName = searchInput.name || "q";
   const hiddenSearch = filterBar?.querySelector('input[data-cm-search][name="' + searchName + '"]');
+  return { filterBar, searchName, hiddenSearch };
+}
+
+export function serverToolbarSearchNavigate(searchInput: HTMLInputElement): () => void {
+  const { filterBar, searchName, hiddenSearch } = toolbarSearchFilterBinding(searchInput);
 
   return function navigate() {
     const value = searchInput.value || "";
@@ -1841,14 +1715,7 @@ export function serverToolbarSearchNavigate(searchInput: HTMLInputElement): () =
 
 /** Live SimpleTable filter for server-toolbar pages (Enter still navigates via serverToolbarSearchNavigate). */
 export function serverToolbarSearchApplyClient(searchInput: HTMLInputElement): () => void {
-  const scopeId =
-    asHTMLElement(searchInput.closest("[data-cm-toolbar-search-root]"))?.dataset.cmSearchScopeId || "";
-  const shell =
-    searchInput.closest(".cm-dashboard-page, .cm-page-table-layout, .cm-simple-wrapper, .cm-table-shell") ||
-    document;
-  const filterBar = shell.querySelector("[data-cm-filter-bar]");
-  const searchName = searchInput.name || "q";
-  const hiddenSearch = filterBar?.querySelector('input[data-cm-search][name="' + searchName + '"]');
+  const { hiddenSearch } = toolbarSearchFilterBinding(searchInput);
 
   return function applyClient() {
     syncToolbarSearchChrome(searchInput);
@@ -1875,15 +1742,24 @@ function bindFragmentCounterSync() {
   });
 }
 
+/** Toolbar inputs of one backend that are not bound yet; marks them as bound. */
+function unboundToolbarSearchInputs(root: ParentNode, backend: string): HTMLInputElement[] {
+  const found: HTMLInputElement[] = [];
+  root
+    .querySelectorAll(`[data-cm-search-backend="${backend}"][data-cm-toolbar-search]`)
+    .forEach((searchEl) => {
+      const input = asHtmlInput(searchEl);
+      if (!input || input.dataset.cmToolbarSearchBound) return;
+      input.dataset.cmToolbarSearchBound = "1";
+      found.push(input);
+    });
+  return found;
+}
+
 export function initToolbarSearch(scope: Document | Element | null | undefined): void {
   bindFragmentCounterSync();
   const root = scope && "querySelectorAll" in scope ? scope : document;
-  root.querySelectorAll('[data-cm-search-backend="server"][data-cm-toolbar-search]').forEach((searchEl) => {
-    const searchInput = asHtmlInput(searchEl);
-    if (!searchInput) return;
-    if (searchInput.dataset.cmToolbarSearchBound) return;
-    searchInput.dataset.cmToolbarSearchBound = "1";
-    const input = searchInput;
+  unboundToolbarSearchInputs(root, "server").forEach((input) => {
     const wrap = asHTMLElement(input.closest("[data-cm-toolbar-search-root]"));
     const scopeId = wrap?.dataset.cmSearchScopeId || "";
     const clearBtn = wrap?.querySelector(".cm-toolbar-search-clear");
@@ -1931,12 +1807,7 @@ export function initToolbarSearch(scope: Document | Element | null | undefined):
     syncToolbarSearchChrome(input);
   });
 
-  root.querySelectorAll('[data-cm-search-backend="ag_grid"][data-cm-toolbar-search]').forEach((searchEl) => {
-    const searchInput = asHtmlInput(searchEl);
-    if (!searchInput) return;
-    if (searchInput.dataset.cmToolbarSearchBound) return;
-    searchInput.dataset.cmToolbarSearchBound = "1";
-    const input = searchInput;
+  unboundToolbarSearchInputs(root, "ag_grid").forEach((input) => {
     const wrap = asHTMLElement(input.closest("[data-cm-toolbar-search-root]"));
     const tableGridId = wrap?.dataset.cmTableGridId || wrap?.dataset.cmSearchScopeId || "";
     const clearBtn = wrap?.querySelector(".cm-toolbar-search-clear");
@@ -2041,7 +1912,9 @@ export function initFilterBars(scope: Document | Element | null | undefined): vo
       if (ensureWorkspace) {
         void ensureWorkspace()
           .then(() => getGlobal().GridView?.FilterDrawerWorkspace?.init(root))
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            console.error("filter drawer workspace failed to start:", error);
+          });
       }
     }
   }

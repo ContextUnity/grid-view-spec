@@ -75,12 +75,12 @@
     border-radius: 4px;
     border: none;
     cursor: pointer;
-    color: #fb923c;
-    background: rgba(249, 115, 22, 0.1);
+    color: var(--cm-orange);
+    background: color-mix(in srgb, var(--cm-orange) 10%, transparent);
     transition: background 0.15s;
 }
 .cm-col-selector-reset:hover {
-    background: rgba(251, 146, 60, 0.2);
+    background: color-mix(in srgb, var(--cm-orange) 20%, transparent);
 }
 .cm-col-selector-close {
     border: none;
@@ -164,7 +164,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 85%, var(--cm-text));
+    color: color-mix(in srgb, var(--cm-primary) 85%, var(--cm-text));
     flex-shrink: 0;
 }
 .cm-col-selector-presets-hint {
@@ -192,7 +192,7 @@
 }
 .cm-col-preset-name-input:focus {
     outline: none;
-    border-color: color-mix(in srgb, var(--cm-primary, #6366f1) 60%, var(--cm-border));
+    border-color: color-mix(in srgb, var(--cm-primary) 60%, var(--cm-border));
 }
 .cm-col-preset-save {
     flex: 0 0 auto;
@@ -200,8 +200,8 @@
     padding: 7px 14px;
     font-size: 12px;
     font-weight: 600;
-    color: #fff;
-    background: color-mix(in srgb, var(--cm-primary, #6366f1) 90%, #4338ca);
+    color: var(--cm-primary-contrast);
+    background: color-mix(in srgb, var(--cm-primary) 90%, black);
     border: none;
     border-radius: 6px;
     cursor: pointer;
@@ -254,7 +254,7 @@
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 85%, var(--cm-text));
+    color: color-mix(in srgb, var(--cm-primary) 85%, var(--cm-text));
 }
 .cm-col-settings-group-actions {
     display: flex;
@@ -269,7 +269,7 @@
     background: transparent;
     padding: 0;
     font: inherit;
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 90%, var(--cm-text));
+    color: color-mix(in srgb, var(--cm-primary) 90%, var(--cm-text));
     cursor: pointer;
 }
 .cm-col-settings-action-link:hover {
@@ -295,9 +295,9 @@
     transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .cm-col-settings-chip.is-on {
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 80%, #fff);
-    background: color-mix(in srgb, var(--cm-primary, #6366f1) 14%, var(--cm-surface));
-    border-color: color-mix(in srgb, var(--cm-primary, #6366f1) 35%, var(--cm-border));
+    color: color-mix(in srgb, var(--cm-primary) 80%, var(--cm-text));
+    background: color-mix(in srgb, var(--cm-primary) 14%, var(--cm-surface));
+    border-color: color-mix(in srgb, var(--cm-primary) 35%, var(--cm-border));
 }
 .cm-col-settings-chip.is-off {
     color: var(--cm-muted);
@@ -335,7 +335,7 @@
     cursor: pointer;
 }
 .cm-col-settings-pin-btn[aria-pressed="true"] {
-    color: var(--cm-primary-contrast, #fff);
+    color: var(--cm-primary-contrast);
     background: var(--cm-primary);
     border-color: var(--cm-primary);
 }
@@ -435,7 +435,7 @@
     flex: 0 0 auto;
     min-width: 18px;
     padding: 2px 5px;
-    color: var(--cm-primary-contrast, #fff);
+    color: var(--cm-primary-contrast);
     font-size: 0.66rem;
     font-weight: 700;
     line-height: 1;
@@ -463,7 +463,7 @@
 .cm-filter-drawer-preset-input button {
     min-height: 32px;
     padding: 0 10px;
-    color: var(--cm-primary-contrast, #fff);
+    color: var(--cm-primary-contrast);
     font: inherit;
     font-size: 0.75rem;
     font-weight: 700;
@@ -489,9 +489,9 @@
     transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 .cm-filter-drawer-preset.is-active {
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 80%, #fff);
-    background: color-mix(in srgb, var(--cm-primary, #6366f1) 14%, var(--cm-surface));
-    border-color: color-mix(in srgb, var(--cm-primary, #6366f1) 35%, var(--cm-border));
+    color: color-mix(in srgb, var(--cm-primary) 80%, var(--cm-text));
+    background: color-mix(in srgb, var(--cm-primary) 14%, var(--cm-surface));
+    border-color: color-mix(in srgb, var(--cm-primary) 35%, var(--cm-border));
 }
 .cm-filter-drawer-preset-apply {
     flex: 1 1 auto;
@@ -520,7 +520,7 @@
     border: 0;
     cursor: pointer;
 }
-.cm-filter-drawer-preset-delete:hover { color: var(--cm-danger, #dc2626); }
+.cm-filter-drawer-preset-delete:hover { color: var(--cm-danger); }
 .cm-filter-drawer-presets-empty {
     margin: 0;
     color: var(--cm-muted);
@@ -532,7 +532,7 @@
     font: inherit;
     font-size: 0.75rem;
     font-weight: 500;
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 85%, #fff);
+    color: color-mix(in srgb, var(--cm-primary) 85%, var(--cm-text));
     text-decoration: underline;
     text-underline-offset: 2px;
     background: transparent;
@@ -542,7 +542,7 @@
     transition: color 0.15s;
 }
 .cm-filter-drawer-settings-reset-link:hover {
-    color: var(--cm-primary, #6366f1);
+    color: var(--cm-primary);
 }
 .cm-col-order-pill {
     cursor: grab;
@@ -573,9 +573,9 @@
     box-shadow: 0 4px 12px color-mix(in srgb, var(--cm-primary) 30%, transparent);
 }
 .cm-col-order-pill.is-pinned {
-    color: color-mix(in srgb, var(--cm-primary, #6366f1) 75%, #fff);
-    background: color-mix(in srgb, var(--cm-primary, #6366f1) 18%, transparent);
-    border-color: color-mix(in srgb, var(--cm-primary, #6366f1) 45%, var(--cm-border));
+    color: color-mix(in srgb, var(--cm-primary) 75%, var(--cm-text));
+    background: color-mix(in srgb, var(--cm-primary) 18%, transparent);
+    border-color: color-mix(in srgb, var(--cm-primary) 45%, var(--cm-border));
 }
 .cm-col-preset-chip {
     display: flex;
@@ -591,7 +591,7 @@
     transition: border-color 0.15s;
 }
 .cm-col-preset-chip:hover {
-    border-color: color-mix(in srgb, var(--cm-primary, #6366f1) 55%, var(--cm-border));
+    border-color: color-mix(in srgb, var(--cm-primary) 55%, var(--cm-border));
 }
 .cm-col-preset-chip-label {
     flex: 1;
@@ -606,8 +606,8 @@
     padding: 2px 6px;
     font-size: 10px;
     font-weight: 600;
-    color: #fff;
-    background: color-mix(in srgb, var(--cm-primary, #6366f1) 90%, #4338ca);
+    color: var(--cm-primary-contrast);
+    background: color-mix(in srgb, var(--cm-primary) 90%, black);
     border: none;
     border-radius: 4px;
     cursor: pointer;

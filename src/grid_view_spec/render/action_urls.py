@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
@@ -15,7 +14,7 @@ from grid_view_spec.types.actions import (
     GridViewLinkAction,
 )
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import JsonValue
+from grid_view_spec.types.json import JsonValue, json_attr
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTablePagination
 
@@ -40,7 +39,7 @@ def confirm_config_json(value: JsonValue | GridViewConfirmConfig | None) -> str:
         }
     else:
         payload = value
-    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return json_attr(payload)
 
 
 def _coerce_param(value: JsonValue) -> str:

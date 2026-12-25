@@ -12,6 +12,21 @@ from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 
 
+async def render_page_html(
+    request: object,
+    spec: GridViewSpec,
+    rows: Sequence[RowDict] | Callable[[], Sequence[RowDict]],
+) -> str:
+    """Render ``spec`` for one request off the event loop."""
+    host = StarletteGridViewHost(request)
+    data = rows() if callable(rows) else rows
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None,
+        partial(render_html, spec, data, host=host),
+    )
+
+
 def page_route(
     spec: GridViewSpec,
     rows: Sequence[RowDict] | Callable[[], Sequence[RowDict]],
@@ -19,13 +34,6 @@ def page_route(
     async def handler(request: object) -> object:
         from starlette.responses import HTMLResponse
 
-        host = StarletteGridViewHost(request)
-        data = rows() if callable(rows) else rows
-        loop = asyncio.get_running_loop()
-        html = await loop.run_in_executor(
-            None,
-            partial(render_html, spec, data, host=host),
-        )
-        return HTMLResponse(html)
+        return HTMLResponse(await render_page_html(request, spec, rows))
 
     return handler

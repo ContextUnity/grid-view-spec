@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeVar
 
+from django.core.exceptions import BadRequest
 from django.db.models import F, Model, Q, QuerySet
 from django.http import HttpRequest
 from grid_view_spec.search.term_match import (
@@ -15,7 +16,7 @@ from grid_view_spec.search.term_match import (
     parse_search_number,
 )
 from grid_view_spec.types.json import as_str_object_dict, json_object_list_from
-from grid_view_spec.types.narrowing import is_object_list
+from grid_view_spec.types.wire import is_object_list
 
 _QS = TypeVar("_QS", bound=QuerySet[Model])
 
@@ -34,14 +35,21 @@ class InfiniteGridParams:
     action_field: str | None = None
 
 
+def _int_param(request: HttpRequest, name: str, default: int) -> int:
+    try:
+        return int(request.GET.get(name, default))
+    except ValueError as exc:
+        raise BadRequest(f"{name}: not an integer") from exc
+
+
 def parse_infinite_params(
     request: HttpRequest,
     *,
     default_page_size: int = 100,
 ) -> InfiniteGridParams:
     """Read standard infinite-grid GET params from *request*."""
-    start_row = int(request.GET.get("startRow", 0))
-    end_row = int(request.GET.get("endRow", default_page_size))
+    start_row = _int_param(request, "startRow", 0)
+    end_row = _int_param(request, "endRow", default_page_size)
     search_query = request.GET.get("q", "").strip()
     visible_cols_str = request.GET.get("cols", "")
     visible_cols = tuple(c.strip() for c in visible_cols_str.split(",") if c.strip())
@@ -51,8 +59,8 @@ def parse_infinite_params(
     if filters_json:
         try:
             filters = as_str_object_dict(json.loads(filters_json))
-        except (json.JSONDecodeError, TypeError):
-            pass
+        except json.JSONDecodeError as exc:
+            raise BadRequest("filters: invalid JSON") from exc
 
     sort_model: list[dict[str, object]] = []
     sort_json = request.GET.get("sort")
@@ -62,8 +70,8 @@ def parse_infinite_params(
             sort_model = [
                 {str(k): v for k, v in item.items()} for item in json_object_list_from(parsed_sort)
             ]
-        except (json.JSONDecodeError, TypeError):
-            pass
+        except json.JSONDecodeError as exc:
+            raise BadRequest("sort: invalid JSON") from exc
 
     action = request.GET.get("action") or None
     action_field = request.GET.get("field") or None

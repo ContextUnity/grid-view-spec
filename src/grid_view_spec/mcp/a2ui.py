@@ -10,12 +10,15 @@ from grid_view_spec.mcp.envelope import (
     McpEnvelope,
     diagnostic_to_mcp,
     envelope,
+    invalid_wire_envelope,
 )
 from grid_view_spec.render.a2ui import apply_a2ui_patch, to_a2ui_catalog
 from grid_view_spec.types.a2ui import A2UIPatch, A2UIPatchOp, A2UIPatchOpKind
+from grid_view_spec.types.result import GridViewDiagnostic
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_to_wire
+from grid_view_spec.validate.validate import wire_policy_diagnostics
 from grid_view_spec.wire_decode import decode_block, decode_spec
 
 TOOL_CATALOG = "gridview_a2ui_catalog"
@@ -69,6 +72,7 @@ _BLOCK_TYPE_NAMES: dict[str, str] = {
     "charts": "GridViewCharts",
     "kpi": "GridViewKpi",
     "cards": "GridViewCards",
+    "card_groups": "GridViewCardGroups",
     "gallery": "GridViewGallery",
     "image": "GridViewImage",
     "tabs": "GridViewTabs",
@@ -104,10 +108,6 @@ def run_a2ui_catalog() -> McpEnvelope:
         },
         [],
     )
-
-
-def _wire_spec_payload(spec: Mapping[str, object]) -> dict[str, object]:
-    return dict(spec)
 
 
 def _patch_diagnostic(
@@ -150,7 +150,7 @@ def _area_blocks(spec: GridViewSpec, area_id: str) -> tuple[str, ...] | None:
     return find(spec.layout.root)
 
 
-def _resolve_after_index(spec: GridViewSpec, area_id: str, after: object) -> int:
+def _resolve_after_index(spec: GridViewSpec, area_id: str, block_id: str, after: object) -> int:
     if after is None:
         return -1
     blocks = _area_blocks(spec, area_id)
@@ -159,9 +159,49 @@ def _resolve_after_index(spec: GridViewSpec, area_id: str, after: object) -> int
     if not isinstance(after, str):
         return -1
     try:
-        return blocks.index(after) + 1
+        index = blocks.index(after) + 1
     except ValueError:
         return len(blocks)
+    # The index applies after the moved block has left the area.
+    return index - 1 if block_id in blocks[:index] else index
+
+
+def _decode_add_block(
+    raw: Mapping[str, object],
+    *,
+    spec: GridViewSpec,
+    path: str,
+) -> tuple[A2UIPatchOp | None, McpDiagnostic | None]:
+    block_raw = raw.get("block")
+    if not is_wire_mapping(block_raw):
+        return None, _patch_diagnostic(
+            code="invalid_wire",
+            message="add_block requires block object",
+            path=path,
+        )
+    try:
+        block = decode_block(block_raw)
+    except (KeyError, TypeError, ValueError) as exc:
+        return None, _patch_diagnostic(
+            code="invalid_wire",
+            message=str(exc),
+            path=path,
+        )
+    area_raw = raw.get("area_id")
+    if area_raw is not None and not isinstance(area_raw, str):
+        return None, _patch_diagnostic(
+            code="invalid_wire",
+            message="add_block area_id must be a string",
+            path=path,
+        )
+    area_id = area_raw or ""
+    return A2UIPatchOp(
+        op="add_block",
+        block_id=block.id,
+        block=block,
+        area_id=area_id,
+        index=_resolve_after_index(spec, area_id, block.id, raw.get("after")),
+    ), None
 
 
 def _decode_patch_op(
@@ -173,30 +213,17 @@ def _decode_patch_op(
     path = f"ops[{op_index}]"
     op_raw = raw.get("op")
     if not isinstance(op_raw, str) or op_raw not in _PATCH_OPS:
+        # Only a string is echoed: ``repr`` of a deeply nested value raises RecursionError.
+        named = repr(op_raw) if isinstance(op_raw, str) else f"of type {type(op_raw).__name__}"
         return None, _patch_diagnostic(
             code="unknown_patch_op",
-            message=f"unsupported patch op {op_raw!r}",
+            message=f"unsupported patch op {named}",
             path=path,
         )
     op: A2UIPatchOpKind = op_raw
 
     if op == "add_block":
-        block_raw = raw.get("block")
-        if not is_wire_mapping(block_raw):
-            return None, _patch_diagnostic(
-                code="invalid_wire",
-                message="add_block requires block object",
-                path=path,
-            )
-        try:
-            block = decode_block(block_raw)
-        except (KeyError, TypeError, ValueError) as exc:
-            return None, _patch_diagnostic(
-                code="invalid_wire",
-                message=str(exc),
-                path=path,
-            )
-        return A2UIPatchOp(op="add_block", block_id=block.id, block=block), None
+        return _decode_add_block(raw, spec=spec, path=path)
 
     block_id_raw = raw.get("block_id")
     if not isinstance(block_id_raw, str) or not block_id_raw:
@@ -244,7 +271,7 @@ def _decode_patch_op(
             message=f"{op} requires area_id",
             path=path,
         )
-    index = _resolve_after_index(spec, area_id_raw, raw.get("after"))
+    index = _resolve_after_index(spec, area_id_raw, block_id, raw.get("after"))
     return A2UIPatchOp(
         op=op,
         block_id=block_id,
@@ -253,30 +280,20 @@ def _decode_patch_op(
     ), None
 
 
-def _decode_patch_ops(
-    patch: Sequence[object],
-    *,
-    spec: GridViewSpec,
-) -> tuple[tuple[A2UIPatchOp, ...] | None, list[McpDiagnostic]]:
+def _step_diagnostics(items: Sequence[GridViewDiagnostic], op_index: int) -> list[McpDiagnostic]:
+    """MCP diagnostics of a failed op; errors without a path point at the op."""
+    path = f"ops[{op_index}]"
     diagnostics: list[McpDiagnostic] = []
-    ops: list[A2UIPatchOp] = []
-    for index, item in enumerate(patch):
-        if not is_wire_mapping(item):
-            diagnostics.append(
-                _patch_diagnostic(
-                    code="invalid_wire",
-                    message="patch op must be an object",
-                    path=f"ops[{index}]",
-                )
-            )
-            return None, diagnostics
-        decoded, error = _decode_patch_op(item, spec=spec, op_index=index)
-        if error is not None:
-            diagnostics.append(error)
-            return None, diagnostics
-        if decoded is not None:
-            ops.append(decoded)
-    return tuple(ops), diagnostics
+    for item in items:
+        mapped = diagnostic_to_mcp(item)
+        if mapped["severity"] == "error" and not mapped["path"]:
+            mapped = _patch_diagnostic(code=mapped["code"], message=mapped["message"], path=path)
+        diagnostics.append(mapped)
+    if not diagnostics:
+        diagnostics.append(
+            _patch_diagnostic(code="patch_failed", message="patch op failed", path=path)
+        )
+    return diagnostics
 
 
 def run_apply_patch(
@@ -286,52 +303,41 @@ def run_apply_patch(
     policy: GridViewMcpPolicy | None = None,
 ) -> McpEnvelope:
     active_policy = policy or GridViewMcpPolicy()
-    input_wire = _wire_spec_payload(spec)
+    input_wire = dict(spec)
 
     try:
         decoded_spec = decode_spec(spec)
     except (KeyError, TypeError, ValueError) as exc:
-        return envelope(
-            TOOL_PATCH,
-            {"spec": input_wire},
-            [
-                _patch_diagnostic(
-                    code="invalid_wire",
-                    message=str(exc),
-                )
-            ],
-        )
+        return invalid_wire_envelope(TOOL_PATCH, spec, exc)
 
-    ops, decode_errors = _decode_patch_ops(patch, spec=decoded_spec)
-    if decode_errors:
-        return envelope(TOOL_PATCH, {"spec": input_wire}, decode_errors)
-
-    assert ops is not None
     grid_policy = active_policy.to_grid_view_policy()
     current = decoded_spec
-    for op_index, op in enumerate(ops):
+    for op_index, item in enumerate(patch):
+        if not is_wire_mapping(item):
+            return envelope(
+                TOOL_PATCH,
+                {"spec": input_wire},
+                [
+                    _patch_diagnostic(
+                        code="invalid_wire",
+                        message="patch op must be an object",
+                        path=f"ops[{op_index}]",
+                    )
+                ],
+            )
+        # Decoded against the spec the earlier ops produced: ``after`` and ``set`` read it.
+        op, error = _decode_patch_op(item, spec=current, op_index=op_index)
+        if op is None:
+            return envelope(TOOL_PATCH, {"spec": input_wire}, [error] if error else [])
         step = apply_a2ui_patch(current, A2UIPatch(ops=(op,)), policy=grid_policy)
         if not step.ok or step.spec is None:
-            diagnostics: list[McpDiagnostic] = []
-            for item in step.diagnostics:
-                mapped = diagnostic_to_mcp(item)
-                if mapped["severity"] == "error" and not mapped["path"]:
-                    mapped = _patch_diagnostic(
-                        code=mapped["code"],
-                        message=mapped["message"],
-                        path=f"ops[{op_index}]",
-                    )
-                diagnostics.append(mapped)
-            if not diagnostics:
-                diagnostics.append(
-                    _patch_diagnostic(
-                        code="patch_failed",
-                        message="patch op failed",
-                        path=f"ops[{op_index}]",
-                    )
-                )
-            return envelope(TOOL_PATCH, {"spec": input_wire}, diagnostics)
+            return envelope(
+                TOOL_PATCH, {"spec": input_wire}, _step_diagnostics(step.diagnostics, op_index)
+            )
         current = step.spec
 
+    denied = [diagnostic_to_mcp(item) for item in wire_policy_diagnostics(current, grid_policy)]
+    if denied:
+        return envelope(TOOL_PATCH, {"spec": input_wire}, denied)
     wire = spec_to_wire(current)
     return envelope(TOOL_PATCH, {"spec": wire}, [])

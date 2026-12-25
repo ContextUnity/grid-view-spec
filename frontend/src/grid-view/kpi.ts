@@ -1,3 +1,4 @@
+import { escapeHtml } from "./escape-html";
 import { num, uiLocale } from "./format";
 import type { KpiSpecDict, ResolvedKpiDict, RowDict } from "./types";
 
@@ -69,13 +70,11 @@ export function resolveKpis(
   });
 }
 export function kpiCardHtml(kpi: KpiCardInput): string {
-  var icon = kpi.icon || "\uD83D\uDCCA";
-  var label = kpi.label || "";
-  var value = kpi.valueFmt || kpi.value_fmt || "";
+  var icon = escapeHtml(kpi.icon || "");
+  var label = escapeHtml(kpi.label || "");
+  var value = escapeHtml(kpi.valueFmt || kpi.value_fmt || "");
   return (
-    '<span class="cm-kpi-icon" aria-hidden="true">' +
-    icon +
-    "</span>" +
+    (icon ? '<span class="cm-kpi-icon" aria-hidden="true">' + icon + "</span>" : "") +
     '<div class="cm-kpi-body">' +
     '<span class="cm-kpi-label">' +
     label +

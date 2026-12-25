@@ -113,6 +113,48 @@ def test_filter_search_controls_share_compact_themed_styles(
     assert result == "PASS"
 
 
+@pytest.mark.parametrize(
+    "class_name",
+    [
+        "cm-gallery-overlay",
+        "cm-gallery-prev",
+        "cm-gallery-next",
+        "cm-btn cm-btn-default",
+        "cm-multiselect-option",
+        "cm-filter-field",
+        "cm-filter-grouped-select",
+        "cm-filter-drawer-card",
+        "cm-filter-drawer-option",
+    ],
+)
+def test_package_classes_do_not_override_the_hidden_attribute(
+    browser_context: tuple[str, str, Path], tmp_path: Path, class_name: str
+) -> None:
+    _, chromium, bundle = browser_context
+    static = _ROOT / "src/grid_view_spec/static/grid_view_spec"
+    styles = (static / "gridviewspec.min.css").read_text() + (
+        static / "gridviewspec-filter-workspace.min.css"
+    ).read_text()
+    markup = (
+        f'<style>{styles}</style><div id="probe" class="{class_name}">x</div>'
+        '<div class="cm-table--row-edit"><div id="editor" class="cm-cell-edit-input-wrap" hidden>'
+        "x</div></div>"
+    )
+    scenario = """
+        const probe = document.querySelector('#probe');
+        const shown = getComputedStyle(probe).display;
+        probe.hidden = true;
+        const hidden = getComputedStyle(probe).display;
+        // Row editing reveals its `hidden` inputs through CSS.
+        const editor = getComputedStyle(document.querySelector('#editor')).display;
+        document.querySelector('#contract-result').dataset.result =
+          shown !== 'none' && hidden === 'none' && editor !== 'none'
+            ? 'PASS' : `FAIL: ${shown} -> ${hidden}, editor ${editor}`;
+    """
+
+    assert _run_browser(chromium, bundle, markup, scenario, tmp_path) == "PASS"
+
+
 def _saved_search_page() -> tuple[str, InMemoryHost]:
     host = InMemoryHost(translations={"search.clear": "Clear search"})
     host.prefs.save("test-subject", "records_table", GridPrefs(searches=("needle",)))
@@ -535,8 +577,8 @@ def _auto_theme_donut_scenario(external_labels: bool) -> str:
           const initial = window.contractOptions.at(-1);
           const pie = initial.series[0];
           if (window.contractInitTheme !== "light" ||
-              initial.title.textStyle.color !== "#64748b" ||
-              initial.legend.textStyle.color !== "#64748b" ||
+              initial.title.textStyle.color !== "#596273" ||
+              initial.legend.textStyle.color !== "#596273" ||
               pie.itemStyle.borderColor !== "#ffffff" ||
               pie.label.show !== EXPECT_EXTERNAL_LABELS || pie.data.length !== 6 ||
               new Set(pie.data.map((item) => item.itemStyle.color)).size !== 6) {
@@ -546,9 +588,9 @@ def _auto_theme_donut_scenario(external_labels: bool) -> str:
           setTimeout(() => {
             const dark = window.contractOptions.at(-1);
             if (window.contractInitTheme !== "dark" ||
-                dark.title.textStyle.color !== "#94a3b8" ||
-                dark.legend.textStyle.color !== "#94a3b8" ||
-                dark.series[0].itemStyle.borderColor !== "#1e293b") {
+                dark.title.textStyle.color !== "#a6b1c7" ||
+                dark.legend.textStyle.color !== "#a6b1c7" ||
+                dark.series[0].itemStyle.borderColor !== "#252b39") {
               result.dataset.result = "FAIL: automatic theme change did not restyle the donut";
               return;
             }

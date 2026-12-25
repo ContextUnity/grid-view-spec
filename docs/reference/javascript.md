@@ -12,10 +12,8 @@ After `{% grid_view_spec_assets part='js' force_core=True %}`, one script initia
 | `GridView.bootScope(scope?)` | Scan a DOM subtree (default `document`) and boot tables, filters, KPI, charts, column settings, and GridViewSpec roots |
 | `GridView.boot(root?)` | Boot one element, or re-run scope boot when omitted |
 
-| `GridView.confirm(options)` | Show unified modal confirmation dialog (returns `Promise<boolean>`) |
-| `GridView.notify(options)` | Show toast notification in unified notification stack |
-`DOMContentLoaded` and HTMX `afterSwap` call `GridView.bootScope()`. Do not load separate chart, KPI,
-or artifact boot scripts.
+The script from the JS tag calls `GridView.bootScope(document)` on `DOMContentLoaded`, and the
+runtime boots elements swapped by HTMX (`htmx:afterSwap`, `htmx:oobAfterSwap`).
 
 ## Loading scripts
 
@@ -28,8 +26,16 @@ or artifact boot scripts.
 
 Load order:
 
-1. Inline — `GridView.preferencesUrl`, `GridViewI18n`  
-2. `gridviewspec.min.js` — unified runtime  
+1. Inline — `GridView.preferencesUrl`, `window.GridViewI18n`, `window.__GridViewAssets`
+2. AG Grid library, on AG Grid pages
+3. `gridviewspec.min.js` — core runtime
+4. `gridviewspec-filter-workspace.min.js`, `gridviewspec-ag-grid.min.js`, and ECharts with
+   `gridviewspec-charts.min.js`, each only when the page needs it
+5. Inline — boot call
+
+`window.__GridViewAssets` holds the URLs that `GridView.assets.ensureAgGrid()`,
+`ensureCharts()`, and `ensureFilterDrawerWorkspace()` use to load a bundle that the page did not
+start with.
 
 Inclusion tags (`render_grid_view_spec`, …) only **mark** which optional bundles a page
 needs; the actual ``<script>``/``<link>`` tags are emitted by ``{% grid_view_spec_assets %}``.
@@ -37,38 +43,114 @@ Always call it once per page (CSS in ``<head>`` + JS before ``</body>``).
 
 ### Declarative confirmation
 
-Managed GridView action, cell-action, and link dispatch paths read `data-cm-confirm` as a
-JSON string or object. Cancellation prevents the managed action, while acceptance invokes it
-once. Plain DOM buttons, links, and forms are not intercepted by this attribute. Boot also
-adapts global `window.confirm` and `window.alert`, and bridges `htmx:confirm`.
+GridView actions, cell actions, and links (`<a data-cm-confirm>`) read `data-cm-confirm` as a
+JSON string or object. Cancellation prevents the action, while acceptance invokes it once. Plain
+buttons and forms are not intercepted by this attribute. The runtime also answers `htmx:confirm`
+with the same dialog and shows `window.alert` messages as error toasts. It does not replace
+`window.confirm`.
 
-**Globals the host must provide** (before the bundle):
+### Globals from the host
 
 | Global | Required for |
 |--------|----------------|
-| `echarts` | Charts |
-| `Sortable` | Column drag-reorder in settings modal |
+| `Sortable` | Column drag-reorder in the settings panel — `{% sortable_cdn_url %}` |
 
-Use `{% echarts_cdn_url %}` and `{% sortable_cdn_url %}` or your own CDN links.
+ECharts and AG Grid load through the asset tag or on demand.
 
-### AG-Grid pages
+### AG Grid pages
 
-Load CDN scripts, `ag-grid-host.js`, and boot JSON — see [AG-Grid integration](../tables/ag-grid.md).
+Boot JSON comes from the rendered spec; the host writes no boot script. See
+[AG Grid integration](../tables/ag-grid.md).
+
+## Handlers
+
+Register handlers after the bundle and before `DOMContentLoaded`. In Django use the
+[`after_grid_view_js` block](../integration/django-host-extensions.md#asset-and-script-order).
+
+| API | Handler receives | Handler returns |
+|-----|------------------|-----------------|
+| `GridView.registerRenderer(id, fn)` | AG Grid cell params plus `column.extra` | HTML string or DOM element |
+| `GridView.registerAction(id, fn)` | `{ rowId, gridId, params, selectedValue, event, source }`; `source` is `row`, `cell`, `batch`, or `keyboard` | Nothing |
+| `GridView.registerCommit(id, fn)` | `{ rowId, gridId, columnId, field, oldValue, newValue, changes }` | `false` or `{ ok, status, message, row }`; may be a promise |
+| `GridView.registerDrop(id, fn)` | `{ treeId, sourceId, targetId, sourceType, targetType, position }`; `position` is `inside` or `after` | `true` once the move is saved; may be a promise |
+
+A renderer's string is inserted as HTML: escape every row value in it, quotes included, or return a
+DOM element and set `textContent`.
+
+`GridView.invokeAction`, `invokeCommit`, and `invokeDrop` run a registered handler by id.
+
+```javascript
+GridView.registerAction("archive_order", async function (ctx) {
+  var response = await fetch("/orders/" + encodeURIComponent(ctx.rowId) + "/archive/", {
+    method: "POST",
+    headers: { "X-CSRFToken": csrfToken },
+  });
+  GridView.notify(
+    response.ok
+      ? { message: "Order archived", tone: "success" }
+      : { message: "Archive failed", tone: "error" }
+  );
+});
+```
+
+## Dialogs and notifications
+
+`GridView.confirm(options)` returns `Promise<boolean>`. Pass a message string or an object:
+
+| Option | Values |
+|--------|--------|
+| `title`, `message`, `confirmText`, `cancelText` | Text |
+| `tone` | `default`, `primary`, `warning`, `danger` |
+| `closeOnBackdrop` | `true` by default |
+
+`GridView.notify(options)` shows a toast and returns `{ id, element, dismiss }`. Pass a message
+string or an object:
+
+| Option | Values |
+|--------|--------|
+| `id`, `title`, `message` | Text |
+| `tone` | `info` (default), `success`, `warning`, `error`, `danger` |
+| `duration` | Milliseconds, default `4000`; `0` or less keeps the toast open |
+| `action` | `{ label, onClick }` |
+
+See [Dialogs and notifications](../blocks/dialogs-notifications.md).
+
+## Events
+
+The runtime dispatches these DOM events:
+
+| Event | Target | `detail` |
+|-------|--------|----------|
+| `cm-filter-change` | `document`, or the filter bar (bubbles) after a facet refresh | `{ state, bar }`; a facet refresh adds `facetsRefreshComplete: true` |
+| `cm-grid-state-change` | `document` | `{ gridId }`, or `{ source: "column-filter" }` for a simple table |
+| `cm-grid-ready` | `document` | `{ gridId }`, when an AG Grid table is ready |
+| `cm:row-saved` | Simple table (bubbles) | `{ rowId, changes, row }` after an inline edit is saved; AG Grid tables do not dispatch it |
+| `cm:nav-item-drop` | Navigation tree (bubbles, cancelable) | `{ treeId, sourceId, targetId, position, sourceNode, targetNode, originalEvent }`; `preventDefault()` cancels the move |
+| `gridview:gallery-open`, `gridview:gallery-close` | `document` | `{ galleryId, index, images }` |
+
+The runtime listens for one host event. Dispatch `cm:notify` on `window` with a message string or
+`notify` options as `detail` to show a toast without calling the API:
+
+```javascript
+window.dispatchEvent(
+  new CustomEvent("cm:notify", { detail: { message: "Import finished", tone: "success" } })
+);
+```
 
 ## GridView.init
 
-Used by chat panels and SPAs that receive a resolved spec or table root:
+Used by chat panels and SPAs that receive resolved KPI, chart, and row data:
 
 ```javascript
 var disconnect = GridView.init({
   root: document,
-  artifact: payload,
+  artifact: { kpis: kpis, charts: charts, rows: rows },
   gridAdapter: adapter,
 });
 ```
 
-Initializes simple tables, KPI strips, charts, and optional AG-Grid bindings. `disconnect()` removes
-listeners.
+Initializes simple tables, KPI strips, charts, and optional AG Grid bindings. With a `gridAdapter`
+it returns a function that removes the adapter's listeners; without one it returns `undefined`.
 
 ## AG-Grid infinite model
 
@@ -77,20 +159,25 @@ GridView.AgGrid.createInfiniteDatasource({
   url: "/api/my-grid-data/",
   gridId: "my-grid",
   getExtraParams: function () { return { period: "2024-01" }; },
+  onLastRow: function (total) { console.log(total); },
 });
 
 GridView.AgGrid.syncExportHref(linkEl, "my-grid", { exportColumns: true });
 GridView.AgGrid.syncExportLinks("my-grid");
 ```
 
+Tables rendered from a spec with a `datasource` do this on their own. Call the API directly only
+for a grid you create yourself, and register it first with `GridView.byId.register(gridId, handle)`:
+without a handle every request fails. The endpoint answers `{ data, lastRow, totalCount }`.
+
 | API | Purpose |
 |-----|---------|
-| `createInfiniteDatasource(options)` | Wire AG-Grid infinite `getRows` to your JSON API |
+| `createInfiniteDatasource(options)` | Wire AG Grid infinite `getRows` to your JSON API |
 | `buildInfiniteQueryParams(...)` | Serialize block params, filters, sort, search |
 | `syncExportHref(linkEl, gridId, options)` | Copy filters, sort, `q`, `col_q`, `export_cols` into export URL |
 | `syncExportLinks(gridId, options)` | Update all `[data-cm-export-sync]` links |
 | `GridView.byId.get(gridId)` | Runtime handle (`AgGridHost` or column settings) |
-| `GridView.createColumnSettings(...)` | Column settings for AG-Grid or Simple Table |
+| `GridView.createColumnSettings(gridId, adapter, options)` | Column settings; build the adapter with `createAgGridColumnAdapter` or `createDomTableColumnAdapter` |
 
 Toolbar markup uses `data-cm-grid-id`, `data-cm-col-action`, `data-cm-grid-action`, and
 `data-cm-grid-search` — no inline JS required.
@@ -147,9 +234,10 @@ For static rows: `GridView.staticRowsAdapter(rowsArray)`.
 | `GridView.initChart(el, config, rows)` | Mount one ECharts instance |
 | `GridView.initAllCharts(scope)` | Scan `[data-cm-chart-config]` |
 | `GridView.buildEchartsOption(config, rows)` | Build ECharts option object |
-| `GridView.bindGridFilteredCharts(scope, adapter)` | Charts with `data_source: grid_filtered` |
+| `GridView.bindGridFilteredCharts(scope, adapter)` | Charts with `data_source="grid_filtered"` |
 
-Requires global `echarts`.
+These calls need ECharts and the chart bundle. Await `GridView.assets.ensureCharts()` first when the
+page had no chart at load.
 
 ## Simple Table
 
@@ -161,13 +249,21 @@ Usually called automatically from `GridView.bootScope()`.
 
 ## Search and filters
 
+| API | Purpose |
+|-----|---------|
+| `GridView.parseSmartQuery(text)` | Parse smart-search syntax |
+| `GridView.matchToolbarQuery`, `matchColumnFilter`, `matchAgGridQuickFilter` | Client matching |
+| `GridView.buildFilterUrl(baseUrl, state)` | Put filter state into a URL; empty values are removed |
+| `GridView.FilterBar.selectedFilterValues(root)` | Read the current values of a filter bar |
+| `GridView.initToolbarSearch`, `GridView.ToolbarSearch` | Toolbar search and saved searches |
+
 Client matching must stay aligned with Python search modules. Conformance fixtures live under
 `tests/fixtures/`; run `npm run test:conformance` in `frontend/` and pytest filter tests after
 behaviour changes. See [Filter semantics](../filtering/semantics.md).
 
 ## Gallery
 
-`GridView.bootScope()` calls `initGalleryBlocks`. Thumbs come from `GridViewGallery` markup
+`GridView.bootScope()` boots galleries. Thumbs come from `GridViewGallery` markup
 (`data-cm-gallery`). When `lightbox` is true, click opens the package overlay (Escape, arrows,
 prev/next). Overlay DOM is created on first open.
 
@@ -192,7 +288,7 @@ document.addEventListener("gridview:gallery-open", function (event) {
 GridView.i18n.t("search.placeholder", "Search…");
 ```
 
-Translations ship in `grid_view_spec/locale/`. The bundle injects `window.GridViewI18n` before
+Translations ship in `grid_view_spec/locale/`. The JS tag writes `window.GridViewI18n` before
 `gridviewspec.min.js`.
 
 ## Maintainer build

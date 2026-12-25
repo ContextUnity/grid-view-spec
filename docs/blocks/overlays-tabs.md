@@ -2,25 +2,45 @@
 
 ## GridViewOverlay
 
-Modal, drawer, or popover hosting nested content:
+A hidden dialog that hosts a template block. A `GridViewOverlayAction` in a `GridViewActions` block opens it:
 
 ```python
 GridViewOverlay(
     id="edit_overlay",
-    presentation="modal",  # modal | drawer | popover
-    spec=nested_grid_view_spec,  # or content="template_block_id"
-    trigger=GridViewButtonAction(action="open_overlay", overlay="edit_overlay"),
+    content="edit_form",  # id of a GridViewTemplate block
+    size="md",
+)
+GridViewTemplate(id="edit_form", template="orders/_edit.html")
+GridViewActions(
+    id="page_actions",
+    items=(GridViewOverlayAction(id="open_edit", label="Edit", overlay="edit_overlay"),),
 )
 ```
 
-Nested `spec` must use globally unique block ids across the parent tree.
+Place the overlay and the actions block in the layout; the template block stays out of it.
+
+| Field | Default | Role |
+|---|---|---|
+| `content` | `None` | Id of a `GridViewTemplate` block rendered inside the dialog |
+| `spec` | `None` | Nested `GridViewSpec`; mutually exclusive with `content` |
+| `presentation` | `modal` | `modal`, `drawer`, or `popover`; sets the class `cm-overlay-{presentation}` |
+| `size` | `lg` | `sm`, `md`, `lg`, `xl`, or `fullscreen` |
+| `close_on_backdrop`, `close_on_escape` | `True` | Dismiss with a backdrop click or Escape |
+
+The package stylesheet draws one centered dialog for every `presentation`; a host styles `drawer` and
+`popover`. The HTML renderer draws the dialog body from `content` or from the nested `spec`, whose block
+ids must be unique across the parent tree.
+
+A toolbar does not render overlay actions. Keep them in an actions block that is placed in the layout.
 
 ## GridViewTabs
 
 Tab areas reference nested layout areas by id (or a single block via `tab.block`). Each tab
 panel can hold its own block subtree.
 
-### Layout pattern (alarms-style)
+Each tab sets exactly one of `area` or `block`. `presentation` is `tabs` (default), `segmented`, or `pills`.
+
+### Layout pattern
 
 ```text
 blocks:
@@ -30,20 +50,22 @@ blocks:
 layout:
   root.blocks = [page_tabs]
   errors_area (table-card) → [toolbar, filters, table]
-  emz_area    (table-card) → …
+  visits_area  (table-card) → …
   finances_area (stack)    → [GridViewTemplate]
 ```
 
-Host sets `GridViewTab.active=True` from `?tab=` (deep link). Package runtime toggles panes on
-click and optionally syncs `history.replaceState` when `extra.url_param` is set.
+The panes are direct children of the area that contains the tabs block. The runtime toggles only those.
+
+The host sets `GridViewTab.active=True` from `?tab=` (deep link). Without an active tab, the first enabled
+one is shown. The runtime toggles panes on click and updates the URL when `extra.url_param` is set.
 
 ### DOM contract (Jinja + Django render)
 
 | Element | Attributes |
 |---------|------------|
-| Tab nav | `data-cm-tab-group`, optional `data-cm-tab-url-param` |
+| Tab nav | `data-cm-tab-group`, `data-cm-tabs-block`, optional `data-cm-tab-url-param` |
 | Tab button | `data-cm-tab-target` → area/block id, `data-cm-tab-id` → slug for URL |
-| Tab pane (area or block) | `data-cm-tab-pane="{id}"`, `hidden` when inactive |
+| Tab pane (area or block) | `data-cm-tab-pane="{id}"`, class `hidden` when inactive |
 
 Boot: `initTabGroups` (via unified `bootScope`) shows/hides `[data-cm-tab-pane]` and re-boots
 widgets in the revealed pane.
@@ -63,8 +85,11 @@ GridViewTabs(
 )
 ```
 
-Tab buttons render as `cm-btn-segment`; badges use `cm-tone-{badge_tone}`. Admin links in
-`extra.actions`: `GridViewLinkAction(variant="ghost", tone="warning", icon="edit")`.
+With `presentation="pills"`, tab buttons render as `cm-btn-segment`; `nav_variant="paired"` joins them in one
+shell. Badges use `cm-tone-{badge_tone}`. `extra["actions"]` holds the id of a `GridViewActions` block; the
+tab row shows its link actions, for example
+`GridViewLinkAction(id="edit", label="Edit", href="/edit/", variant="ghost", tone="warning", icon="edit")`.
+The package icons are `edit`, `external`, and `download`.
 
 `extra.nav_class`, `extra.badge_tones`, and `column.extra.pill_class` are host-styling escape
 hatches that map to `GridViewSemanticTone` tokens. Prefer the portable semantic fields
@@ -72,6 +97,7 @@ hatches that map to `GridViewSemanticTone` tokens. Prefer the portable semantic 
 
 MCP fixture: `gridview_examples(case="semantic_ui")`.
 
-Lazy loading: mark individual blocks with `lazy=GridViewLazyBlock(...)` for HTMX fragment load.
+Lazy loading: mark individual blocks with `lazy=GridViewLazyBlock(...)` and enable page lazy loading; see
+[Lazy blocks](../spec/index.md#lazy-blocks).
 
 See [Integration — HTMX](../integration/htmx-assets.md).

@@ -1,7 +1,69 @@
-# Grid View Spec
+---
+template: home.html
+title: GridViewSpec documentation
+hide: [toc]
+---
+
+<div class="doc-example" markdown>
+<div markdown>
+<p class="doc-example__label">You write this</p>
+
+```python
+USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
+
+spec = GridViewSpec(
+    id="sales",
+    blocks=(
+        GridViewKpi(
+            id="totals",
+            presentation="cards",
+            items=(
+                KpiSpec(
+                    label="Revenue",
+                    column_key="revenue",
+                    aggregate="sum",
+                    format="currency",
+                    currency_formatter=USD,
+                ),
+                KpiSpec(label="Orders", column_key="orders", aggregate="sum"),
+            ),
+        ),
+        GridViewCharts(
+            id="chart",
+            charts=(
+                GridViewChart(
+                    id="revenue",
+                    type="bar",
+                    x="category",
+                    y=("revenue",),
+                    data=rows,
+                ),
+            ),
+        ),
+        GridViewTable(id="table", rows=rows, columns=columns),
+    ),
+    layout=GridViewLayout(
+        root=GridViewArea(id="root", blocks=("totals", "chart", "table")),
+    ),
+)
+```
+
+</div>
+<div markdown>
+<p class="doc-example__label">The package renders this</p>
+
+![KPI cards, a bar chart, and a table rendered from the spec](assets/example-light.png){ .doc-shot--light }
+![The same page in the dark theme](assets/example-dark.png){ .doc-shot--dark }
+
+</div>
+</div>
+
+<!-- sections -->
+
+## What it is
 
 **grid-view-spec** describes dashboard pages as a tree of blocks: tables, filters, KPIs, charts,
-actions, and layout areas. The Python package `grid_view_spec` validates specs, renders HTML, and
+forms, actions, and layout areas. The Python package `grid_view_spec` validates specs, renders HTML, and
 exposes export hooks. Host applications supply **rows and business logic**; the spec describes
 **structure only**.
 
@@ -19,7 +81,7 @@ from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.render import render_grid_view_spec
 
 spec = GridViewSpec(id="orders", blocks=(...), layout=...)
-validate_spec(spec)
+assert validate_spec(spec).ok
 html = render_grid_view_spec(spec, rows, host=host)
 ```
 
@@ -32,23 +94,7 @@ One loader boots the page: `{% grid_view_spec_assets part='js' force_core=True %
 
 ![Layer model: rows + GridViewSpec → HTML](assets/layer-model.svg)
 
-KPI and chart **numbers** always come from Python `rows` — never from untrusted spec input.
-
-## Documentation map
-
-| Group | Start here |
-|-------|------------|
-| Install and first page | [Getting started](getting-started.md) |
-| Concepts | [Architecture overview](concepts/overview.md) |
-| Spec contract | [GridViewSpec](spec/index.md) |
-| Blocks | [Block catalog](blocks/index.md) |
-| Tables | [Tables overview](tables/index.md) |
-| Filtering | [Filter semantics](filtering/semantics.md) |
-| Visualization | [KPI and charts](visualization/kpi-charts.md) |
-| Integration | [Django](integration/django.md) |
-| Export | [Page pattern](export/page-pattern.md) |
-| Tools | [MCP server](tools/mcp-server.md) |
-| Reference | [Python types](reference/python-types.md) |
+KPI and chart **numbers** come from Python `rows` or host-computed values, never from untrusted spec input.
 
 ## Backends
 
@@ -69,6 +115,7 @@ KPI and chart **numbers** always come from Python `rows` — never from untruste
 | `[mcp]` | `gridviewspec-mcp` CLI & AI assistant tools |
 | `[pdf]` | WeasyPrint PDF export pipeline |
 | `[xlsx]` | XlsxWriter Excel export pipeline |
+| `[xlsx-all]` | XlsxWriter and openpyxl |
 | `[static-charts]` | Matplotlib static chart rendering |
 
 ## Links

@@ -1,3 +1,5 @@
+import { isRecord } from "../grid-view/dom-guards";
+import { isOwnOriginUrl } from "../grid-view/link-url";
 import type { JsonValue, PageStateApi, PageStateHandle } from "./types";
 
 const ROOT_SELECTOR = "[data-cm-grid-view-spec]";
@@ -17,12 +19,8 @@ interface PageStateIdentity {
   storageKey: string;
 }
 
-function isSafeKey(key: string): boolean {
+export function isSafeKey(key: string): boolean {
   return !FORBIDDEN_OBJECT_KEYS.has(key);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function isNamespace(value: string): boolean {
@@ -94,7 +92,8 @@ function parseStoredState(raw: string | null): StoredPageState | null {
       validState.namespaces[namespace] = validated;
     }
     return validState;
-  } catch {
+  } catch (error) { // allow-discard: defaults apply; reported
+    console.warn("stored page state is unreadable:", error);
     return null;
   }
 }
@@ -102,7 +101,8 @@ function parseStoredState(raw: string | null): StoredPageState | null {
 function browserStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
+  } catch (error) { // allow-discard: the page works unsaved; reported
+    console.warn("browser storage is unavailable:", error);
     return null;
   }
 }
@@ -110,7 +110,8 @@ function browserStorage(): Storage | null {
 function readState(storage: Storage, key: string): StoredPageState | null {
   try {
     return parseStoredState(storage.getItem(key));
-  } catch {
+  } catch (error) { // allow-discard: defaults apply; reported
+    console.warn("page state could not be read:", key, error);
     return null;
   }
 }
@@ -118,16 +119,16 @@ function readState(storage: Storage, key: string): StoredPageState | null {
 function writeState(storage: Storage, key: string, state: StoredPageState): void {
   try {
     storage.setItem(key, JSON.stringify(state));
-  } catch {
-    // Storage can be unavailable, disabled, or full. Preferences are optional.
+  } catch (error) { // allow-discard: the page works unsaved; the failure is reported
+    console.warn("page state was not saved:", key, error);
   }
 }
 
 function removeState(storage: Storage, key: string): void {
   try {
     storage.removeItem(key);
-  } catch {
-    // Storage can be unavailable or disabled. Preferences are optional.
+  } catch (error) { // allow-discard: the page works without removal; the failure is reported
+    console.warn("page state was not removed:", key, error);
   }
 }
 
@@ -146,7 +147,8 @@ function pageStateIdentity(root: HTMLElement): PageStateIdentity | null {
     return {
       storageKey: `${STORAGE_PREFIX}${encodeURIComponent(specId)}:${encodeURIComponent(scope)}`,
     };
-  } catch {
+  } catch (error) { // allow-discard: the page works unsaved; reported
+    console.warn("page state is disabled for this spec:", specId, error);
     return null;
   }
 }
@@ -171,7 +173,10 @@ class LocalPageStateHandle implements PageStateHandle {
   put(namespace: string, value: JsonValue): void {
     if (!this.isLive() || !isNamespace(namespace)) return;
     const validated = cloneJsonValue(value);
-    if (validated === INVALID_JSON_VALUE) return;
+    if (validated === INVALID_JSON_VALUE) {
+      console.warn("page state value is not JSON-safe and was not saved:", namespace);
+      return;
+    }
 
     const storage = browserStorage();
     if (!storage) return;
@@ -203,6 +208,41 @@ class LocalPageStateHandle implements PageStateHandle {
   private isLive(): boolean {
     return this.root.isConnected;
   }
+}
+
+/** Django CSRF token from the cookie, or "" when there is none. */
+function csrfToken(): string {
+  const match = (document.cookie || "").match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+/**
+ * POST JSON to a host endpoint. The CSRF token goes only to the page's own origin,
+ * and such a request fails instead of following a redirect to another origin.
+ */
+export function postJson(url: string, body: unknown): Promise<Response> {
+  const own = isOwnOriginUrl(url);
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (own) headers["X-CSRFToken"] = csrfToken();
+  return fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    ...(own ? { mode: "same-origin" as const } : {}),
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+/** POST grid preferences to the host; a rejected, redirected or non-ok save is reported. */
+export function postPreferences(url: string, payload: Record<string, unknown>): void {
+  postJson(url, payload)
+    .then((response) => {
+      // A redirect here is an expired session sent to the login page: nothing was stored.
+      if (!response.ok || response.redirected) console.error("preferences save failed:", url, response.status);
+    })
+    .catch((error: unknown) => {
+      console.error("preferences save failed:", url, error);
+    });
 }
 
 /** Renderer-neutral browser persistence for one rendered GridViewSpec root. */

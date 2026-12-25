@@ -7,10 +7,9 @@ catalog through a ``GridViewHost`` via ``grid_view_spec.i18n.get_js_i18n_catalog
 
 from __future__ import annotations
 
-import json
-
 from django.utils.translation import gettext
 from grid_view_spec.i18n import JS_I18N_KEYS
+from grid_view_spec.types.json import json_script
 
 __all__ = ["JS_I18N_KEYS", "get_js_i18n_catalog", "get_js_i18n_catalog_json"]
 
@@ -21,4 +20,4 @@ def get_js_i18n_catalog() -> dict[str, str]:
 
 def get_js_i18n_catalog_json() -> str:
     """JSON string safe for embedding in a script tag."""
-    return json.dumps(get_js_i18n_catalog(), ensure_ascii=False)
+    return json_script(get_js_i18n_catalog())

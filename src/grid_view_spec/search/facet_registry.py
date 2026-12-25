@@ -12,6 +12,10 @@ A host registers, per grid id, how to obtain:
   ``exclude`` is the facet ``param`` (toolbar facet) or the column ``field``
   (AG-Grid column set-filter); the host omits whichever it matches.
 
+Registered callbacks receive the request context as ``object``: the registry is
+shared by every host, so a callback that needs a concrete request type narrows
+it with ``isinstance``.
+
 The endpoint counts distinct values with the appropriate adapter
 (:func:`grid_view_spec.backends.django.facets.queryset_value_counts` for ORM,
 :func:`grid_view_spec.search.facets.count_row_values` for rows).
@@ -21,10 +25,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Generic, TypeVar
 
-from grid_view_spec.search.facets import field_for_filter
+from grid_view_spec.search.facets import FacetQuerySet, field_for_filter
 from grid_view_spec.types.filters_v2 import GridViewFilter
+
+if TYPE_CHECKING:
+    from grid_view_spec.types.json import RowDict
 
 Ctx = TypeVar("Ctx")
 
@@ -39,7 +46,7 @@ class FacetSource(Generic[Ctx]):
 
     schema: Callable[[Ctx], Sequence[GridViewFilter]]
     # Returns a Django QuerySet (ORM hosts) or a Sequence[RowDict] (row hosts).
-    apply_filters: Callable[[Ctx, str | None], Any]
+    apply_filters: Callable[[Ctx, str | None], FacetQuerySet | Sequence[RowDict]]
     field_for: Callable[[GridViewFilter], str] = field_for_filter
     # Maps an AG-Grid column field id to the value path used for counting
     # (ORM lookup for querysets, row key for rows). Identity by default; hosts
@@ -49,15 +56,15 @@ class FacetSource(Generic[Ctx]):
     is_orm: bool = True
 
 
-_SOURCES: dict[str, FacetSource[Any]] = {}
+_SOURCES: dict[str, FacetSource[object]] = {}
 
 
-def register_facet_source(grid_id: str, source: FacetSource[Any]) -> None:
+def register_facet_source(grid_id: str, source: FacetSource[object]) -> None:
     """Register the facet source for ``grid_id`` (used by the dictionary endpoint)."""
     _SOURCES[grid_id] = source
 
 
-def get_facet_source(grid_id: str) -> FacetSource[Any]:
+def get_facet_source(grid_id: str) -> FacetSource[object]:
     if grid_id not in _SOURCES:
         raise FacetSourceNotFoundError(f"Unknown facet source: {grid_id!r}")
     return _SOURCES[grid_id]
@@ -68,7 +75,7 @@ def clear_facet_sources() -> None:
 
 
 def exclude_for_field(
-    source: FacetSource[Any], schema: Sequence[GridViewFilter], field: str
+    source: FacetSource[Ctx], schema: Sequence[GridViewFilter], field: str
 ) -> str:
     """Resolve the ``exclude`` token for a column ``field``.
 

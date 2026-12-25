@@ -6,6 +6,11 @@
     --ag-font-family: var(--cm-table-font-family);
     --ag-row-height: var(--cm-table-row-height);
     --ag-header-height: var(--cm-table-header-height);
+    --ag-foreground-color: var(--cm-text);
+    --ag-secondary-foreground-color: var(--cm-muted);
+    --ag-data-color: var(--cm-text);
+    --ag-active-color: var(--cm-primary);
+    --ag-selected-row-background-color: var(--cm-primary-soft);
     --ag-header-foreground-color: var(--cm-muted);
     --ag-header-background-color: var(--cm-table-header-bg);
     --ag-background-color: var(--cm-table-surface-bg);
@@ -239,7 +244,7 @@
     outline: none !important;
 }
 .ag-popup-child .ag-filter-body input:focus {
-    border-color: var(--cm-primary, #6366f1) !important;
+    border-color: var(--cm-primary) !important;
 }
 
 .ag-popup-child .ag-filter-condition {

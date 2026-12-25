@@ -17,28 +17,28 @@
 }
 
 .badge-green {
-    background: var(--cm-accent-green-bg, rgba(34, 197, 94, 0.15));
-    color: var(--cm-accent-green-fg, #4ade80);
+    background: var(--cm-accent-green-bg);
+    color: var(--cm-accent-green-fg);
 }
 .badge-red {
-    background: var(--cm-accent-red-bg, rgba(239, 68, 68, 0.15));
-    color: var(--cm-accent-red-fg, #f87171);
+    background: var(--cm-accent-red-bg);
+    color: var(--cm-accent-red-fg);
 }
 .badge-amber {
-    background: var(--cm-accent-amber-bg, rgba(245, 158, 11, 0.15));
-    color: var(--cm-accent-amber-fg, #fbbf24);
+    background: var(--cm-accent-amber-bg);
+    color: var(--cm-accent-amber-fg);
 }
 .badge-blue {
-    background: var(--cm-accent-blue-bg, rgba(59, 130, 246, 0.15));
-    color: var(--cm-accent-blue-fg, #60a5fa);
+    background: var(--cm-accent-blue-bg);
+    color: var(--cm-accent-blue-fg);
 }
 .badge-slate {
-    background: rgba(100, 116, 139, 0.15);
-    color: #94a3b8;
+    background: color-mix(in srgb, var(--cm-muted) 15%, transparent);
+    color: var(--cm-muted);
 }
 .badge-purple {
-    background: var(--cm-accent-purple-bg, rgba(168, 85, 247, 0.15));
-    color: var(--cm-accent-purple-fg, #c084fc);
+    background: var(--cm-accent-purple-bg);
+    color: var(--cm-accent-purple-fg);
 }
 
 /* ── Chip badges ──────────────────────────────────────────────────────────── */
@@ -53,12 +53,12 @@
     white-space: nowrap;
 }
 .chip-stat {
-    background: var(--cm-accent-blue-bg, rgba(59, 130, 246, 0.15));
-    color: var(--cm-accent-blue-fg, #60a5fa);
+    background: var(--cm-accent-blue-bg);
+    color: var(--cm-accent-blue-fg);
 }
 .chip-amb {
-    background: var(--cm-accent-green-bg, rgba(16, 185, 129, 0.15));
-    color: var(--cm-accent-green-fg, #34d399);
+    background: var(--cm-accent-green-bg);
+    color: var(--cm-accent-green-fg);
 }
 
 /* ── Numeric / money helpers ─────────────────────────────────────────────── */
@@ -67,19 +67,19 @@
 }
 
 .text-green {
-    color: var(--cm-accent-green-fg, #22c55e);
+    color: var(--cm-accent-green-fg);
 }
 .text-red-400 {
-    color: var(--cm-accent-red-fg, #f87171);
+    color: var(--cm-accent-red-fg);
 }
 .text-amber {
-    color: var(--cm-accent-amber-fg, #fbbf24);
+    color: var(--cm-accent-amber-fg);
 }
 .text-slate {
-    color: #94a3b8;
+    color: var(--cm-muted);
 }
 .text-purple {
-    color: #c084fc;
+    color: var(--cm-violet);
 }
 
 /* ── KPI strip ────────────────────────────────────────────────────────────── */
@@ -134,6 +134,25 @@
     min-width: 0;
     box-sizing: border-box;
 }
+/* GridViewKpi.presentation: strip is the default row of cards. */
+.cm-kpi-compact {
+    gap: 6px;
+}
+.cm-kpi-compact .cm-kpi-card {
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.cm-kpi-compact .cm-kpi-body {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+.cm-kpi-cards .cm-kpi-card {
+    padding: 16px 18px;
+}
+.cm-kpi-cards .cm-kpi-body {
+    gap: 6px;
+}
 .cm-kpi-icon {
     flex-shrink: 0;
     font-size: clamp(0.95rem, 2cqi, 1.3rem);
@@ -165,9 +184,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.cm-kpi-tone-green .cm-kpi-value { color: #10b981; }
-.cm-kpi-tone-red .cm-kpi-value { color: #ef4444; }
-.cm-kpi-tone-amber .cm-kpi-value { color: #f59e0b; }
+.cm-kpi-tone-green .cm-kpi-value { color: var(--cm-success); }
+.cm-kpi-tone-red .cm-kpi-value { color: var(--cm-danger); }
+.cm-kpi-tone-amber .cm-kpi-value { color: var(--cm-warning); }
 
 /* ── Card grids / card groups (1.1) ───────────────────────────────────────── */
 .cm-card-grid {
@@ -245,7 +264,7 @@
     color: var(--cm-text);
 }
 .cm-header-section__icon {
-    color: #f59e0b;
+    color: var(--cm-warning);
 }
 .cm-header-section__subtitle {
     margin: 4px 0 0;
@@ -262,7 +281,7 @@
     color: var(--cm-muted);
 }
 .cm-card--danger .cm-card-value {
-    color: #f87171;
+    color: var(--cm-danger);
 }
 
 /* ── Mobile Responsive Cards & KPI ────────────────────────────────────────── */

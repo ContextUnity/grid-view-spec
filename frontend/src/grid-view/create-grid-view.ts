@@ -1,6 +1,7 @@
 import { getGlobal } from "./dom-utils";
 import { byId } from "./registry";
-import { bindDelegatedGridActions, initSimpleTableColumnSettings } from "./actions";
+import { bindDelegatedGridActions } from "./actions";
+import { initInstalledColumnSettings } from "./column-settings-bridge";
 import { i18n } from "./i18n";
 import { init } from "./init";
 import { ChartsBridge } from "./charts-bridge";
@@ -18,15 +19,15 @@ import {
   FilterBar,
   ToolbarSearch,
   initToolbarSearch,
-  buildFilterUrl,
 } from "./filter-bar";
+import { buildFilterUrl } from "./filter-url";
 import { parseSmartQuery } from "./search/smart-query";
 import {
   matchColumnFilter,
   matchToolbarQuery,
   matchAgGridQuickFilter,
 } from "./search/filter-engine";
-import { initAllSimpleTables } from "./simple-table";
+import { initAllSimpleTables } from "./simple-table-boot";
 import { initButtonEllipsisTips } from "./table-cell-ui";
 import { boot, bootScope } from "../runtime/boot";
 import {
@@ -65,13 +66,12 @@ export function createGridView(): GridViewPublic {
     boot,
     byId,
     SimpleTable: { initAll: initAllSimpleTables },
-    initSimpleTableColumnSettings,
+    initSimpleTableColumnSettings: initInstalledColumnSettings,
     Charts: ChartsBridge,
     Kpi,
     GridAdapter,
     i18n,
-    initChart: (root, config, rows) =>
-      root ? ChartsBridge.initChart(root, config, rows) : undefined,
+    initChart: ChartsBridge.initChart,
     refreshChartWrap: ChartsBridge.refreshChartWrap,
     initAllCharts: ChartsBridge.initAllCharts,
     initAllKpi: Kpi.initAllKpi,

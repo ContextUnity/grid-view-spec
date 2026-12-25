@@ -8,6 +8,13 @@ class Worksheet:
         data: object,
         cell_format: Format | None = None,
     ) -> int: ...
+    def write_string(
+        self,
+        row: int,
+        col: int,
+        string: str,
+        cell_format: Format | None = None,
+    ) -> int: ...
     def merge_range(
         self,
         first_row: int,

@@ -1,5 +1,5 @@
 import { byId } from "./registry";
-import { getGlobal, updateRecordCounters } from "./dom-utils";
+import { cssEscape, getGlobal, updateRecordCounters } from "./dom-utils";
 import { serializeColumnFilters } from "./search/column-filter-state";
 import { resolveToolbarSearchInput } from "./toolbar-search-input";
 import type { GridHandle } from "./types";
@@ -211,9 +211,7 @@ export function syncExportLinks(
       : gridIdOrHandle && gridIdOrHandle.gridId;
   if (!gridId) return;
   var esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(gridId)
-      : gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(gridId);
   document
     .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + esc + '"]')
     .forEach(function (linkEl) {
@@ -257,9 +255,7 @@ export function syncExportHref(
   var colScope: Element | Document = linkEl;
   if (gridId) {
     var escGrid =
-      typeof CSS !== "undefined" && CSS.escape
-        ? CSS.escape(gridId)
-        : gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      cssEscape(gridId);
     colScope =
       document.querySelector('[data-grid-id="' + escGrid + '"]') ||
       linkEl.closest(

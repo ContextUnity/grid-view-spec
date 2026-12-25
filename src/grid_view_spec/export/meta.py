@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from grid_view_spec.export.columns import ResolvedExportTable
-from grid_view_spec.export.context import ExportRequestContext
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
     GridViewFilters,
@@ -18,8 +18,6 @@ from grid_view_spec.validate.refs import iter_all_blocks
 def _format_filter_value(value: GridViewFilterValue) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
-    if isinstance(value, (int, float)):
-        return str(value)
     if isinstance(value, tuple):
         return ", ".join(value)
     if isinstance(value, dict):

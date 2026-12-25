@@ -5,14 +5,16 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from grid_view_spec.export.context import ExportContextLike, ExportRequestContext
+from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.html import spec_to_html
 from grid_view_spec.export.payload import GridViewExportPayload, build_export_payload
 from grid_view_spec.export.registry import (
+    ExportTableNotFoundError,
     GridViewExportJob,
     PdfExportEntry,
     XlsxExportEntry,
 )
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.host import GridViewHost
 
 if TYPE_CHECKING:
@@ -122,7 +124,7 @@ def render_xlsx_report(
     )
     if payload.resolved is None or payload.table is None:
         msg = "XLSX export requires a resolved simple table block"
-        raise ValueError(msg)
+        raise ExportTableNotFoundError(msg)
     report = report_from_print_context(
         payload.table,
         sheet_name=payload.spec.id[:31] or "Data",

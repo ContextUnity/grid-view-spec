@@ -8,6 +8,7 @@ from html.parser import HTMLParser
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render.ag_grid import ag_grid_spec_config, ag_grid_spec_config_json
 from grid_view_spec.render.spec_renderer import render_grid_view_spec
+from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
 from grid_view_spec.types.formatters import DateTimeFormatter
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
@@ -58,6 +59,39 @@ def test_ag_grid_spec_config_emits_column_source() -> None:
         "params": {},
         "anchor": "sku",
     }
+
+
+def test_ag_grid_spec_config_carries_set_filter_option_labels() -> None:
+    table = GridViewTable(
+        id="orders",
+        backend="ag_grid",
+        columns=(
+            GridViewColumn(
+                id="status",
+                label="Status",
+                field="status",
+                filter=GridViewFilter(
+                    id="status",
+                    label="Status",
+                    param="status",
+                    type="set",
+                    options=(
+                        GridViewFilterOption(value="open", label="Open"),
+                        GridViewFilterOption(value="done", label="Done"),
+                    ),
+                ),
+            ),
+            GridViewColumn(id="sku", label="SKU", field="sku"),
+        ),
+        datasource=GridViewDataSource(endpoint="/api/"),
+    )
+
+    config = json.loads(ag_grid_spec_config_json(table, "orders"))
+
+    assert [col.get("filterLabels") for col in config["columns"]] == [
+        {"open": "Open", "done": "Done"},
+        None,
+    ]
 
 
 def test_ag_grid_spec_config_emits_entire_row_drag() -> None:

@@ -86,10 +86,6 @@ export const PROFILE_ENABLED: Readonly<Record<SearchProfile, ReadonlySet<SearchT
 const EXPR_OPS = [">=", "<=", ">", "<", "="] as const;
 const TRAILING_MOD = /(?:[+,\/\\]|[\u2212\u2013\u2014-])$/;
 
-function isHTMLElement(value: unknown): value is HTMLElement {
-  return value instanceof HTMLElement;
-}
-
 export function defaultSearchProfile(): SearchProfile {
   return SearchProfile.Default;
 }
@@ -128,17 +124,12 @@ export function bindSearchProfileForToolbar(): SearchProfile {
 }
 
 export function tokenProfileForHeader(th: Element | null | undefined): SearchProfile {
-  if (!isHTMLElement(th)) return defaultSearchProfile();
+  if (!(th instanceof HTMLElement)) return defaultSearchProfile();
   return resolveSearchProfile(th.dataset.cmColumnFilter || "default");
 }
 
-/** @deprecated use tokenProfileForHeader */
-export function bindSearchProfileForHeader(th: Element | null | undefined): SearchProfile {
-  return tokenProfileForHeader(th);
-}
-
 export function columnFilterEnabledForHeader(th: Element | null | undefined): boolean {
-  return resolveColumnFilter(isHTMLElement(th) ? th.dataset.cmColumnFilter : undefined) !== "nosearch";
+  return resolveColumnFilter(th instanceof HTMLElement ? th.dataset.cmColumnFilter : undefined) !== "nosearch";
 }
 
 export function classifyTermTokens(term: string, quoted = false): Set<SearchToken> {

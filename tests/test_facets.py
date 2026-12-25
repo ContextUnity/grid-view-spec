@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 
 import pytest
+from django.test import RequestFactory
 
+from grid_view_spec.backends.django.views import column_filter_dictionary
 from grid_view_spec.search.facet_registry import (
     FacetSource,
     FacetSourceNotFoundError,
@@ -221,4 +224,14 @@ def test_facet_registry_register_resolve_and_exclude() -> None:
     assert exclude_for_field(source, schema, "city") == "city"
     with pytest.raises(FacetSourceNotFoundError):
         get_facet_source("missing")
+    # a row-backed source is counted by the dictionary endpoint itself
+    request = RequestFactory().get("/", {"grid": "grid1", "field": "brand"})
+    body: object = json.loads(column_filter_dictionary(request).content)
+    assert body == {
+        "values": [
+            {"value": "A", "count": 2},
+            {"value": "B", "count": 1},
+            {"value": "C", "count": 1},
+        ]
+    }
     clear_facet_sources()

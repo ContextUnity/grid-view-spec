@@ -1,29 +1,5 @@
 {% set tab_panes = tab_panes | default({}) %}
-{% macro area_style_classes(style) -%}
-{%- if style.width %} cm-area-width-{{ style.width | e }}{% endif -%}
-{%- if style.gap %} cm-area-gap-{{ style.gap | e }}{% endif -%}
-{%- if style.padding %} cm-area-pad-{{ style.padding | e }}{% endif -%}
-{%- if style.surface %} cm-area-surface-{{ style.surface | e }}{% endif -%}
-{%- endmacro %}
-{% macro render_area(area) -%}
-{% set pane = tab_panes.get(area.id) %}
-<section
-  class="cm-area cm-area-{{ area.type | e }}{{ area_style_classes(area.style) }}{% if pane %} cm-tab-pane{% endif %}{% if pane and not pane.active %} hidden{% endif %}"
-  data-area-id="{{ area.id | e }}"
-  {% if pane %}data-cm-tab-pane="{{ area.id | e }}"{% endif %}
->
-  {% for block_id in area.blocks %}
-    {% set resolved = ctx.blocks.get(block_id) %}
-    {% if resolved %}
-      {% set block = resolved.block %}
-      {% include "block.html" %}
-    {% endif %}
-  {% endfor %}
-  {% for child in area.areas %}
-    {{ render_area(child) }}
-  {% endfor %}
-</section>
-{%- endmacro %}
+{% from "_area.html" import render_area with context %}
 <div id="cm-spec-wrap-{{ spec.id | e }}" style="display:contents">
 <div class="cm-grid-view-spec" id="cm-spec-{{ spec.id | e }}" data-spec-id="{{ spec.id | e }}" data-cm-page-state-scope="{{ spec.config.page_state_scope | e }}" data-cm-grid-view-spec>
   {{ render_area(spec.layout.root) }}

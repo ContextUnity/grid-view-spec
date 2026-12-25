@@ -3,5 +3,5 @@ export {
   FilterBar,
   ToolbarSearch,
   initToolbarSearch,
-  buildFilterUrl,
 } from "../grid-view/filter-bar";
+export { buildFilterUrl } from "../grid-view/filter-url";

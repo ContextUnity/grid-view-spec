@@ -1,8 +1,8 @@
 # Interactive Demo Showcase
 
-The official interactive demo application is hosted at **[github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**.
+The source of the demo application is at **[github.com/alpiua/grid-view-spec-demo](https://github.com/alpiua/grid-view-spec-demo)**.
 
-It demonstrates the exact contract boundary between host applications and GridViewSpec:
+It demonstrates the contract boundary between host applications and GridViewSpec:
 the host owns rows, database queries, business endpoints, and export handlers; GridViewSpec owns declarative specification validation, HTML/JSON rendering, and the client runtime.
 
 ---
@@ -16,58 +16,68 @@ git clone https://github.com/alpiua/grid-view-spec.git
 git clone https://github.com/alpiua/grid-view-spec-demo.git
 cd grid-view-spec-demo
 uv sync --all-groups
-make live
+make live-local
 ```
 
-Keep both checkouts as siblings. The demo resolves the editable package from
-`../grid-view-spec` and requires GridViewSpec `2.1.0` or newer.
+`make live-local` runs the demo against the `../grid-view-spec` checkout, so keep both checkouts as siblings.
+`make live` uses the `grid-view-spec` release locked in the demo's `uv.lock` instead.
 
 Open **`http://127.0.0.1:8383/`** in your browser.
 
 > [!NOTE]
-> The demo uses in-memory and synthetic dataset generators (`demo/data.py`). No external database setup or database migrations are required to start exploring.
+> The sample data is generated in memory from a fixed seed (`demo/data.py`): 2,400 orders, 36 products, and
+> 22 customers of a fictional outdoor-gear wholesaler. The demo needs no migration.
 
 ---
 
 ## Showcase Pages
 
-| Path | Showcase | Key Features Demonstrated |
+| Path | Showcase | What it demonstrates |
 | :--- | :--- | :--- |
-| `/` | **Overview & Quick Start** | Contract boundary, import maps, quick start guides |
-| `/elements/<slug>/` | **Component Catalog** | Interactive sandbox for all 17+ block types and renderers |
-| `/simple/` | **Simple Table** | Lightweight HTML table, search syntax, faceted filters, column settings, exports |
-| `/data-grid/` | **AG Grid Enterprise** | High-performance virtualized grid, server datasource, browser-local `PageState` |
-| `/filters/` | **Faceted Filtering Lab** | Server-side facets, single-select, and debounced multiselect |
-| `/collections/` | **Collections & Batch Assignment** | AG Grid multi-row selection, row drag-and-drop, confirmation, and notifications |
-| `/example/` | **Analytics Dashboard** | Complete KPI metrics, interactive charts, card groups, fused table-card shell |
-| `/workflows/` | **Inline Editing** | Cell/row editing, validation, and host-owned commit endpoints |
-| `/composition/` | **Layout Composition** | Split areas (sidebar / main), tabbed workspaces, responsive mobile adaptation |
-| `/schema/` | **Validation Lab** | Raw wire JSON inspection, `validate_spec` error diagnostics, round-trip decoding |
-| `/mcp/` | **MCP Server Tools** | Model Context Protocol integration, AI coding agent schemas and visualizers |
-| `/install/` | **Host Integration** | Ready-to-copy setup for Django and Starlette hosts |
+| `/` | **Overview** | A spec builder's source next to its live output |
+| `/install/` | **Install** | Copy-ready setup for Django and Starlette hosts |
+| `/example/` | **Sales dashboard** | Facet filters that drive KPI cards, four charts, and a paginated order list; PDF and XLSX export of the filtered slice |
+| `/data-grid/` | **Orders grid** | AG Grid with an infinite datasource, server-side sort, set filters, smart search, export, and browser-local `PageState` |
+| `/simple/` | **Product table** | Server-rendered table with smart search, filters, pagination, column settings, and export |
+| `/filters/` | **Faceted filters** | Option counts recomputed on the server and HTMX swaps of the spec |
+| `/workflows/` | **Inline editing** | Status editing with transitions that the host validates, and rollback on rejection |
+| `/editing/` | **Editor types** | Text, number, select, checkbox, and date editors on the HTML table and AG Grid |
+| `/products/` | **Master–detail** | Product table with a host-rendered detail panel |
+| `/product-tree/` | **Tree navigation** | Drag-and-drop moves that the server accepts or rejects |
+| `/collections/` | **Batch assignment** | Multi-row selection, row drag onto collections, confirmation, and toasts |
+| `/composition/` | **Tabs & split layouts** | Tab panes and split rows declared as one layout tree |
+| `/formatters/` | **Dates & currencies** | Per-column locales, time zones, and currencies |
+| `/elements/<slug>/` | **Component catalog** | Live preview, Python spec, and wire JSON for each component; start at `/elements/tables/` |
+| `/schema/` | **Wire JSON renderer** | Edit a wire document, read its diagnostics, and render it |
+| `/mcp/` | **MCP server** | Tool list, a sample `gridview_validate` answer, and client configuration |
 
-`/integration/` redirects to `/install/`. The workflow page demonstrates inline editing,
-not a `GridViewForm` file-upload endpoint; form uploads require a host request handler,
-as described in [Forms](blocks/forms.md). Collections assignments update shared in-memory
-sample rows and reset when the demo process restarts.
+`/integration/` redirects to `/install/`. The remaining routes return rows, fragments, or edit results for these
+pages.
+
+The inline editing pages use table editing, not `GridViewForm`. Form submissions need a host request handler, as
+described in [Forms](blocks/forms.md).
+
+Status edits, tree moves, and collection assignments are stored in a signed cookie of the visitor's browser. Each
+of these pages has a reset link. The demo writes no database rows.
 
 ---
 
-## Key Architectural Patterns Demonstrated
+## Patterns to look for
 
-### 1. Scoped PageState Persistence
-The `/data-grid/` demo showcases `GridView.PageState.forRoot(...)`. Grid state (column widths, visibility, sort order) and host layout state (drawer open/closed, split widths) persist in browser `localStorage` under a scoped specification root without requiring database models, server sessions, or custom API endpoints.
+### Browser-local page state
 
-### 2. Multi-Backend Rendering
-Demonstrates how the identical `GridViewSpec` structure seamlessly switches between:
-- **Simple Table (`simple_table`)**: Zero frontend dependencies, standard HTML table, ideal for SSR and low-bandwidth environments.
-- **AG Grid (`ag_grid`)**: Client-side virtualized rendering with infinite query scrolling and column reordering.
+`/data-grid/` uses `GridView.PageState.forRoot(...)`. The table layout and the open state of a host-owned inspector
+persist in `localStorage` under the spec root, and a named view preset captures both. This needs no model, session,
+or API endpoint. See [Browser page state](persistence/page-state.md).
 
-### 3. Mobile & Viewport Adaptation
-Showcase pages use responsive templates where their layouts support viewport adaptation:
-- Split layouts collapse from horizontal rows to vertical stacks on mobile (`<= 768px`).
-- Filter panels and column settings adapt to touch-friendly dialogs.
-- Table viewports enable smooth touch inertia scrolling with sticky header chrome.
+### Two table backends
 
-The collections showcase currently keeps a fixed-width sidebar and does not collapse its
-workspace on narrow viewports.
+- **`backend="simple"`**: server-rendered HTML table enhanced by the core bundle (`/simple/`).
+- **`backend="ag_grid"`**: AG Grid Community with an infinite datasource (`/data-grid/`).
+
+`/editing/` uses one save endpoint for both. See [Tables overview](tables/index.md).
+
+### Narrow viewports
+
+`split` areas stack into one column at `768px` and below. Toolbars move filters into a panel and secondary
+actions into a menu.

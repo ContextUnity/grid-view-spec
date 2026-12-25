@@ -11,7 +11,7 @@
 | HTTP export routes | mount `grid_view_spec.backends.django.urls` (or explicit views) | views + registry |
 | Builder registration | `AppConfig.ready()` | `register_pdf_export`, `register_xlsx_export` |
 | Export links in spec | `GridViewExportAction` blocks or `export_*_href()` | pipeline + href helpers |
-| AG-Grid data API | host JSON endpoint | `ag_grid` helpers, `AgGridPageSpec` |
+| AG Grid data API | host JSON endpoint | helpers in `grid_view_spec.backends.django.ag_grid` |
 
 ## Recommended module layout
 
@@ -19,7 +19,7 @@
 myapp/dashboard/entities/
   page_data.py      # load_entity_page(request) -> EntityPageData
   export.py         # register_*_exports()
-  views.py            # render HTML only
+  views.py          # render HTML only
 ```
 
 Register once in `apps.py`:
@@ -127,6 +127,10 @@ GridViewActions(
 )
 ```
 
+`format` is `pdf`, `xlsx`, or `csv`; `csv` has no bundled route and needs an `endpoint`.
+Without a `builder` parameter the link uses `spec.id` as the key. `include_state=True`
+(default) carries the current search and filter parameters into the link.
+
 Or build URLs in Python:
 
 ```python
@@ -135,16 +139,38 @@ from grid_view_spec.backends.django.hrefs import export_xlsx_href
 href = export_xlsx_href("entities_list", q=request.GET.get("q", ""))
 ```
 
-## AG-Grid export
+## AG Grid export
 
-For `backend="ag_grid"` tables, the export builder still returns `GridViewExportJob` with the same spec/rows the HTML page uses. Replay filters from `ctx` (same GET params as the data API). Optional `export_cols` query param selects visible columns — see [AG-Grid integration](../tables/ag-grid.md).
+The export pipeline prints only tables with `backend="simple"`. For an AG Grid page, the builder
+returns a spec with a simple table that reuses the same columns, and loads the rows itself:
+
+```python
+from dataclasses import replace
+
+from grid_view_spec.types import GridViewTable
+
+def _stock_job(host, ctx):
+    page = load_stock_page(ctx.request)
+    export_table = GridViewTable(id="stock", columns=STOCK_COLUMNS)  # backend="simple"
+    return GridViewExportJob(
+        spec=replace(page.spec, blocks=(export_table,)),
+        rows=tuple(query_stock_rows(ctx.request)),
+        table_id="stock",
+    )
+```
+
+Without a simple table, XLSX export fails with `ExportTableNotFoundError` (HTTP 400 in the Django
+view) and the PDF report cannot use the
+table's columns. Replay filters from `ctx.request`: the AG Grid runtime adds its `filters` and
+`sort` JSON to the export link, and `parse_infinite_params` reads them. The optional
+`export_cols` parameter selects visible columns — see [AG Grid integration](../tables/ag-grid.md).
 
 ## Invariants
 
 1. **Never put row data in URLs** — rebuild from ORM in the loader.
 2. **One builder key per screen** — matches `?builder=` in export URLs.
 3. **One loader** — HTML and export call the same `load_*_page`.
-4. **Filter params in GET** — export context reads the same `q`, filter ids, and `export_cols` as the HTML view.
+4. **Filter params in GET** — the loader reads the same `q` and filter ids for HTML and export; the pipeline applies `q`, `col_q`, and `export_cols`.
 
 ## Related
 

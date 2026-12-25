@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from grid_view_spec.export.context import ExportRequestContext
 from grid_view_spec.export.payload import build_export_payload
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.types.content import GridViewChart, GridViewCharts
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec

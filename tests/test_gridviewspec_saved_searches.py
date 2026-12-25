@@ -80,5 +80,5 @@ def test_ag_grid_boot_config_includes_server_preferences() -> None:
 
     html = render_grid_view_spec(spec, (), host=host, backend="html")
     assert isinstance(html, str)
-    assert '"presets": {"compact": [{"colId": "name", "hide": false, "pinned": null}]}' in html
-    assert '"searches": ["saved q"]' in html
+    assert '"presets":{"compact":[{"colId":"name","hide":false,"pinned":null}]}' in html
+    assert '"searches":["saved q"]' in html

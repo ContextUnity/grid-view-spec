@@ -69,6 +69,7 @@ export type GridViewFilters = GridViewBlockBase & {
   fragment_endpoint?: string;
   fragment_target?: string;
   fragment_swap?: string;
+  drawer_search?: boolean;
 } & {
   [k: string]: unknown;
 };
@@ -117,22 +118,23 @@ export type GridViewMenuAction = GridViewActionBase & {
 export type GridViewTable = GridViewBlockBase & {
   type?: "table";
   backend?: "simple" | "ag_grid";
-  columns?: unknown[];
-  column_source?: null | {};
+  columns?: GridViewColumn[];
+  column_source?: null | GridViewColumnSource;
   rows?: unknown[];
-  datasource?: null | {};
-  header?: {};
-  search_mode?: "global" | "per_column" | "disabled";
-  sort?: {};
+  datasource?: null | GridViewDataSource;
+  header?: GridViewTableHeader;
+  search_mode?: "global" | "toolbar" | "column" | "disabled";
+  sort?: GridViewSortState;
   settings?: null | GridViewTableSettings;
-  edit?: null | {};
-  assets?: unknown[];
+  edit?: null | GridViewTableEdit;
+  assets?: GridViewTemplateAsset[];
   row_action?: null | GridViewAction;
-  footer?: null | {};
+  footer?: null | GridViewTableFooter;
   empty_message?: string;
   per_page?: number;
   pagination?: null | GridViewTablePagination;
   striped?: boolean;
+  hide_sole_section_header?: boolean;
 };
 /**
  * @minItems 1
@@ -140,13 +142,13 @@ export type GridViewTable = GridViewBlockBase & {
 export type GridViewTableSettings = ["drawer" | "modal", ...("drawer" | "modal")[]];
 export type GridViewCharts = GridViewBlockBase & {
   type?: "charts";
-  charts: unknown[];
+  charts: GridViewChart[];
   presentation?: "grid" | "stack" | "tabs" | "single";
   filters?: string | null;
 };
 export type GridViewKpi = GridViewBlockBase & {
   type?: "kpi";
-  items: unknown[];
+  items: KpiSpec[];
   presentation?: "strip" | "cards" | "compact";
 };
 export type GridViewCards = GridViewBlockBase & {
@@ -213,7 +215,7 @@ export type GridViewForm = GridViewBlockBase & {
 export type GridViewOverlay = GridViewBlockBase & {
   type?: "overlay";
   presentation?: "modal" | "drawer" | "popover";
-  spec?: GridViewSpecV2;
+  spec?: null | GridViewSpecV2;
   content?: string | null;
   size?: "sm" | "md" | "lg" | "xl" | "fullscreen";
 };
@@ -249,6 +251,23 @@ export interface GridViewConfig {
   htmx?: boolean;
   template?: string;
   page_state_scope?: string;
+  /**
+   * Default for currency columns and KPI items that set no formatter of their own.
+   */
+  currency_formatter?: {
+    currency?: string;
+    locale?: string;
+    precision?: number;
+    show_symbol?: boolean;
+    empty_value?: string;
+    strict?: boolean;
+    symbol_colors?: {
+      [k: string]: string;
+    };
+    precision_by_currency?: {
+      [k: string]: number;
+    };
+  } | null;
   assets?: GridViewTemplateAsset[];
   lazy?: GridViewLazyDefaults;
 }
@@ -300,10 +319,10 @@ export interface GridViewLazyBlock {
   params?: {
     [k: string]: JsonValue;
   };
-  method?: "get" | "post";
-  placeholder?: "skeleton" | "spinner" | "empty";
-  mode?: "replace" | "merge" | "append";
-  timeout_ms?: number;
+  method?: "get" | "post" | null;
+  placeholder?: "skeleton" | "spinner" | "empty" | null;
+  mode?: "replace" | "merge" | "append" | null;
+  timeout_ms?: number | null;
 }
 export interface GridViewSearch {
   param?: string;
@@ -395,6 +414,122 @@ export interface GridViewSelectOption {
   value: string | number;
   label: string;
 }
+export interface GridViewColumn {
+  id: string;
+  label: string;
+  field?: string;
+  type?: "text" | "number" | "currency" | "date" | "datetime" | "boolean" | "link";
+  renderer?: string;
+  width?: string;
+  min_width?: string;
+  align?: "" | "left" | "center" | "right";
+  sortable?: boolean;
+  searchable?: boolean;
+  exportable?: boolean;
+  wrap?: boolean;
+  menu_group?: string;
+  editable?: boolean;
+  filter?: GridViewFilter | null;
+  hidden?: boolean;
+  pinned?: "" | "left" | "right";
+  extra?: {
+    [k: string]: JsonValue;
+  };
+  currency_formatter?: CurrencyFormatter | null;
+  date_time_formatter?: DateTimeFormatter | null;
+  editor?: GridViewEditor | null;
+}
+export interface CurrencyFormatter {
+  currency?: string;
+  locale?: string;
+  precision?: number;
+  show_symbol?: boolean;
+  empty_value?: string;
+  strict?: boolean;
+  symbol_colors?: {
+    [k: string]: string;
+  };
+  precision_by_currency?: {
+    [k: string]: number;
+  };
+}
+export interface DateTimeFormatter {
+  format?: "date" | "datetime" | "time" | "iso";
+  locale?: string;
+  timezone?: string;
+  empty_value?: string;
+  strict?: boolean;
+}
+export interface GridViewEditor {
+  type?: "text" | "number" | "select" | "checkbox" | "date";
+  options?: GridViewSelectOption[];
+  display_field?: string;
+  empty_label?: string;
+  placeholder?: string;
+  validators?: GridViewValidator[];
+}
+export interface GridViewValidator {
+  kind:
+    | "required"
+    | "email"
+    | "url"
+    | "number"
+    | "integer"
+    | "min"
+    | "max"
+    | "min_length"
+    | "max_length"
+    | "pattern"
+    | "domain"
+    | "custom";
+  value?: string | number | null;
+  message?: string;
+  name?: string;
+}
+export interface GridViewColumnSource {
+  endpoint: string;
+  method?: "get" | "post";
+  depends_on?: string[];
+  params?: {
+    [k: string]: JsonValue;
+  };
+  anchor?: string;
+}
+export interface GridViewDataSource {
+  endpoint: string;
+  method?: "get" | "post";
+  params?: {
+    [k: string]: JsonValue;
+  };
+  row_id?: string;
+}
+export interface GridViewTableHeader {
+  groups?: GridViewColumnGroup[];
+  groups_order?: string[];
+}
+export interface GridViewColumnGroup {
+  id: string;
+  label: string;
+  columns?: string[];
+}
+export interface GridViewSortState {
+  by?: GridViewSort[];
+}
+export interface GridViewSort {
+  column: string;
+  direction?: "asc" | "desc";
+}
+export interface GridViewTableEdit {
+  mode?: "cell" | "row";
+  commit_endpoint?: string;
+  commit_callback?: string;
+  confirm?: boolean;
+}
+export interface GridViewTableFooter {
+  row?: boolean;
+  label?: string;
+  label_span?: number;
+}
 export interface GridViewTablePagination {
   page?: number;
   page_size?: number;
@@ -407,6 +542,47 @@ export interface GridViewTablePagination {
   fragment_swap?: string;
   page_endpoint?: string;
   page_size_options?: number[];
+}
+export interface GridViewChart {
+  id: string;
+  type?: "bar" | "line" | "pie" | "donut" | "area" | "scatter";
+  title?: string;
+  x?: string;
+  y?: string[];
+  data?: {
+    [k: string]: JsonValue;
+  }[];
+  options?: GridViewChartOptions;
+}
+export interface GridViewChartOptions {
+  series?: unknown[];
+  label_key?: string;
+  value_key?: string;
+  group_by?: string;
+  aggregate?: string;
+  height?: number;
+  orientation?: "vertical" | "horizontal";
+  stacked?: boolean;
+  data_source?: "static" | "grid_filtered";
+  overlay?: {};
+  pie_variant?: string;
+  tooltip_kind?: string;
+  y_axis_format?: string;
+  y_axis_symbol?: string;
+  /**
+   * auto follows the page theme; light, dark, or a registered ECharts theme name.
+   */
+  echarts_theme?: string;
+}
+export interface KpiSpec {
+  label: string;
+  format?: "text" | "number" | "currency" | "percent";
+  aggregate?: "count" | "sum" | "avg" | "min" | "max";
+  column_key?: string | null;
+  tone?: "default" | "muted" | "success" | "warning" | "danger";
+  icon?: string | null;
+  value?: string | number | null;
+  currency_formatter?: CurrencyFormatter | null;
 }
 export interface GridViewCardGroup {
   id: string;
@@ -451,24 +627,6 @@ export interface GridViewField {
   extra?: {
     [k: string]: JsonValue;
   };
-}
-export interface GridViewValidator {
-  kind:
-    | "required"
-    | "email"
-    | "url"
-    | "number"
-    | "integer"
-    | "min"
-    | "max"
-    | "min_length"
-    | "max_length"
-    | "pattern"
-    | "domain"
-    | "custom";
-  value?: string | number | null;
-  message?: string;
-  name?: string;
 }
 export interface GridViewFieldCondition {
   field: string;

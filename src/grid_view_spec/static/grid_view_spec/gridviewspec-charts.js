@@ -1,10 +1,37 @@
 "use strict";
 (() => {
+  // src/grid-view/escape-html.ts
+  var ENTITIES = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  };
+  function escapeHtml(value) {
+    if (value === void 0 || value === null) return "";
+    return String(value).replace(/[&<>"']/g, (character) => {
+      var _a;
+      return (_a = ENTITIES[character]) != null ? _a : character;
+    });
+  }
+
+  // src/grid-view/dom-utils.ts
+  function isDarkTheme() {
+    if (typeof document === "undefined") return false;
+    const root = document.documentElement;
+    return root.dataset.theme === "dark" || root.classList.contains("dark");
+  }
+
   // src/grid-view/format.ts
   function num(value) {
     if (value === null || value === void 0 || value === "") return null;
     const parsed = Number(String(value).replace(/\s/g, "").replace(",", "."));
     return Number.isFinite(parsed) ? parsed : null;
+  }
+  function uiLocale() {
+    if (typeof document === "undefined" || !document.documentElement) return void 0;
+    return document.documentElement.lang || void 0;
   }
 
   // src/grid-view/i18n.ts
@@ -13,7 +40,9 @@
     catalog = next || {};
   }
   function t(key, fallback) {
-    if (catalog[key] && catalog[key] !== key) return catalog[key];
+    var _a;
+    const value = catalog[key] || ((_a = window.GridViewI18n) == null ? void 0 : _a[key]);
+    if (value && value !== key) return value;
     if (fallback !== void 0) return fallback;
     return key;
   }
@@ -99,13 +128,40 @@
     };
   }
   function resolveSeriesChart(spec, rows) {
-    var _a, _b, _c;
-    const categoryKey = (_a = spec.x_key) != null ? _a : "label";
+    var _a, _b, _c, _d, _e;
+    const groupBy = spec.group_by;
+    if (groupBy) {
+      const groups = Array.from(new Set(rows.map((row) => {
+        var _a2;
+        return String((_a2 = row[groupBy]) != null ? _a2 : "");
+      })));
+      return {
+        chartType: spec.chart_type,
+        categories: groups,
+        series: ((_a = spec.series) != null ? _a : []).map((seriesSpec) => {
+          var _a2, _b2, _c2;
+          const totals = new Map(
+            aggregateGrouped(rows, groupBy, seriesSpec.key, (_a2 = spec.aggregate) != null ? _a2 : "sum").map((item) => [item.label, item.value])
+          );
+          return {
+            name: (_b2 = seriesSpec.label) != null ? _b2 : seriesSpec.key,
+            values: groups.map((group) => {
+              var _a3;
+              return (_a3 = totals.get(group)) != null ? _a3 : 0;
+            }),
+            color: (_c2 = seriesSpec.color) != null ? _c2 : null
+          };
+        }),
+        slices: [],
+        overlay: (_b = spec.overlay) != null ? _b : null
+      };
+    }
+    const categoryKey = (_c = spec.x_key) != null ? _c : "label";
     const categories = rows.map((row) => {
       var _a2;
       return String((_a2 = row[categoryKey]) != null ? _a2 : "");
     });
-    const series = ((_b = spec.series) != null ? _b : []).map((seriesSpec) => {
+    const series = ((_d = spec.series) != null ? _d : []).map((seriesSpec) => {
       var _a2, _b2;
       const values = rows.map((row) => {
         if (spec.tooltip_kind === "packages" && seriesSpec.key === "included" && row._loss_mode) {
@@ -125,7 +181,7 @@
       categories,
       series,
       slices: [],
-      overlay: (_c = spec.overlay) != null ? _c : null
+      overlay: (_e = spec.overlay) != null ? _e : null
     };
   }
   function resolveGroupedChart(spec, rows) {
@@ -209,12 +265,36 @@
   }
 
   // src/grid-view/charts.ts
+  var CHART_PALETTES = {
+    light: {
+      heading: "#14161a",
+      text: "#272b33",
+      muted: "#596273",
+      surface: "#ffffff",
+      border: "#dedbd2",
+      grid: "#e8e5dd",
+      success: "#157347",
+      danger: "#b8323e",
+      violet: "#6944b5"
+    },
+    dark: {
+      heading: "#f3f5fa",
+      text: "#e1e6f0",
+      muted: "#a6b1c7",
+      surface: "#252b39",
+      border: "#394154",
+      grid: "#2e3546",
+      success: "#58cc99",
+      danger: "#e67c84",
+      violet: "#b69bec"
+    }
+  };
   var autoThemeCharts = /* @__PURE__ */ new WeakMap();
   var autoThemeObserver = null;
   function currentChartTheme(theme) {
     if (theme === "light") return "light";
-    if (theme === "auto" && typeof document !== "undefined") {
-      return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    if ((theme != null ? theme : "auto") === "auto") {
+      return isDarkTheme() ? "dark" : "light";
     }
     return "dark";
   }
@@ -227,7 +307,7 @@
         initChart(root, entry.config, entry.rows);
       });
     });
-    autoThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    autoThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
   }
   function chartRowsHaveData(rows) {
     if (!Array.isArray(rows) || !rows.length) return false;
@@ -281,21 +361,21 @@
     }
   }
   function packagesTooltip(params, dataRows) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     const pkg = dataRows[(_b = (_a = params[0]) == null ? void 0 : _a.dataIndex) != null ? _b : -1];
-    if (!pkg || !params[0]) return (_d = (_c = params[0]) == null ? void 0 : _c.name) != null ? _d : "";
+    if (!pkg || !params[0]) return escapeHtml((_c = params[0]) == null ? void 0 : _c.name);
     const included = i18n.t("chart.packages.included", "Included");
     const rejected = i18n.t("chart.packages.rejected", "Rejected");
     const tariff = i18n.t("chart.packages.tariff", "Tariff");
     const lossLabel = i18n.t("chart.packages.loss", "Loss");
-    let tip = "<b>" + params[0].name + "</b><br/>" + included + ': <span style="color:#4ade80;font-weight:700;">' + ((_e = pkg.included) != null ? _e : 0) + "</span><br/>" + rejected + ': <span style="color:#f87171;font-weight:700;">' + ((_f = pkg.rejected) != null ? _f : 0) + "</span><br/>" + tariff + ": " + ((_h = (_g = pkg.tariff_fmt) != null ? _g : pkg.tariff) != null ? _h : 0);
+    let tip = "<b>" + escapeHtml(params[0].name) + "</b><br/>" + included + ': <span style="color:var(--cm-success);font-weight:700;">' + escapeHtml((_d = pkg.included) != null ? _d : 0) + "</span><br/>" + rejected + ': <span style="color:var(--cm-danger);font-weight:700;">' + escapeHtml((_e = pkg.rejected) != null ? _e : 0) + "</span><br/>" + tariff + ": " + escapeHtml((_g = (_f = pkg.tariff_fmt) != null ? _f : pkg.tariff) != null ? _g : 0);
     const loss = num(pkg.rejected_tariff);
     if (loss !== null && loss > 0) {
-      tip += "<br/>" + lossLabel + ': <span style="color:#f87171;font-weight:700;">\u2212' + ((_i = pkg.rejected_tariff_fmt) != null ? _i : pkg.rejected_tariff) + "</span>";
+      tip += "<br/>" + lossLabel + ': <span style="color:var(--cm-danger);font-weight:700;">\u2212' + escapeHtml((_h = pkg.rejected_tariff_fmt) != null ? _h : pkg.rejected_tariff) + "</span>";
     }
     return tip;
   }
-  function buildPieOption(config, resolved, bind, chartType, isDark, isNarrow) {
+  function buildPieOption(config, resolved, bind, chartType, palette, isNarrow) {
     var _a;
     const data = resolved.slices.map((slice) => {
       const item = {
@@ -307,12 +387,12 @@
     });
     const total = data.reduce((sum, item) => sum + (item.value || 0), 0);
     const overlay = (_a = resolved.overlay) != null ? _a : config.overlay;
-    const textColor = isDark ? "#cbd5e1" : "#475569";
-    const mutedColor = isDark ? "#94a3b8" : "#64748b";
-    const surfaceColor = isDark ? "#1e293b" : "#ffffff";
+    const textColor = palette.text;
+    const mutedColor = palette.muted;
+    const surfaceColor = palette.surface;
     const title = config.title ? { text: config.title, left: 12, top: 8, textStyle: { color: mutedColor, fontSize: 12, fontWeight: "600" } } : void 0;
     if (bind.pieVariant === "center-total") {
-      const overlayColor = overlay ? overlay.tone === "purple" ? "#9333ea" : overlay.tone === "red" ? "#ef4444" : overlay.tone === "green" ? "#10b981" : "#94a3b8" : isDark ? "#e2e8f0" : "#1e293b";
+      const overlayColor = overlay ? overlay.tone === "purple" ? palette.violet : overlay.tone === "red" ? palette.danger : overlay.tone === "green" ? palette.success : palette.muted : palette.heading;
       const centerValue = overlay ? overlay.value : String(total);
       const centerLabel = overlay ? overlay.title : "";
       return {
@@ -320,11 +400,11 @@
         title,
         tooltip: {
           trigger: "item",
-          backgroundColor: isDark ? "rgba(30,41,59,.95)" : "rgba(255,255,255,.98)",
-          borderColor: isDark ? "rgba(51,65,85,.6)" : "#cbd5e1",
+          backgroundColor: palette.surface,
+          borderColor: palette.border,
           textStyle: { color: textColor, fontSize: 11 },
           confine: true,
-          formatter: (params) => `${params.name}: ${params.value} (${params.percent.toFixed(1)}%)`
+          formatter: (params) => `${escapeHtml(params.name)}: ${escapeHtml(params.value)} (${params.percent.toFixed(1)}%)`
         },
         graphic: [
           ...centerLabel ? [{
@@ -382,7 +462,7 @@
       }
     };
     if (overlay) {
-      const tone = overlay.tone === "green" ? "#10b981" : overlay.tone === "red" ? "#ef4444" : "#94a3b8";
+      const tone = overlay.tone === "green" ? palette.success : overlay.tone === "red" ? palette.danger : palette.muted;
       pieSeries.label = {
         show: true,
         position: "center",
@@ -401,8 +481,8 @@ ${overlay.value}`,
       tooltip: {
         trigger: "item",
         formatter: "{b}: <b>{c}</b> ({d}%)",
-        backgroundColor: isDark ? "rgba(30, 41, 59, 0.9)" : "rgba(255,255,255,.98)",
-        borderColor: isDark ? "#475569" : "#cbd5e1",
+        backgroundColor: palette.surface,
+        borderColor: palette.border,
         textStyle: { color: textColor }
       },
       legend: { bottom: "0%", left: "center", textStyle: { color: mutedColor, fontSize: 11 } },
@@ -411,7 +491,7 @@ ${overlay.value}`,
   }
   function axisValueFormatter(format, symbol) {
     const fmt = format != null ? format : "number";
-    const localized = (value) => value.toLocaleString("uk-UA");
+    const localized = (value) => value.toLocaleString(uiLocale());
     if (fmt === "percent") {
       return (value) => `${localized(value)}%`;
     }
@@ -421,18 +501,19 @@ ${overlay.value}`,
     }
     return localized;
   }
-  function buildBarOptionFromResolved(config, resolved, bind, chartType, isDark, dataRows) {
+  function buildBarOptionFromResolved(config, resolved, bind, chartType, palette, dataRows) {
     var _a;
     const seriesDefs = (_a = bind.series) != null ? _a : [];
-    const defaultType = chartType === "line" ? "line" : "bar";
+    const isArea = chartType === "area";
+    const defaultType = chartType === "line" || isArea ? "line" : "bar";
     const horizontal = bind.orientation === "horizontal";
     const stacked = bind.stacked === true;
     const categories = resolved.categories;
-    const title = config.title ? { text: config.title, left: 12, top: 8, textStyle: { color: isDark ? "#e2e8f0" : "#172033", fontSize: 12, fontWeight: "600" } } : void 0;
+    const title = config.title ? { text: config.title, left: 12, top: 8, textStyle: { color: palette.heading, fontSize: 12, fontWeight: "600" } } : void 0;
     const titleOffset = config.title ? 24 : 0;
     const valueAxisLabel = {
       formatter: axisValueFormatter(bind.yAxisFormat, bind.yAxisSymbol),
-      color: isDark ? "#94a3b8" : "#64748b",
+      color: palette.muted,
       fontSize: 10
     };
     const series = resolved.series.map((point, idx) => {
@@ -458,6 +539,7 @@ ${overlay.value}`,
         payload.symbolSize = 6;
         payload.lineStyle = { width: 2, color: color != null ? color : "#3b82f6" };
         payload.itemStyle = { color: color != null ? color : "#3b82f6" };
+        if (isArea) payload.areaStyle = { opacity: 0.18 };
       }
       return payload;
     });
@@ -470,24 +552,24 @@ ${overlay.value}`,
         backgroundColor: "transparent",
         title,
         tooltip,
-        legend: { top: titleOffset, textStyle: { color: isDark ? "#94a3b8" : "#64748b", fontSize: 11 } },
+        legend: { top: titleOffset, textStyle: { color: palette.muted, fontSize: 11 } },
         grid: { left: 10, right: 30, top: 30 + titleOffset, bottom: 5, containLabel: true },
         xAxis: {
           type: "value",
           axisLabel: valueAxisLabel,
-          splitLine: { lineStyle: { color: isDark ? "#1e293b" : "#e2e8f0" } }
+          splitLine: { lineStyle: { color: palette.grid } }
         },
         yAxis: {
           type: "category",
           data: categories,
           axisLabel: {
-            color: isDark ? "#94a3b8" : "#64748b",
+            color: palette.muted,
             fontSize: 10,
             width: 200,
             overflow: "truncate",
             ellipsis: "\u2026"
           },
-          axisLine: { lineStyle: { color: isDark ? "#334155" : "#cbd5e1" } }
+          axisLine: { lineStyle: { color: palette.border } }
         },
         series
       };
@@ -496,7 +578,7 @@ ${overlay.value}`,
       backgroundColor: "transparent",
       title,
       tooltip,
-      legend: { top: 8 + titleOffset, textStyle: { color: isDark ? "#94a3b8" : "#64748b", fontSize: 11 } },
+      legend: { top: 8 + titleOffset, textStyle: { color: palette.muted, fontSize: 11 } },
       grid: { left: "2%", right: "2%", top: 36 + titleOffset, bottom: "15%", containLabel: true },
       xAxis: {
         type: "category",
@@ -504,17 +586,17 @@ ${overlay.value}`,
         axisLabel: {
           rotate: 30,
           fontSize: 10,
-          color: isDark ? "#94a3b8" : "#64748b",
+          color: palette.muted,
           interval: 0,
           width: 90,
           overflow: "truncate"
         },
-        axisLine: { lineStyle: { color: isDark ? "#334155" : "#cbd5e1" } }
+        axisLine: { lineStyle: { color: palette.border } }
       },
       yAxis: {
         type: "value",
         axisLabel: valueAxisLabel,
-        splitLine: { lineStyle: { color: isDark ? "#1e293b" : "#e2e8f0" } }
+        splitLine: { lineStyle: { color: palette.grid } }
       },
       series
     };
@@ -524,12 +606,12 @@ ${overlay.value}`,
     const bind = (_a = config.bind) != null ? _a : {};
     const chartType = config.chartType;
     const theme = currentChartTheme(config.echartsTheme);
-    const isDark = theme === "dark";
+    const palette = CHART_PALETTES[theme];
     const resolved = resolveChartDataFromRuntime(config, rows);
     if (chartType === "pie" || chartType === "donut") {
-      return buildPieOption(config, resolved, bind, chartType, isDark, isNarrow);
+      return buildPieOption(config, resolved, bind, chartType, palette, isNarrow);
     }
-    return buildBarOptionFromResolved(config, resolved, bind, chartType, isDark, rows);
+    return buildBarOptionFromResolved(config, resolved, bind, chartType, palette, rows);
   }
   function initChart(root, config, rows) {
     var _a;
@@ -553,11 +635,12 @@ ${overlay.value}`,
     const theme = currentChartTheme(config.echartsTheme);
     chartRoot._cmChartInstance = null;
     const isNarrow = chartRoot.clientWidth < 420;
-    const initTheme = config.echartsTheme === "auto" ? theme === "dark" ? "dark" : void 0 : (_a = config.echartsTheme) != null ? _a : "dark";
+    const themeName = (_a = config.echartsTheme) != null ? _a : "auto";
+    const initTheme = themeName === "auto" ? theme === "dark" ? "dark" : void 0 : themeName;
     const chart = window.echarts.init(root, initTheme);
     chart.setOption(buildEchartsOption(config, rowList, isNarrow), true);
     chartRoot._cmChartInstance = chart;
-    if (config.echartsTheme === "auto") {
+    if (themeName === "auto") {
       autoThemeCharts.set(chartRoot, { config, rows: rowList });
       observeAutomaticChartThemes();
     } else {

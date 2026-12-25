@@ -8,7 +8,7 @@
 {% set has_modal_settings = has_settings and 'modal' in table_block.settings %}
 {% set search_value = resolved.extra.get('search_value', block.search.value if block.search else '') %}
 {% set pref_grid_id = resolved.extra.get('pref_grid_id', block.search.bind or block.target or block.id if block.search else block.id) %}
-<div class="cm-toolbar-unified cm-toolbar-outside" data-target="{{ block.target or '' | e }}">
+<div class="cm-toolbar-unified cm-toolbar-outside cm-toolbar-{{ block.presentation | e }}" data-target="{{ block.target or '' | e }}">
   <div class="cm-toolbar-left">
     {% if actions_block %}
     {% set button_items = actions_block.items | selectattr('type', 'equalto', 'button') | list %}
@@ -20,7 +20,7 @@
     </div>
     {% endif %}
     {% endif %}
-    {% if block.search %}
+    {% if block.search and not (table_block is not none and table_block.search_mode in ('column', 'disabled')) %}
     <div
       class="cm-toolbar-search{% if block.search.compact %} cm-toolbar-search--compact{% endif %}"
       data-cm-toolbar-search-root
@@ -87,7 +87,7 @@
           <div class="cm-toolbar-search-saved-title flex items-center justify-between">
             <span>{{ host.translate('search.saved_searches') | e }}</span>
             <button type="button"
-                    class="cm-toolbar-search-save-current text-indigo-600 dark:text-indigo-400 hover:underline font-normal text-[11px] cursor-pointer"
+                    class="cm-toolbar-search-save-current"
                     data-cm-grid-action="saveSearch"
                     data-cm-grid-id="{{ block.id | e }}"
                     title="{{ host.translate('search.save') | e }}">
@@ -155,7 +155,7 @@
       {% for counter in block.counters %}
       <div class="cm-toolbar-stat-inline">
         {% set _tone_cls = {'success': 'cm-val-green', 'danger': 'cm-val-red', 'warning': 'cm-val-yellow', 'muted': 'cm-muted'} %}
-        {{ counter.label | e }}: <span class="cm-toolbar-counter-value{% if counter.tone %} {{ _tone_cls.get(counter.tone, '') | e }}{% endif %}"{% if not counter.server_only %}data-cm-count data-cm-count-for="{{ block.target or '' | e }}"{% if counter.field %} data-cm-count-field="{{ counter.field | e }}"{% endif %}{% if counter.total is not none %} data-cm-count-total="{{ counter.total | e }}"{% endif %}{% endif %}>{% if counter.total is not none %}{{ counter.value | e }}/{{ counter.total | e }}{% else %}{{ counter.value | e }}{% endif %}</span>
+        {{ counter.label | e }}: <span class="cm-toolbar-counter-value{% if counter.tone %} {{ _tone_cls.get(counter.tone, '') | e }}{% endif %}"{% if not counter.server_only %} data-cm-count data-cm-count-for="{{ block.target or '' | e }}"{% if counter.field %} data-cm-count-field="{{ counter.field | e }}"{% endif %}{% if counter.total is not none %} data-cm-count-total="{{ counter.total | e }}"{% endif %}{% endif %}>{% if counter.total is not none %}{{ counter.value | e }}/{{ counter.total | e }}{% else %}{{ counter.value | e }}{% endif %}</span>
       </div>
       {% endfor %}
     </div>
@@ -188,12 +188,13 @@
           {% for action in export_items %}
           {% set href = export_action_href(action) %}
           <a
-            href="{{ href | e }}"
+            {{ href | link_attr }}
             class="cm-export-btn cm-export-btn--{{ action.format | e }}"
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
             title="{{ host.translate('export.' ~ action.format) | e }}"
             data-cm-export-sync="1"
             data-cm-grid-id="{{ block.target or '' | e }}"
+            {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >
             {% if action.format == 'xlsx' %}
@@ -251,12 +252,13 @@
           {% for action in export_items %}
           {% set href = export_action_href(action) %}
           <a
-            href="{{ href | e }}"
+            {{ href | link_attr }}
             class="cm-toolbar-more-item cm-toolbar-more-item--{{ action.format | e }}"
             role="menuitem"
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
             data-cm-export-sync="1"
             data-cm-grid-id="{{ block.target or '' | e }}"
+            {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >
             {% if action.format == 'xlsx' %}
@@ -268,8 +270,7 @@
           </a>
           {% endfor %}
           {% for action in link_items %}
-          {% set href = action.url or '' %}
-          <a href="{{ href | e }}" class="cm-toolbar-more-item" role="menuitem" {% if action.target %}target="{{ action.target | e }}"{% endif %}{% if action.confirm is not none %} data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}>
+          <a {{ action_href(action) | link_attr }} class="cm-toolbar-more-item" role="menuitem" {% if action.target %}target="{{ action.target | e }}"{% if action.target == '_blank' %} rel="noopener noreferrer"{% endif %}{% endif %}{% if action.disabled %} aria-disabled="true"{% endif %}{% if action.confirm is not none %} data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}>
             {% if action.icon %}
             <span class="cm-toolbar-more-icon">{{ action.icon }}</span>
             {% endif %}

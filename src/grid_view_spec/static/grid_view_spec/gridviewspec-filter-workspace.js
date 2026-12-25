@@ -1,5 +1,13 @@
 "use strict";
 (() => {
+  // src/grid-view/dom-guards.ts
+  function asHTMLElement(el) {
+    return el instanceof HTMLElement ? el : null;
+  }
+  function isRecord(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
   // src/page-state/page-state.ts
   var ROOT_SELECTOR = "[data-cm-grid-view-spec]";
   var STORAGE_PREFIX = "cmGridViewPageState:v1:";
@@ -8,9 +16,6 @@
   var INVALID_JSON_VALUE = Symbol("invalid-json-value");
   function isSafeKey(key) {
     return !FORBIDDEN_OBJECT_KEYS.has(key);
-  }
-  function isRecord(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
   }
   function isNamespace(value) {
     return value.length > 0 && isSafeKey(value);
@@ -70,34 +75,39 @@
         validState.namespaces[namespace] = validated;
       }
       return validState;
-    } catch (e) {
+    } catch (error) {
+      console.warn("stored page state is unreadable:", error);
       return null;
     }
   }
   function browserStorage() {
     try {
       return typeof window === "undefined" ? null : window.localStorage;
-    } catch (e) {
+    } catch (error) {
+      console.warn("browser storage is unavailable:", error);
       return null;
     }
   }
   function readState(storage, key) {
     try {
       return parseStoredState(storage.getItem(key));
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state could not be read:", key, error);
       return null;
     }
   }
   function writeState(storage, key, state) {
     try {
       storage.setItem(key, JSON.stringify(state));
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state was not saved:", key, error);
     }
   }
   function removeState(storage, key) {
     try {
       storage.removeItem(key);
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state was not removed:", key, error);
     }
   }
   function resolveSpecRoot(root) {
@@ -114,7 +124,8 @@
       return {
         storageKey: `${STORAGE_PREFIX}${encodeURIComponent(specId)}:${encodeURIComponent(scope)}`
       };
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state is disabled for this spec:", specId, error);
       return null;
     }
   }
@@ -136,7 +147,10 @@
       var _a;
       if (!this.isLive() || !isNamespace(namespace)) return;
       const validated = cloneJsonValue(value);
-      if (validated === INVALID_JSON_VALUE) return;
+      if (validated === INVALID_JSON_VALUE) {
+        console.warn("page state value is not JSON-safe and was not saved:", namespace);
+        return;
+      }
       const storage = browserStorage();
       if (!storage) return;
       const state = (_a = readState(storage, this.storageKey)) != null ? _a : emptyState();
@@ -173,11 +187,6 @@
       return identity ? new LocalPageStateHandle(specRoot, identity.storageKey) : null;
     }
   };
-
-  // src/grid-view/dom-guards.ts
-  function asHTMLElement(el) {
-    return el instanceof HTMLElement ? el : null;
-  }
 
   // src/grid-view/filter-drawer-workspace.ts
   function isTreePreference(value) {

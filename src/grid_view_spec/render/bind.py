@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
+from dataclasses import replace
 
 from grid_view_spec.types.content import (
     ColumnFormat,
-    GridViewChart,
-    GridViewCharts,
     GridViewKpi,
     KpiSpec,
 )
@@ -18,6 +17,7 @@ from grid_view_spec.types.date_time_formatter import (
 )
 from grid_view_spec.types.formatters import CurrencyFormatter
 from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.spec import GridViewBlock
 from grid_view_spec.types.table_v2 import GridViewTable
 
 
@@ -38,6 +38,33 @@ def format_currency_parts(
     return formatter.format_parts(value, currency=currency)
 
 
+def with_currency_default(block: GridViewBlock, default: CurrencyFormatter | None) -> GridViewBlock:
+    """Give currency columns and KPI items without a formatter the spec-level one."""
+    if default is None:
+        return block
+    if isinstance(block, GridViewTable):
+        return replace(
+            block,
+            columns=tuple(
+                replace(col, currency_formatter=default)
+                if col.type == "currency" and col.currency_formatter is None
+                else col
+                for col in block.columns
+            ),
+        )
+    if isinstance(block, GridViewKpi):
+        return replace(
+            block,
+            items=tuple(
+                replace(item, currency_formatter=default)
+                if item.format == ColumnFormat.CURRENCY and item.currency_formatter is None
+                else item
+                for item in block.items
+            ),
+        )
+    return block
+
+
 def _group_number(n: float, decimals: int) -> str:
     """Group thousands with a non-breaking space; comma decimal separator (uk)."""
     formatted = f"{n:,.{decimals}f}"
@@ -46,10 +73,16 @@ def _group_number(n: float, decimals: int) -> str:
     return f"{grouped},{frac}" if frac else grouped
 
 
-def format_kpi_value(value: str | int | float, fmt: ColumnFormat) -> str:
+def format_kpi_value(
+    value: str | int | float,
+    fmt: ColumnFormat,
+    currency_formatter: CurrencyFormatter | None = None,
+) -> str:
     """Render a resolved KPI value as display text (parity with frontend kpi.ts)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return str(value)
+    if fmt == ColumnFormat.CURRENCY and currency_formatter is not None:
+        return currency_formatter.format(value)
     n = float(value)
     if fmt == ColumnFormat.PERCENT:
         return f"{n:.1f}%"
@@ -88,20 +121,7 @@ def resolve_kpi_value(spec: KpiSpec, rows: Sequence[RowDict]) -> str | int | flo
     return 0
 
 
-def chart_data(
-    chart: GridViewChart,
-    rows: Sequence[RowDict],
-) -> tuple[Mapping[str, object], ...]:
-    if chart.data:
-        return chart.data
-    return tuple(dict(row) for row in rows)
-
-
 def kpi_block_rows(block: GridViewKpi, page_rows: Sequence[RowDict]) -> tuple[RowDict, ...]:
-    return tuple(page_rows)
-
-
-def charts_block_rows(block: GridViewCharts, page_rows: Sequence[RowDict]) -> tuple[RowDict, ...]:
     return tuple(page_rows)
 
 

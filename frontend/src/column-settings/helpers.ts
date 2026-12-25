@@ -1,13 +1,4 @@
-/** Panel, cookie, and i18n helpers for column settings. */
-
-export function colT(key: string, fallback: string): string {
-  const catalog = window.GridViewI18n;
-  if (catalog && catalog[key]) {
-    const val = catalog[key];
-    if (val && val !== key) return val;
-  }
-  return fallback;
-}
+/** Panel and cookie helpers for column settings. */
 
 export function portColSelectorPanel(panel: HTMLElement): HTMLElement {
   if (panel.dataset.cmColSelectorPortaled === "1") return panel;
@@ -30,16 +21,4 @@ export function colPanelIsHidden(panel: HTMLElement): boolean {
 export function setColPanelHidden(panel: HTMLElement, hidden: boolean): void {
   panel.classList.toggle("is-hidden", hidden);
   panel.classList.toggle("hidden", hidden);
-}
-
-export function getCookie(name: string): string | null {
-  if (!document.cookie) return null;
-  const parts = document.cookie.split(";");
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i].trim();
-    if (part.indexOf(name + "=") === 0) {
-      return decodeURIComponent(part.substring(name.length + 1));
-    }
-  }
-  return null;
 }

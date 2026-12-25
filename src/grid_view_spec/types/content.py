@@ -7,6 +7,7 @@ from typing import Literal, NotRequired, TypedDict
 from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.block_base import GridViewBlockBase
 from grid_view_spec.types.chart_server import KpiAggregate
+from grid_view_spec.types.formatters import CurrencyFormatter, CurrencyFormatterWire
 from grid_view_spec.types.json import JsonObject, empty_json_map
 from grid_view_spec.types.semantic import GridViewSemanticTone
 
@@ -29,6 +30,9 @@ class KpiSpec:
     1. Dynamic aggregation over rows: specify ``aggregate`` and optional ``column_key``.
     2. Explicit value: specify ``value`` (overrides dynamic aggregation,
        ideal for precomputed SQL stats).
+
+    With ``format="currency"``, ``currency_formatter`` adds the currency symbol and
+    locale rules; without it the value renders as a grouped whole number.
     """
 
     label: str
@@ -38,6 +42,7 @@ class KpiSpec:
     tone: KpiTone = "default"
     icon: str | None = None
     value: str | int | float | None = None
+    currency_formatter: CurrencyFormatter | None = None
 
 
 class SeriesSpecWire(TypedDict):
@@ -61,6 +66,7 @@ class KpiSpecWire(TypedDict):
     tone: NotRequired[str]
     icon: NotRequired[str]
     value: NotRequired[str | int | float | None]
+    currency_formatter: NotRequired[CurrencyFormatterWire | None]
 
 
 class ChartSpecWire(TypedDict):

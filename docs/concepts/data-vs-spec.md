@@ -1,6 +1,6 @@
 # Data vs spec
 
-`GridViewSpec` is **structure only**. Row data never lives inside the spec.
+`GridViewSpec` describes **structure**. The host passes row data at render time.
 
 ## Rules
 
@@ -17,8 +17,12 @@
 html = render_grid_view_spec(spec, rows, host=host)
 
 # Wrong: embedding row data in blocks (except inline demos)
-GridViewTable(rows=({"id": 1},))  # only for small static fixtures
+GridViewTable(id="orders", rows=({"id": 1},))  # only for small static fixtures
 ```
+
+Some blocks accept values that the host computes before it builds the spec: `KpiSpec.value`,
+`GridViewChart.data`, `GridViewCard.value`, and `GridViewCardGroup.items`. Fill them from trusted host
+queries, never from user or model output.
 
 ## Page loader pattern
 
@@ -34,4 +38,5 @@ One loader should feed HTML render and export builders. See [Page export pattern
 
 ## Validation boundary
 
-`validate_spec(spec)` checks structure, id uniqueness, toolbar XOR search, and policy gates. It does **not** validate business data in rows.
+`validate_spec(spec)` checks structure, id uniqueness, one toolbar search per table, and the
+`GridViewPolicy` options. See [Validation and wire format](../spec/validation.md). It does **not** validate business data in rows.

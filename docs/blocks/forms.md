@@ -3,27 +3,61 @@
 ## GridViewForm
 
 Declarative forms with typed native controls, localized values, server errors, and optional host widget
-slots — preferred over bespoke templates for standard input flows. The package renders the complete
-semantic form; the host owns persistence and any enhancement mounted beside a native control.
+slots. The package renders the complete semantic form; the host owns CSRF, validation, persistence, and any
+enhancement mounted beside a native control.
 
 ```python
 GridViewForm(
     id="import_form",
     fields=(
         GridViewField(name="file", label="File", type="file", validators=(GridViewValidator(kind="required"),)),
-        GridViewField(name="period", label="Period", type="select", options=(...)),
+        GridViewField(name="period", label="Period", type="select", options=(
+            GridViewFilterOption(value="q1", label="Q1"),
+            GridViewFilterOption(value="q2", label="Q2"),
+        )),
     ),
-    submit=GridViewExportAction(format="xlsx", params={"builder": "import_preview"}),
+    submit=GridViewButtonAction(id="import_submit", label="Import"),
     endpoint="/api/import/preview/",
 )
 ```
+
+| Field | Role |
+|-------|------|
+| `fields` | Ordered `GridViewField` tuple |
+| `fieldsets` | `GridViewFieldset(id, label, fields, columns)` groups; ungrouped fields follow them |
+| `values`, `errors` | Submitted values and server errors, keyed by field name |
+| `presentation` | `stack` (default), `inline`, `grid`, or `panel` |
+| `method`, `endpoint` | Form `method` (`post` by default) and `action` ([link URL rule](../spec/validation.md#link-urls)) |
+| `submit` | Action whose `label` names the submit button; the form ignores its other fields |
+
+Wire input may name only a same-site `endpoint` unless
+[`allow_external_endpoints`](../spec/validation.md#policy) is set.
+
+The rendered form contains no CSRF token. A Django host adds the `X-CSRFToken` header in its own request
+code, or renders the form inside a host template that supplies the token.
 
 | Concept | Rule |
 |---------|------|
 | Validators | Declarative metadata mapped to compatible native attributes; `domain` and `custom` remain server-authoritative |
 | Bespoke wizards | Use `GridViewTemplate` instead |
 
-Editor types: `text`, `textarea`, `number`, `select`, `multiselect`, `date`, `date_range`, `boolean`, `file`.
+Field types: `text`, `textarea`, `number`, `select`, `multiselect`, `date`, `date_range`, `boolean`, `file`.
+
+Validator kinds:
+
+| Kind | Field types | `value` |
+|---|---|---|
+| `required` | all | none |
+| `email`, `url` | `text` | none |
+| `number`, `integer` | `number` | none |
+| `min`, `max` | `number` | number |
+| `min_length`, `max_length` | `text`, `textarea` | non-negative integer |
+| `pattern` | `text` | regular expression |
+| `domain` | `text` | optional string |
+| `custom` | all | none; `name` identifies the host validator |
+
+`GridViewField.visible_when` renders `data-cm-visible-when-field` and `data-cm-visible-when-value` on the
+field. The package does not hide the field; a host script reads these attributes.
 
 ### File uploads
 

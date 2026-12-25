@@ -5,7 +5,6 @@ from __future__ import annotations
 __all__ = [
     "PROFILE_TIP_ROW_IDS",
     "SEARCH_TIP_ROWS",
-    "tip_row_ids_for_profile",
 ]
 
 # id → (modifier_msgid, example_msgid, meaning_msgid)
@@ -76,8 +75,3 @@ PROFILE_TIP_ROW_IDS: dict[str, tuple[str, ...]] = {
     ),
     "nosearch": (),
 }
-
-
-def tip_row_ids_for_profile(profile: object) -> tuple[str, ...]:
-    key = str(getattr(profile, "value", profile))
-    return PROFILE_TIP_ROW_IDS.get(key, PROFILE_TIP_ROW_IDS["default"])

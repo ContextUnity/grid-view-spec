@@ -1,3 +1,4 @@
+import { t } from "../grid-view/i18n";
 import type { ColumnMetaInput, StoredColumnPreset } from "../column-settings/types";
 import { isJsonRecord } from "../column-settings/page-state";
 import {
@@ -5,9 +6,7 @@ import {
   type AgGridPageStateAdapter,
 } from "./page-state";
 import {
-  gridViewT,
   isInfiniteRowModel,
-  readSearchInputTrimmed,
   readSearchInputValue,
   writeSearchInputValue,
   type AgGridColumnDef,
@@ -22,7 +21,7 @@ import {
 } from "./types";
 import type { GridHandle } from "../grid-view/types";
 import { toolbarSearchScopeForTable } from "../grid-view/toolbar-search-input";
-import { replaceUrlPreservingState } from "../grid-view/dom-utils";
+import { cssEscape, isDarkTheme, replaceUrlPreservingState } from "../grid-view/dom-utils";
 
 function isColumnSettingsHandle(value: unknown): value is ColumnSettingsHandle {
   if (!value || typeof value !== "object") return false;
@@ -71,13 +70,13 @@ export class AgGridHost implements GridHandle {
     if (!this.gridOptions.overlayLoadingTemplate) {
       this.gridOptions.overlayLoadingTemplate =
         '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' +
-        gridViewT("grid.loading", "Loading…") +
+        t("grid.loading", "Loading…") +
         "</span></div>";
     }
     if (!this.gridOptions.overlayNoRowsTemplate) {
       this.gridOptions.overlayNoRowsTemplate =
         '<div class="flex flex-col items-center justify-center p-6 text-gray-500 dark:text-gray-400"><svg class="w-10 h-10 mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg><span class="text-base font-medium">' +
-        gridViewT("grid.no_rows", "No records") +
+        t("grid.no_rows", "No records") +
         "</span></div>";
     }
 
@@ -172,7 +171,7 @@ export class AgGridHost implements GridHandle {
     if (typeof ctx.getPageState === "function") {
       try {
         return ctx.getPageState() ?? {};
-      } catch (e) {
+      } catch (e) { // allow-discard: a failing host hook must not break the grid; it is logged
         console.error("getPageState failed:", e);
       }
     }
@@ -184,7 +183,7 @@ export class AgGridHost implements GridHandle {
     if (typeof ctx.applyPageState === "function" && Object.keys(pageState).length) {
       try {
         ctx.applyPageState(pageState, options);
-      } catch (e) {
+      } catch (e) { // allow-discard: a failing host hook must not break the grid; it is logged
         console.error("applyPageState failed:", e);
       }
     }
@@ -203,8 +202,8 @@ export class AgGridHost implements GridHandle {
       try {
         const parsed: unknown = JSON.parse(filters || "null");
         if (isJsonRecord(parsed)) out.filterState = parsed;
-      } catch (_e) {
-        /* ignore malformed URL filter payload */
+      } catch (error) { // allow-discard: the grid opens without URL filters; the failure is reported
+        console.warn("URL filter payload is not valid JSON:", filters, error);
       }
     }
     return out;
@@ -236,7 +235,7 @@ export class AgGridHost implements GridHandle {
     if (ctx.syncUrlState === false || !api) return;
     const url = new URL(window.location.href);
     const qfEl = this._resolveSearchInput();
-    const q = qfEl ? readSearchInputTrimmed(qfEl) : this._searchText;
+    const q = qfEl ? readSearchInputValue(qfEl).trim() : this._searchText;
     if (q) url.searchParams.set("q", q);
     else url.searchParams.delete("q");
 
@@ -310,7 +309,7 @@ export class AgGridHost implements GridHandle {
     if (!gridDiv) return;
 
     const applyTheme = (): void => {
-      const dark = document.documentElement.classList.contains("dark");
+      const dark = isDarkTheme();
       if (dark) {
         gridDiv.classList.add("ag-theme-quartz-dark");
         gridDiv.classList.remove("ag-theme-quartz");
@@ -320,16 +319,16 @@ export class AgGridHost implements GridHandle {
       }
     };
     applyTheme();
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        if (mutation.attributeName === "class") applyTheme();
-      });
-    });
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    const observer = new MutationObserver(applyTheme);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
     const cleanup = (event?: Event): void => {
       if (event && !(event.target instanceof Element && event.target.contains(gridDiv))) return;
       observer.disconnect(); document.removeEventListener("htmx:beforeCleanupElement", cleanup); this._themeObserverCleanup = null;
-      try { this.gridApi?.destroy?.(); } catch (error) { console.error("AG Grid destroy failed:", error); } finally {
+      try {
+        this.gridApi?.destroy?.();
+      } catch (error) { // allow-discard: the grid is being torn down either way; the failure is logged
+        console.error("AG Grid destroy failed:", error);
+      } finally {
         this.gridApi = undefined; this._colSettings = null; this._pageStateAdapter = null;
       }
     };
@@ -388,7 +387,7 @@ export class AgGridHost implements GridHandle {
       const countEl = document.getElementById("grid-row-count-" + this.gridId);
       if (countEl && this.gridApi) {
         countEl.textContent =
-          gridViewT("grid.records_label", "Records:") +
+          t("grid.records_label", "Records:") +
           " " +
           this.gridApi.getDisplayedRowCount();
       }
@@ -422,7 +421,8 @@ export class AgGridHost implements GridHandle {
         const selected = api.getSelectedRows().length;
         const nextState = selected === 0;
         api.forEachNode((node) => {
-          node.setSelected(nextState);
+          // Infinite-model placeholders have no data yet and must not count as selected rows.
+          if (node.data) node.setSelected(nextState);
         });
       });
     };
@@ -595,7 +595,7 @@ export class AgGridHost implements GridHandle {
     const el = this._resolveSearchInput();
     const wrap = el?.closest("[data-cm-toolbar-search-root]");
     if (!wrap) return;
-    const val = readSearchInputTrimmed(el);
+    const val = readSearchInputValue(el).trim();
     const clearBtn = wrap.querySelector(".cm-toolbar-search-clear");
     if (clearBtn) clearBtn.classList.toggle("is-visible", val.length > 0);
     const saveBtn = wrap.querySelector(
@@ -610,7 +610,7 @@ export class AgGridHost implements GridHandle {
     const api = this.gridApi;
     if (!api) return;
     const el = this._resolveSearchInput();
-    this._searchText = el ? readSearchInputTrimmed(el) : this._searchText;
+    this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
     if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
     this.syncFilterChrome();
     this.saveGridState();
@@ -712,9 +712,7 @@ export class AgGridHost implements GridHandle {
     this.syncSearchToolbarUi();
     const active = this.hasActiveFilters();
     const esc =
-      typeof CSS !== "undefined" && CSS.escape
-        ? CSS.escape(this.gridId)
-        : this.gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      cssEscape(this.gridId);
     document
       .querySelectorAll<HTMLElement>(
         '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'

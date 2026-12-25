@@ -1,3 +1,5 @@
+import { escapeHtml } from "../../grid-view/escape-html";
+import { isRecord } from "../../grid-view/dom-guards";
 type FormatterConfig = {
   format: "date" | "datetime" | "time" | "iso";
   locale: string;
@@ -34,18 +36,6 @@ type ClockParts = {
   offset: string;
 };
 
-const htmlEscapes: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#x27;",
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
 function isFormatterConfig(value: unknown): value is FormatterConfig {
   if (!isRecord(value)) return false;
   const format = value.format;
@@ -57,10 +47,6 @@ function isFormatterConfig(value: unknown): value is FormatterConfig {
     (value.emptyValue === undefined || typeof value.emptyValue === "string") &&
     (value.strict === undefined || typeof value.strict === "boolean")
   );
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => htmlEscapes[character] ?? character);
 }
 
 function fallback(formatter: unknown): string {
@@ -254,7 +240,8 @@ export function dateTimeRenderer(params: unknown): string {
     new Intl.DateTimeFormat("en-US", { timeZone: formatter.timezone });
     const parsed = parseValue(input);
     return escapeHtml(formatParsed(parsed, formatter, normalizedLocale(formatter.locale)));
-  } catch {
+  } catch (error) { // allow-discard: the empty fallback is shown; reported
+    console.warn("date-time formatting failed:", input, error);
     return emptyHtml();
   }
 }

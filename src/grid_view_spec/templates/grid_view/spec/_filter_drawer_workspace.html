@@ -34,7 +34,7 @@
 {%- endmacro %}
 
 {% macro render_filter(filter, section) -%}
-{% set selected = fb.state.values.get(filter.param, ()) if fb.state else () %}
+{% set selected = fb.state.values.get(filter.id, fb.state.values.get(filter.param, ())) if fb.state else () %}
 {% if filter.drawer_control in ('checklist', 'tree') or filter.type in ('multiselect', 'set') %}
 <div class="cm-filter-drawer-choice-list cm-filter-drawer-choice-list--{{ section.list_size | e }}" data-cm-multiselect data-cm-drawer-list-control data-filter-id="{{ filter.id | e }}" data-filter-param="{{ filter.param | e }}" data-filter-type="{{ filter.type | e }}" data-filter-scope="{{ filter.scope | e }}" data-placeholder="{{ filter.placeholder or filter.label | e }}">
   {% if filter.select_all %}

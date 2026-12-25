@@ -6,7 +6,7 @@ import {
   type FilterMatch,
 } from "../grid-view/search/filter-engine";
 import { SearchProfile, resolveSearchProfile } from "../grid-view/search/contract";
-import type { ExprFilterAgModel, ExprFilterInitParams } from "./types";
+import type { AgGridFilterComponent, ExprFilterAgModel, ExprFilterInitParams } from "./types";
 
 const EXPR_FILTER_TYPE = "cm-expr";
 
@@ -16,7 +16,9 @@ function profileForColDef(colDef: ExprFilterInitParams["colDef"]): SearchProfile
   return SearchProfile.Text;
 }
 
-export class AgGridExprFilter {
+export class AgGridExprFilter
+  implements AgGridFilterComponent<ExprFilterInitParams, ExprFilterAgModel>
+{
   params!: ExprFilterInitParams;
   field!: string;
   filterMatch!: FilterMatch;

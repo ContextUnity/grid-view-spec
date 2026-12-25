@@ -1,5 +1,24 @@
 "use strict";
 (() => {
+  // src/grid-view/i18n.ts
+  var catalog = {};
+  function initI18n(next) {
+    catalog = next || {};
+  }
+  function t(key, fallback) {
+    var _a;
+    const value = catalog[key] || ((_a = window.GridViewI18n) == null ? void 0 : _a[key]);
+    if (value && value !== key) return value;
+    if (fallback !== void 0) return fallback;
+    return key;
+  }
+  var i18n = { initI18n, t };
+
+  // src/grid-view/dom-guards.ts
+  function isRecord(value) {
+    return !!value && typeof value === "object" && !Array.isArray(value);
+  }
+
   // src/page-state/page-state.ts
   var ROOT_SELECTOR = "[data-cm-grid-view-spec]";
   var STORAGE_PREFIX = "cmGridViewPageState:v1:";
@@ -8,9 +27,6 @@
   var INVALID_JSON_VALUE = Symbol("invalid-json-value");
   function isSafeKey(key) {
     return !FORBIDDEN_OBJECT_KEYS.has(key);
-  }
-  function isRecord(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
   }
   function isNamespace(value) {
     return value.length > 0 && isSafeKey(value);
@@ -70,34 +86,39 @@
         validState.namespaces[namespace] = validated;
       }
       return validState;
-    } catch (e) {
+    } catch (error) {
+      console.warn("stored page state is unreadable:", error);
       return null;
     }
   }
   function browserStorage() {
     try {
       return typeof window === "undefined" ? null : window.localStorage;
-    } catch (e) {
+    } catch (error) {
+      console.warn("browser storage is unavailable:", error);
       return null;
     }
   }
   function readState(storage, key) {
     try {
       return parseStoredState(storage.getItem(key));
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state could not be read:", key, error);
       return null;
     }
   }
   function writeState(storage, key, state) {
     try {
       storage.setItem(key, JSON.stringify(state));
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state was not saved:", key, error);
     }
   }
   function removeState(storage, key) {
     try {
       storage.removeItem(key);
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state was not removed:", key, error);
     }
   }
   function resolveSpecRoot(root) {
@@ -114,7 +135,8 @@
       return {
         storageKey: `${STORAGE_PREFIX}${encodeURIComponent(specId)}:${encodeURIComponent(scope)}`
       };
-    } catch (e) {
+    } catch (error) {
+      console.warn("page state is disabled for this spec:", specId, error);
       return null;
     }
   }
@@ -136,7 +158,10 @@
       var _a;
       if (!this.isLive() || !isNamespace(namespace)) return;
       const validated = cloneJsonValue(value);
-      if (validated === INVALID_JSON_VALUE) return;
+      if (validated === INVALID_JSON_VALUE) {
+        console.warn("page state value is not JSON-safe and was not saved:", namespace);
+        return;
+      }
       const storage = browserStorage();
       if (!storage) return;
       const state = (_a = readState(storage, this.storageKey)) != null ? _a : emptyState();
@@ -176,13 +201,6 @@
 
   // src/column-settings/page-state.ts
   var WIDTH_PATTERN = /^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/i;
-  var FORBIDDEN_KEYS = /* @__PURE__ */ new Set(["__proto__", "constructor", "prototype"]);
-  function isRecord2(value) {
-    return value !== null && typeof value === "object" && !Array.isArray(value);
-  }
-  function isSafeKey2(key) {
-    return !FORBIDDEN_KEYS.has(key);
-  }
   function isJsonValue(value, seen = /* @__PURE__ */ new WeakSet()) {
     if (value === null || typeof value === "string" || typeof value === "boolean") return true;
     if (typeof value === "number") return Number.isFinite(value);
@@ -193,14 +211,14 @@
       const prototype = Object.getPrototypeOf(value);
       if (prototype !== Object.prototype && prototype !== null) return false;
       return Object.entries(value).every(
-        ([key, item]) => isSafeKey2(key) && isJsonValue(item, seen)
+        ([key, item]) => isSafeKey(key) && isJsonValue(item, seen)
       );
     } finally {
       seen.delete(value);
     }
   }
   function isJsonRecord(value) {
-    return isRecord2(value) && isJsonValue(value);
+    return isRecord(value) && isJsonValue(value);
   }
   function normalizeWidth(value) {
     if (value == null) return null;
@@ -214,7 +232,7 @@
     const seen = /* @__PURE__ */ new Set();
     const normalized = [];
     for (const raw of value) {
-      if (!isRecord2(raw) || typeof raw.colId !== "string") return null;
+      if (!isRecord(raw) || typeof raw.colId !== "string") return null;
       const colId = raw.colId.trim();
       if (!colId || colId.length > 256 || seen.has(colId)) return null;
       seen.add(colId);
@@ -496,21 +514,10 @@
   function readSearchInputValue(el) {
     return el instanceof HTMLInputElement ? el.value : "";
   }
-  function readSearchInputTrimmed(el) {
-    return readSearchInputValue(el).trim();
-  }
   function writeSearchInputValue(el, value) {
     if (el instanceof HTMLInputElement) {
       el.value = value;
     }
-  }
-  function gridViewT(key, fallback) {
-    const catalog2 = window.GridViewI18n;
-    if (catalog2 && catalog2[key]) {
-      const val = catalog2[key];
-      if (val && val !== key) return val;
-    }
-    return fallback;
   }
   function isInfiniteRowModel(gridApi) {
     if (!gridApi || typeof gridApi.getGridOption !== "function") return false;
@@ -518,6 +525,17 @@
   }
 
   // src/grid-view/dom-utils.ts
+  function cssEscape(value) {
+    if (typeof CSS !== "undefined" && CSS.escape) {
+      return CSS.escape(value);
+    }
+    return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  }
+  function isDarkTheme() {
+    if (typeof document === "undefined") return false;
+    const root = document.documentElement;
+    return root.dataset.theme === "dark" || root.classList.contains("dark");
+  }
   function replaceUrlPreservingState(url) {
     const currentState = window.history.state;
     const nextState = currentState !== null && typeof currentState === "object" && !Array.isArray(currentState) ? { ...currentState } : {};
@@ -545,10 +563,10 @@
       this.gridOptions = optionsVar != null ? optionsVar : {};
       this._configuredInitialState = this.gridOptions.initialState;
       if (!this.gridOptions.overlayLoadingTemplate) {
-        this.gridOptions.overlayLoadingTemplate = '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' + gridViewT("grid.loading", "Loading\u2026") + "</span></div>";
+        this.gridOptions.overlayLoadingTemplate = '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' + t("grid.loading", "Loading\u2026") + "</span></div>";
       }
       if (!this.gridOptions.overlayNoRowsTemplate) {
-        this.gridOptions.overlayNoRowsTemplate = '<div class="flex flex-col items-center justify-center p-6 text-gray-500 dark:text-gray-400"><svg class="w-10 h-10 mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg><span class="text-base font-medium">' + gridViewT("grid.no_rows", "No records") + "</span></div>";
+        this.gridOptions.overlayNoRowsTemplate = '<div class="flex flex-col items-center justify-center p-6 text-gray-500 dark:text-gray-400"><svg class="w-10 h-10 mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg><span class="text-base font-medium">' + t("grid.no_rows", "No records") + "</span></div>";
       }
       if (!this.gridOptions.defaultColDef) {
         this.gridOptions.defaultColDef = {};
@@ -663,7 +681,8 @@
         try {
           const parsed = JSON.parse(filters || "null");
           if (isJsonRecord(parsed)) out.filterState = parsed;
-        } catch (_e) {
+        } catch (error) {
+          console.warn("URL filter payload is not valid JSON:", filters, error);
         }
       }
       return out;
@@ -689,7 +708,7 @@
       if (ctx.syncUrlState === false || !api) return;
       const url = new URL(window.location.href);
       const qfEl = this._resolveSearchInput();
-      const q = qfEl ? readSearchInputTrimmed(qfEl) : this._searchText;
+      const q = qfEl ? readSearchInputValue(qfEl).trim() : this._searchText;
       if (q) url.searchParams.set("q", q);
       else url.searchParams.delete("q");
       const filterModel = (_a = api.getFilterModel()) != null ? _a : {};
@@ -755,7 +774,7 @@
       const gridDiv = document.getElementById(this.containerId);
       if (!gridDiv) return;
       const applyTheme = () => {
-        const dark = document.documentElement.classList.contains("dark");
+        const dark = isDarkTheme();
         if (dark) {
           gridDiv.classList.add("ag-theme-quartz-dark");
           gridDiv.classList.remove("ag-theme-quartz");
@@ -765,12 +784,8 @@
         }
       };
       applyTheme();
-      const observer = new MutationObserver((mutations) => {
-        mutations.forEach((mutation) => {
-          if (mutation.attributeName === "class") applyTheme();
-        });
-      });
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+      const observer = new MutationObserver(applyTheme);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
       const cleanup = (event) => {
         var _a2, _b2;
         if (event && !(event.target instanceof Element && event.target.contains(gridDiv))) return;
@@ -844,7 +859,7 @@
       this.gridApi.addEventListener("modelUpdated", () => {
         const countEl = document.getElementById("grid-row-count-" + this.gridId);
         if (countEl && this.gridApi) {
-          countEl.textContent = gridViewT("grid.records_label", "Records:") + " " + this.gridApi.getDisplayedRowCount();
+          countEl.textContent = t("grid.records_label", "Records:") + " " + this.gridApi.getDisplayedRowCount();
         }
       });
       this._bindInfiniteHeaderCheckbox();
@@ -871,7 +886,7 @@
           const selected = api.getSelectedRows().length;
           const nextState = selected === 0;
           api.forEachNode((node) => {
-            node.setSelected(nextState);
+            if (node.data) node.setSelected(nextState);
           });
         });
       };
@@ -1027,7 +1042,7 @@
       const el = this._resolveSearchInput();
       const wrap = el == null ? void 0 : el.closest("[data-cm-toolbar-search-root]");
       if (!wrap) return;
-      const val = readSearchInputTrimmed(el);
+      const val = readSearchInputValue(el).trim();
       const clearBtn = wrap.querySelector(".cm-toolbar-search-clear");
       if (clearBtn) clearBtn.classList.toggle("is-visible", val.length > 0);
       const saveBtn = wrap.querySelector(
@@ -1042,7 +1057,7 @@
       const api = this.gridApi;
       if (!api) return;
       const el = this._resolveSearchInput();
-      this._searchText = el ? readSearchInputTrimmed(el) : this._searchText;
+      this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
       if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
       this.syncFilterChrome();
       this.saveGridState();
@@ -1137,7 +1152,7 @@
     syncFilterChrome() {
       this.syncSearchToolbarUi();
       const active = this.hasActiveFilters();
-      const esc = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(this.gridId) : this.gridId.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      const esc = cssEscape(this.gridId);
       document.querySelectorAll(
         '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
       ).forEach((btn) => btn.classList.toggle("is-hidden", !active));
@@ -1599,9 +1614,6 @@
     const t2 = String(term != null ? term : "").trim();
     return termIsExpression(t2) || t2.indexOf("%") >= 0;
   }
-  function numericExprMatchesValue2(value, query) {
-    return matchColumnExpression(String(value), query);
-  }
   function matchExprTermsOnSameCell(cell, terms) {
     if (!terms.length) return true;
     const numericTerms = terms.filter((t2) => termIsExpression(t2) && t2.indexOf("%") < 0);
@@ -1613,23 +1625,14 @@
     const numbers = extractNumericValues(cell);
     if (!numbers.length) return false;
     return numbers.some(
-      (value) => numericTerms.every((term) => numericExprMatchesValue2(value, term))
+      (value) => numericTerms.every((term) => matchColumnExpression(String(value), term))
     );
   }
-  function scopedCellsForTerm(term, haystack, cells, cellsByKey, columns, activeScope) {
-    var _a, _b;
-    if (!cellsByKey || !(columns == null ? void 0 : columns.length)) {
-      return { inner: term, scopedCells: cells, activeScope: activeScope != null ? activeScope : null };
-    }
-    const { scope: hint, inner } = parseScopedTerm(term, columns);
-    const scope = (_a = hint != null ? hint : activeScope) != null ? _a : null;
-    const nextScope = (_b = hint != null ? hint : activeScope) != null ? _b : null;
-    if (!scope) return { inner: term, scopedCells: cells, activeScope: nextScope };
-    return {
-      inner,
-      scopedCells: cellsForScope(scope, cellsByKey, columns, cells),
-      activeScope: nextScope
-    };
+  function scopedCellsForTerm(term, haystack, cells, cellsByKey, columns) {
+    if (!cellsByKey || !(columns == null ? void 0 : columns.length)) return { inner: term, scopedCells: cells };
+    const { scope, inner } = parseScopedTerm(term, columns);
+    if (!scope) return { inner: term, scopedCells: cells };
+    return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells) };
   }
   function innerTermForMatch(term, columns) {
     if (!(columns == null ? void 0 : columns.length)) return term;
@@ -1638,20 +1641,13 @@
   function matchSmartGroup(andTerms, haystack, cells, cellsByKey, columns) {
     const positives = andTerms.filter((item) => !item.exclude);
     const excludes = andTerms.filter((item) => item.exclude);
-    let activeScope = null;
-    for (const item of andTerms) {
-      if (item.exclude) continue;
-      const { scope } = parseScopedTerm(item.term, columns != null ? columns : []);
-      if (scope) activeScope = scope;
-    }
     for (const item of excludes) {
       const { inner, scopedCells } = scopedCellsForTerm(
         item.term,
         haystack,
         cells,
         cellsByKey,
-        columns,
-        activeScope
+        columns
       );
       if (matchQueryTerm(scopedCells.join(" "), inner, { quoted: item.quoted })) return false;
     }
@@ -1668,10 +1664,8 @@
         haystack,
         cells,
         cellsByKey,
-        columns,
-        activeScope
+        columns
       );
-      activeScope = resolved.activeScope;
       if (!matchQueryTerm(resolved.scopedCells.join(" "), resolved.inner, { quoted: item.quoted })) {
         return false;
       }
@@ -1681,7 +1675,7 @@
     const hasTermScope = exprTerms.some(
       (item) => !!parseScopedTerm(item.term, columns != null ? columns : []).scope
     );
-    if (!hasTermScope && !activeScope && exprTerms.length > 1 && innerExprs.every((term) => termIsExpression(term) && term.indexOf("%") < 0)) {
+    if (!hasTermScope && exprTerms.length > 1 && innerExprs.every((term) => termIsExpression(term) && term.indexOf("%") < 0)) {
       return cells.some((cell) => matchExprTermsOnSameCell(cell, innerExprs));
     }
     for (const item of exprTerms) {
@@ -1690,10 +1684,8 @@
         haystack,
         cells,
         cellsByKey,
-        columns,
-        activeScope
+        columns
       );
-      activeScope = resolved.activeScope;
       const matched = resolved.scopedCells.some(
         (cell) => matchQueryTerm(cell, resolved.inner, { quoted: item.quoted })
       );
@@ -1739,9 +1731,6 @@
     const tv = String(val === null || val === void 0 ? "" : val).trim();
     return tv === "" || tv === "-" || tv === "\u2014" || tv === "\u2013" || tv === "[]";
   }
-  function isNumericZeroCell(val) {
-    return parseNumberForColumnFilter(val) === 0;
-  }
   function normalizeFilterMatch(match) {
     return match === "any_token" ? "any_token" : "exact";
   }
@@ -1765,7 +1754,7 @@
     const match = normalizeFilterMatch((_a = options == null ? void 0 : options.match) != null ? _a : "match" in model ? model.match : void 0);
     const tokens = resolveSetFilterTokens(cellText, match, options);
     if ("mode" in model) {
-      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && isNumericZeroCell(cellText);
+      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && parseNumberForColumnFilter(cellText) === 0;
       if (model.mode === "empty") return isEmpty;
       if (model.mode === "non_empty") return !isEmpty;
     }
@@ -1805,18 +1794,6 @@
     return hay.replace(/ /g, "").includes(raw.replace(/-/g, ""));
   }
 
-  // src/grid-view/i18n.ts
-  var catalog = {};
-  function initI18n(next) {
-    catalog = next || {};
-  }
-  function t(key, fallback) {
-    if (catalog[key] && catalog[key] !== key) return catalog[key];
-    if (fallback !== void 0) return fallback;
-    return key;
-  }
-  var i18n = { initI18n, t };
-
   // src/grid-view/set-filter-panel.ts
   function formatValueCount(template, count) {
     return template.replace("%(count)s", String(count));
@@ -1839,7 +1816,9 @@
       this.filterMode = "all";
       this.searchDrivenFilter = false;
       this.searchDebounceTimer = null;
+      var _a;
       this.fieldId = options.fieldId;
+      this.valueLabels = (_a = options.valueLabels) != null ? _a : {};
       this.onChange = options.onChange || (() => {
       });
       this.loadValues = options.loadValues || (() => ({ values: [], hasEmpty: false, emptyCount: 0 }));
@@ -2015,7 +1994,12 @@
     }
     visibleValues() {
       const searchTerm = this.listSearchInput.value.toLowerCase().trim();
-      return this.allValues.filter((v) => v.toLowerCase().includes(searchTerm));
+      return this.allValues.filter(
+        (v) => {
+          var _a;
+          return v.toLowerCase().includes(searchTerm) || ((_a = this.valueLabels[v]) != null ? _a : "").toLowerCase().includes(searchTerm);
+        }
+      );
     }
     async refreshValues() {
       this.listContainer.innerHTML = '<div class="cm-set-filter-message">' + this.labels.loadingValues + "</div>";
@@ -2048,6 +2032,7 @@
       let hasChecked = false;
       let hasUnchecked = false;
       filteredValues.forEach((val) => {
+        var _a;
         const isChecked = this.isValueChecked(val);
         if (isChecked) hasChecked = true;
         if (!isChecked && hasChecked && !hasUnchecked) {
@@ -2063,10 +2048,11 @@
         item.htmlFor = id;
         const count = this.valueCounts.get(val);
         const countHtml = count === void 0 ? "" : '<span class="cm-set-filter-item-count">' + String(count) + "</span>";
-        item.innerHTML = '<input type="checkbox" id="' + id + '"' + (isChecked ? " checked" : "") + '><span class="cm-set-filter-item-label"></span>' + countHtml;
+        item.innerHTML = '<input type="checkbox"' + (isChecked ? " checked" : "") + '><span class="cm-set-filter-item-label"></span>' + countHtml;
         const label = requiredElement(item, ".cm-set-filter-item-label", HTMLElement);
-        label.textContent = val;
+        label.textContent = (_a = this.valueLabels[val]) != null ? _a : val;
         const checkbox = requiredElement(item, "input", HTMLInputElement);
+        checkbox.id = id;
         checkbox.addEventListener("mousedown", (e) => e.stopPropagation());
         checkbox.addEventListener("click", (e) => e.stopPropagation());
         checkbox.addEventListener("change", (e) => {
@@ -2140,6 +2126,7 @@
       this.filterMatch = normalizeFilterMatch(params.colDef.filterMatch);
       this.panel = new SetFilterPanel({
         fieldId: this.field,
+        valueLabels: params.colDef.filterLabels,
         onChange: () => this.params.filterChangedCallback(),
         loadValues: () => this._loadValues()
       });
@@ -2156,44 +2143,8 @@
       const rowModelType = this.params.api.getGridOption("rowModelType");
       const dictUrl = gridCtx.dictionaryUrl;
       if (rowModelType === "infinite" && dictUrl) {
-        try {
-          const qs = window.location.search;
-          const sep = dictUrl.includes("?") ? "&" : "?";
-          let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
-          if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
-          if (qs.length > 1) {
-            const urlParams = new URLSearchParams(qs);
-            urlParams.delete("q");
-            const extra = urlParams.toString();
-            if (extra) fetchUrl += "&" + extra;
-          }
-          if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
-          const response = await fetch(fetchUrl);
-          if (response.ok) {
-            const data = await response.json();
-            if (isDictionaryResponse(data)) {
-              const values = [];
-              const counts = {};
-              let hasCounts = false;
-              data.values.forEach((entry) => {
-                const parsed = readDictionaryEntry(entry);
-                values.push(parsed.value);
-                if (parsed.count !== void 0) {
-                  counts[parsed.value] = parsed.count;
-                  hasCounts = true;
-                }
-              });
-              return {
-                values,
-                hasEmpty: false,
-                emptyCount: 0,
-                counts: hasCounts ? counts : void 0
-              };
-            }
-          }
-        } catch (err) {
-          console.error("Failed to load filter dictionary:", err);
-        }
+        const dictionary = await this._fetchDictionary(dictUrl, gridId, qfLower);
+        if (dictionary) return dictionary;
       }
       this.params.api.forEachNode((node) => {
         if (qfLower && node.data) {
@@ -2210,6 +2161,43 @@
         valuesSet.add(this._cellValue({ data: node.data }));
       });
       return Array.from(valuesSet);
+    }
+    /** Server-side filter dictionary, or null when the panel must use client values. */
+    async _fetchDictionary(dictUrl, gridId, qfLower) {
+      try {
+        const qs = window.location.search;
+        const sep = dictUrl.includes("?") ? "&" : "?";
+        let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
+        if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
+        if (qs.length > 1) {
+          const urlParams = new URLSearchParams(qs);
+          urlParams.delete("q");
+          const extra = urlParams.toString();
+          if (extra) fetchUrl += "&" + extra;
+        }
+        if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
+        const response = await fetch(fetchUrl);
+        const data = response.ok ? await response.json() : null;
+        if (!isDictionaryResponse(data)) {
+          console.error("Failed to load filter dictionary:", fetchUrl, response.status);
+          return null;
+        }
+        const values = [];
+        const counts = {};
+        let hasCounts = false;
+        data.values.forEach((entry) => {
+          const parsed = readDictionaryEntry(entry);
+          values.push(parsed.value);
+          if (parsed.count !== void 0) {
+            counts[parsed.value] = parsed.count;
+            hasCounts = true;
+          }
+        });
+        return { values, hasEmpty: false, emptyCount: 0, counts: hasCounts ? counts : void 0 };
+      } catch (err) {
+        console.error("Failed to load filter dictionary:", err);
+        return null;
+      }
     }
     afterGuiAttached() {
       const filterWasActive = this.isFilterActive();

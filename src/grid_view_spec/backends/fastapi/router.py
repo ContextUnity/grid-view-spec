@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
+from starlette.requests import Request
 from starlette.responses import HTMLResponse
 
-from grid_view_spec.backends.starlette.routes import page_route
+from grid_view_spec.backends.starlette.routes import render_page_html
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 
@@ -30,9 +31,13 @@ def mount_page(
     spec: GridViewSpec,
     rows: Sequence[RowDict] | Callable[[], Sequence[RowDict]] = (),
 ) -> None:
+    # FastAPI reads the signature: an untyped parameter would become a required query field.
+    async def endpoint(request: Request) -> HTMLResponse:
+        return HTMLResponse(await render_page_html(request, spec, rows))
+
     router.add_api_route(
         path,
-        page_route(spec, rows),
+        endpoint,
         methods=["GET"],
         response_class=HTMLResponse,
     )

@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from urllib.parse import urlencode
 
-from grid_view_spec.types.host import GridPrefs, GridViewHostConfig
+from grid_view_spec.types.host import (
+    GridPrefs,
+    GridViewHost,
+    GridViewHostConfig,
+    append_query,
+)
 from grid_view_spec.types.json import JsonObject
 
 
@@ -22,7 +26,7 @@ class MemoryPrefs:
         self._store[(subject_id, grid_id)] = prefs
 
 
-class InMemoryHost:
+class InMemoryHost(GridViewHost):
     """Minimal :class:`GridViewHost` for tests — no framework dependencies."""
 
     def __init__(
@@ -49,10 +53,7 @@ class InMemoryHost:
 
     def url_for(self, route: str, /, **params: str) -> str:
         base = f"/{route}"
-        if not params:
-            return base
-        query = urlencode(sorted(params.items()))
-        return f"{base}?{query}"
+        return append_query(base, params)
 
     def template_exists(self, name: str, /) -> bool:
         return name in self._templates

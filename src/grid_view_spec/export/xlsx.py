@@ -12,8 +12,11 @@ from grid_view_spec.export.print import GridViewTablePrintContext, print_table_r
 if TYPE_CHECKING:
     import xlsxwriter
     from openpyxl import Workbook
+    from openpyxl.cell import Cell
     from openpyxl.styles import Font, PatternFill
+    from openpyxl.worksheet.worksheet import Worksheet as OpenpyxlSheet
     from xlsxwriter.format import Format
+    from xlsxwriter.worksheet import Worksheet
 
 XlsxCell = str | int | float | bool | None
 XlsxRow = Sequence[XlsxCell]
@@ -102,30 +105,12 @@ def report_from_print_context(
     return XlsxReport(sheets=[sheet])
 
 
-def render_xlsx_workbook(report: XlsxReport, *, engine: str | None = None) -> bytes:
-    """Render ``XlsxReport`` to bytes via configured backend."""
-    from django.conf import settings
-
-    name = engine or getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter")
-    backend = get_xlsx_backend(str(name))
-    return backend.render(report)
+XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def xlsx_response_from_report(
-    report: XlsxReport,
-    filename: str,
-    *,
-    engine: str | None = None,
-):
-    from django.http import HttpResponse
-
-    xlsx_bytes = render_xlsx_workbook(report, engine=engine)
-    response = HttpResponse(
-        xlsx_bytes,
-        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    )
-    response["Content-Disposition"] = f'attachment; filename="{filename}"'
-    return response
+def render_xlsx_workbook(report: XlsxReport, *, engine: str = "xlsxwriter") -> bytes:
+    """Render ``XlsxReport`` to bytes with the named backend."""
+    return get_xlsx_backend(engine).render(report)
 
 
 def get_xlsx_backend(name: str = "xlsxwriter") -> XlsxBackend:
@@ -134,7 +119,17 @@ def get_xlsx_backend(name: str = "xlsxwriter") -> XlsxBackend:
     return XlsxWriterBackend()
 
 
-class XlsxWriterBackend:
+def _write_cell(
+    ws: Worksheet, row: int, col: int, value: XlsxCell, fmt: Format | None = None
+) -> None:
+    """A string is text: ``write`` would turn ``=``, ``{=`` and URLs into formulas and links."""
+    if isinstance(value, str) and value:
+        ws.write_string(row, col, value, fmt)
+    else:
+        ws.write(row, col, value, fmt)
+
+
+class XlsxWriterBackend(XlsxBackend):
     """Write ``XlsxReport`` with xlsxwriter."""
 
     def render(self, report: XlsxReport) -> bytes:
@@ -164,7 +159,7 @@ class XlsxWriterBackend:
 
         for title_row in sheet_def.title_rows:
             for col_idx, value in enumerate(title_row):
-                ws.write(row_idx, col_idx, value, title_fmt)
+                _write_cell(ws, row_idx, col_idx, value, title_fmt)
             row_idx += 1
         if sheet_def.title_rows:
             row_idx += 1
@@ -172,17 +167,17 @@ class XlsxWriterBackend:
         header_start = row_idx
         for header_row in sheet_def.header_rows:
             for col_idx, value in enumerate(header_row):
-                ws.write(row_idx, col_idx, value, header_fmt)
+                _write_cell(ws, row_idx, col_idx, value, header_fmt)
             row_idx += 1
 
         for data_row in sheet_def.data_rows:
             for col_idx, value in enumerate(data_row):
-                ws.write(row_idx, col_idx, value)
+                _write_cell(ws, row_idx, col_idx, value)
             row_idx += 1
 
         for footer_row in sheet_def.footer_rows:
             for col_idx, value in enumerate(footer_row):
-                ws.write(row_idx, col_idx, value, footer_fmt)
+                _write_cell(ws, row_idx, col_idx, value, footer_fmt)
             row_idx += 1
 
         for merge in sheet_def.merges:
@@ -204,7 +199,15 @@ class XlsxWriterBackend:
             ws.freeze_panes(header_start + len(sheet_def.header_rows), 0)
 
 
-class OpenpyxlBackend:
+def _set_cell(ws: OpenpyxlSheet, row: int, column: int, value: XlsxCell) -> Cell:
+    """A string is text: openpyxl reads ``=`` as a formula and ``#N/A`` as an error."""
+    cell = ws.cell(row=row, column=column, value=value)
+    if isinstance(value, str):
+        cell.data_type = "s"
+    return cell
+
+
+class OpenpyxlBackend(XlsxBackend):
     """Write ``XlsxReport`` with openpyxl."""
 
     def render(self, report: XlsxReport) -> bytes:
@@ -245,7 +248,7 @@ class OpenpyxlBackend:
 
         for title_row in sheet_def.title_rows:
             for col_idx, value in enumerate(title_row, start=1):
-                cell = ws.cell(row=row_idx, column=col_idx, value=value)
+                cell = _set_cell(ws, row_idx, col_idx, value)
                 cell.font = title_font
             row_idx += 1
         if sheet_def.title_rows:
@@ -253,19 +256,19 @@ class OpenpyxlBackend:
 
         for header_row in sheet_def.header_rows:
             for col_idx, value in enumerate(header_row, start=1):
-                cell = ws.cell(row=row_idx, column=col_idx, value=value)
+                cell = _set_cell(ws, row_idx, col_idx, value)
                 cell.font = header_font
                 cell.fill = header_fill
             row_idx += 1
 
         for data_row in sheet_def.data_rows:
             for col_idx, value in enumerate(data_row, start=1):
-                ws.cell(row=row_idx, column=col_idx, value=value)
+                _set_cell(ws, row_idx, col_idx, value)
             row_idx += 1
 
         for footer_row in sheet_def.footer_rows:
             for col_idx, value in enumerate(footer_row, start=1):
-                cell = ws.cell(row=row_idx, column=col_idx, value=value)
+                cell = _set_cell(ws, row_idx, col_idx, value)
                 cell.font = footer_font
             row_idx += 1
 

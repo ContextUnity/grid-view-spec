@@ -1,6 +1,6 @@
-import type { AgGridTooltipInitParams } from "./types";
+import type { AgGridComponent, AgGridTooltipInitParams } from "./types";
 
-export class AgGridTooltip {
+export class AgGridTooltip implements AgGridComponent<AgGridTooltipInitParams> {
   eGui!: HTMLElement;
 
   init(params: AgGridTooltipInitParams): void {

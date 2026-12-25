@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from importlib import resources
 from pathlib import Path
 
 import jsonschema
 import pytest
 
+from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS, load_fixture
 from grid_view_spec.types.content import GridViewCardGroup, GridViewCardGroups
 from grid_view_spec.types.form import (
     GridViewField,
@@ -23,11 +25,16 @@ from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTablePagination
 from grid_view_spec.validate import spec_to_wire
-from tests.gridviewspec_fixtures import minimal_valid_spec, rich_spec
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = ROOT / "schema" / "grid-view-spec.v2.json"
 PACKAGED_SCHEMA_PATH = "schema/grid-view-spec.v2.json"
+
+
+def _block_types(wire: Mapping[str, object]) -> list[object]:
+    blocks = wire["blocks"]
+    assert is_json_value_list(blocks)
+    return [block["type"] for block in blocks if is_json_object(block)]
 
 
 @pytest.fixture(scope="module")
@@ -63,17 +70,15 @@ def test_packaged_schema_matches_repo_schema() -> None:
     assert repo_schema == packaged_schema
 
 
-@pytest.mark.parametrize(
-    "fixture_name",
-    ["minimal_valid_spec", "rich_spec"],
-)
+@pytest.mark.parametrize("case", list(FIXTURE_CASE_IDS))
 def test_spec_to_wire_conforms_to_v2_schema(
-    fixture_name: str,
+    case: str,
     grid_view_spec_v2_schema: dict[str, object],
 ) -> None:
-    spec = minimal_valid_spec() if fixture_name == "minimal_valid_spec" else rich_spec()
-    wire = spec_to_wire(spec)
-    jsonschema.validate(wire, grid_view_spec_v2_schema)
+    """Every published example encodes to wire JSON the schema accepts."""
+    spec = load_fixture(case)
+    assert spec is not None
+    jsonschema.validate(spec_to_wire(spec), grid_view_spec_v2_schema)
 
 
 def test_card_groups_block_conforms_to_v2_schema(
@@ -100,7 +105,9 @@ def test_card_groups_block_conforms_to_v2_schema(
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("groups_block",))),
     )
-    jsonschema.validate(spec_to_wire(spec), grid_view_spec_v2_schema)
+    wire = spec_to_wire(spec)
+    jsonschema.validate(wire, grid_view_spec_v2_schema)
+    assert _block_types(wire) == ["card_groups"]
 
 
 def test_table_pagination_block_conforms_to_v2_schema(
@@ -124,7 +131,9 @@ def test_table_pagination_block_conforms_to_v2_schema(
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("paged_table",))),
     )
-    jsonschema.validate(spec_to_wire(spec), grid_view_spec_v2_schema)
+    wire = spec_to_wire(spec)
+    jsonschema.validate(wire, grid_view_spec_v2_schema)
+    assert _block_types(wire) == ["table"]
 
 
 def test_header_section_presentation_conforms_to_v2_schema(
@@ -136,7 +145,9 @@ def test_header_section_presentation_conforms_to_v2_schema(
         blocks=(GridViewHeader(id="sec_header", title="Section", presentation="section"),),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("sec_header",))),
     )
-    jsonschema.validate(spec_to_wire(spec), grid_view_spec_v2_schema)
+    wire = spec_to_wire(spec)
+    jsonschema.validate(wire, grid_view_spec_v2_schema)
+    assert _block_types(wire) == ["header"]
 
 
 def test_form_with_validators_and_fieldsets_conforms_to_v2_schema(
@@ -171,4 +182,6 @@ def test_form_with_validators_and_fieldsets_conforms_to_v2_schema(
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("entry_form",))),
     )
-    jsonschema.validate(spec_to_wire(spec), grid_view_spec_v2_schema)
+    wire = spec_to_wire(spec)
+    jsonschema.validate(wire, grid_view_spec_v2_schema)
+    assert _block_types(wire) == ["form"]

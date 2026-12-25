@@ -1,4 +1,5 @@
-import { isEmptyCellValue } from "./filter-engine";
+import { cssEscape } from "../dom-utils";
+import { isEmptyCellValue, readDatasetTokens } from "./filter-engine";
 
 export type ColumnFilterDictionary = {
   values: string[];
@@ -15,9 +16,7 @@ export function scanTableColumnValues(
   match: "exact" | "any_token"
 ): ColumnFilterDictionary {
   const esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(colKey)
-      : colKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(colKey);
   const values = new Set<string>();
   let hasEmpty = false;
   let emptyCount = 0;
@@ -27,34 +26,15 @@ export function scanTableColumnValues(
       emptyCount += 1;
       return;
     }
-    if (match === "any_token") {
-      const raw = el.dataset.cmFilterTokens;
-      if (raw !== undefined) {
-        try {
-          const tokens: unknown = JSON.parse(raw);
-          if (Array.isArray(tokens)) {
-            if (!tokens.length) {
-              hasEmpty = true;
-              emptyCount += 1;
-              return;
-            }
-            let cellEmpty = true;
-            tokens.forEach((t) => {
-              const text = String(t ?? "").trim();
-              if (isEmptyCellValue(text)) return;
-              cellEmpty = false;
-              values.add(text);
-            });
-            if (cellEmpty) {
-              hasEmpty = true;
-              emptyCount += 1;
-            }
-            return;
-          }
-        } catch {
-          /* fall through */
-        }
+    const tokens = match === "any_token" ? readDatasetTokens(el) : null;
+    if (tokens) {
+      const filled = tokens.filter((t) => !isEmptyCellValue(t));
+      if (!filled.length) {
+        hasEmpty = true;
+        emptyCount += 1;
       }
+      filled.forEach((t) => values.add(t));
+      return;
     }
     const sortVal = (el.dataset.cmSortVal || "").trim();
     const exportRaw = (el.dataset.cmExportRaw || "").trim();

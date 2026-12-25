@@ -27,17 +27,32 @@ separate browser contexts. The renderer emits the scope as
 `data-cm-page-state-scope` on the spec root.
 
 ```python
-from grid_view_spec.types import GridViewConfig, GridViewSpec
+from grid_view_spec.types import (
+    GridViewArea,
+    GridViewColumn,
+    GridViewConfig,
+    GridViewLayout,
+    GridViewSpec,
+    GridViewTable,
+)
 
 spec = GridViewSpec(
     id="catalogue",
     config=GridViewConfig(page_state_scope="workspace"),
-    blocks=(...),
+    blocks=(GridViewTable(id="products", columns=(GridViewColumn(id="sku", label="SKU"),)),),
+    layout=GridViewLayout(root=GridViewArea(id="root", blocks=("products",))),
 )
 ```
 
 An empty `page_state_scope` is the default. Browser storage already isolates
 origins, so a scope does not encode a host name or origin.
+
+All namespaces of one page share one `localStorage` entry:
+
+```text
+cmGridViewPageState:v1:<encoded spec id>:<encoded scope>
+{"version": 1, "namespaces": {"grid.products.columns": [...]}}
+```
 
 ## Host setup
 
@@ -69,7 +84,7 @@ if (state) {
 | `put(namespace, value)` | Replaces one namespace value |
 | `remove(namespace)` | Removes one namespace value |
 
-Values must be JSON-serializable. Malformed stored data reads as absent; a later
+`forRoot` returns `null` outside a connected spec root. Values must be JSON-serializable. Malformed stored data reads as absent; a later
 valid `put` replaces it. Unavailable or full browser storage returns no value and
 does not persist writes. The handle does not observe changes or validate the
 host-owned value shape.
@@ -80,11 +95,12 @@ Use stable namespaces so independent capabilities do not overwrite each other.
 
 | Namespace | Owner and contents |
 |---|---|
-| `layout.drawer` | Host drawer layout snapshot |
-| `layout.filters` | Host filter-panel layout snapshot |
-| `layout.modal` | Host modal layout snapshot |
 | `grid.<block-id>.columns` | Shared table column layout |
 | `grid.<block-id>.ag_grid` | AG Grid renderer-specific state |
+| `grid.<block-id>.presets` | Browser copy of the named column presets |
+| `filters.<block-id>.drawer` | Filter drawer: collapsed state, width, active tab |
+| `filters.<block-id>.workspace-tree` | Collapsed branches of a workspace filter tree |
+| `layout.drawer`, `layout.filters`, `layout.modal` | Host layout snapshots; the package does not write them |
 | `host.<app>.*` | Host-owned opaque JSON |
 
 The package does not interpret host namespaces. Each renderer restores its own
@@ -104,11 +120,5 @@ not expose a universal storage selector such as `put(session, namespace, value)`
 browser-local state and authenticated named preferences have different identity,
 authorization, lifecycle, and failure semantics. Hosts can use the same verbs in
 their own adapters without expanding the public GridViewSpec contract.
-
-## Upgrade compatibility
-
-Existing `GridPreference` data and its host API remain unchanged. Renderer adapters
-migrate supported legacy browser grid keys once and clear obsolete keys, then write
-only the page-state namespaces. Named presets and saved searches remain untouched.
 
 See [Saved preferences](preferences.md) for user-managed named views.

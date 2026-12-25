@@ -9,18 +9,18 @@
  */
 
 import { i18n } from "./i18n";
-import { getGlobal, replaceUrlPreservingState } from "./dom-utils";
+import { cssEscape, getGlobal, replaceUrlPreservingState } from "./dom-utils";
 import {
   selectedFilterValues,
   buildFilterUrl,
   withActiveTableColumns,
   filterNavigateHref,
-} from "./filter-bar";
+} from "./filter-url";
 import {
   tableFilterShell,
   parseColumnFiltersFromUrl,
   syncColumnFilterChrome,
-  headerFilterKind,
+  headerFilterUi,
   headerFilterMatch,
 } from "./search/column-filter-state";
 import { applyTableFilters, ensureSimpleTableForTable } from "./simple-table";
@@ -35,7 +35,7 @@ import {
 } from "./search/filter-engine";
 import {
   SearchProfile,
-  bindSearchProfileForHeader,
+  tokenProfileForHeader,
   columnFilterPlaceholderKey,
 } from "./search/contract";
 import { appendSearchSyntaxHelp, refreshSearchSyntaxHelp } from "./search-help-ui";
@@ -185,16 +185,16 @@ export function closeColumnFilterPortals() {
 export function positionColumnFilterPortal(
   portal: HTMLElement,
   anchorBtn: HTMLElement,
-  kind: "expr" | "set"
+  kind: "search" | "list"
 ) {
   var th = anchorBtn.closest("th");
   var anchorRect = anchorBtn.getBoundingClientRect();
   var thRect = th instanceof HTMLElement ? th.getBoundingClientRect() : anchorRect;
-  var width = kind === "set" ? 300 : Math.max(196, Math.min(thRect.width, 260));
+  var width = kind === "list" ? 300 : Math.max(196, Math.min(thRect.width, 260));
   // Centre the popup under the filter icon (not the whole column).
   var left = anchorRect.left + anchorRect.width / 2 - width / 2;
   left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
-  portal.classList.toggle("is-set", kind === "set");
+  portal.classList.toggle("is-set", kind === "list");
   portal.style.top = Math.round(anchorRect.bottom + 6) + "px";
   portal.style.left = Math.round(left) + "px";
   portal.style.width = width + "px";
@@ -207,7 +207,7 @@ export function handleColumnFilterScroll(event: Event): void {
   var openBtn = document.querySelector("[data-cm-col-filter-trigger].is-open");
   if (openBtn instanceof HTMLElement) {
     var th = openBtn.closest("th");
-    var kind = th ? headerFilterKind(th) : "expr";
+    var kind = th ? headerFilterUi(th) : "search";
     if (kind === "none") {
       closeColumnFilterPortals();
       return;
@@ -225,9 +225,7 @@ export function commitColumnFilterValue(
 ) {
   if (!table || !colKey) return;
   var esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(colKey)
-      : colKey.replace(/\\/g, "\\\\").replace(/"/g, "\\\"");
+    cssEscape(colKey);
   var th = table.querySelector('th[data-cm-col-key="' + esc + '"]');
   if (!(th instanceof HTMLElement)) return;
   var val = String(value || "").trim();
@@ -299,7 +297,7 @@ function flushExprFilterPortal(portal: Element | null | undefined) {
   var portalInput = portal && portal.querySelector("[data-cm-col-filter-input]");
   if (!(portalInput instanceof HTMLInputElement) || portalInput.hidden) return;
   var openTh = document.querySelector("[data-cm-col-filter-trigger].is-open")?.closest("th");
-  if (headerFilterKind(openTh) === "set") return;
+  if (headerFilterUi(openTh) === "list") return;
   if (!tableForPortal(portal)) return;
   if (exprFilterTimer) {
     clearTimeout(exprFilterTimer);
@@ -316,7 +314,7 @@ function openExprFilter(
 ): void {
   const colKey = th.dataset.cmColKey || "";
   const match = headerFilterMatch(th);
-  const profile = bindSearchProfileForHeader(th);
+  const profile = tokenProfileForHeader(th);
   const setHost = asHTMLElement(portal.querySelector("[data-cm-col-filter-set-host]"));
   if (!setHost) return;
   setExprRowVisible(portal, false);
@@ -339,7 +337,7 @@ function openExprFilter(
   const existing = parseColumnFilterEntry(th.dataset.cmColFilterValue || "");
   if (existing) panel.setModel(existing);
 
-  positionColumnFilterPortal(portal, btn, "set");
+  positionColumnFilterPortal(portal, btn, "list");
   portal.classList.remove("is-hidden");
   portal.setAttribute("aria-hidden", "false");
   btn.classList.add("is-open");
@@ -381,7 +379,7 @@ function openSetFilter(
     panel.setModel(existing);
   }
 
-  positionColumnFilterPortal(portal, btn, "set");
+  positionColumnFilterPortal(portal, btn, "list");
   portal.classList.remove("is-hidden");
   portal.setAttribute("aria-hidden", "false");
   btn.classList.add("is-open");
@@ -412,7 +410,7 @@ function bindGlobalColumnFilterHandlers() {
     var portal = target.closest("[data-cm-col-filter-portal]");
     if (!portal || portal.classList.contains("is-hidden") || target.hidden) return;
     var openTh = document.querySelector("[data-cm-col-filter-trigger].is-open")?.closest("th");
-    if (headerFilterKind(openTh) === "set") return;
+    if (headerFilterUi(openTh) === "list") return;
     scheduleExprFilterApply(portal, target);
   });
 
@@ -518,7 +516,7 @@ export function initColumnFilters(scope: Document | Element | null | undefined) 
         var reopen = btn.classList.contains("is-open");
         closeColumnFilterPortals();
         if (reopen) return;
-        if (headerFilterKind(th) === "set") {
+        if (headerFilterUi(th) === "list") {
           openSetFilter(portal, boundPortalInput, th, table, shell, btn);
         } else {
           openExprFilter(portal, th, table, btn);

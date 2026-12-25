@@ -134,6 +134,28 @@ function resolveSeriesChart(
   spec: ChartSpecFixture,
   rows: RowDict[],
 ): ResolvedChartData {
+  const groupBy = spec.group_by;
+  if (groupBy) {
+    // One category per group value; each series aggregates its own key.
+    const groups = Array.from(new Set(rows.map((row) => String(row[groupBy] ?? ""))));
+    return {
+      chartType: spec.chart_type,
+      categories: groups,
+      series: (spec.series ?? []).map((seriesSpec) => {
+        const totals = new Map(
+          aggregateGrouped(rows, groupBy, seriesSpec.key, spec.aggregate ?? "sum")
+            .map((item) => [item.label, item.value] as const),
+        );
+        return {
+          name: seriesSpec.label ?? seriesSpec.key,
+          values: groups.map((group) => totals.get(group) ?? 0),
+          color: seriesSpec.color ?? null,
+        };
+      }),
+      slices: [],
+      overlay: spec.overlay ?? null,
+    };
+  }
   const categoryKey = spec.x_key ?? "label";
   const categories = rows.map((row) => String(row[categoryKey] ?? ""));
   const series = (spec.series ?? []).map((seriesSpec) => {

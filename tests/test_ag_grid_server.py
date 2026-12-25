@@ -1,6 +1,7 @@
 """Tests for AG-Grid infinite-model server helpers."""
 
 from django.contrib.auth.models import User
+from django.core.exceptions import BadRequest
 from django.test import RequestFactory, TestCase
 
 from grid_view_spec.backends.django.ag_grid.server import (
@@ -45,6 +46,16 @@ class ParseInfiniteParamsTests(TestCase):
         self.assertEqual(params.sort_model[0]["colId"], "name")
         self.assertEqual(params.action, "dictionary")
         self.assertEqual(params.action_field, "status")
+
+    def test_malformed_params_are_bad_requests(self):
+        for name, value in (
+            ("filters", "{"),
+            ("sort", "["),
+            ("startRow", "abc"),
+            ("endRow", "1.5"),
+        ):
+            with self.subTest(param=name), self.assertRaises(BadRequest):
+                parse_infinite_params(RequestFactory().get("/api/grid/", {name: value}))
 
 
 class ApplyGridHelpersTests(TestCase):

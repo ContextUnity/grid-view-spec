@@ -14,7 +14,7 @@ Compose complex data interfaces — tables, filters, KPI metric strips, ECharts,
 
 ---
 
-![GridViewSpec Dashboard Showcase](docs/assets/dashboard-preview.png)
+![GridViewSpec Dashboard Showcase](docs/assets/dashboard-light.png)
 
 ---
 
@@ -41,12 +41,14 @@ GridViewSpec (id="orders_dashboard")
 │   ├── GridViewToolbar      ── Search input, quick filter presets, and action buttons
 │   ├── GridViewFilters      ── Debounced dropdowns, faceted filters, and multiselect menus
 │   ├── GridViewKpi          ── KPI metric cards and aggregate stat strips
+│   ├── GridViewCards / CardGroups / Gallery ── Card grids, grouped cards, image galleries
 │   ├── GridViewCharts       ── Interactive ECharts (donut, line, bar, time-series)
 │   ├── GridViewForm         ── Declarative input forms, fieldsets, and validation rules
 │   ├── GridViewHeader / Nav ── Breadcrumbs, titles, entity badges, and section navigation
-│   └── GridViewTabs / Modal ── Portaled drawers, tabs, and overlay dialogs
+│   ├── GridViewContent / Template ── Text, callouts, and host-owned markup
+│   └── GridViewTabs / Overlay ── Tabs, portaled drawers, and modal dialogs
 └── layout: GridViewLayout
-    └── root: GridViewArea   ── Recursive tree of areas (type="stack" | "split" | "grid" | "tabs" | "scroll")
+    └── root: GridViewArea   ── Recursive tree of areas (type="stack" | "grid" | "sidebar" | "split" | "tabs" | "modal" | "table-card")
 ```
 
 ---
@@ -60,10 +62,10 @@ GridViewSpec is **framework-agnostic**. The same typed Python spec can be render
 | Backend | PyPI Extra | Ideal For | Key Mechanism |
 |---------|------------|-----------|---------------|
 | **Django** | `[django]` | Server-rendered Django web apps & admin portals | Template tags (`{% render_grid_view_spec %}`), ORM `GridPreference` models, and built-in export routes. |
-| **FastAPI** | `[fastapi]` | Modern async API & microservice web interfaces | `mount_page(router, ...)` helpers, dependency injection, and ASGI static file mounts. |
+| **FastAPI** | `[fastapi]` | Modern async API & microservice web interfaces | `mount_page(app, path, spec=…, rows=…)` and an ASGI static mount for the bundles. |
 | **Starlette** | `[starlette]` | Lightweight async Python applications | `page_route(spec, rows)` handlers and ASGI static serving. |
 | **Jinja2** | Core (`jinja2`) | Flask, custom template pipelines, static generation | Standalone `render_grid_view_spec(spec, rows, host=...)` with zero Django dependencies. |
-| **Headless / JSON** | Core / `[mcp]` | AI coding agents, microservices, mobile APIs | Pure JSON wire contracts (`spec_to_wire` / `spec_from_wire`) and RFC 6902 JSON patch mutations. |
+| **Headless / JSON** | Core / `[mcp]` | AI coding agents, microservices, mobile APIs | Pure JSON wire contracts (`spec_to_wire` / `spec_from_wire`) and atomic block and layout patches (`apply_a2ui_patch`). |
 
 ### 2. Table Engines (`GridViewTable.backend`)
 
@@ -91,9 +93,11 @@ pip install "grid-view-spec[starlette]"
 # Document export backends
 pip install "grid-view-spec[pdf]"     # WeasyPrint PDF generator
 pip install "grid-view-spec[xlsx]"    # XlsxWriter Excel generator
+pip install "grid-view-spec[xlsx-all]"       # XlsxWriter and openpyxl engines
+pip install "grid-view-spec[static-charts]"  # Matplotlib charts for PDF reports
 
 # Complete bundle (all backends, exporters, and MCP tooling)
-pip install "grid-view-spec[django,fastapi,mcp,pdf,xlsx]"
+pip install "grid-view-spec[django,fastapi,mcp,pdf,static-charts,xlsx-all]"
 ```
 
 ---
@@ -102,11 +106,27 @@ pip install "grid-view-spec[django,fastapi,mcp,pdf,xlsx]"
 
 ### 1. Django Integration
 
+**`settings.py`** and **`urls.py`**
+```python
+INSTALLED_APPS = [
+    # …
+    "grid_view_spec.backends.django",
+]
+```
+```python
+urlpatterns = [
+    path("", include("grid_view_spec.backends.django.urls")),
+]
+```
+
+Create the preferences table with `python manage.py migrate grid_view_spec_django`.
+
 **`views.py`**
 ```python
 from django.shortcuts import render
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types import (
+    CurrencyFormatter,
     GridViewArea,
     GridViewColumn,
     GridViewLayout,
@@ -130,7 +150,13 @@ def orders_dashboard(request):
                 columns=(
                     GridViewColumn(id="id", label="#", field="id", width="60px"),
                     GridViewColumn(id="customer", label="Customer", field="customer"),
-                    GridViewColumn(id="amount", label="Total", field="amount", type="currency"),
+                    GridViewColumn(
+                        id="amount",
+                        label="Total",
+                        field="amount",
+                        type="currency",
+                        currency_formatter=CurrencyFormatter(currency="USD", locale="en-US"),
+                    ),
                     GridViewColumn(id="status", label="Status", field="status"),
                 ),
             ),
@@ -168,6 +194,7 @@ def orders_dashboard(request):
 from fastapi import FastAPI
 from grid_view_spec import GridViewSpec
 from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.starlette.static import grid_static_mount
 from grid_view_spec.types import GridViewArea, GridViewColumn, GridViewLayout, GridViewTable
 
 app = FastAPI()
@@ -189,22 +216,24 @@ spec = GridViewSpec(
 
 rows = [{"name": "Widget A", "qty": 42}, {"name": "Widget B", "qty": 17}]
 
-# Mounts the rendered HTML page endpoint and serves static assets
+# Serves the rendered spec fragment; wrap it in your page shell or swap it in with HTMX.
 mount_page(app, "/dashboard", spec=spec, rows=rows)
+# Serves the shipped JS/CSS bundles under /static/grid_view_spec.
+app.router.routes.append(grid_static_mount())
 ```
 
 ### 3. Headless JSON & AI Agent Workflows
 
 ```python
-from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
+from grid_view_spec.validate import spec_from_wire, spec_to_wire
 
 # Deserializing pure wire JSON from an AI agent, database, or microservice
-spec = spec_from_wire(raw_json_dict)
-
-# Strict structural & security policy validation
-result = validate_spec(spec)
-if result.ok:
-    canonical_wire = spec_to_wire(spec)
+# decodes, normalizes, and validates in one step.
+result = spec_from_wire(raw_json_dict)
+if result.ok and result.spec is not None:
+    canonical_wire = spec_to_wire(result.spec)
+else:
+    errors = [(d.code, d.path, d.message) for d in result.diagnostics]
 ```
 
 ---
@@ -213,8 +242,9 @@ if result.ok:
 
 GridViewSpec includes an official **Model Context Protocol (MCP)** server (`gridviewspec-mcp`) allowing AI coding assistants (Claude Code, Cursor, Windsurf, Antigravity, Copilot) to discover component schemas, validate layouts, and apply atomic patches without hallucinations:
 
-```bash
-# Add to your editor's .mcp.json or Claude Desktop config
+Add to your editor's `.mcp.json` or Claude Desktop config:
+
+```json
 {
   "mcpServers": {
     "gridviewspec-mcp": {
@@ -230,7 +260,8 @@ Available MCP Tools:
 * `gridview_validate` — Validates candidate specs and returns actionable diagnostics.
 * `gridview_normalize` — Normalizes and resolves default properties into canonical JSON.
 * `gridview_examples` — Returns reference production fixtures (split panes, charts, faceted tables).
-* `gridview_apply_patch` — Applies atomic RFC 6902 JSON patch operations with pre/post validation.
+* `gridview_a2ui_catalog` — Returns the A2UI projection catalog used by patch operations.
+* `gridview_apply_patch` — Applies block and layout operations atomically and validates the patched spec.
 
 ---
 
@@ -300,6 +331,9 @@ cd frontend && npm run build && npm run typecheck
 
 # Build and verify local documentation
 uv run mkdocs build --strict
+
+# Full local gate (lint, types, tests, frontend conformance)
+./scripts/ci-gate.sh
 ```
 
 ---

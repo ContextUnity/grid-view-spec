@@ -22,8 +22,8 @@ from grid_view_spec.render.spec_renderer import build_render_context
 from grid_view_spec.types.grid_settings import GridSettingsPayload
 from grid_view_spec.types.host import GridPrefs, GridViewHostConfig
 from grid_view_spec.types.json import RowDict, is_json_object
-from grid_view_spec.types.narrowing import is_object_list
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.wire import is_object_list
 
 __all__ = [
     "column_filter_dictionary",
@@ -78,16 +78,12 @@ def _parse_prefs_payload(body: bytes) -> GridSettingsPayload | None:
     return payload
 
 
-def _prefs_from_payload(data: GridSettingsPayload) -> GridPrefs:
-    import json
-
-    from grid_view_spec.types.json import JsonObject
-
-    col_raw = data.get("colPresets") or {}
-    col_presets: JsonObject = json.loads(json.dumps(col_raw))
-    searches_raw = data.get("searches") or []
-    searches = tuple(json.loads(json.dumps(searches_raw)))
-    return GridPrefs(col_presets=col_presets, searches=searches)
+def _prefs_from_payload(data: GridSettingsPayload, stored: GridPrefs) -> GridPrefs:
+    """Replace only the keys the payload carries: the runtime posts each one on its own."""
+    return GridPrefs(
+        col_presets=data.get("colPresets", stored.col_presets),
+        searches=tuple(data["searches"]) if "searches" in data else stored.searches,
+    )
 
 
 @require_POST
@@ -111,7 +107,8 @@ def save_grid_prefs(request: HttpRequest) -> JsonResponse:
                 "message": "Anonymous user: preferences saved in browser localStorage",
             }
         )
-    host.save_grid_prefs(subject_id, grid_id, _prefs_from_payload(data))
+    stored = host.get_grid_prefs(subject_id, grid_id)
+    host.save_grid_prefs(subject_id, grid_id, _prefs_from_payload(data, stored))
     return JsonResponse({"status": "ok"})
 
 
@@ -191,9 +188,14 @@ def export_xlsx(
     *,
     host: DjangoGridViewHost | None = None,
 ) -> HttpResponse:
+    from django.conf import settings
     from django.http import Http404
-    from grid_view_spec.export.registry import ExportBuilderNotFoundError, get_xlsx_export
-    from grid_view_spec.export.xlsx import xlsx_response_from_report
+    from grid_view_spec.export.registry import (
+        ExportBuilderNotFoundError,
+        ExportTableNotFoundError,
+        get_xlsx_export,
+    )
+    from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, render_xlsx_workbook
 
     host = host or django_host(request)
     ctx = DjangoExportContext.from_request(request)
@@ -201,13 +203,21 @@ def export_xlsx(
         entry = get_xlsx_export(ctx.builder_key())
     except ExportBuilderNotFoundError as exc:
         raise Http404(str(exc)) from exc
-    report, payload = render_xlsx_report(host, ctx, entry)
+    try:
+        report, payload = render_xlsx_report(host, ctx, entry)
+    except ExportTableNotFoundError as exc:
+        return HttpResponse(str(exc), status=400, content_type="text/plain; charset=utf-8")
     if entry.filename_fn is not None:
         filename = entry.filename_fn(host, ctx, payload)
     else:
         filename = default_xlsx_filename(host, ctx, payload)
 
-    return xlsx_response_from_report(report, filename)
+    engine = str(getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter"))
+    response = HttpResponse(
+        render_xlsx_workbook(report, engine=engine), content_type=XLSX_CONTENT_TYPE
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
 
 
 @require_GET
@@ -224,6 +234,7 @@ def column_filter_dictionary(req: HttpRequest) -> JsonResponse:
         exclude_for_field,
         get_facet_source,
     )
+    from grid_view_spec.search.facets import count_row_values
 
     grid = (req.GET.get("grid") or req.GET.get("grid_id") or "").strip()
     field = (req.GET.get("field") or "").strip()
@@ -235,7 +246,12 @@ def column_filter_dictionary(req: HttpRequest) -> JsonResponse:
         return JsonResponse({"values": []})
     schema = tuple(source.schema(req))
     exclude = exclude_for_field(source, schema, field)
-    counts = queryset_value_counts(source.apply_filters(req, exclude), source.column_field(field))
+    filtered = source.apply_filters(req, exclude)
+    column = source.column_field(field)
+    if isinstance(filtered, Sequence):
+        counts = count_row_values(filtered, column)
+    else:
+        counts = queryset_value_counts(filtered, column)
     values = [
         {"value": value, "count": count}
         for value, count in sorted(counts.items(), key=lambda kv: kv[0].lower())

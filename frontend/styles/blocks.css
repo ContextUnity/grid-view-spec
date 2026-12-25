@@ -24,14 +24,255 @@
 
 .cm-nav-tree-node.cm-tree-drop-inside::after {
     inset: 0;
-    border: 1px dashed rgba(99, 102, 241, 0.45);
+    border: 1px dashed color-mix(in srgb, var(--cm-primary) 45%, transparent);
     border-radius: 0.375rem;
-    background: rgba(99, 102, 241, 0.035);
+    background: color-mix(in srgb, var(--cm-primary) 3.5%, transparent);
 }
 
 .cm-nav-tree-node.cm-tree-drop-after::after {
     right: 0;
     bottom: 0;
     left: 0;
-    border-bottom: 1px solid rgba(99, 102, 241, 0.55);
+    border-bottom: 1px solid color-mix(in srgb, var(--cm-primary) 55%, transparent);
 }
+
+/* Nav tree toggles these state classes from JS; they must work on hosts without a utility CSS framework. */
+.cm-nav-tree .hidden {
+    display: none;
+}
+
+.cm-nav-tree .rotate-180 {
+    transform: rotate(180deg);
+}
+
+/* ── Nav tree (presentation="tree") ─────────────────────────────────────── */
+.cm-nav-tree {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid var(--cm-border);
+    border-radius: 10px;
+    background: var(--cm-surface);
+    color: var(--cm-text);
+    font-size: .8125rem;
+    user-select: none;
+}
+.cm-nav-tree button {
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.cm-nav-tree-search,
+.cm-nav-tree-footer {
+    position: relative;
+    flex: none;
+    padding: .5rem;
+}
+.cm-nav-tree-search { border-bottom: 1px solid var(--cm-border); }
+.cm-nav-tree-footer { border-top: 1px solid var(--cm-border); }
+.cm-nav-tree-search-row { display: flex; align-items: center; gap: .4rem; }
+.cm-nav-tree-search-field { position: relative; flex: 1; min-width: 0; }
+.cm-nav-tree-search-input {
+    width: 100%;
+    padding: .4rem 1.9rem;
+    border: 1px solid var(--cm-border);
+    border-radius: 8px;
+    background: var(--cm-bg);
+    color: var(--cm-text);
+    font: inherit;
+}
+.cm-nav-tree-search-input:focus { outline: none; border-color: var(--cm-primary); }
+.cm-nav-tree-search-input::-webkit-search-cancel-button { display: none; }
+.cm-nav-tree-search-icon,
+.cm-nav-tree-search-clear {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--cm-muted);
+}
+.cm-nav-tree-search-icon { left: .6rem; pointer-events: none; }
+.cm-nav-tree-search-clear { right: .45rem; display: inline-flex; padding: 0; }
+.cm-nav-tree-search-clear:hover { color: var(--cm-text); }
+.cm-nav-tree-search-clear svg,
+.cm-nav-tree-saved-btn svg,
+.cm-nav-tree-create-arrow { width: .9rem; height: .9rem; }
+
+.cm-nav-tree-saved { position: relative; flex: none; }
+.cm-nav-tree-saved-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--cm-border) !important;
+    border-radius: 8px;
+    color: var(--cm-muted) !important;
+}
+.cm-nav-tree-saved-btn:hover { background: var(--cm-hover); color: var(--cm-primary) !important; }
+.cm-nav-tree-saved-menu,
+.cm-nav-tree-create-menu {
+    position: absolute;
+    z-index: 50;
+    padding: .4rem;
+    border: 1px solid var(--cm-border);
+    border-radius: 10px;
+    background: var(--cm-surface);
+    box-shadow: var(--cm-shadow);
+}
+.cm-nav-tree-saved-menu { top: calc(100% + .35rem); right: 0; width: 14rem; }
+.cm-nav-tree-create-menu { right: .5rem; bottom: calc(100% + .25rem); left: .5rem; }
+.cm-nav-tree-saved-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: .1rem .25rem .35rem;
+    border-bottom: 1px solid var(--cm-border);
+    color: var(--cm-muted);
+    font-size: .6875rem;
+    font-weight: 600;
+}
+.cm-nav-tree-save-current,
+.cm-toolbar-search-save-current {
+    border: 0;
+    background: none;
+    color: var(--cm-primary);
+    font: inherit;
+    font-size: .6875rem;
+    font-weight: 400;
+    cursor: pointer;
+}
+.cm-nav-tree-save-current:hover,
+.cm-toolbar-search-save-current:hover { text-decoration: underline; }
+.cm-nav-tree-saved-list { max-height: 12rem; margin-top: .25rem; overflow-y: auto; }
+.cm-nav-tree-saved-empty { padding: .5rem; color: var(--cm-muted); font-size: .6875rem; text-align: center; }
+.cm-nav-tree-saved-item {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .25rem .4rem;
+    border-radius: 6px;
+    cursor: pointer;
+}
+.cm-nav-tree-saved-item:hover { background: var(--cm-hover); }
+.cm-nav-tree-saved-label {
+    flex: 1;
+    overflow: hidden;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .6875rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cm-nav-tree-saved-delete { padding: 0 .25rem; color: var(--cm-muted) !important; opacity: 0; }
+.cm-nav-tree-saved-item:hover .cm-nav-tree-saved-delete { opacity: 1; }
+.cm-nav-tree-saved-delete:hover { color: var(--cm-danger) !important; }
+
+.cm-nav-tree-items { flex: 1; min-height: 0; padding: .4rem; overflow-y: auto; }
+.cm-nav-tree-row {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    min-height: 1.9rem;
+    padding: .15rem .45rem;
+    border-radius: 7px;
+    cursor: pointer;
+}
+.cm-nav-tree-row:hover { background: var(--cm-hover); }
+.cm-nav-tree-row.is-active { background: var(--cm-primary-soft); color: var(--cm-primary); font-weight: 600; }
+.cm-nav-tree-row.is-disabled { cursor: not-allowed; opacity: .5; }
+.cm-nav-tree-row.is-dragging { opacity: .5; }
+.cm-nav-tree-node.is-branch > .cm-nav-tree-row { font-weight: 600; }
+.cm-nav-tree-node[draggable="true"] > .cm-nav-tree-row { cursor: grab; }
+.cm-nav-tree-toggle,
+.cm-nav-tree-spacer { flex: 0 0 1.1rem; }
+.cm-nav-tree-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 1.1rem;
+    padding: 0;
+    color: var(--cm-muted) !important;
+}
+.cm-nav-tree-toggle:hover { color: var(--cm-text) !important; }
+.cm-nav-tree-toggle svg { width: .8rem; height: .8rem; transform: rotate(90deg); transition: transform .12s ease; }
+.cm-nav-tree-toggle[aria-expanded="false"] svg { transform: none; }
+.cm-nav-tree-link {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: .4rem;
+    min-width: 0;
+    padding: .15rem 0;
+    color: inherit;
+    text-align: left;
+    text-decoration: none;
+}
+.cm-nav-tree-icon { flex: none; }
+.cm-nav-tree-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-nav-tree-count {
+    flex: none;
+    padding: .05rem .45rem;
+    border-radius: 999px;
+    background: var(--cm-hover);
+    color: var(--cm-muted);
+    font-size: .6875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+.cm-nav-tree-action {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0;
+    border-radius: 5px;
+    color: var(--cm-muted) !important;
+}
+.cm-nav-tree-action:hover { background: var(--cm-hover); color: var(--cm-primary) !important; }
+.cm-nav-tree-children { margin: .1rem 0 .3rem .95rem; padding-left: .35rem; border-left: 1px solid var(--cm-border); }
+.cm-root-drop-zone {
+    margin-bottom: .35rem;
+    padding: .5rem;
+    border: 1px dashed color-mix(in srgb, var(--cm-primary) 50%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--cm-primary) 5%, transparent);
+    color: var(--cm-primary);
+    font-size: .75rem;
+    font-weight: 600;
+    text-align: center;
+}
+.cm-root-drop-zone.is-over { background: var(--cm-primary-soft); border-style: solid; }
+
+.cm-nav-tree-create-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+    width: 100%;
+    padding: .5rem .75rem;
+    border-radius: 8px;
+    background: var(--cm-primary) !important;
+    color: var(--cm-primary-contrast) !important;
+    font-size: .75rem;
+    font-weight: 600;
+}
+.cm-nav-tree-create-btn:hover { filter: brightness(1.08); }
+.cm-nav-tree-create-arrow { transition: transform .12s ease; }
+.cm-nav-tree-create-option {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    width: 100%;
+    padding: .45rem .6rem;
+    border-radius: 7px;
+    text-align: left;
+}
+.cm-nav-tree-create-option:hover { background: var(--cm-hover); }
+.cm-nav-tree-create-option-icon { flex: none; font-size: .9rem; }
+.cm-nav-tree-create-option-text { flex: 1; min-width: 0; }
+.cm-nav-tree-create-option-label { font-weight: 600; }
+.cm-nav-tree-create-option-desc { color: var(--cm-muted); font-size: .6875rem; }

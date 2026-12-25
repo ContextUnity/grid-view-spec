@@ -3,18 +3,21 @@ from __future__ import annotations
 import dataclasses
 from typing import Literal, NotRequired, TypedDict, TypeGuard
 
-from grid_view_spec.types.actions import GridViewAction
+from grid_view_spec.types.actions import GridViewAction, GridViewSelectOption
 from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.block_base import GridViewBlockBase
 from grid_view_spec.types.filters_v2 import GridViewFilter
+from grid_view_spec.types.form import GridViewValidator
 from grid_view_spec.types.formatters import CurrencyFormatter, DateTimeFormatter
 from grid_view_spec.types.json import JsonObject, empty_json_map
 from grid_view_spec.types.wire import is_object_tuple
 
 GridViewTableBackend = Literal["simple", "ag_grid"]
-GridViewTableSearchMode = Literal["global", "per_column", "disabled"]
+# global: toolbar search and column filters; toolbar: search only; column: filters only.
+GridViewTableSearchMode = Literal["global", "toolbar", "column", "disabled"]
 GridViewColumnType = Literal["text", "number", "currency", "date", "datetime", "boolean", "link"]
 GridViewColumnAlign = Literal["", "left", "center", "right"]
+GridViewEditorType = Literal["text", "number", "select", "checkbox", "date"]
 GridViewColumnPinned = Literal["", "left", "right"]
 GridViewSortDirection = Literal["asc", "desc"]
 GridViewDataSourceMethod = Literal["get", "post"]
@@ -25,12 +28,15 @@ GridViewTableSettings = tuple[GridViewTableSettingsSurface, ...]
 
 GRIDVIEW_TABLE_BACKENDS: frozenset[GridViewTableBackend] = frozenset({"simple", "ag_grid"})
 GRIDVIEW_TABLE_SEARCH_MODES: frozenset[GridViewTableSearchMode] = frozenset(
-    {"global", "per_column", "disabled"}
+    {"global", "toolbar", "column", "disabled"}
 )
 GRIDVIEW_COLUMN_TYPES: frozenset[GridViewColumnType] = frozenset(
     {"text", "number", "currency", "date", "datetime", "boolean", "link"}
 )
 GRIDVIEW_COLUMN_ALIGNS: frozenset[GridViewColumnAlign] = frozenset({"", "left", "center", "right"})
+GRIDVIEW_EDITOR_TYPES: frozenset[GridViewEditorType] = frozenset(
+    {"text", "number", "select", "checkbox", "date"}
+)
 GRIDVIEW_COLUMN_PINNEDS: frozenset[GridViewColumnPinned] = frozenset({"", "left", "right"})
 GRIDVIEW_SORT_DIRECTIONS: frozenset[GridViewSortDirection] = frozenset({"asc", "desc"})
 GRIDVIEW_DATASOURCE_METHODS: frozenset[GridViewDataSourceMethod] = frozenset({"get", "post"})
@@ -73,6 +79,23 @@ class GridViewSortState:
     by: tuple[GridViewSort, ...] = ()
 
 
+_EDITOR_BY_COLUMN_TYPE: dict[str, GridViewEditorType] = {
+    "number": "number",
+    "currency": "number",
+    "date": "date",
+    "boolean": "checkbox",
+}
+
+
+def resolve_column_editor(col: GridViewColumn) -> GridViewEditor | None:
+    """Editor of an editable column: explicit, else by column type."""
+    if not col.editable:
+        return None
+    if col.editor is not None:
+        return col.editor
+    return GridViewEditor(type=_EDITOR_BY_COLUMN_TYPE.get(col.type, "text"))
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class GridViewColumnSource:
     endpoint: str
@@ -104,6 +127,24 @@ class GridViewTableHeader:
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
+class GridViewEditor:
+    """Inline editor of an editable column, for both table backends.
+
+    ``options`` feed a ``select`` editor. ``display_field`` names the row field shown
+    while the cell is not being edited (a label next to a stored id). ``validators``
+    use the form validator kinds ``required``, ``min``, ``max``, ``min_length``,
+    ``max_length`` and ``pattern``.
+    """
+
+    type: GridViewEditorType = "text"
+    options: tuple[GridViewSelectOption, ...] = ()
+    display_field: str = ""
+    empty_label: str = ""
+    placeholder: str = ""
+    validators: tuple[GridViewValidator, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
 class GridViewColumn:
     id: str
     label: str
@@ -125,6 +166,8 @@ class GridViewColumn:
     extra: JsonObject = dataclasses.field(default_factory=empty_json_map)
     currency_formatter: CurrencyFormatter | None = None
     date_time_formatter: DateTimeFormatter | None = None
+    # Editor of an ``editable`` column; without it the editor follows the column ``type``.
+    editor: GridViewEditor | None = None
 
 
 @dataclasses.dataclass(frozen=True, slots=True)

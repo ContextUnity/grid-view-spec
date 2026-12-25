@@ -2,18 +2,18 @@
 
 How a chat application turns SQL (or other tabular) results into an interactive grid in the browser.
 
-The host application owns routing, prompts, and graph wiring. This package provides spec validation,
-artifact resolution, and `GridView.init` for the client.
+The host application owns routing, prompts, graph wiring, and the message envelope. This package
+provides spec validation, HTML rendering, and the browser runtime.
 
 ## Flow
 
 ```
 User question
   → Host: run query, build spec in Python
-  → Host: validate / resolve rows → payload for the UI
-  → SSE or JSON: { "type": "grid_view", "artifact": … }
-                 or { "type": "grid_view_spec", "spec": …, "rows": … }  (v2)
-  → Browser: mount DOM + GridView.init or render_grid_view_spec HTML
+  → Host: validate_spec, then render_grid_view_spec(spec, rows, host=…)
+  → SSE or JSON: { "type": "grid_view_html", "html": … }
+                 or { "type": "grid_view_spec", "spec": …, "rows": … }
+  → Browser: insert the HTML, then GridView.boot(element)
 ```
 
 **Rule:** row data and KPI numbers always come from the query result in Python. The LLM must not
@@ -47,10 +47,12 @@ need model-chosen charts.
 
 Do **not** put in planner output: `rows`, KPI values, a full grid spec, or `echarts_option`.
 
-### Python presenter (GridViewSpec v2)
+### Python presenter
 
 ```python
-from grid_view_spec import GridViewSpec, validate_spec
+from collections.abc import Mapping, Sequence
+
+from grid_view_spec import GridViewSpec, spec_to_wire, validate_spec
 from grid_view_spec.types import (
     GridViewArea,
     GridViewColumn,
@@ -58,7 +60,8 @@ from grid_view_spec.types import (
     GridViewTable,
 )
 
-def present_grid(format: str, purpose: str, columns: list[str], rows: list[dict]):
+
+def present_grid(purpose: str, columns: Sequence[str], rows: Sequence[Mapping[str, object]]):
     spec = GridViewSpec(
         id="analytics",
         blocks=(
@@ -73,22 +76,51 @@ def present_grid(format: str, purpose: str, columns: list[str], rows: list[dict]
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("result_table",))),
     )
-    validate_spec(spec)
-    return {"type": "grid_view_spec", "title": purpose, "spec": spec, "rows": rows}
+    result = validate_spec(spec)
+    if not result.ok:
+        raise ValueError([d.message for d in result.diagnostics])
+    return {
+        "type": "grid_view_spec",
+        "title": purpose,
+        "spec": spec_to_wire(spec),
+        "rows": list(rows),
+    }
 ```
 
-Stream or return that object to the browser. Render with `{% render_grid_view_spec spec rows %}` or
-`render_grid_view_spec(spec, rows, host=…)` in a partial.
+The sample covers `format: "table"`. For the other formats add `GridViewKpi` and `GridViewCharts`
+blocks to `blocks` and to the layout area. `KpiSpec(aggregate=…, column_key=…)` and `GridViewChart`
+compute their values from `rows`.
 
-Validate wire JSON with MCP `gridview_validate` before merge.
+The browser runtime does not build a page from spec JSON. Render the spec on the server with
+`{% render_grid_view_spec spec rows %}` or `render_grid_view_spec(spec, rows, host=…)` and send the HTML.
+The wire form is for storage and for a later render: `spec_from_wire` turns it back into a spec.
 
 ## Frontend
 
 ```javascript
-GridView.init({ root: wrap, artifact: component.artifact });
+wrap.innerHTML = message.html;
+GridView.boot(wrap);
 ```
 
-Load `{% grid_view_spec_assets %}` and ECharts on the chat page.
+HTMX swaps boot by themselves. Load the bundles on the chat page before the first message:
+
+```django
+{% grid_view_spec_assets part='css' force_ag_grid=True %}
+{% grid_view_spec_assets part='js' force_core=True force_charts=True force_ag_grid=True %}
+```
+
+Drop `force_ag_grid` when answers use `backend="simple"` tables only.
+
+### KPI and chart artifact
+
+`GridView.init({ root, artifact })` fills containers that already exist under `root`:
+
+| `artifact` key | Target |
+|----------------|--------|
+| `kpis`, `layout.kpiColumns` | `[data-cm-kpi-root]` |
+| `charts`, `rows` | `[data-cm-chart-id="<chart id>"]`, one per chart |
+
+It creates no table and no containers. Use it only when the chat page has its own KPI and chart markup.
 
 ## Optional visualizer LLM
 
@@ -104,9 +136,9 @@ A second LLM node may emit layout JSON **without rows or numbers**:
 }
 ```
 
-Always call `build_artifact_from_view(view, sql_rows)` in Python so aggregates come from SQL, not
-the model. For new integrations, prefer emitting v2 `GridViewSpec` wire and validating with
-`gridview_validate`.
+This shape is a host convention; the package has no parser for it. The host presenter maps it onto a
+`GridViewSpec`, so aggregates come from the SQL rows, not the model. When the model emits
+`GridViewSpec` wire directly, decode it with `spec_from_wire`, which validates it.
 
 ## Choosing an approach
 

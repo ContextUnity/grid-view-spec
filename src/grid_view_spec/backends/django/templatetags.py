@@ -26,10 +26,8 @@ from grid_view_spec.backends.django.conf import (
 )
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.hrefs import (
-    export_pdf_href as build_export_pdf_href,
-)
-from grid_view_spec.backends.django.hrefs import (
-    export_xlsx_href as build_export_xlsx_href,
+    export_pdf_href,
+    export_xlsx_href,
 )
 from grid_view_spec.backends.jinja2.renderer import render_html
 from grid_view_spec.types.json import RowDict
@@ -86,16 +84,9 @@ def grid_view_spec_assets(
     return mark_safe(html)
 
 
-@register.simple_tag
-def export_pdf_href(builder: str, **query: object) -> str:
-    """Build PDF export URL (``GET /export/pdf/?builder=…``)."""
-    return build_export_pdf_href(builder, **query)
-
-
-@register.simple_tag
-def export_xlsx_href(builder: str, **query: object) -> str:
-    """Build XLSX export URL (``GET /export/xlsx/?builder=…``)."""
-    return build_export_xlsx_href(builder, **query)
+# ``{% export_pdf_href builder %}`` / ``{% export_xlsx_href builder %}`` download links.
+register.simple_tag(export_pdf_href)
+register.simple_tag(export_xlsx_href)
 
 
 @register.simple_tag

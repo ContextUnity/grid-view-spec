@@ -37,8 +37,8 @@ function resolveApi(): ChartsApi | null {
 }
 
 export const ChartsBridge = {
-  initChart(root: Element, config: ChartRuntimeDict, rows: RowDict[]): unknown {
-    return resolveApi()?.initChart(root, config, rows) ?? null;
+  initChart(root: Element | null, config: ChartRuntimeDict, rows: RowDict[]): unknown {
+    return (root && resolveApi()?.initChart(root, config, rows)) ?? null;
   },
   refreshChartWrap(wrap: Element, config: ChartRuntimeDict, rows: RowDict[]): void {
     resolveApi()?.refreshChartWrap(wrap, config, rows);

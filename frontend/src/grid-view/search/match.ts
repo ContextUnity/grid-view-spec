@@ -26,10 +26,6 @@ function termIsCellScoped(term: string): boolean {
   return termIsExpression(t) || t.indexOf("%") >= 0;
 }
 
-function numericExprMatchesValue(value: number, query: string): boolean {
-  return matchColumnExpression(String(value), query);
-}
-
 function matchExprTermsOnSameCell(cell: string, terms: string[]): boolean {
   if (!terms.length) return true;
   const numericTerms = terms.filter((t) => termIsExpression(t) && t.indexOf("%") < 0);
@@ -41,7 +37,7 @@ function matchExprTermsOnSameCell(cell: string, terms: string[]): boolean {
   const numbers = extractNumericValues(cell);
   if (!numbers.length) return false;
   return numbers.some((value) =>
-    numericTerms.every((term) => numericExprMatchesValue(value, term))
+    numericTerms.every((term) => matchColumnExpression(String(value), term))
   );
 }
 
@@ -50,21 +46,13 @@ function scopedCellsForTerm(
   haystack: string,
   cells: string[],
   cellsByKey: Readonly<Record<string, string>> | undefined,
-  columns: readonly ColumnSearchMeta[] | undefined,
-  activeScope?: string | null
-): { inner: string; scopedCells: string[]; activeScope: string | null } {
-  if (!cellsByKey || !columns?.length) {
-    return { inner: term, scopedCells: cells, activeScope: activeScope ?? null };
-  }
-  const { scope: hint, inner } = parseScopedTerm(term, columns);
-  const scope = hint ?? activeScope ?? null;
-  const nextScope = hint ?? activeScope ?? null;
-  if (!scope) return { inner: term, scopedCells: cells, activeScope: nextScope };
-  return {
-    inner,
-    scopedCells: cellsForScope(scope, cellsByKey, columns, cells),
-    activeScope: nextScope,
-  };
+  columns: readonly ColumnSearchMeta[] | undefined
+): { inner: string; scopedCells: string[] } {
+  // A term searches its own `label:` scope, or every cell.
+  if (!cellsByKey || !columns?.length) return { inner: term, scopedCells: cells };
+  const { scope, inner } = parseScopedTerm(term, columns);
+  if (!scope) return { inner: term, scopedCells: cells };
+  return { inner, scopedCells: cellsForScope(scope, cellsByKey, columns, cells) };
 }
 
 function innerTermForMatch(term: string, columns: readonly ColumnSearchMeta[] | undefined): string {
@@ -81,12 +69,6 @@ function matchSmartGroup(
 ): boolean {
   const positives = andTerms.filter((item) => !item.exclude);
   const excludes = andTerms.filter((item) => item.exclude);
-  let activeScope: string | null = null;
-  for (const item of andTerms) {
-    if (item.exclude) continue;
-    const { scope } = parseScopedTerm(item.term, columns ?? []);
-    if (scope) activeScope = scope;
-  }
 
   for (const item of excludes) {
     const { inner, scopedCells } = scopedCellsForTerm(
@@ -94,8 +76,7 @@ function matchSmartGroup(
       haystack,
       cells,
       cellsByKey,
-      columns,
-      activeScope
+      columns
     );
     if (matchQueryTerm(scopedCells.join(" "), inner, { quoted: item.quoted })) return false;
   }
@@ -114,10 +95,8 @@ function matchSmartGroup(
       haystack,
       cells,
       cellsByKey,
-      columns,
-      activeScope
+      columns
     );
-    activeScope = resolved.activeScope;
     if (!matchQueryTerm(resolved.scopedCells.join(" "), resolved.inner, { quoted: item.quoted })) {
       return false;
     }
@@ -130,7 +109,6 @@ function matchSmartGroup(
   );
   if (
     !hasTermScope &&
-    !activeScope &&
     exprTerms.length > 1 &&
     innerExprs.every((term) => termIsExpression(term) && term.indexOf("%") < 0)
   ) {
@@ -143,10 +121,8 @@ function matchSmartGroup(
       haystack,
       cells,
       cellsByKey,
-      columns,
-      activeScope
+      columns
     );
-    activeScope = resolved.activeScope;
     const matched = resolved.scopedCells.some((cell) =>
       matchQueryTerm(cell, resolved.inner, { quoted: item.quoted })
     );

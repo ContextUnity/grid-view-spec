@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from typing import TypedDict
 
-from grid_view_spec.types.json import JsonObject
+from grid_view_spec.search.column_meta import column_filter_wire
+from grid_view_spec.types.json import JsonObject, json_attr
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewColumnGroup, GridViewTable
 
 
@@ -25,29 +25,6 @@ class ColumnSettingsMeta(TypedDict, total=False):
     isGroup: bool
     columnKeys: list[str]
     leafMeta: dict[str, ColumnSettingsLeafMeta]
-
-
-def _json_attr(value: object) -> str:
-    return json.dumps(value, ensure_ascii=False, default=str)
-
-
-def column_filter_wire(column: GridViewColumn) -> str:
-    """Map ``GridViewColumn.filter`` to the DOM column-filter wire kind.
-
-    A column with no typed ``filter`` still exposes the generic expression filter,
-    unless it is also non-searchable — in which case it has no column-filter UI at
-    all (``"nosearch"``), the v2 way to express "this column is not filterable".
-    """
-    filt = column.filter
-    if filt is None:
-        return "default" if column.searchable else "nosearch"
-    if filt.type == "set":
-        return "list"
-    if filt.type == "number":
-        return "numeric"
-    if filt.type == "text":
-        return "text"
-    return "default"
 
 
 def _filter_match_wire(column: GridViewColumn) -> str:
@@ -132,6 +109,6 @@ def table_column_settings_render_extra(table: GridViewTable) -> JsonObject:
     if not groups_order and table.header.groups:
         groups_order = [group.label for group in table.header.groups]
     return {
-        "column_meta_json": _json_attr(meta),
-        "column_groups_order_json": _json_attr(groups_order),
+        "column_meta_json": json_attr(meta),
+        "column_groups_order_json": json_attr(groups_order),
     }

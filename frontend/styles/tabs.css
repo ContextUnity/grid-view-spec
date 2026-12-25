@@ -18,7 +18,7 @@
 .cm-tab-btn.is-active {
     background: var(--cm-primary);
     border-color: transparent;
-    color: #fff;
+    color: var(--cm-primary-contrast);
 }
 
 .cm-tab-group {
@@ -40,8 +40,8 @@
     padding: 0.35rem 0.75rem;
 }
 .cm-tab-group .cm-tab-btn.is-active {
-    border-bottom-color: #f59e0b;
-    color: #f59e0b;
+    border-bottom-color: var(--cm-warning);
+    color: var(--cm-warning);
 }
 .cm-tabs-pills.cm-tab-group {
     border-bottom: none;
@@ -60,7 +60,7 @@
 .cm-tabs-pills.cm-tab-group .cm-tab-btn.is-active {
     background: var(--cm-primary);
     border-color: transparent;
-    color: #fff;
+    color: var(--cm-primary-contrast);
 }
 .cm-tab-pane.hidden,
 .cm-card-tab-pane.hidden {
@@ -84,9 +84,9 @@
     align-items: center;
 }
 .cm-tab-badge {
-    background: var(--cm-accent-amber-bg, rgba(245, 158, 11, 0.15));
+    background: var(--cm-accent-amber-bg);
     border-radius: 999px;
-    color: var(--cm-accent-amber-fg, #f59e0b);
+    color: var(--cm-accent-amber-fg);
     font-size: 0.65rem;
     margin-left: 0.35rem;
     padding: 0.1rem 0.45rem;
@@ -136,10 +136,10 @@
     flex-shrink: 0;
 }
 .cm-export-group--paired .cm-tab-badge.cm-tone-danger {
-    background: var(--cm-tone-danger-bg, color-mix(in srgb, #ef4444 28%, transparent));
-    color: var(--cm-tone-danger-fg, #f87171);
+    background: var(--cm-tone-danger-bg, color-mix(in srgb, var(--cm-danger) 28%, transparent));
+    color: var(--cm-tone-danger-fg, var(--cm-danger));
 }
 .cm-export-group--paired .cm-tab-badge.cm-tone-warning {
-    background: var(--cm-tone-warning-bg, color-mix(in srgb, #f59e0b 22%, transparent));
-    color: var(--cm-tone-warning-fg, #fbbf24);
+    background: var(--cm-tone-warning-bg, color-mix(in srgb, var(--cm-warning) 22%, transparent));
+    color: var(--cm-tone-warning-fg, var(--cm-warning));
 }

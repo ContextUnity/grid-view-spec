@@ -15,6 +15,7 @@ from grid_view_spec.render.block_registry import (
     blocks_require_filter_workspace,
 )
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.validate.refs import build_block_index
 
 # Request flags set by ``render_grid_view_spec``; read by ``grid_view_spec_assets``.
 AG_GRID_REQUEST_FLAG = "_grid_view_spec_needs_ag_grid"
@@ -59,11 +60,12 @@ def mark_filter_workspace_needed(request: object) -> None:
 
 def mark_assets_from_spec(request: object, spec: GridViewSpec) -> None:
     """Mark optional bundle requirements on ``request`` before template ``<head>`` renders."""
-    if blocks_require_ag_grid(spec.blocks):
+    blocks = tuple(build_block_index(spec).values())
+    if blocks_require_ag_grid(blocks):
         mark_ag_grid_needed(request)
-    if blocks_require_charts(spec.blocks):
+    if blocks_require_charts(blocks):
         mark_charts_needed(request)
-    if blocks_require_filter_workspace(spec.blocks):
+    if blocks_require_filter_workspace(blocks):
         mark_filter_workspace_needed(request)
 
 

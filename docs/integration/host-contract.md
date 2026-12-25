@@ -49,16 +49,18 @@ in wire payloads.
 
 ### Logical route names (`url_for`)
 
-Backend-defined names (Django backend uses `GridViewHostConfig` defaults):
+Constants for these ids are in `grid_view_spec.hosts` (`ROUTE_GRID_PREFS`, `ROUTE_EXPORT_PDF`,
+`ROUTE_EXPORT_XLSX`, `ROUTE_LAZY`):
 
 | Route id | Purpose |
 |----------|---------|
 | `grid_prefs` | POST save named presets / searches |
 | `export_pdf` | GET PDF export |
 | `export_xlsx` | GET XLSX export |
-| `lazy` | GET HTMX lazy block fragment |
+| `lazy` | Lazy block fragment, fetched by the runtime |
 
-Django maps these to URL **names** via `GRID_VIEW_SPEC_*` settings.
+Django maps these to URL **names** via `GRID_VIEW_SPEC_*` settings. When a route is not mounted,
+the bundled hosts return `/<route id>`. `GridViewHostConfig.default_locale` sets the PDF language.
 
 ---
 
@@ -71,7 +73,7 @@ Django maps these to URL **names** via `GRID_VIEW_SPEC_*` settings.
 | Host | `DjangoGridViewHost` |
 | Prefs storage | `DjangoOrmPrefs` → `grid_view_spec.backends.django.models.GridPreference` |
 | Render tag | `{% render_grid_view_spec %}` (`grid_view_spec.backends.django.templatetags`) |
-| Views | `save_grid_prefs`, `export_pdf`, `export_xlsx`, `load_lazy_block` |
+| Views | `save_grid_prefs`, `export_pdf`, `export_xlsx`, `load_lazy_block`, `column_filter_dictionary` |
 
 **Install:** `pip install "grid-view-spec[django]"`, `INSTALLED_APPS += ["grid_view_spec.backends.django"]`,
 `python manage.py migrate grid_view_spec_django`.
@@ -84,6 +86,7 @@ path("", include("grid_view_spec.backends.django.urls"))
 # → GET  /grid/export/pdf/      (name api_export_pdf)
 # → GET  /grid/export/xlsx/     (name api_export_xlsx)
 # → GET  /grid/lazy/            (name lazy)
+# → GET  /grid/filter-dictionary/ (name api_column_filter_dictionary)
 ```
 
 Or register views explicitly (same URL **name** contract). See [Django integration](django.md).
@@ -94,7 +97,7 @@ Or register views explicitly (same URL **name** contract). See [Django integrati
 
 | Piece | Entry |
 |-------|-------|
-| Render | `render_html(spec, rows, host=…)` |
+| Render | `grid_view_spec.backends.jinja2.renderer.render_html(spec, rows, host=…)` |
 | Host | Any `GridViewHost` implementation (often `InMemoryHost` in tests) |
 
 No Django, no ORM prefs. Host supplies `translate`, templates, and optionally custom prefs storage
@@ -105,22 +108,66 @@ behind `get_grid_prefs` / `save_grid_prefs`.
 | Piece | Entry |
 |-------|-------|
 | Host | `StarletteGridViewHost` (extends `InMemoryHost`) |
-| Page route | `page_route(spec, rows)` → GET HTML |
-| FastAPI helper | `mount_page(router, path, spec=…, rows=…)` |
+| Page route | `routes.page_route(spec, rows)` → GET HTML |
+| Static files | `static.grid_static_mount()` → mounts the bundles at `/static/grid_view_spec` |
+| FastAPI helper | `grid_view_spec.backends.fastapi.mount_page(router, path, spec=…, rows=…)` |
 
-**Prefs today:** in-process `MemoryPrefs` only — **no default POST route**, no database. Named
-presets and saved searches do not survive process restart unless the host implements
-`GridViewHost.save_grid_prefs` (Redis, SQL, file, …) and mounts a POST handler that calls it.
+`rows` is a sequence or a callable that returns one on each request.
 
-**Export today:** no bundled ASGI export routes. Host mounts its own GET handlers or generates files
+```python
+from fastapi import FastAPI
+from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.starlette.static import grid_static_mount
+
+app = FastAPI()
+app.router.routes.append(grid_static_mount())
+mount_page(app, "/orders", spec=spec, rows=load_rows)
+```
+
+The response is the rendered fragment, without `<html>`, stylesheets, or scripts. For a full page,
+or for your own `GridViewHost`, call `render_html` in your own route. The helpers always create a
+`StarletteGridViewHost`, whose `translate` returns the key itself:
+
+```python
+from starlette.responses import HTMLResponse
+from grid_view_spec.backends.jinja2.renderer import render_html
+
+ASSETS = "/static/grid_view_spec"
+
+def orders_page(request):
+    body = render_html(spec, load_rows(), host=AppGridViewHost(request))
+    return HTMLResponse(
+        f'<!doctype html><link rel="stylesheet" href="{ASSETS}/gridviewspec.min.css">'
+        f'{body}<script src="{ASSETS}/gridviewspec.min.js"></script>'
+        "<script>GridView.bootScope()</script>"
+    )
+```
+
+AG Grid and chart pages also need `window.__GridViewAssets`, or explicit script tags for the
+library and its `gridviewspec-*` bundle. Django's `grid_view/assets/js.html` template shows the
+full object.
+
+**Identity:** `StarletteGridViewHost.current_subject_id()` returns the authenticated user from
+`request.scope["user"]` (Starlette `AuthenticationMiddleware`): its `username` for `SimpleUser`,
+else `identity`. An anonymous request, or an app without that middleware, gives `None`.
+
+**Prefs:** no default POST route and no durable storage. All `StarletteGridViewHost` instances share
+one in-memory `MemoryPrefs` per process, keyed by subject and grid. It is lost on restart and not
+shared between workers. To keep preferences, use a host that implements `get_grid_prefs` and
+`save_grid_prefs` (Redis, SQL, file, …), and mount a POST handler that saves them.
+
+**Export:** no bundled ASGI export routes. Host mounts its own GET handlers or generates files
 out-of-band.
 
 **Install extras:** `pip install "grid-view-spec[starlette]"` or `"grid-view-spec[fastapi]"`.
 
 ### JSON / wire (`grid_view_spec.backends.json`)
 
-Headless: `spec_to_wire`, validation, MCP tools. No `GridViewHost` at runtime unless the consumer
-provides one for rendering.
+`render_context_to_wire(ctx)` serializes a resolved render context: blocks plus their bound rows.
+`render_grid_view_spec(spec, rows, host=…, backend="json")` returns the same payload.
+
+The spec alone needs no host: use `spec_to_wire`, `spec_from_wire`, and `validate_spec` from
+`grid_view_spec`, or the MCP tools.
 
 ### In-memory host (tests & scripts)
 
@@ -138,8 +185,8 @@ GridViewSpec provides two persistence mechanisms:
 | `GridPreference` | Authenticated user's named presets and saved searches | Django ORM default; any `GridViewHost` persistence adapter |
 
 The URL is authoritative shareable request state, not a persistence mechanism.
-`MemoryPrefs` is a process-lifetime implementation of the named-preferences
-mechanism for Starlette defaults and tests.
+`MemoryPrefs` keeps named preferences in memory for tests and scripts that hold on to one
+`InMemoryHost`.
 
 `GridView.PageState` needs no host protocol method or HTTP route. It is not a server
 session. `window.GridView.preferencesUrl`, emitted by `{% grid_view_spec_assets part='js' %}`,
@@ -153,7 +200,7 @@ page state continues to work.
 | Method | `POST` |
 | URL name | `api_grid_preferences` (configurable) |
 | Auth | Authenticated users write their own `GridPreference`; anonymous requests return `local_only: true` |
-| Body | `{ "grid_id", "colPresets", "searches" }` |
+| Body | `{ "grid_id", "colPresets", "searches" }`; invalid JSON or a missing `grid_id` returns `400` |
 
 See [Saved preferences](../persistence/preferences.md).
 
@@ -174,7 +221,7 @@ host-side authentication — see table below.
 
 | Concern | Prefs default | Export |
 |---------|---------------|--------|
-| Auth on view | `@login_required` | Throttle only — host must add auth at URL or middleware |
+| Auth on view | None needed: anonymous requests return `local_only` and store nothing | Throttle only (5 requests per 60 seconds, then `429`) — host must add auth at URL or middleware |
 | Empty registry | Harmless (save own prefs) | 404 until builders registered |
 | Data access | User's own JSON | Builder runs host queries → **data dump surface** |
 | Optional deps | Django ORM only | `weasyprint`, `xlsxwriter` |
@@ -190,9 +237,11 @@ See [Export page pattern](../export/page-pattern.md), [PDF](../export/pdf.md), [
 
 | Extra | Purpose |
 |-------|---------|
-| `[django]` | Django adapter (included in main package) |
+| `[django]` | Installs Django for the adapter |
 | `[pdf]` | WeasyPrint PDF backend |
 | `[xlsx]` | xlsxwriter |
+| `[xlsx-all]` | xlsxwriter and openpyxl |
+| `[static-charts]` | matplotlib, for charts in PDF exports |
 | `[mcp]` | `gridviewspec-mcp` CLI |
 | `[starlette]` / `[fastapi]` | ASGI page helpers |
 
@@ -205,17 +254,18 @@ Import laziness: optional PDF/XLSX deps load only when export views run.
 1. `INSTALLED_APPS` + `migrate grid_view_spec_django`
 2. Mount prefs: `include("grid_view_spec.backends.django.urls")` or explicit `api_grid_preferences`
 3. `{% grid_view_spec_assets part='css' %}` in `<head>` + `part='js' force_core=True` before `</body>`
-4. `page_data` → `GridViewSpec` + rows; `{% render_grid_view_spec page.grid %}`
+4. `page_data` → `GridViewSpec` + rows; `{% render_grid_view_spec page.spec page.rows %}`
 5. Optional export: register builders + mount `export_pdf` / `export_xlsx` + auth
 
 ---
 
 ## Checklist — Starlette / FastAPI host page
 
-1. Implement or subclass `GridViewHost` (prefs backend of your choice)
-2. `mount_page(router, "/path", spec=…, rows=…)` for GET HTML
-3. Optional: POST handler calling `host.save_grid_prefs(subject_id, grid_id, prefs)`
-4. Serve static `grid_view_spec/*.min.js` + boot `GridView.bootScope()`
+1. Mount static files: `grid_static_mount()`
+2. Serve the HTML: `mount_page` for a fragment, or `render_html` in your own route for a full page
+   or a custom `GridViewHost`
+3. Load `gridviewspec.min.css` and `gridviewspec.min.js`, then call `GridView.bootScope()`
+4. Optional: POST handler calling `host.save_grid_prefs(subject_id, grid_id, prefs)`
 5. Export: custom GET routes or skip server export
 
 ---

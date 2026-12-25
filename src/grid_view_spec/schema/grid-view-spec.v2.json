@@ -7,18 +7,11 @@
   "required": ["id"],
   "additionalProperties": false,
   "properties": {
-    "id": {
-      "type": "string",
-      "minLength": 1,
-      "pattern": "^[a-z][a-z0-9_-]*$"
-    },
+    "id": { "type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9_-]*$" },
     "title": { "type": "string" },
     "meta": { "$ref": "#/$defs/GridViewMeta" },
     "config": { "$ref": "#/$defs/GridViewConfig" },
-    "blocks": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/GridViewBlock" }
-    },
+    "blocks": { "type": "array", "items": { "$ref": "#/$defs/GridViewBlock" } },
     "layout": { "$ref": "#/$defs/GridViewLayout" }
   },
   "$defs": {
@@ -69,6 +62,26 @@
         "htmx": { "type": "boolean", "default": true },
         "template": { "type": "string" },
         "page_state_scope": { "type": "string", "default": "" },
+        "currency_formatter": {
+          "type": ["object", "null"],
+          "description": "Default for currency columns and KPI items that set no formatter of their own.",
+          "properties": {
+            "currency": { "type": "string" },
+            "locale": { "type": "string" },
+            "precision": { "type": "integer", "minimum": 0, "maximum": 6 },
+            "show_symbol": { "type": "boolean" },
+            "empty_value": { "type": "string" },
+            "strict": { "type": "boolean" },
+            "symbol_colors": {
+              "type": "object",
+              "additionalProperties": { "type": "string" }
+            },
+            "precision_by_currency": {
+              "type": "object",
+              "additionalProperties": { "type": "integer" }
+            }
+          }
+        },
         "assets": {
           "type": "array",
           "items": { "$ref": "#/$defs/GridViewTemplateAsset" }
@@ -126,10 +139,10 @@
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/JsonValue" }
         },
-        "method": { "enum": ["get", "post"] },
-        "placeholder": { "enum": ["skeleton", "spinner", "empty"] },
-        "mode": { "enum": ["replace", "merge", "append"] },
-        "timeout_ms": { "type": "integer" }
+        "method": { "enum": ["get", "post", null] },
+        "placeholder": { "enum": ["skeleton", "spinner", "empty", null] },
+        "mode": { "enum": ["replace", "merge", "append", null] },
+        "timeout_ms": { "type": ["integer", "null"] }
       }
     },
     "GridViewBlockBase": {
@@ -327,9 +340,7 @@
               "enum": ["plain", "entity", "split", "compact", "hero", "section"]
             },
             "nav": { "type": ["string", "null"] },
-            "entity": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }]
-            },
+            "entity": { "oneOf": [{ "type": "null" }, { "type": "object" }] },
             "content": { "type": ["string", "null"] },
             "subtitle": { "type": "string" },
             "icon": { "type": "string" },
@@ -443,9 +454,7 @@
           "required": ["mode", "match"],
           "properties": {
             "mode": { "enum": ["empty", "non_empty"] },
-            "match": {
-              "enum": ["exact", "any_token"]
-            }
+            "match": { "enum": ["exact", "any_token"] }
           }
         },
         {
@@ -453,9 +462,7 @@
           "required": ["values", "match"],
           "properties": {
             "values": { "type": "array", "items": { "type": "string" } },
-            "match": {
-              "enum": ["exact", "any_token"]
-            }
+            "match": { "enum": ["exact", "any_token"] }
           }
         }
       ]
@@ -504,21 +511,23 @@
               "items": { "type": "string", "minLength": 1 }
             },
             "facets_endpoint": { "type": "string" },
-            "drawer_layout": { "enum": ["compact", "workspace"], "default": "compact" },
+            "drawer_layout": {
+              "enum": ["compact", "workspace"],
+              "default": "compact"
+            },
             "drawer_sections": {
               "type": "array",
               "items": { "$ref": "#/$defs/GridViewFilterDrawerSection" }
             },
             "fragment_endpoint": { "type": "string" },
             "fragment_target": { "type": "string" },
-            "fragment_swap": { "type": "string", "default": "outerHTML" }
+            "fragment_swap": { "type": "string", "default": "outerHTML" },
+            "drawer_search": { "type": "boolean", "default": true }
           }
         },
         {
           "if": {
-            "properties": {
-              "facets_refresh_mode": { "const": "in_place" }
-            },
+            "properties": { "facets_refresh_mode": { "const": "in_place" } },
             "required": ["facets_refresh_mode"]
           },
           "then": {
@@ -528,9 +537,7 @@
         },
         {
           "if": {
-            "properties": {
-              "facet_params": { "minItems": 1 }
-            },
+            "properties": { "facet_params": { "minItems": 1 } },
             "required": ["facet_params"]
           },
           "then": {
@@ -540,9 +547,7 @@
         },
         {
           "if": {
-            "properties": {
-              "facets_endpoint": { "minLength": 1 }
-            },
+            "properties": { "facets_endpoint": { "minLength": 1 } },
             "required": ["facets_endpoint"]
           },
           "then": {
@@ -595,27 +600,57 @@
           "properties": {
             "type": { "const": "table" },
             "backend": { "enum": ["simple", "ag_grid"], "default": "simple" },
-            "columns": { "type": "array" },
+            "columns": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewColumn" }
+            },
             "column_source": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }]
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewColumnSource" }
+              ]
             },
             "rows": { "type": "array" },
             "datasource": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }]
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewDataSource" }
+              ]
             },
-            "header": { "type": "object" },
+            "header": { "$ref": "#/$defs/GridViewTableHeader" },
             "search_mode": {
-              "enum": ["global", "per_column", "disabled"],
+              "enum": ["global", "toolbar", "column", "disabled"],
               "default": "global"
             },
-            "sort": { "type": "object" },
-            "settings": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GridViewTableSettings" }] },
-            "edit": { "oneOf": [{ "type": "null" }, { "type": "object" }] },
-            "assets": { "type": "array" },
-            "row_action": {
-              "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GridViewAction" }]
+            "sort": { "$ref": "#/$defs/GridViewSortState" },
+            "settings": {
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewTableSettings" }
+              ]
             },
-            "footer": { "oneOf": [{ "type": "null" }, { "type": "object" }] },
+            "edit": {
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewTableEdit" }
+              ]
+            },
+            "assets": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewTemplateAsset" }
+            },
+            "row_action": {
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewAction" }
+              ]
+            },
+            "footer": {
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewTableFooter" }
+              ]
+            },
             "empty_message": { "type": "string" },
             "per_page": { "type": "integer" },
             "pagination": {
@@ -624,7 +659,8 @@
                 { "$ref": "#/$defs/GridViewTablePagination" }
               ]
             },
-            "striped": { "type": "boolean" }
+            "striped": { "type": "boolean" },
+            "hide_sole_section_header": { "type": "boolean", "default": true }
           }
         }
       ]
@@ -637,7 +673,10 @@
           "required": ["charts"],
           "properties": {
             "type": { "const": "charts" },
-            "charts": { "type": "array" },
+            "charts": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewChart" }
+            },
             "presentation": { "enum": ["grid", "stack", "tabs", "single"] },
             "filters": { "type": ["string", "null"] }
           }
@@ -662,7 +701,11 @@
         "tooltip_kind": { "type": "string" },
         "y_axis_format": { "type": "string" },
         "y_axis_symbol": { "type": "string" },
-        "echarts_theme": { "type": "string" }
+        "echarts_theme": {
+          "type": "string",
+          "default": "auto",
+          "description": "auto follows the page theme; light, dark, or a registered ECharts theme name."
+        }
       }
     },
     "GridViewKpi": {
@@ -673,7 +716,10 @@
           "required": ["items"],
           "properties": {
             "type": { "const": "kpi" },
-            "items": { "type": "array" },
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/KpiSpec" }
+            },
             "presentation": { "enum": ["strip", "cards", "compact"] }
           }
         }
@@ -1035,7 +1081,7 @@
           "properties": {
             "type": { "const": "overlay" },
             "presentation": { "enum": ["modal", "drawer", "popover"] },
-            "spec": { "$ref": "#" },
+            "spec": { "oneOf": [{ "type": "null" }, { "$ref": "#" }] },
             "content": { "type": ["string", "null"] },
             "size": { "enum": ["sm", "md", "lg", "xl", "fullscreen"] }
           }
@@ -1124,9 +1170,7 @@
     "GridViewLayout": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {
-        "root": { "$ref": "#/$defs/GridViewArea" }
-      }
+      "properties": { "root": { "$ref": "#/$defs/GridViewArea" } }
     },
     "GridViewLazyResponse": {
       "type": "object",
@@ -1177,6 +1221,245 @@
           "items": { "$ref": "#/$defs/A2UIPatchOp" },
           "default": []
         }
+      }
+    },
+    "GridViewEditor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "enum": ["text", "number", "select", "checkbox", "date"],
+          "default": "text"
+        },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/GridViewSelectOption" }
+        },
+        "display_field": { "type": "string", "default": "" },
+        "empty_label": { "type": "string", "default": "" },
+        "placeholder": { "type": "string", "default": "" },
+        "validators": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/GridViewValidator" }
+        }
+      }
+    },
+    "CurrencyFormatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": { "type": "string", "default": "UAH" },
+        "locale": { "type": "string", "default": "uk-UA" },
+        "precision": { "type": "integer", "default": 2 },
+        "show_symbol": { "type": "boolean", "default": true },
+        "empty_value": { "type": "string", "default": "—" },
+        "strict": { "type": "boolean", "default": false },
+        "symbol_colors": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "precision_by_currency": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" }
+        }
+      }
+    },
+    "DateTimeFormatter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "format": {
+          "enum": ["date", "datetime", "time", "iso"],
+          "default": "datetime"
+        },
+        "locale": { "type": "string", "default": "uk-UA" },
+        "timezone": { "type": "string", "default": "UTC" },
+        "empty_value": { "type": "string", "default": "—" },
+        "strict": { "type": "boolean", "default": false }
+      }
+    },
+    "GridViewColumn": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "field": { "type": "string", "default": "" },
+        "type": {
+          "enum": [
+            "text",
+            "number",
+            "currency",
+            "date",
+            "datetime",
+            "boolean",
+            "link"
+          ],
+          "default": "text"
+        },
+        "renderer": { "type": "string", "default": "" },
+        "width": { "type": "string", "default": "" },
+        "min_width": { "type": "string", "default": "" },
+        "align": { "enum": ["", "left", "center", "right"], "default": "" },
+        "sortable": { "type": "boolean", "default": true },
+        "searchable": { "type": "boolean", "default": true },
+        "exportable": { "type": "boolean", "default": true },
+        "wrap": { "type": "boolean", "default": false },
+        "menu_group": { "type": "string", "default": "" },
+        "editable": { "type": "boolean", "default": false },
+        "filter": {
+          "oneOf": [{ "$ref": "#/$defs/GridViewFilter" }, { "type": "null" }]
+        },
+        "hidden": { "type": "boolean", "default": false },
+        "pinned": { "enum": ["", "left", "right"], "default": "" },
+        "extra": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/JsonValue" }
+        },
+        "currency_formatter": {
+          "oneOf": [{ "$ref": "#/$defs/CurrencyFormatter" }, { "type": "null" }]
+        },
+        "date_time_formatter": {
+          "oneOf": [{ "$ref": "#/$defs/DateTimeFormatter" }, { "type": "null" }]
+        },
+        "editor": {
+          "oneOf": [{ "$ref": "#/$defs/GridViewEditor" }, { "type": "null" }]
+        }
+      }
+    },
+    "GridViewColumnSource": {
+      "type": "object",
+      "required": ["endpoint"],
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": "string" },
+        "method": { "enum": ["get", "post"], "default": "get" },
+        "depends_on": { "type": "array", "items": { "type": "string" } },
+        "params": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/JsonValue" }
+        },
+        "anchor": { "type": "string", "default": "" }
+      }
+    },
+    "GridViewDataSource": {
+      "type": "object",
+      "required": ["endpoint"],
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": "string" },
+        "method": { "enum": ["get", "post"], "default": "get" },
+        "params": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/JsonValue" }
+        },
+        "row_id": { "type": "string", "default": "id" }
+      }
+    },
+    "GridViewTableEdit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["cell", "row"], "default": "cell" },
+        "commit_endpoint": { "type": "string", "default": "" },
+        "commit_callback": { "type": "string", "default": "" },
+        "confirm": { "type": "boolean", "default": false }
+      }
+    },
+    "GridViewColumnGroup": {
+      "type": "object",
+      "required": ["id", "label"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "columns": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "GridViewTableHeader": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/GridViewColumnGroup" }
+        },
+        "groups_order": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "GridViewSort": {
+      "type": "object",
+      "required": ["column"],
+      "additionalProperties": false,
+      "properties": {
+        "column": { "type": "string" },
+        "direction": { "enum": ["asc", "desc"], "default": "asc" }
+      }
+    },
+    "GridViewSortState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "by": { "type": "array", "items": { "$ref": "#/$defs/GridViewSort" } }
+      }
+    },
+    "GridViewTableFooter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "row": { "type": "boolean", "default": false },
+        "label": { "type": "string", "default": "" },
+        "label_span": { "type": "integer", "default": 0 }
+      }
+    },
+    "KpiSpec": {
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "format": {
+          "enum": ["text", "number", "currency", "percent"],
+          "default": "number"
+        },
+        "aggregate": {
+          "enum": ["count", "sum", "avg", "min", "max"],
+          "default": "count"
+        },
+        "column_key": { "type": ["string", "null"] },
+        "tone": {
+          "enum": ["default", "muted", "success", "warning", "danger"],
+          "default": "default"
+        },
+        "icon": { "type": ["string", "null"] },
+        "value": { "type": ["string", "integer", "number", "null"] },
+        "currency_formatter": {
+          "oneOf": [{ "$ref": "#/$defs/CurrencyFormatter" }, { "type": "null" }]
+        }
+      }
+    },
+    "GridViewChart": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "type": {
+          "enum": ["bar", "line", "pie", "donut", "area", "scatter"],
+          "default": "bar"
+        },
+        "title": { "type": "string", "default": "" },
+        "x": { "type": "string", "default": "" },
+        "y": { "type": "array", "items": { "type": "string" } },
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": { "$ref": "#/$defs/JsonValue" }
+          }
+        },
+        "options": { "$ref": "#/$defs/GridViewChartOptions" }
       }
     }
   }

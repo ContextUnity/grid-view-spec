@@ -29,7 +29,8 @@ def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
     def gridview_catalog() -> McpEnvelope:
         """Return block types, registries, rules, and host integration contract.
 
-        Includes host_backends, host_protocol (GridViewHost), http_routes
+        Includes ``enums`` (accepted values), ``diagnostic_codes``,
+        host_backends, host_protocol (GridViewHost), http_routes
         (prefs/export/lazy), and table_backends for Django vs Starlette wiring.
         """
         return run_catalog()
@@ -39,13 +40,19 @@ def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
 
         Use ``target`` (not ``path``). Resolves GridViewSpec root or any
         ``$defs`` entry (e.g. GridViewToolbar, GridViewHeader, GridViewTable).
-        Column shape lives under GridViewTable — there is no GridViewColumn def.
-        Call gridview_catalog for the full ``schema_targets`` list.
+        Nested shapes have their own targets: GridViewColumn, GridViewEditor,
+        GridViewTableEdit, GridViewDataSource, KpiSpec, GridViewChart,
+        CurrencyFormatter. Call gridview_catalog for the full ``schema_targets`` list.
         """
         return run_schema(target=target)
 
     def gridview_validate(spec: Mapping[str, object]) -> McpEnvelope:
-        """Validate a GridViewSpec wire object and return structural diagnostics."""
+        """Validate a GridViewSpec wire object and return structural diagnostics.
+
+        ``data.spec`` is the decoded spec re-encoded with defaults filled in, not
+        the input verbatim. An unknown block type or enum value answers
+        ``invalid_wire``; codes are listed in gridview_catalog ``diagnostic_codes``.
+        """
         return run_validate(spec, policy=policy)
 
     def gridview_normalize(
@@ -58,8 +65,8 @@ def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
     def gridview_examples(case: str) -> McpEnvelope:
         """Return a fixture-backed example GridViewSpec for a known case id.
 
-        Known cases: minimal_valid_spec, rich_spec, header_with_template_spec,
-        column_set_filter (set column filters on a simple table).
+        Case ids are listed in gridview_catalog ``example_cases``; e.g.
+        minimal_valid_spec, rich_spec, inline_edit_table (editor types and commit).
         """
         return run_examples(case=case)
 
@@ -101,6 +108,8 @@ def build_policy_from_args(args: argparse.Namespace) -> GridViewMcpPolicy:
         allow_raw_html=args.policy_allow_raw_html,
         allow_trusted_css_vars=args.policy_allow_trusted_css_vars,
         strict_unknown_config=args.policy_strict_unknown_config,
+        allow_template_assets=args.policy_allow_template_assets,
+        allow_external_endpoints=args.policy_allow_external_endpoints,
     )
 
 
@@ -120,6 +129,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Allow GridViewTrustedStyle.css_vars in validation policy.",
+    )
+    parser.add_argument(
+        "--policy-allow-template-assets",
+        action="store_true",
+        default=False,
+        help="Allow script and style assets in config and blocks.",
+    )
+    parser.add_argument(
+        "--policy-allow-external-endpoints",
+        action="store_true",
+        default=False,
+        help="Allow form and table commit endpoints on another site.",
     )
     parser.add_argument(
         "--policy-strict-unknown-config",

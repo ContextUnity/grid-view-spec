@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 
-from grid_view_spec.types.json import JsonObject, JsonValue, RowDict
+from grid_view_spec.types.json import JsonObject, JsonValue, json_attr
 
 
 def interpolate_row_fields(template: str, row: Mapping[str, object]) -> str:
@@ -42,12 +41,4 @@ def row_action_params(params: Mapping[str, JsonValue], row: Mapping[str, object]
 
 def row_action_params_json(params: Mapping[str, JsonValue], row: Mapping[str, object]) -> str:
     """JSON-encode interpolated row action params for data attributes."""
-    return json.dumps(row_action_params(params, row), ensure_ascii=False, separators=(",", ":"))
-
-
-def row_id_value(row: RowDict, *, fallback_key: str = "id") -> str:
-    """Return stable row id text for data attributes."""
-    value = row.get(fallback_key)
-    if value is None:
-        return ""
-    return str(value)
+    return json_attr(row_action_params(params, row))

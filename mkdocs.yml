@@ -1,4 +1,4 @@
-site_name: Grid View Spec
+site_name: GridViewSpec
 site_description: GridViewSpec — declarative page layout, tables, KPI, charts; optional Django backend
 site_url: https://alpiua.github.io/grid-view-spec/
 repo_url: https://github.com/alpiua/grid-view-spec
@@ -9,6 +9,10 @@ strict: true
 
 exclude_docs: |
   llm/grid-view-spec-llm-context.md
+  AGENTS.md
+  milestones/
+  plans/
+  runbooks/
 
 hooks:
   - hooks/copy_llm_bundle.py
@@ -16,24 +20,26 @@ hooks:
 theme:
   name: material
   language: en
+  custom_dir: overrides
+  favicon: assets/favicon.svg
+  font: false
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-7
+        icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: indigo
-      accent: indigo
+      primary: custom
+      accent: custom
       toggle:
-        icon: material/brightness-4
+        icon: material/weather-sunny
         name: Switch to light mode
   features:
     - navigation.sections
-    - navigation.expand
     - navigation.indexes
     - navigation.top
     - toc.follow
@@ -41,9 +47,6 @@ theme:
     - search.highlight
     - content.code.copy
     - content.action.edit
-  font:
-    text: Roboto
-    code: Roboto Mono
 
 plugins:
   - search
@@ -51,6 +54,8 @@ plugins:
 markdown_extensions:
   - admonition
   - pymdownx.details
+  - pymdownx.quotes:
+      callouts: true
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -88,6 +93,7 @@ nav:
       - Overlays and tabs: blocks/overlays-tabs.md
       - Template and content: blocks/template-content.md
       - Content callout and banner: blocks/content-callout.md
+      - Dialogs and notifications: blocks/dialogs-notifications.md
   - Tables:
       - Overview: tables/index.md
       - Simple table: tables/simple-table.md
@@ -129,7 +135,6 @@ nav:
       - Host dependency policy: guides/host-dependency-policy.md
   - Architecture (maintainers):
       - Architecture: maintainers/gridviewspec-architecture.md
-      - Table backend parity plan: plans/archive/table-backend-parity-plan.md
   - Changelog: changelog.md
   - LLM context:
       - Download bundle: llm/context.md

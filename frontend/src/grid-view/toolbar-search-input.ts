@@ -1,17 +1,13 @@
 /** Backend-neutral DOM resolution for unified toolbar quick-search inputs. */
 
-function cssEscapeId(id: string): string {
-  return typeof CSS !== "undefined" && CSS.escape
-    ? CSS.escape(id)
-    : id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
+import { cssEscape } from "./dom-utils";
 
 /** Resolve the quick-search input for a table/grid id (toolbar bind, legacy, or in-table). */
 export function resolveToolbarSearchInput(gridId: string): HTMLInputElement | null {
   if (!gridId) return null;
   const legacy = document.getElementById("ag-quick-filter-" + gridId);
   if (legacy instanceof HTMLInputElement) return legacy;
-  const esc = cssEscapeId(gridId);
+  const esc = cssEscape(gridId);
   const toolbarRoot = document.querySelector(
     '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + esc + '"]'
   );
@@ -39,7 +35,7 @@ export function resolveToolbarSearchInputForCtx(
 /** Toolbar scope id for a bound table grid id (falls back to table id). */
 export function toolbarSearchScopeForTable(tableGridId: string): string | null {
   if (!tableGridId) return null;
-  const esc = cssEscapeId(tableGridId);
+  const esc = cssEscape(tableGridId);
   const boundRoot = document.querySelector(
     '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + esc + '"]'
   );

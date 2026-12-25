@@ -43,7 +43,3 @@ export function collectSearchColumnsFromTable(table: Element): ColumnSearchMeta[
   });
   return cols;
 }
-
-export function buildRowHaystackFromDom(row: Element): string {
-  return collectRowCellValuesFromDom(row).join(" ");
-}

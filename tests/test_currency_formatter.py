@@ -12,9 +12,11 @@ from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.render.ag_grid import ag_grid_spec_config
 from grid_view_spec.render.bind import format_currency
+from grid_view_spec.types.content import ColumnFormat, GridViewKpi, KpiSpec
 from grid_view_spec.types.formatters import CurrencyFormatter
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.spec_meta import GridViewConfig
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableFooter
 from grid_view_spec.validate.validate import validate_spec
 from grid_view_spec.validate.wire import spec_to_wire
@@ -97,7 +99,6 @@ def test_safety_invalid_inputs_return_empty_value(invalid_input: object) -> None
 def test_custom_empty_value_override() -> None:
     formatter = CurrencyFormatter(empty_value="N/A")
     assert formatter.format(None) == "N/A"
-    assert formatter.format(None, empty_value="0.00") == "0.00"
 
 
 # --- 3. Strict Mode & String Normalization ------------------------------------
@@ -415,6 +416,42 @@ def test_simple_table_renders_currency_formatter() -> None:
     )
     assert "$1,234.50" in html
     assert "N/A" in html
+
+
+def test_spec_currency_formatter_is_the_default_for_columns_and_kpis() -> None:
+    euro = CurrencyFormatter(currency="EUR", locale="en-US", precision=0)
+    table = GridViewTable(
+        id="prices",
+        columns=(
+            GridViewColumn(id="price", label="Price", field="price", type="currency"),
+            GridViewColumn(
+                id="cost", label="Cost", field="cost", type="currency", currency_formatter=euro
+            ),
+            GridViewColumn(id="qty", label="Qty", field="qty", type="number"),
+        ),
+        rows=({"price": 1234.5, "cost": 700, "qty": 9876},),
+    )
+    kpi = GridViewKpi(
+        id="totals",
+        items=(
+            KpiSpec(label="Revenue", format=ColumnFormat.CURRENCY, value=5000),
+            KpiSpec(label="Cost", format=ColumnFormat.CURRENCY, value=700, currency_formatter=euro),
+        ),
+    )
+    spec = GridViewSpec(
+        id="currency_default",
+        config=GridViewConfig(
+            currency_formatter=CurrencyFormatter(currency="USD", locale="en-US", precision=2)
+        ),
+        blocks=(table, kpi),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(table.id, kpi.id))),
+    )
+    for candidate in (spec, decode_spec(spec_to_wire(spec))):
+        html = render_grid_view_spec(candidate, (), host=InMemoryHost(), backend="html")
+        assert "$1,234.50" in html
+        assert "$5,000.00" in html
+        assert html.count("€700") == 2
+        assert "$9,876" not in html
 
 
 def test_row_currency_uses_column_locale_and_optional_symbol_color() -> None:

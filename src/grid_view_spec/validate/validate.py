@@ -1,15 +1,22 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import fields, is_dataclass
 
+import grid_view_spec.validate.codes as c
 from grid_view_spec.types.actions import (
     GridViewExportAction,
     GridViewLinkAction,
     GridViewOverlayAction,
 )
-from grid_view_spec.types.content import GridViewCharts, GridViewTab, GridViewTabs
+from grid_view_spec.types.content import (
+    GridViewCards,
+    GridViewCharts,
+    GridViewTab,
+    GridViewTabs,
+    GridViewTemplate,
+)
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
     GridViewFilters,
@@ -25,14 +32,19 @@ from grid_view_spec.types.form import (
 )
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.json import JsonValue
+from grid_view_spec.types.link_url import is_safe_link_url, is_same_site_row_url, is_same_site_url
 from grid_view_spec.types.media import GridViewGallery, GridViewImage, GridViewImageSource
+from grid_view_spec.types.nav import GridViewNav
 from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy, GridViewResult
 from grid_view_spec.types.spec import GridViewBlock, GridViewSpec
-from grid_view_spec.types.table_v2 import GridViewTable, is_valid_gridview_table_settings
+from grid_view_spec.types.table_v2 import (
+    GridViewTable,
+    is_valid_gridview_table_settings,
+    resolve_column_editor,
+)
 from grid_view_spec.types.toolbar import GridViewToolbar
 from grid_view_spec.types.wire import is_object_list, is_object_tuple, is_wire_mapping
-from grid_view_spec.validate import codes as c
 from grid_view_spec.validate.chart_options import KNOWN_CHART_OPTION_KEYS
 from grid_view_spec.validate.refs import (
     BLOCK_TYPES,
@@ -423,6 +435,15 @@ def _check_table_edit(spec: GridViewSpec) -> list[GridViewDiagnostic]:
                         c.EDITABLE_WITHOUT_EDIT,
                         f"column {col.id!r} is editable but table has no edit config",
                         f"blocks.{block.id}.columns.{col.id}.editable",
+                    )
+                )
+            editor = resolve_column_editor(col)
+            if editor is not None and editor.type == "select" and not editor.options:
+                diagnostics.append(
+                    error(
+                        c.EDITOR_SELECT_WITHOUT_OPTIONS,
+                        f"column {col.id!r} has a select editor without options",
+                        f"blocks.{block.id}.columns.{col.id}.editor.options",
                     )
                 )
         edit = block.edit
@@ -1084,18 +1105,6 @@ def _check_block_refs(
                         f"blocks.{block.id}.actions.{action.id}.target",
                     )
                 )
-            if (
-                isinstance(action, GridViewLinkAction)
-                and action.target
-                and action.target not in index
-            ):
-                diagnostics.append(
-                    error(
-                        c.INVALID_ACTION_TARGET,
-                        f"link action target {action.target!r} not found",
-                        f"blocks.{block.id}.actions.{action.id}.target",
-                    )
-                )
             for field_name, ref_id in collect_action_targets(action):
                 if field_name == "overlay" and ref_id not in index:
                     continue
@@ -1108,6 +1117,101 @@ def _check_block_refs(
                         )
                     )
     return diagnostics
+
+
+def wire_policy_diagnostics(spec: GridViewSpec, policy: GridViewPolicy) -> list[GridViewDiagnostic]:
+    """Deny what only the host may put in a spec, unless ``policy`` allows it.
+
+    ``mode="raw"`` template blocks, script and style ``assets``, and form or table-edit
+    endpoints on another site, nested overlay specs included. For specs that arrive as wire
+    JSON. A spec built in Python is host code, so ``validate_spec`` does not apply this.
+    """
+    denied: list[GridViewDiagnostic] = []
+    for nested in iter_nested_specs(spec):
+        if nested.config.assets and not policy.allow_template_assets:
+            subject = f"config.assets of spec {nested.id!r}"
+            denied.append(_denied(subject, "allow_template_assets", "config.assets"))
+        for block in nested.blocks:
+            denied.extend(_host_content_denials(block, policy))
+            if not policy.allow_external_endpoints:
+                denied.extend(_external_endpoint_denials(block))
+    return denied
+
+
+def _denied(subject: str, permission: str, path: str) -> GridViewDiagnostic:
+    return error(c.POLICY_DENIED, f"{subject} requires {permission}", path)
+
+
+def _host_content_denials(
+    block: GridViewBlock, policy: GridViewPolicy
+) -> Iterator[GridViewDiagnostic]:
+    """Raw HTML and assets of one block that ``policy`` does not allow."""
+    path = f"blocks.{block.id}"
+    if isinstance(block, GridViewTemplate) and block.mode == "raw" and not policy.allow_raw_html:
+        yield _denied(f"raw html block {block.id!r}", "allow_raw_html", path)
+    if (
+        isinstance(block, (GridViewTable, GridViewTemplate))
+        and block.assets
+        and not policy.allow_template_assets
+    ):
+        subject = f"assets of block {block.id!r}"
+        yield _denied(subject, "allow_template_assets", f"{path}.assets")
+
+
+def _external_endpoint_denials(block: GridViewBlock) -> Iterator[GridViewDiagnostic]:
+    """Form and commit endpoints of one block that leave the page's site."""
+    path = f"blocks.{block.id}"
+    # A form URL with a refused scheme is left to ``validate_spec`` (UNSAFE_LINK_URL).
+    if (
+        isinstance(block, GridViewForm)
+        and is_safe_link_url(block.endpoint)
+        and not is_same_site_url(block.endpoint)
+    ):
+        subject = f"external form endpoint of block {block.id!r}"
+        yield _denied(subject, "allow_external_endpoints", f"{path}.endpoint")
+    if (
+        isinstance(block, GridViewTable)
+        and block.edit is not None
+        and not is_same_site_row_url(block.edit.commit_endpoint)
+    ):
+        subject = f"external commit_endpoint of block {block.id!r}"
+        yield _denied(subject, "allow_external_endpoints", f"{path}.edit.commit_endpoint")
+
+
+def _link_urls(block: GridViewBlock) -> Iterator[tuple[str, str]]:
+    """``(path, url)`` of every link URL written in ``block``."""
+    for action in iter_actions(block):
+        if isinstance(action, GridViewLinkAction):
+            yield f"actions.{action.id}.href", action.href
+        elif isinstance(action, GridViewExportAction):
+            yield f"actions.{action.id}.endpoint", action.endpoint
+    if isinstance(block, GridViewNav):
+        pending = list(block.items)
+        while pending:
+            item = pending.pop()
+            pending.extend(item.children)
+            yield f"items.{item.id}.href", item.href
+    elif isinstance(block, GridViewCards):
+        for card in block.cards:
+            yield f"cards.{card.id}.href", card.href
+    elif isinstance(block, GridViewForm):
+        yield "endpoint", block.endpoint
+    elif isinstance(block, GridViewTable) and block.pagination is not None:
+        yield "pagination.fragment_endpoint", block.pagination.fragment_endpoint
+        yield "pagination.page_endpoint", block.pagination.page_endpoint
+
+
+def _check_link_urls(spec: GridViewSpec) -> list[GridViewDiagnostic]:
+    return [
+        error(
+            c.UNSAFE_LINK_URL,
+            f"link URL {url!r} must be relative or use http, https, mailto or tel",
+            f"blocks.{block.id}.{path}",
+        )
+        for block in iter_all_blocks(spec)
+        for path, url in _link_urls(block)
+        if not is_safe_link_url(url)
+    ]
 
 
 def validate_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -> GridViewResult:
@@ -1125,6 +1229,7 @@ def validate_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -
     diagnostics.extend(_check_table_edit(spec))
     diagnostics.extend(_check_table_settings(spec))
     diagnostics.extend(_check_media_sources(spec))
+    diagnostics.extend(_check_link_urls(spec))
     diagnostics.extend(_check_form_rules(spec, active_policy))
     diagnostics.extend(_check_trusted_css_vars(spec, active_policy))
     diagnostics.extend(_check_serializable(spec))

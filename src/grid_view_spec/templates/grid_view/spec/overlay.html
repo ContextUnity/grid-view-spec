@@ -15,6 +15,9 @@
       {{ host.render_host_template(content_block.template, content_block.context) | safe }}
       {% elif content_block and content_block.mode == 'raw' %}
       {{ content_block.html | safe }}
+      {% elif block.spec %}
+      {% from "_area.html" import render_area with context %}
+      {{ render_area(block.spec.layout.root) }}
       {% endif %}
     </div>
   </div>

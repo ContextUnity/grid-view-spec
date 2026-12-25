@@ -21,20 +21,28 @@ python manage.py migrate grid_view_spec_django
 Mount routes — [Django integration](integration/django.md):
 
 ```python
-path("", include("grid_view_spec.backends.django.urls")),
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("grid_view_spec.backends.django.urls")),
+]
 ```
 
 ## Page assets
 
 ```django
 {% load grid_view_spec %}
-{% grid_view_spec_assets part='css' %}
-…
-{% render_grid_view_spec spec rows %}
-{% grid_view_spec_assets part='js' force_core=True %}
+<head>{% grid_view_spec_assets part='css' %}</head>
+<body>
+  {% block content %}{% endblock %}
+  {% grid_view_spec_assets part='js' force_core=True %}
+</body>
 ```
 
-Charts: load ECharts in the host base template. AG-Grid pages load extra bundles automatically when the spec contains `backend="ag_grid"` tables — [AG-Grid](tables/ag-grid.md).
+Put the JavaScript tag after the page content. The tag adds the ECharts and charts bundles when a
+spec rendered above it contains `GridViewCharts`, and the AG Grid bundles when it contains a
+`backend="ag_grid"` table — [AG-Grid](tables/ag-grid.md). The template context needs `request`
+(Django's `request` context processor).
 
 ## First spec page
 
@@ -44,8 +52,10 @@ Charts: load ECharts in the host base template. AG-Grid pages load extra bundles
 from django.shortcuts import render
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types import (
+    CurrencyFormatter,
     GridViewArea,
     GridViewColumn,
+    GridViewConfig,
     GridViewLayout,
     GridViewTable,
 )
@@ -54,6 +64,7 @@ def orders_list(request):
     rows = [{"name": "Ada", "amount": 120}, {"name": "Bob", "amount": 85}]
     spec = GridViewSpec(
         id="orders",
+        config=GridViewConfig(currency_formatter=CurrencyFormatter(currency="USD", locale="en-US")),
         blocks=(
             GridViewTable(
                 id="orders_table",
@@ -71,21 +82,23 @@ def orders_list(request):
     return render(request, "orders.html", {"spec": spec, "rows": rows})
 ```
 
+`GridViewConfig.currency_formatter` is the default for every currency column and KPI item that sets
+no formatter of its own. A bare `CurrencyFormatter()` formats Ukrainian hryvnia (`UAH`, `uk-UA`).
+
 **2. Template**
 
 ```django
+{% extends "base.html" %}
 {% load grid_view_spec %}
-{% render_grid_view_spec spec rows %}
+{% block content %}{% render_grid_view_spec spec rows %}{% endblock %}
 ```
 
 Client sort, search, and column settings run via `gridviewspec.min.js` (`GridView.bootScope`).
 
 ## Validate
 
-```python
-result = validate_spec(spec)
-assert result.ok, [d.message for d in result.diagnostics]
-```
+`validate_spec` never raises. It returns a `GridViewResult` with `ok` and `diagnostics`; see
+[Validation and wire format](spec/validation.md).
 
 IDE: [MCP server](tools/mcp-server.md) → `gridview_validate`.
 
@@ -95,7 +108,8 @@ IDE: [MCP server](tools/mcp-server.md) → `gridview_validate`.
 |------|--------|
 | Spec | `from grid_view_spec import GridViewSpec` |
 | Render | `from grid_view_spec.render import render_grid_view_spec` |
-| Wire | `from grid_view_spec.validate import spec_to_wire, spec_from_wire` |
+| Blocks and columns | `from grid_view_spec.types import GridViewTable, GridViewColumn, …` |
+| Validate, wire | `from grid_view_spec import validate_spec, spec_to_wire, spec_from_wire` |
 | Django host | `from grid_view_spec.backends.django.host import DjangoGridViewHost` |
 
 ## Next steps

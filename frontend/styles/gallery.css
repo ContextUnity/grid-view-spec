@@ -44,7 +44,7 @@
     aspect-ratio: var(--cm-gallery-aspect, 1);
     overflow: hidden;
     border-radius: 8px;
-    background: var(--cm-bg, #111);
+    background: var(--cm-bg);
 }
 
 .cm-gallery-item img,

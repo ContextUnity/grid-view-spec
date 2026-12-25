@@ -19,8 +19,8 @@ Hosts already own that logic; this module only counts and builds options.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
-from typing import TYPE_CHECKING
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING, Protocol, TypeVar
 
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
 
@@ -29,6 +29,18 @@ if TYPE_CHECKING:
 
 # Facet types whose options are a discrete set we can count.
 FACETABLE_TYPES: frozenset[str] = frozenset({"select", "multiselect", "set"})
+
+
+class FacetValuesQuery(Protocol):
+    """Result of ``QuerySet.values(field)``: grouped rows after ``annotate``."""
+
+    def annotate(self, **kwargs: object) -> Iterable[Mapping[str, object]]: ...
+
+
+class FacetQuerySet(Protocol):
+    """Minimal ORM surface for faceting (Django ``QuerySet`` satisfies it)."""
+
+    def values(self, *fields: str) -> FacetValuesQuery: ...
 
 
 def facet_value(raw: object) -> str:
@@ -117,6 +129,33 @@ def faceted_options_by_predicate(
     return build_faceted_options(filter_def, counts)
 
 
+Source = TypeVar("Source")
+
+
+def compute_facets(
+    schema: Sequence[GridViewFilter],
+    *,
+    apply_filters: Callable[[str | None], Source],
+    count_values: Callable[[Source, str], Mapping[str, int]],
+    field_for: Callable[[GridViewFilter], str] = field_for_filter,
+    keep_zero: bool = True,
+) -> dict[str, tuple[GridViewFilterOption, ...]]:
+    """Compute faceted options + counts per facetable filter.
+
+    ``apply_filters(exclude_param)`` returns the source (rows, queryset, …)
+    filtered by all active facets + search except ``exclude_param``;
+    ``count_values(source, field)`` counts its distinct values. Returns a mapping
+    of ``filter.param`` → counted options.
+    """
+    result: dict[str, tuple[GridViewFilterOption, ...]] = {}
+    for filter_def in schema:
+        if filter_def.type not in FACETABLE_TYPES:
+            continue
+        counts = count_values(apply_filters(filter_def.param), field_for(filter_def))
+        result[filter_def.param] = build_faceted_options(filter_def, counts, keep_zero=keep_zero)
+    return result
+
+
 def compute_row_facets(
     schema: Sequence[GridViewFilter],
     *,
@@ -124,20 +163,14 @@ def compute_row_facets(
     field_for: Callable[[GridViewFilter], str] = field_for_filter,
     keep_zero: bool = True,
 ) -> dict[str, tuple[GridViewFilterOption, ...]]:
-    """Compute faceted options + counts per facet from in-memory rows.
-
-    ``apply_filters(exclude_param)`` must return the rows filtered by all active
-    facets + search except ``exclude_param``. Returns a mapping of
-    ``filter.param`` → counted options, for facetable filters only.
-    """
-    result: dict[str, tuple[GridViewFilterOption, ...]] = {}
-    for filter_def in schema:
-        if filter_def.type not in FACETABLE_TYPES:
-            continue
-        rows = apply_filters(filter_def.param)
-        counts = count_row_values(rows, field_for(filter_def))
-        result[filter_def.param] = build_faceted_options(filter_def, counts, keep_zero=keep_zero)
-    return result
+    """:func:`compute_facets` over in-memory rows."""
+    return compute_facets(
+        schema,
+        apply_filters=apply_filters,
+        count_values=count_row_values,
+        field_for=field_for,
+        keep_zero=keep_zero,
+    )
 
 
 def apply_faceted_options(
@@ -156,8 +189,11 @@ def apply_faceted_options(
 
 __all__ = [
     "FACETABLE_TYPES",
+    "FacetQuerySet",
+    "FacetValuesQuery",
     "apply_faceted_options",
     "build_faceted_options",
+    "compute_facets",
     "compute_row_facets",
     "count_row_values",
     "facet_value",

@@ -39,6 +39,7 @@ interface GridViewColumnLayoutStatic {
 }
 
 interface GridViewGlobal {
+  matchToolbarQuery?: (haystack: unknown, query: unknown) => boolean;
   preferencesUrl?: string;
   PageState?: PageStateApi;
   init?: (opts?: Record<string, unknown>) => (() => void) | undefined;

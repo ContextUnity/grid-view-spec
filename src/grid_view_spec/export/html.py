@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 _TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "export"
 
-# Host-registered extra template search directories. Hosts (nszu, commerce, …)
+# Host-registered extra template search directories. Hosts
 # register their own export templates (e.g. domain-specific KPI report layouts)
 # here; they take precedence over the package defaults but can still
 # ``{% extends "base.html" %}`` the shared chrome.

@@ -1,4 +1,5 @@
 import { isRecord } from "./dom-guards";
+import { isSafeLinkUrl } from "./link-url";
 import { confirmDialog } from "../runtime/dialog";
 import { notify } from "../runtime/notifications";
 
@@ -75,6 +76,8 @@ function isHtmxConfirmDetail(value: unknown): value is HtmxConfirmDetail {
 }
 
 export function continueConfirmedLink(link: HTMLAnchorElement): void {
+  const href = link.getAttribute("href");
+  if (href === null || !isSafeLinkUrl(href)) return;
   const target = link.target.trim();
   const reservedTarget = target.toLowerCase();
   if (!target || reservedTarget === "_self") {
@@ -114,7 +117,8 @@ function bindHtmxConfirmationBridge(): void {
           if (confirmed) issueRequestOnce();
           else settled = true;
         },
-        () => {
+        (error: unknown) => {
+          console.error("confirmation dialog failed:", error);
           settled = true;
         },
       );

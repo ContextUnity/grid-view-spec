@@ -7,6 +7,13 @@ export function cssEscape(value: string): string {
   return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
 }
 
+/** Dark theme is `data-theme="dark"` or the `dark` class on the root element. */
+export function isDarkTheme(): boolean {
+  if (typeof document === "undefined") return false;
+  const root = document.documentElement;
+  return root.dataset.theme === "dark" || root.classList.contains("dark");
+}
+
 export function getGlobal(): Window {
   return window;
 }
@@ -55,15 +62,23 @@ export function tableGridId(table: Element | null | undefined): string {
   return shell instanceof HTMLElement ? shell.dataset.gridId?.trim() || "" : "";
 }
 
+/** Counter text in the page locale: ``shown`` or ``shown/total`` when a total is declared. */
+export function formatRecordCount(shown: number, total?: string | null): string {
+  const locale = document.documentElement.lang || undefined;
+  const shownText = shown.toLocaleString(locale);
+  if (!total) return shownText;
+  const totalNumber = Number(total);
+  return shownText + "/" + (Number.isFinite(totalNumber) ? totalNumber.toLocaleString(locale) : total);
+}
+
 /** Update every linked record counter from the server-reported table total. */
 export function updateRecordCounters(gridId: string, count: number): void {
   if (!gridId || !Number.isSafeInteger(count) || count < 0) return;
-  const value = String(count);
   const escapedGridId = cssEscape(gridId);
   document
-    .querySelectorAll(`[data-cm-count-for="${escapedGridId}"]`)
+    .querySelectorAll<HTMLElement>(`[data-cm-count-for="${escapedGridId}"]`)
     .forEach((counter) => {
-      counter.textContent = value;
+      counter.textContent = formatRecordCount(count, counter.dataset.cmCountTotal);
     });
 }
 
@@ -79,7 +94,7 @@ export function queryRecordCounters(
   if (gridId) {
     const esc = cssEscape(gridId);
     const scope =
-      table?.closest?.(".cm-page-table-layout, .cm-dashboard-page") ||
+      table?.closest?.(".cm-page-table-layout, .cm-dashboard-page, .cm-grid-view-spec") ||
       fallbackRoot ||
       document;
     const linked = Array.from(scope.querySelectorAll(`[data-cm-count-for="${esc}"]`));
@@ -87,4 +102,25 @@ export function queryRecordCounters(
   }
   if (!fallbackRoot?.querySelectorAll) return [];
   return Array.from(fallbackRoot.querySelectorAll("[data-cm-count]"));
+}
+
+/** Run one boot step so that its failure does not stop the remaining steps. */
+export function runIsolated(failure: string, fn: () => void): void {
+  try {
+    fn();
+  } catch (err) { // allow-discard: one broken widget must not abort the rest of boot; the failure is logged
+    console.error(failure, err);
+  }
+}
+
+/** Unique inputs matching ``selector`` under any of the given roots. */
+export function inputsUnder(
+  selector: string,
+  roots: ReadonlyArray<ParentNode | null | undefined>,
+): Set<HTMLInputElement> {
+  const inputs = new Set<HTMLInputElement>();
+  roots.forEach((root) => {
+    root?.querySelectorAll<HTMLInputElement>(selector).forEach((input) => inputs.add(input));
+  });
+  return inputs;
 }

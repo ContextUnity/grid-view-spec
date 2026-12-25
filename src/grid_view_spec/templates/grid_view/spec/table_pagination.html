@@ -22,7 +22,7 @@
     {% set prev_page_href = pagination_page_href(pag, pag.page - 1) %}
     <a
       class="cm-table-pagination-btn"
-      href="{{ prev_page_href | e }}"
+      {{ prev_page_href | link_attr }}
       aria-label="{{ host.translate('pagination.prev') | e }}"
       {% if pag.mode == 'fragment' %}
       hx-get="{{ prev_frag_href | e }}"
@@ -48,7 +48,7 @@
       {% set page_page_href = pagination_page_href(pag, p) %}
       <a
         class="cm-table-pagination-page"
-        href="{{ page_page_href | e }}"
+        {{ page_page_href | link_attr }}
         aria-label="{{ host.translate('pagination.page') | e }} {{ p | e }}"
         {% if pag.mode == 'fragment' %}
         hx-get="{{ page_frag_href | e }}"
@@ -66,7 +66,7 @@
     {% set next_page_href = pagination_page_href(pag, pag.page + 1) %}
     <a
       class="cm-table-pagination-btn"
-      href="{{ next_page_href | e }}"
+      {{ next_page_href | link_attr }}
       aria-label="{{ host.translate('pagination.next') | e }}"
       {% if pag.mode == 'fragment' %}
       hx-get="{{ next_frag_href | e }}"
@@ -90,7 +90,7 @@
     {% set size_page_href = pagination_size_page_href(pag, size) %}
     <a
       class="cm-table-pagination-size-btn"
-      href="{{ size_page_href | e }}"
+      {{ size_page_href | link_attr }}
       {% if pag.mode == 'fragment' %}
       hx-get="{{ size_frag_href | e }}"
       hx-target="{{ pag.fragment_target | e }}"

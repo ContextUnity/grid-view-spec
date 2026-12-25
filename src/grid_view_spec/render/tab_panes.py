@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from grid_view_spec.types.content import GridViewTabs
-from grid_view_spec.types.layout import GridViewArea
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.validate.refs import build_block_index
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +31,7 @@ def _active_tab_id(block: GridViewTabs) -> str:
 def build_tab_pane_registry(spec: GridViewSpec) -> dict[str, TabPaneState]:
     """Map tab target ids (area or block) to server-side pane visibility."""
     registry: dict[str, TabPaneState] = {}
-    for block in spec.blocks:
+    for block in build_block_index(spec).values():
         if not isinstance(block, GridViewTabs):
             continue
         active_id = _active_tab_id(block)
@@ -45,8 +45,3 @@ def build_tab_pane_registry(spec: GridViewSpec) -> dict[str, TabPaneState]:
                 tabs_block_id=block.id,
             )
     return registry
-
-
-def tab_pane_for_area(area: GridViewArea, registry: dict[str, TabPaneState]) -> TabPaneState | None:
-    """Return pane state when ``area.id`` is referenced by a tab."""
-    return registry.get(area.id)

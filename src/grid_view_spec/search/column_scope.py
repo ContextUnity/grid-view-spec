@@ -10,7 +10,6 @@ __all__ = [
     "cells_for_scope",
     "column_keys_for_hint",
     "normalize_column_label",
-    "parse_scoped_or_group",
 ]
 
 
@@ -52,14 +51,6 @@ def parse_scoped_term(
     if column_keys_for_hint(hint, columns):
         return hint, rest
     return None, raw
-
-
-def parse_scoped_or_group(
-    group: str,
-    columns: Sequence[ColumnSearchMeta],
-) -> tuple[str | None, str]:
-    """Legacy alias — scope is resolved per AND term, not per OR group."""
-    return parse_scoped_term(group, columns)
 
 
 def cells_for_scope(

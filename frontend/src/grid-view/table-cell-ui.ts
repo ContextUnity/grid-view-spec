@@ -2,6 +2,7 @@
  * SimpleTable UX: cell/header ellipsis tips, button tips, link-cell actions.
  */
 
+import { isSafeLinkUrl } from "./link-url";
 import { i18n } from "./i18n";
 import { initSearchSyntaxHelp } from "./search-help-ui";
 
@@ -92,22 +93,14 @@ function bindHeaderHoverExpand(table: HTMLTableElement) {
   });
 }
 
-function cellFullText(td: HTMLElement): string {
-  const raw = (td.dataset.cmExportRaw || "").trim();
-  if (raw) return raw;
-  const valueEl = td.querySelector("[data-cm-cell-value], .cm-cell");
-  if (valueEl) return normalizeText(valueEl.textContent || "");
-  const link = td.querySelector("a.cm-link");
-  if (link) return normalizeText(link.textContent || "");
-  return normalizeText(td.textContent || "");
+function cellVisibleText(td: HTMLElement): string {
+  const source =
+    td.querySelector("[data-cm-cell-value], .cm-cell") || td.querySelector("a.cm-link") || td;
+  return normalizeText(source.textContent || "");
 }
 
-function cellVisibleText(td: HTMLElement): string {
-  const valueEl = td.querySelector("[data-cm-cell-value], .cm-cell");
-  if (valueEl) return normalizeText(valueEl.textContent || "");
-  const link = td.querySelector("a.cm-link");
-  if (link) return normalizeText(link.textContent || "");
-  return normalizeText(td.textContent || "");
+function cellFullText(td: HTMLElement): string {
+  return (td.dataset.cmExportRaw || "").trim() || cellVisibleText(td);
 }
 
 function overflowTarget(td: HTMLElement): HTMLElement | null {
@@ -248,7 +241,7 @@ function enhanceValueCell(td: HTMLTableCellElement) {
 function enhanceLinkCell(td: HTMLTableCellElement, link: HTMLAnchorElement) {
   if (td.dataset.cmLinkActionsBound) return;
   const href = (link.getAttribute("href") || "").trim();
-  if (!href || href === "#") return;
+  if (!href || href === "#" || !isSafeLinkUrl(href)) return;
 
   td.dataset.cmLinkActionsBound = "1";
   td.classList.add("cm-cell-has-link");
@@ -363,11 +356,6 @@ export function refreshTableCellOverflowActions(table: Element | null | undefine
     refreshTableCells(table);
     refreshHeaderLabels(table);
   }
-}
-
-/** @deprecated use refreshTableCellOverflowActions */
-export function refreshTableCellTooltips(table: Element | null | undefined) {
-  refreshTableCellOverflowActions(table);
 }
 
 export function refreshTableHeaderTooltips(table: Element | null | undefined) {

@@ -3,10 +3,18 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
+from urllib.parse import urlencode
 
 from grid_view_spec.types.json import JsonObject, empty_json_map
 
 JsonScalar = str | int | float | bool | None
+
+
+def append_query(base: str, params: Mapping[str, str]) -> str:
+    """Append ``params`` to a host route URL in stable key order."""
+    if not params:
+        return base
+    return f"{base}?{urlencode(sorted(params.items()))}"
 
 
 @dataclass(frozen=True, slots=True)

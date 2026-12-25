@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.render.ag_grid import ag_grid_spec_config_json
 from grid_view_spec.render.jinja import template_dir_exists
 from grid_view_spec.types.actions import GridViewActions
 from grid_view_spec.types.blocks import GridViewBlock
@@ -40,8 +43,9 @@ from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewDataSource,
     GridViewTable,
+    GridViewTableSearchMode,
 )
-from grid_view_spec.types.toolbar import GridViewToolbar
+from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 from tests.gridviewspec_fixtures import minimal_valid_spec
 
 _TEMPLATE_DIR = (
@@ -91,7 +95,14 @@ def _minimal_block(block_type: str) -> GridViewBlock:
         "nav": GridViewNav(id="n1", items=(GridViewNavItem(id="n", label="N"),)),
         "content": GridViewContent(id="cnt1"),
         "form": GridViewForm(id="frm1"),
-        "overlay": GridViewOverlay(id="ov1"),
+        "overlay": GridViewOverlay(
+            id="ov1",
+            spec=GridViewSpec(
+                id="nested",
+                blocks=(GridViewContent(id="nested_note", body="nested body"),),
+                layout=GridViewLayout(root=GridViewArea(id="root", blocks=("nested_note",))),
+            ),
+        ),
         "template": GridViewTemplate(id="tpl1"),
     }
     return blocks[block_type]
@@ -264,7 +275,10 @@ def test_filter_drawer_renders_filter_search_and_target_settings_tab() -> None:
     assert 'value="1" data-cm-filter-input checked' in html
 
 
-def test_workspace_filter_drawer_renders_grouped_cards_and_canonical_filter_bar() -> None:
+@pytest.mark.parametrize("state_key", ["category", "category_id"], ids=["id", "param"])
+def test_workspace_filter_drawer_renders_grouped_cards_and_canonical_filter_bar(
+    state_key: str,
+) -> None:
     """The workspace layout keeps the normal filter transport contract."""
     table = GridViewTable(
         id="records",
@@ -314,7 +328,7 @@ def test_workspace_filter_drawer_renders_grouped_cards_and_canonical_filter_bar(
                 panel="settings",
             ),
         ),
-        state=GridViewFilterState(values={"category_id": ("tents",)}),
+        state=GridViewFilterState(values={state_key: ("tents",)}),
     )
     spec = GridViewSpec(
         id="workspace_filter_drawer",
@@ -393,6 +407,49 @@ def _toolbar_spec_with_table(toolbar: GridViewToolbar) -> GridViewSpec:
     )
 
 
+@pytest.mark.parametrize(
+    ("backend", "search_mode", "toolbar_search", "column_filters"),
+    [
+        ("simple", "global", True, True),
+        ("simple", "toolbar", True, False),
+        ("simple", "column", False, True),
+        ("simple", "disabled", False, False),
+        ("ag_grid", "global", True, True),
+        ("ag_grid", "toolbar", True, False),
+        ("ag_grid", "column", False, True),
+        ("ag_grid", "disabled", False, False),
+    ],
+)
+def test_search_mode_selects_toolbar_search_and_column_filters(
+    backend: Literal["simple", "ag_grid"],
+    search_mode: GridViewTableSearchMode,
+    toolbar_search: bool,
+    column_filters: bool,
+) -> None:
+    toolbar = GridViewToolbar(id="tb1", target="tbl_target", search=GridViewSearch())
+    table = GridViewTable(
+        id="tbl_target",
+        backend=backend,
+        search_mode=search_mode,
+        columns=(GridViewColumn(id="c1", label="C", field="c"),),
+        datasource=GridViewDataSource(endpoint="/rows/") if backend == "ag_grid" else None,
+    )
+    spec = GridViewSpec(
+        id="page_search_mode",
+        blocks=(toolbar, table),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(toolbar.id, table.id))),
+    )
+
+    html = render_grid_view_spec(spec, ({"c": "x"},), host=InMemoryHost(), backend="html")
+
+    assert ("data-cm-toolbar-search-root" in html) is toolbar_search
+    if backend == "simple":
+        assert ("data-cm-col-filter-trigger" in html) is column_filters
+    else:
+        config = json.loads(ag_grid_spec_config_json(table, table.id))
+        assert [col["agFilter"] for col in config["columns"]] == ["" if column_filters else "none"]
+
+
 def test_toolbar_clear_all_true_with_target_renders_button() -> None:
     """clear_all=True (default) + target set → clear-all button present in HTML."""
     toolbar = GridViewToolbar(id="tb1", clear_all=True, target="tbl_target")
@@ -461,6 +518,11 @@ def test_single_block_type_renders(block_type: str) -> None:
     html = render_grid_view_spec(spec, (), host=host, backend="html")
     assert isinstance(html, str)
     assert f"cm-block-{block_type}" in html
+    if isinstance(block, GridViewOverlay):
+        body = html.split('class="cm-overlay-body"', 1)[1]
+        assert 'id="block-nested_note"' in body
+        assert "nested body" in body
+        assert html.count("data-cm-grid-view-spec>") == 1
 
 
 def test_gallery_lightbox_markup() -> None:

@@ -122,5 +122,40 @@
     "columns": [{"key": "doctors", "label": "Кількість лікарів"}],
     "cells_by_key": {"doctors": "10"},
     "expect": true
+  },
+  {
+    "id": "scope_limits_only_its_own_term",
+    "query": "region:Europe +tent",
+    "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
+    "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
+    "expect": true
+  },
+  {
+    "id": "scope_limits_only_its_own_term_any_order",
+    "query": "tent +region:Europe",
+    "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
+    "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
+    "expect": true
+  },
+  {
+    "id": "scoped_term_miss_fails_group",
+    "query": "region:Asia +tent",
+    "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
+    "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
+    "expect": false
+  },
+  {
+    "id": "unscoped_exclude_searches_every_column",
+    "query": "region:Europe -tent",
+    "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
+    "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
+    "expect": false
+  },
+  {
+    "id": "scoped_exclude_searches_its_column",
+    "query": "region:Europe -region:tent",
+    "columns": [{"key": "region", "label": "Region"}, {"key": "product", "label": "Product"}],
+    "cells_by_key": {"region": "Europe", "product": "Tent 4p"},
+    "expect": true
   }
 ]

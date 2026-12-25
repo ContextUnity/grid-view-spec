@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from grid_view_spec.export.context import ExportRequestContext
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
@@ -74,7 +74,7 @@ def resolve_export_table(
     ctx: ExportRequestContext,
 ) -> ResolvedExportTable | None:
     """Resolve a simple table block and apply export column selection."""
-    from grid_view_spec.export.rows import filter_rows_for_export
+    from grid_view_spec.search.row_filter import filter_rows_for_export
 
     table = _pick_table_block(spec, ctx.table_id)
     if table is None:
@@ -86,5 +86,5 @@ def resolve_export_table(
         columns = table.columns
     narrowed = replace(table, columns=columns)
     source_rows = _table_rows(narrowed, page_rows)
-    filtered = filter_rows_for_export(source_rows, narrowed, ctx)
+    filtered = filter_rows_for_export(source_rows, table, ctx, search_table=narrowed)
     return ResolvedExportTable(table=narrowed, columns=columns, rows=filtered)

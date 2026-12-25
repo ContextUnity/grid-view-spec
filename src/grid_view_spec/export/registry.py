@@ -54,6 +54,10 @@ class ExportBuilderNotFoundError(LookupError):
     """Raised when an export builder key is unknown."""
 
 
+class ExportTableNotFoundError(ValueError):
+    """Raised when a spec has no simple table to write into a workbook."""
+
+
 def register_pdf_export(
     name: str,
     builder: PdfBuilderFn,

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from grid_view_spec.types.actions import (
     GridViewAction,
     GridViewActions,
+    GridViewLinkAction,
     GridViewMenuAction,
     GridViewOverlayAction,
 )
@@ -38,6 +39,10 @@ BLOCK_TYPES: frozenset[str] = frozenset(
         "template",
     }
 )
+
+
+# A link ``target`` with one of these is the HTML attribute, not a block id.
+_HTML_LINK_TARGETS = frozenset({"_blank", "_self", "_parent", "_top"})
 
 
 def iter_nested_specs(spec: GridViewSpec) -> Iterator[GridViewSpec]:
@@ -103,7 +108,8 @@ def block_ref_fields(block: GridViewBlock) -> list[tuple[str, str]]:
 
 def collect_action_targets(action: GridViewAction) -> list[tuple[str, str]]:
     refs: list[tuple[str, str]] = []
-    if action.target:
+    html_target = isinstance(action, GridViewLinkAction) and action.target in _HTML_LINK_TARGETS
+    if action.target and not html_target:
         refs.append(("target", action.target))
     if isinstance(action, GridViewOverlayAction) and action.overlay:
         refs.append(("overlay", action.overlay))

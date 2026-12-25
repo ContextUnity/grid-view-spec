@@ -8,7 +8,7 @@
     display: grid;
     place-items: center;
     padding: 1rem;
-    background: rgba(15, 23, 42, .52);
+    background: var(--cm-backdrop);
 }
 .cm-overlay-dialog {
     position: relative;
@@ -137,7 +137,7 @@
 .cm-ellipsis-tip--search-help .cm-search-syntax-table code {
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.65rem;
-    color: color-mix(in srgb, var(--cm-primary, #818cf8) 75%, var(--cm-text));
+    color: color-mix(in srgb, var(--cm-primary) 75%, var(--cm-text));
 }
 .cm-ellipsis-tip--search-help .cm-search-syntax-footnote {
     margin: 0;
@@ -294,9 +294,9 @@
     white-space: pre-line;
     word-break: normal;
     overflow-wrap: break-word;
-    border: 1px solid color-mix(in srgb, var(--cm-primary, #6366f1) 45%, var(--cm-border));
+    border: 1px solid color-mix(in srgb, var(--cm-primary) 45%, var(--cm-border));
     border-radius: 6px;
-    background: var(--cm-bg, var(--cm-surface, #1e293b));
+    background: var(--cm-bg);
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
     pointer-events: none;
 }
@@ -378,7 +378,7 @@
     align-items: center;
     justify-content: center;
     padding: 6px;
-    color: #9ca3af;
+    color: var(--cm-muted);
     background: var(--cm-surface);
     border: 1px solid var(--cm-border);
     border-radius: 4px;
@@ -386,7 +386,7 @@
     transition: color 0.15s;
 }
 .cm-ellipsis-tip--copyable .copy-btn:hover {
-    color: #6366f1;
+    color: var(--cm-primary);
 }
 .cm-ellipsis-tip--copyable .copy-btn svg {
     width: 16px;
@@ -394,7 +394,7 @@
 }
 .cm-ellipsis-tip--copyable .check-icon {
     display: none;
-    color: #22c55e;
+    color: var(--cm-success);
 }
 .cm-ellipsis-tip--copyable .check-icon.visible {
     display: block;
@@ -427,7 +427,7 @@
     font-size: 0.72rem;
     border-radius: 6px;
     border: 1px solid var(--cm-border);
-    background: var(--cm-bg, var(--cm-surface));
+    background: var(--cm-bg);
     color: var(--cm-text);
 }
 .cm-col-filter-input:focus {

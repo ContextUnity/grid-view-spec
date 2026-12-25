@@ -1,17 +1,43 @@
 import type { ChartBindDict, ChartRuntimeDict } from "../types/chart-bind";
+import { escapeHtml } from "./escape-html";
+import { isDarkTheme } from "./dom-utils";
 import { num, uiLocale } from "./format";
 import { i18n } from "./i18n";
 import { resolveChartDataFromRuntime } from "./resolve-chart";
 import type { ResolvedChartData } from "./resolve-chart";
 import type { RowDict } from "./types";
 
+interface ChartPalette {
+  heading: string;
+  text: string;
+  muted: string;
+  surface: string;
+  border: string;
+  grid: string;
+  success: string;
+  danger: string;
+  violet: string;
+}
+
+/** Canvas colours per theme; the values mirror the colour themes in styles/tokens.css. */
+const CHART_PALETTES: Record<"dark" | "light", ChartPalette> = {
+  light: {
+    heading: "#14161a", text: "#272b33", muted: "#596273", surface: "#ffffff", border: "#dedbd2",
+    grid: "#e8e5dd", success: "#157347", danger: "#b8323e", violet: "#6944b5",
+  },
+  dark: {
+    heading: "#f3f5fa", text: "#e1e6f0", muted: "#a6b1c7", surface: "#252b39", border: "#394154",
+    grid: "#2e3546", success: "#58cc99", danger: "#e67c84", violet: "#b69bec",
+  },
+};
+
 const autoThemeCharts = new WeakMap<HTMLElement, { config: ChartRuntimeDict; rows: RowDict[] }>();
 let autoThemeObserver: MutationObserver | null = null;
 
 function currentChartTheme(theme: string | undefined): "dark" | "light" {
   if (theme === "light") return "light";
-  if (theme === "auto" && typeof document !== "undefined") {
-    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if ((theme ?? "auto") === "auto") {
+    return isDarkTheme() ? "dark" : "light";
   }
   return "dark";
 }
@@ -25,7 +51,7 @@ function observeAutomaticChartThemes() {
       initChart(root, entry.config, entry.rows);
     });
   });
-  autoThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  autoThemeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
 }
 
 export function chartRowsHaveData(rows: RowDict[]) {
@@ -69,8 +95,7 @@ export function setChartEmptyState(wrap: HTMLElement | null, isEmpty: boolean) {
     if (inst) {
       try {
         inst.dispose();
-      } catch (e) {
-        /* ignore */
+      } catch { // allow-discard: a half-disposed chart instance must not block the empty state
       }
     }
     wrap._cmChartInstance = null;
@@ -88,18 +113,19 @@ interface ChartTooltipParam {
 }
 export function packagesTooltip(params: ChartTooltipParam[], dataRows: RowDict[]): string {
   const pkg = dataRows[params[0]?.dataIndex ?? -1];
-  if (!pkg || !params[0]) return params[0]?.name ?? "";
+  // ECharts inserts a formatter's string as HTML; names and row values are data.
+  if (!pkg || !params[0]) return escapeHtml(params[0]?.name);
   const included = i18n.t("chart.packages.included", "Included");
   const rejected = i18n.t("chart.packages.rejected", "Rejected");
   const tariff = i18n.t("chart.packages.tariff", "Tariff");
   const lossLabel = i18n.t("chart.packages.loss", "Loss");
-  let tip = "<b>" + params[0].name + "</b><br/>" + included + ": <span style=\"color:#4ade80;font-weight:700;\">" +
-    (pkg.included ?? 0) + "</span><br/>" + rejected + ": <span style=\"color:#f87171;font-weight:700;\">" +
-    (pkg.rejected ?? 0) + "</span><br/>" + tariff + ": " + (pkg.tariff_fmt ?? pkg.tariff ?? 0);
+  let tip = "<b>" + escapeHtml(params[0].name) + "</b><br/>" + included + ": <span style=\"color:var(--cm-success);font-weight:700;\">" +
+    escapeHtml(pkg.included ?? 0) + "</span><br/>" + rejected + ": <span style=\"color:var(--cm-danger);font-weight:700;\">" +
+    escapeHtml(pkg.rejected ?? 0) + "</span><br/>" + tariff + ": " + escapeHtml(pkg.tariff_fmt ?? pkg.tariff ?? 0);
   const loss = num(pkg.rejected_tariff);
   if (loss !== null && loss > 0) {
-    tip += "<br/>" + lossLabel + ": <span style=\"color:#f87171;font-weight:700;\">−" +
-      (pkg.rejected_tariff_fmt ?? pkg.rejected_tariff) + "</span>";
+    tip += "<br/>" + lossLabel + ": <span style=\"color:var(--cm-danger);font-weight:700;\">−" +
+      escapeHtml(pkg.rejected_tariff_fmt ?? pkg.rejected_tariff) + "</span>";
   }
   return tip;
 }
@@ -109,7 +135,7 @@ function buildPieOption(
   resolved: ResolvedChartData,
   bind: ChartBindDict,
   chartType: string | undefined,
-  isDark: boolean,
+  palette: ChartPalette,
   isNarrow: boolean,
 ) {
   const data = resolved.slices.map((slice) => {
@@ -122,16 +148,16 @@ function buildPieOption(
   });
   const total = data.reduce((sum, item) => sum + (item.value || 0), 0);
   const overlay = resolved.overlay ?? config.overlay;
-  const textColor = isDark ? "#cbd5e1" : "#475569";
-  const mutedColor = isDark ? "#94a3b8" : "#64748b";
-  const surfaceColor = isDark ? "#1e293b" : "#ffffff";
+  const textColor = palette.text;
+  const mutedColor = palette.muted;
+  const surfaceColor = palette.surface;
   const title = config.title
     ? { text: config.title, left: 12, top: 8, textStyle: { color: mutedColor, fontSize: 12, fontWeight: "600" } }
     : undefined;
   if (bind.pieVariant === "center-total") {
     const overlayColor = overlay
-      ? (overlay.tone === "purple" ? "#9333ea" : overlay.tone === "red" ? "#ef4444" : overlay.tone === "green" ? "#10b981" : "#94a3b8")
-      : (isDark ? "#e2e8f0" : "#1e293b");
+      ? (overlay.tone === "purple" ? palette.violet : overlay.tone === "red" ? palette.danger : overlay.tone === "green" ? palette.success : palette.muted)
+      : (palette.heading);
     const centerValue = overlay ? overlay.value : String(total);
     const centerLabel = overlay ? overlay.title : "";
     return {
@@ -139,12 +165,12 @@ function buildPieOption(
       title,
       tooltip: {
         trigger: "item",
-        backgroundColor: isDark ? "rgba(30,41,59,.95)" : "rgba(255,255,255,.98)",
-        borderColor: isDark ? "rgba(51,65,85,.6)" : "#cbd5e1",
+        backgroundColor: palette.surface,
+        borderColor: palette.border,
         textStyle: { color: textColor, fontSize: 11 },
         confine: true,
         formatter: (params: { name: string; value: number; percent: number }) =>
-          `${params.name}: ${params.value} (${params.percent.toFixed(1)}%)`,
+          `${escapeHtml(params.name)}: ${escapeHtml(params.value)} (${params.percent.toFixed(1)}%)`,
       },
       graphic: [
         ...(centerLabel ? [{
@@ -219,7 +245,7 @@ function buildPieOption(
     },
   };
   if (overlay) {
-    const tone = overlay.tone === "green" ? "#10b981" : overlay.tone === "red" ? "#ef4444" : "#94a3b8";
+    const tone = overlay.tone === "green" ? palette.success : overlay.tone === "red" ? palette.danger : palette.muted;
     pieSeries.label = {
       show: true,
       position: "center",
@@ -238,8 +264,8 @@ ${overlay.value}`,
     tooltip: {
       trigger: "item",
       formatter: "{b}: <b>{c}</b> ({d}%)",
-      backgroundColor: isDark ? "rgba(30, 41, 59, 0.9)" : "rgba(255,255,255,.98)",
-      borderColor: isDark ? "#475569" : "#cbd5e1",
+      backgroundColor: palette.surface,
+      borderColor: palette.border,
       textStyle: { color: textColor },
     },
     legend: { bottom: "0%", left: "center", textStyle: { color: mutedColor, fontSize: 11 } },
@@ -252,7 +278,7 @@ function axisValueFormatter(
   symbol: string | undefined,
 ): (value: number) => string {
   const fmt = format ?? "number";
-  const localized = (value: number) => value.toLocaleString("uk-UA");
+  const localized = (value: number) => value.toLocaleString(uiLocale());
   if (fmt === "percent") {
     return (value: number) => `${localized(value)}%`;
   }
@@ -268,21 +294,22 @@ function buildBarOptionFromResolved(
   resolved: ResolvedChartData,
   bind: ChartBindDict,
   chartType: string | undefined,
-  isDark: boolean,
+  palette: ChartPalette,
   dataRows: RowDict[],
 ) {
   const seriesDefs = bind.series ?? [];
-  const defaultType = chartType === "line" ? "line" : "bar";
+  const isArea = chartType === "area";
+  const defaultType = chartType === "line" || isArea ? "line" : "bar";
   const horizontal = bind.orientation === "horizontal";
   const stacked = bind.stacked === true;
   const categories = resolved.categories;
   const title = config.title
-    ? { text: config.title, left: 12, top: 8, textStyle: { color: isDark ? "#e2e8f0" : "#172033", fontSize: 12, fontWeight: "600" } }
+    ? { text: config.title, left: 12, top: 8, textStyle: { color: palette.heading, fontSize: 12, fontWeight: "600" } }
     : undefined;
   const titleOffset = config.title ? 24 : 0;
   const valueAxisLabel = {
     formatter: axisValueFormatter(bind.yAxisFormat, bind.yAxisSymbol),
-    color: isDark ? "#94a3b8" : "#64748b",
+    color: palette.muted,
     fontSize: 10,
   };
   const series = resolved.series.map((point, idx) => {
@@ -297,6 +324,7 @@ function buildBarOptionFromResolved(
       itemStyle?: { color?: string | null; borderRadius?: number | number[] };
       symbol?: string;
       symbolSize?: number;
+      areaStyle?: { opacity: number };
       lineStyle?: { width: number; color?: string | null };
     } = {
       name: point.name,
@@ -316,6 +344,7 @@ function buildBarOptionFromResolved(
       payload.symbolSize = 6;
       payload.lineStyle = { width: 2, color: color ?? "#3b82f6" };
       payload.itemStyle = { color: color ?? "#3b82f6" };
+      if (isArea) payload.areaStyle = { opacity: 0.18 };
     }
     return payload;
   });
@@ -332,24 +361,24 @@ function buildBarOptionFromResolved(
       backgroundColor: "transparent",
       title,
       tooltip,
-      legend: { top: titleOffset, textStyle: { color: isDark ? "#94a3b8" : "#64748b", fontSize: 11 } },
+      legend: { top: titleOffset, textStyle: { color: palette.muted, fontSize: 11 } },
       grid: { left: 10, right: 30, top: 30 + titleOffset, bottom: 5, containLabel: true },
       xAxis: {
         type: "value",
         axisLabel: valueAxisLabel,
-        splitLine: { lineStyle: { color: isDark ? "#1e293b" : "#e2e8f0" } },
+        splitLine: { lineStyle: { color: palette.grid } },
       },
       yAxis: {
         type: "category",
         data: categories,
         axisLabel: {
-          color: isDark ? "#94a3b8" : "#64748b",
+          color: palette.muted,
           fontSize: 10,
           width: 200,
           overflow: "truncate",
           ellipsis: "\u2026",
         },
-        axisLine: { lineStyle: { color: isDark ? "#334155" : "#cbd5e1" } },
+        axisLine: { lineStyle: { color: palette.border } },
       },
       series,
     };
@@ -358,7 +387,7 @@ function buildBarOptionFromResolved(
     backgroundColor: "transparent",
     title,
     tooltip,
-    legend: { top: 8 + titleOffset, textStyle: { color: isDark ? "#94a3b8" : "#64748b", fontSize: 11 } },
+    legend: { top: 8 + titleOffset, textStyle: { color: palette.muted, fontSize: 11 } },
     grid: { left: "2%", right: "2%", top: 36 + titleOffset, bottom: "15%", containLabel: true },
     xAxis: {
       type: "category",
@@ -366,17 +395,17 @@ function buildBarOptionFromResolved(
       axisLabel: {
         rotate: 30,
         fontSize: 10,
-        color: isDark ? "#94a3b8" : "#64748b",
+        color: palette.muted,
         interval: 0,
         width: 90,
         overflow: "truncate",
       },
-      axisLine: { lineStyle: { color: isDark ? "#334155" : "#cbd5e1" } },
+      axisLine: { lineStyle: { color: palette.border } },
     },
     yAxis: {
       type: "value",
       axisLabel: valueAxisLabel,
-      splitLine: { lineStyle: { color: isDark ? "#1e293b" : "#e2e8f0" } },
+      splitLine: { lineStyle: { color: palette.grid } },
     },
     series,
   };
@@ -386,13 +415,13 @@ export function buildEchartsOption(config: ChartRuntimeDict, rows: RowDict[], is
   const bind = config.bind ?? {};
   const chartType = config.chartType;
   const theme = currentChartTheme(config.echartsTheme);
-  const isDark = theme === "dark";
+  const palette = CHART_PALETTES[theme];
   const resolved = resolveChartDataFromRuntime(config, rows);
 
   if (chartType === "pie" || chartType === "donut") {
-    return buildPieOption(config, resolved, bind, chartType, isDark, isNarrow);
+    return buildPieOption(config, resolved, bind, chartType, palette, isNarrow);
   }
-  return buildBarOptionFromResolved(config, resolved, bind, chartType, isDark, rows);
+  return buildBarOptionFromResolved(config, resolved, bind, chartType, palette, rows);
 }
 
 export function initChart(root: Element, config: ChartRuntimeDict, rows: RowDict[]) {
@@ -409,20 +438,19 @@ export function initChart(root: Element, config: ChartRuntimeDict, rows: RowDict
   if (chartRoot._cmChartInstance) {
     try {
       chartRoot._cmChartInstance.dispose();
-    } catch {
+    } catch { // allow-discard: a half-disposed chart instance must not block the new render
     }
     chartRoot._cmChartInstance = null;
   }
   const theme = currentChartTheme(config.echartsTheme);
   chartRoot._cmChartInstance = null;
   const isNarrow = chartRoot.clientWidth < 420;
-  const initTheme = config.echartsTheme === "auto"
-    ? (theme === "dark" ? "dark" : undefined)
-    : (config.echartsTheme ?? "dark");
+  const themeName = config.echartsTheme ?? "auto";
+  const initTheme = themeName === "auto" ? (theme === "dark" ? "dark" : undefined) : themeName;
   const chart = window.echarts.init(root, initTheme);
   chart.setOption(buildEchartsOption(config, rowList, isNarrow), true);
   chartRoot._cmChartInstance = chart;
-  if (config.echartsTheme === "auto") {
+  if (themeName === "auto") {
     autoThemeCharts.set(chartRoot, { config, rows: rowList });
     observeAutomaticChartThemes();
   } else {

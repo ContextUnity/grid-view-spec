@@ -204,5 +204,31 @@
       "series": [{"name": "qty", "values": [1234.5, 0.0], "color": null}],
       "slices": []
     }
+  },
+  {
+    "id": "series_group_by_avg_with_missing_value",
+    "spec": {
+      "id": "dept",
+      "chart_type": "bar",
+      "x_key": "dept",
+      "group_by": "dept",
+      "aggregate": "avg",
+      "series": [{"key": "rev", "label": "Revenue"}, {"key": "cost"}]
+    },
+    "rows": [
+      {"dept": "A", "rev": 10, "cost": 4},
+      {"dept": "A", "rev": 6, "cost": null},
+      {"dept": "B", "rev": 7},
+      {"dept": "C", "cost": 3}
+    ],
+    "expect": {
+      "chartType": "bar",
+      "categories": ["A", "B", "C"],
+      "series": [
+        {"name": "Revenue", "values": [8.0, 7.0, 0.0], "color": null},
+        {"name": "cost", "values": [4.0, 0.0, 3.0], "color": null}
+      ],
+      "slices": []
+    }
   }
 ]

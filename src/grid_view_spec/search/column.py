@@ -8,12 +8,13 @@ from grid_view_spec.search.engine import ColumnFilterEntry, parse_column_filter_
 from grid_view_spec.types.json import as_str_object_dict
 
 __all__ = [
+    "load_column_filter_json",
     "parse_column_filters",
 ]
 
 
-def parse_column_filters(raw: str | None) -> dict[str, ColumnFilterEntry]:
-    """Parse ``col_q`` JSON object ``{column_key: query_or_set_model}``."""
+def load_column_filter_json(raw: str | None) -> dict[str, object]:
+    """Decode the ``col_q`` parameter; anything but a JSON object is ignored."""
     text = (raw or "").strip()
     if not text:
         return {}
@@ -21,9 +22,12 @@ def parse_column_filters(raw: str | None) -> dict[str, ColumnFilterEntry]:
         parsed = json.loads(text)
     except json.JSONDecodeError:
         return {}
-    parsed_map = as_str_object_dict(parsed)
-    if not parsed_map:
-        return {}
+    return as_str_object_dict(parsed) or {}
+
+
+def parse_column_filters(raw: str | None) -> dict[str, ColumnFilterEntry]:
+    """Parse ``col_q`` JSON object ``{column_key: query_or_set_model}``."""
+    parsed_map = load_column_filter_json(raw)
     out: dict[str, ColumnFilterEntry] = {}
     for key, val in parsed_map.items():
         col_key = str(key).strip()

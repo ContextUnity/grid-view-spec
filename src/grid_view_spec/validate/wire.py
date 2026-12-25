@@ -24,13 +24,19 @@ from grid_view_spec.types.wire import (
 T = TypeVar("T", bound=str)
 
 
-def wire_literal(value: object, allowed: frozenset[T], default: T) -> T:
-    """Return ``value`` when it is a member of ``allowed``, else ``default``."""
-    if isinstance(value, str):
-        for candidate in allowed:
-            if value == candidate:
-                return candidate
-    return default
+def wire_literal(value: object, allowed: frozenset[T], default: T, *, label: str = "value") -> T:
+    """Return the member of ``allowed`` equal to ``value``; ``default`` when it is absent.
+
+    A present value outside ``allowed`` is rejected: a renamed or misspelled
+    enum must not silently become the default.
+    """
+    if value is None:
+        return default
+    for candidate in allowed:
+        if value == candidate:
+            return candidate
+    expected = ", ".join(sorted(str(item) for item in allowed))
+    raise ValueError(f"{label}: {value!r} is not one of: {expected}")
 
 
 def wire_optional_literal(value: object, allowed: frozenset[T]) -> T | None:

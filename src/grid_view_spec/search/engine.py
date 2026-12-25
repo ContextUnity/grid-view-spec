@@ -17,9 +17,10 @@ from grid_view_spec.search.smart import match_smart_haystack
 from grid_view_spec.search.term_match import (
     has_smart_syntax,
     match_column_expression,
+    parse_search_number,
     term_is_expression,
 )
-from grid_view_spec.types.narrowing import is_object_dict, is_object_list
+from grid_view_spec.types.wire import is_object_dict, is_object_list
 
 __all__ = [
     "ColumnFilterEntry",
@@ -29,8 +30,6 @@ __all__ = [
     "cell_tokens_from_text",
     "is_empty_cell_value",
     "match_column_filter",
-    "match_column_filter_entry",
-    "match_column_query",
     "match_set_filter",
     "match_toolbar_query",
     "normalize_filter_match",
@@ -125,21 +124,13 @@ def match_toolbar_query(
     )
 
 
-def match_column_query(
-    cell_text: str,
-    query: str,
-    *,
-    profile: SearchProfile | None = None,
-) -> bool:
-    return match_column_filter(cell_text, query, profile=profile)
-
-
 def match_set_filter(
     cell_text: str,
     model: SetFilterModel | Mapping[str, object] | None,
     *,
     tokens: Sequence[str] | None = None,
     match: FilterMatch | None = None,
+    numeric: bool = False,
 ) -> bool:
     if model is None:
         return True
@@ -151,12 +142,10 @@ def match_set_filter(
     )
 
     mode_obj = model.get("mode")
-    if mode_obj == "empty":
-        if tokens is not None:
-            return not cell_tokens
-        return not cell_tokens and is_empty_cell_value(cell_text)
-    if mode_obj == "non_empty":
-        return bool(cell_tokens)
+    if mode_obj in ("empty", "non_empty"):
+        # Numeric columns treat 0 as empty.
+        empty = not cell_tokens or (numeric and parse_search_number(cell_text) == 0)
+        return empty if mode_obj == "empty" else not empty
 
     values_obj = model.get("values")
     if is_object_list(values_obj):
@@ -208,16 +197,3 @@ def parse_column_filter_entry(raw: object) -> ColumnFilterEntry | None:
         if values:
             return {"values": values, "match": match}
     return None
-
-
-def match_column_filter_entry(
-    cell_text: str,
-    entry: ColumnFilterEntry,
-    *,
-    tokens: Sequence[str] | None = None,
-    match: FilterMatch | None = None,
-    profile: SearchProfile | None = None,
-) -> bool:
-    if isinstance(entry, str):
-        return match_column_filter(cell_text, entry, profile=profile)
-    return match_set_filter(cell_text, entry, tokens=tokens, match=match)

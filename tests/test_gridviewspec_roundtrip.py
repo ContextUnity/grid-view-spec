@@ -49,6 +49,13 @@ def test_minimal_spec_roundtrips() -> None:
     assert _roundtrip(spec) == spec
 
 
+def _nested_overlays(count: int) -> dict[str, object]:
+    wire: dict[str, object] = {"id": "leaf"}
+    for index in range(count):
+        wire = {"id": "s", "blocks": [{"id": f"o{index}", "type": "overlay", "spec": wire}]}
+    return wire
+
+
 @pytest.mark.parametrize(
     "wire",
     (
@@ -59,9 +66,14 @@ def test_minimal_spec_roundtrips() -> None:
             "blocks": [{"id": "table", "type": "table", "columns": ["name"]}],
         },
         {"id": "bad_blocks_type", "blocks": "not a list"},
+        {},
+        {"id": ""},
+        [],
+        _nested_overlays(100),
+        _nested_overlays(2000),
     ),
 )
-def test_spec_from_wire_rejects_malformed_object_lists(wire: dict[str, object]) -> None:
+def test_spec_from_wire_rejects_malformed_object_lists(wire: object) -> None:
     result = spec_from_wire(wire)
 
     assert not result.ok
@@ -273,16 +285,15 @@ def test_invalid_wire_table_settings_decode_and_do_not_render(
 
 
 def test_confirmation_tone_decode_uses_the_canonical_domain() -> None:
-    """Valid tones survive decoding while arbitrary wire tones use default."""
+    """Valid tones survive decoding; an unknown wire tone is rejected."""
     valid_tones = ("default", "primary", "warning", "danger")
     for tone in valid_tones:
         decoded = decode_confirm_config({"message": "Continue", "tone": tone})
         assert isinstance(decoded, GridViewConfirmConfig)
         assert decoded.tone == tone
 
-    decoded_invalid = decode_confirm_config({"message": "Continue", "tone": "critical"})
-    assert isinstance(decoded_invalid, GridViewConfirmConfig)
-    assert decoded_invalid.tone == "default"
+    with pytest.raises(ValueError, match="tone: 'critical' is not one of"):
+        decode_confirm_config({"message": "Continue", "tone": "critical"})
 
 
 def test_grid_view_config_legacy_positionals_keep_assets_and_lazy_slots() -> None:

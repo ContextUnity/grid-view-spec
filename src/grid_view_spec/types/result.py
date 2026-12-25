@@ -25,6 +25,8 @@ class GridViewPolicy:
     strict_unknown_config: bool = False
     registered_renderers: tuple[str, ...] = ()
     registered_validators: tuple[str, ...] = ()
+    allow_template_assets: bool = False
+    allow_external_endpoints: bool = False
 
 
 @dataclass(frozen=True, slots=True)

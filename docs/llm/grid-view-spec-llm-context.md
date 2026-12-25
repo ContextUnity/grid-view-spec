@@ -11,10 +11,72 @@ Package: **grid-view-spec** (PyPI) · Module: **grid_view_spec** · Docs: https:
 
 <!-- source: index.md -->
 
-# Grid View Spec
+---
+template: home.html
+title: GridViewSpec documentation
+hide: [toc]
+---
+
+<div class="doc-example" markdown>
+<div markdown>
+<p class="doc-example__label">You write this</p>
+
+```python
+USD = CurrencyFormatter(currency="USD", locale="en-US", precision=0)
+
+spec = GridViewSpec(
+    id="sales",
+    blocks=(
+        GridViewKpi(
+            id="totals",
+            presentation="cards",
+            items=(
+                KpiSpec(
+                    label="Revenue",
+                    column_key="revenue",
+                    aggregate="sum",
+                    format="currency",
+                    currency_formatter=USD,
+                ),
+                KpiSpec(label="Orders", column_key="orders", aggregate="sum"),
+            ),
+        ),
+        GridViewCharts(
+            id="chart",
+            charts=(
+                GridViewChart(
+                    id="revenue",
+                    type="bar",
+                    x="category",
+                    y=("revenue",),
+                    data=rows,
+                ),
+            ),
+        ),
+        GridViewTable(id="table", rows=rows, columns=columns),
+    ),
+    layout=GridViewLayout(
+        root=GridViewArea(id="root", blocks=("totals", "chart", "table")),
+    ),
+)
+```
+
+</div>
+<div markdown>
+<p class="doc-example__label">The package renders this</p>
+
+![KPI cards, a bar chart, and a table rendered from the spec](assets/example-light.png){ .doc-shot--light }
+![The same page in the dark theme](assets/example-dark.png){ .doc-shot--dark }
+
+</div>
+</div>
+
+<!-- sections -->
+
+## What it is
 
 **grid-view-spec** describes dashboard pages as a tree of blocks: tables, filters, KPIs, charts,
-actions, and layout areas. The Python package `grid_view_spec` validates specs, renders HTML, and
+forms, actions, and layout areas. The Python package `grid_view_spec` validates specs, renders HTML, and
 exposes export hooks. Host applications supply **rows and business logic**; the spec describes
 **structure only**.
 
@@ -32,7 +94,7 @@ from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.render import render_grid_view_spec
 
 spec = GridViewSpec(id="orders", blocks=(...), layout=...)
-validate_spec(spec)
+assert validate_spec(spec).ok
 html = render_grid_view_spec(spec, rows, host=host)
 ```
 
@@ -45,23 +107,7 @@ One loader boots the page: `{% grid_view_spec_assets part='js' force_core=True %
 
 ![Layer model: rows + GridViewSpec → HTML](assets/layer-model.svg)
 
-KPI and chart **numbers** always come from Python `rows` — never from untrusted spec input.
-
-## Documentation map
-
-| Group | Start here |
-|-------|------------|
-| Install and first page | Getting started (see section: getting-started.md) |
-| Concepts | Architecture overview (see section: concepts/overview.md) |
-| Spec contract | GridViewSpec (see section: spec/index.md) |
-| Blocks | Block catalog (see section: blocks/index.md) |
-| Tables | Tables overview (see section: tables/index.md) |
-| Filtering | Filter semantics (see section: filtering/semantics.md) |
-| Visualization | KPI and charts (see section: visualization/kpi-charts.md) |
-| Integration | Django (see section: integration/django.md) |
-| Export | Page pattern (see section: export/page-pattern.md) |
-| Tools | MCP server (see section: tools/mcp-server.md) |
-| Reference | Python types (see section: reference/python-types.md) |
+KPI and chart **numbers** come from Python `rows` or host-computed values, never from untrusted spec input.
 
 ## Backends
 
@@ -82,6 +128,7 @@ Backends detail (see section: concepts/backends.md)
 | `[mcp]` | `gridviewspec-mcp` CLI & AI assistant tools |
 | `[pdf]` | WeasyPrint PDF export pipeline |
 | `[xlsx]` | XlsxWriter Excel export pipeline |
+| `[xlsx-all]` | XlsxWriter and openpyxl |
 | `[static-charts]` | Matplotlib static chart rendering |
 
 ## Links
@@ -120,20 +167,28 @@ python manage.py migrate grid_view_spec_django
 Mount routes — Django integration (see section: integration/django.md):
 
 ```python
-path("", include("grid_view_spec.backends.django.urls")),
+from django.urls import include, path
+
+urlpatterns = [
+    path("", include("grid_view_spec.backends.django.urls")),
+]
 ```
 
 ## Page assets
 
 ```django
 {% load grid_view_spec %}
-{% grid_view_spec_assets part='css' %}
-…
-{% render_grid_view_spec spec rows %}
-{% grid_view_spec_assets part='js' force_core=True %}
+<head>{% grid_view_spec_assets part='css' %}</head>
+<body>
+  {% block content %}{% endblock %}
+  {% grid_view_spec_assets part='js' force_core=True %}
+</body>
 ```
 
-Charts: load ECharts in the host base template. AG-Grid pages load extra bundles automatically when the spec contains `backend="ag_grid"` tables — AG-Grid (see section: tables/ag-grid.md).
+Put the JavaScript tag after the page content. The tag adds the ECharts and charts bundles when a
+spec rendered above it contains `GridViewCharts`, and the AG Grid bundles when it contains a
+`backend="ag_grid"` table — AG-Grid (see section: tables/ag-grid.md). The template context needs `request`
+(Django's `request` context processor).
 
 ## First spec page
 
@@ -143,8 +198,10 @@ Charts: load ECharts in the host base template. AG-Grid pages load extra bundles
 from django.shortcuts import render
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types import (
+    CurrencyFormatter,
     GridViewArea,
     GridViewColumn,
+    GridViewConfig,
     GridViewLayout,
     GridViewTable,
 )
@@ -153,6 +210,7 @@ def orders_list(request):
     rows = [{"name": "Ada", "amount": 120}, {"name": "Bob", "amount": 85}]
     spec = GridViewSpec(
         id="orders",
+        config=GridViewConfig(currency_formatter=CurrencyFormatter(currency="USD", locale="en-US")),
         blocks=(
             GridViewTable(
                 id="orders_table",
@@ -170,21 +228,23 @@ def orders_list(request):
     return render(request, "orders.html", {"spec": spec, "rows": rows})
 ```
 
+`GridViewConfig.currency_formatter` is the default for every currency column and KPI item that sets
+no formatter of its own. A bare `CurrencyFormatter()` formats Ukrainian hryvnia (`UAH`, `uk-UA`).
+
 **2. Template**
 
 ```django
+{% extends "base.html" %}
 {% load grid_view_spec %}
-{% render_grid_view_spec spec rows %}
+{% block content %}{% render_grid_view_spec spec rows %}{% endblock %}
 ```
 
 Client sort, search, and column settings run via `gridviewspec.min.js` (`GridView.bootScope`).
 
 ## Validate
 
-```python
-result = validate_spec(spec)
-assert result.ok, [d.message for d in result.diagnostics]
-```
+`validate_spec` never raises. It returns a `GridViewResult` with `ok` and `diagnostics`; see
+Validation and wire format (see section: spec/validation.md).
 
 IDE: MCP server (see section: tools/mcp-server.md) → `gridview_validate`.
 
@@ -194,7 +254,8 @@ IDE: MCP server (see section: tools/mcp-server.md) → `gridview_validate`.
 |------|--------|
 | Spec | `from grid_view_spec import GridViewSpec` |
 | Render | `from grid_view_spec.render import render_grid_view_spec` |
-| Wire | `from grid_view_spec.validate import spec_to_wire, spec_from_wire` |
+| Blocks and columns | `from grid_view_spec.types import GridViewTable, GridViewColumn, …` |
+| Validate, wire | `from grid_view_spec import validate_spec, spec_to_wire, spec_from_wire` |
 | Django host | `from grid_view_spec.backends.django.host import DjangoGridViewHost` |
 
 ## Next steps
@@ -224,7 +285,8 @@ Host rows + GridViewSpec  →  render_grid_view_spec  →  HTML + asset plan
 Browser: gridviewspec.min.js → GridView.bootScope()     →  tables, filters, KPI, charts
 ```
 
-KPI and chart **values** always come from Python `rows`. The spec carries labels, wiring, and layout — not untrusted numbers.
+KPI and chart **values** come from the Python `rows` or from numbers the host computes
+(`KpiSpec.value`, `GridViewChart.data`). They never come from untrusted spec input.
 
 ## Core package (`grid_view_spec`)
 
@@ -232,10 +294,13 @@ KPI and chart **values** always come from Python `rows`. The spec carries labels
 |------|------|
 | `types/` | Block dataclasses (`GridViewTable`, `GridViewFilters`, …) |
 | `validate/` | Structural validation, wire encode/decode |
-| `render/` | Jinja templates, block registry |
+| `render/` | Render context, block registry, table edit and chart binding |
+| `templates/` | Jinja templates for every block and export report |
+| `search/` | Smart-search parser, row filtering, facet counts |
 | `export/` | PDF/XLSX registry and HTML reports |
 | `backends/django/` | Django host, views, ORM preferences |
-| `backends/jinja2/`, `starlette/`, `fastapi/` | Non-Django HTML |
+| `backends/jinja2/`, `starlette/`, `fastapi/`, `fragment/` | Non-Django HTML |
+| `hosts/` | `InMemoryHost` for tests and headless rendering |
 | `mcp/` | MCP tools — no framework imports |
 
 Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-view-spec/blob/main/schema/grid-view-spec.v2.json).
@@ -261,13 +326,13 @@ Wheels ship pre-built assets under `grid_view_spec/static/grid_view_spec/`. Host
 {% grid_view_spec_assets part='js' force_core=True %}
 ```
 
-One bundle boots column settings, KPI, charts, filter bar, simple tables, and spec roots (`GridView.bootScope` on load and HTMX swap).
-
-AG-Grid pages load additional scripts — AG-Grid integration (see section: tables/ag-grid.md).
+The core bundle boots column settings, KPI, filter bars, simple tables, tabs, trees, inline
+editing, and spec roots (`GridView.bootScope` on load and HTMX swap). Charts, the workspace filter
+drawer, and AG Grid have separate bundles, which the asset tag adds when a rendered spec needs them — AG-Grid integration (see section: tables/ag-grid.md).
 
 ## Export flow
 
-1. Page registers a builder key in `grid_view_spec.export.registry`
+1. The host registers a builder with `register_pdf_export(key, …)` or `register_xlsx_export(key, …)`
 2. Browser links include `?builder=<key>` and current filter query params
 3. Host view resolves the builder → PDF or XLSX response
 
@@ -287,7 +352,7 @@ Details: Export overview (see section: export/page-pattern.md).
 
 # Data vs spec
 
-`GridViewSpec` is **structure only**. Row data never lives inside the spec.
+`GridViewSpec` describes **structure**. The host passes row data at render time.
 
 ## Rules
 
@@ -304,8 +369,12 @@ Details: Export overview (see section: export/page-pattern.md).
 html = render_grid_view_spec(spec, rows, host=host)
 
 # Wrong: embedding row data in blocks (except inline demos)
-GridViewTable(rows=({"id": 1},))  # only for small static fixtures
+GridViewTable(id="orders", rows=({"id": 1},))  # only for small static fixtures
 ```
+
+Some blocks accept values that the host computes before it builds the spec: `KpiSpec.value`,
+`GridViewChart.data`, `GridViewCard.value`, and `GridViewCardGroup.items`. Fill them from trusted host
+queries, never from user or model output.
 
 ## Page loader pattern
 
@@ -321,7 +390,8 @@ One loader should feed HTML render and export builders. See Page export pattern 
 
 ## Validation boundary
 
-`validate_spec(spec)` checks structure, id uniqueness, toolbar XOR search, and policy gates. It does **not** validate business data in rows.
+`validate_spec(spec)` checks structure, id uniqueness, one toolbar search per table, and the
+`GridViewPolicy` options. See Validation and wire format (see section: spec/validation.md). It does **not** validate business data in rows.
 
 
 ---
@@ -340,12 +410,16 @@ Two different “backend” concepts appear in docs — do not mix them.
 
 | Backend | Install | Render entry | Prefs | Export HTTP |
 |---------|---------|--------------|-------|-------------|
-| **Django** | `grid-view-spec` + `INSTALLED_APPS` | `{% render_grid_view_spec %}` | ORM `GridPreference` + optional default `urls.py` | Host-mounted `export_*` + registry |
-| **Jinja2** | `grid-view-spec` core | `render_html(spec, rows, host=…)` | Host `GridViewHost` | Host |
-| **Starlette / FastAPI** | `[starlette]` / `[fastapi]` | `page_route()` / `mount_page()` | `InMemoryHost` (in-process); no default POST | Host |
+| **Django** | `[django]` + `INSTALLED_APPS` | `{% render_grid_view_spec %}` | ORM `GridPreference`; save route in `backends.django.urls` | `export_pdf` / `export_xlsx` in `backends.django.urls` + builder registry |
+| **Jinja2** | `grid-view-spec` core | `grid_view_spec.backends.jinja2.renderer.render_html(spec, rows, host=…)` | Host `GridViewHost` | Host |
+| **Starlette / FastAPI** | `[starlette]` / `[fastapi]` | `backends.starlette.routes.page_route(spec, rows)` / `backends.fastapi.mount_page(router, path, spec=…, rows=…)` | `InMemoryHost` (in-process); no default POST | Host |
+| **Fragment** | `grid-view-spec` core | `backends.fragment.html.render_block_fragment` (one block for a lazy or HTMX swap) | Host `GridViewHost` | N/A |
 | **Wire / MCP** | `[mcp]` | `spec_to_wire`, `gridview_validate` | N/A | N/A |
 
 Django is one integration path. The spec contract is framework-agnostic.
+
+`render_grid_view_spec(spec, rows, host=…)` returns HTML by default. `backend="context"` returns the
+resolved `GridViewRenderContext`, and `backend="json"` returns that context as a JSON object.
 
 ## Table backends (`GridViewTable.backend`)
 
@@ -360,8 +434,11 @@ See Tables overview (see section: tables/index.md).
 
 | Extra | Purpose |
 |-------|---------|
+| `[django]` | Django host adapter |
 | `[pdf]` | WeasyPrint PDF export |
-| `[xlsx]` | xlsxwriter |
+| `[xlsx]` | XlsxWriter Excel export |
+| `[xlsx-all]` | XlsxWriter and openpyxl |
+| `[static-charts]` | Matplotlib chart images for export |
 | `[mcp]` | `gridviewspec-mcp` CLI |
 | `[starlette]` / `[fastapi]` | ASGI page routes |
 
@@ -379,6 +456,7 @@ See Tables overview (see section: tables/index.md).
 @dataclass(frozen=True, slots=True)
 class GridViewSpec:
     id: str
+    title: str = ""
     meta: GridViewMeta = field(default_factory=GridViewMeta)
     config: GridViewConfig = field(default_factory=GridViewConfig)
     blocks: tuple[GridViewBlock, ...] = ()
@@ -390,9 +468,9 @@ Wire format: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-vi
 ## Authoring rules
 
 - Row data lives **outside** the spec — pass `rows` to `render_grid_view_spec`.
-- Block ids are **globally unique** (including nested overlay/lazy specs).
+- Block ids are **globally unique** (including specs nested in overlays).
 - Layout references blocks by id only — never embeds block objects.
-- One discriminator per block: `type`. Visual modes use `presentation`, not `kind` / `variant`.
+- One discriminator per block: `type`. Each block class sets it. Visual modes use `presentation`, not `kind` / `variant`.
 - One toolbar search per table (XOR) — validation enforces this.
 - Custom cells: `GridViewColumn.renderer` registry id — never inline JS in the spec.
 - All spec values are JSON-serializable (`JsonValue`).
@@ -401,6 +479,7 @@ Wire format: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-vi
 
 ```python
 from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.types import (
     GridViewArea,
@@ -420,9 +499,13 @@ spec = GridViewSpec(
     ),
     layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
 )
-validate_spec(spec)
-html = render_grid_view_spec(spec, rows, host=host)
+result = validate_spec(spec)
+assert result.ok, [d.message for d in result.diagnostics]
+html = render_grid_view_spec(spec, [{"name": "Ada"}], host=InMemoryHost())
 ```
+
+`InMemoryHost` suits tests and scripts. A web application passes its own
+`GridViewHost` (see section: integration/host-contract.md).
 
 ## Block types (summary)
 
@@ -436,13 +519,15 @@ html = render_grid_view_spec(spec, rows, host=host)
 | `GridViewKpi` | `kpi` | KPI strip |
 | `GridViewCharts` | `charts` | ECharts block |
 | `GridViewCards` | `cards` | Card grid |
+| `GridViewCardGroups` | `card_groups` | Titled lists with counts |
 | `GridViewGallery` | `gallery` | Image gallery |
+| `GridViewImage` | `image` | Single image |
 | `GridViewForm` | `form` | Declarative form |
 | `GridViewOverlay` | `overlay` | Modal / drawer |
 | `GridViewTemplate` | `template` | Host template fragment |
 | `GridViewTabs` | `tabs` | Tab areas |
-| `GridViewNav` | `nav` | Breadcrumbs / back |
-| `GridViewContent` | `content` | Formula, info, empty states |
+| `GridViewNav` | `nav` | Links, breadcrumbs, resource tree |
+| `GridViewContent` | `content` | Text, callout, banner |
 
 Full catalog: Blocks (see section: blocks/index.md) or MCP `gridview_catalog`.
 
@@ -450,15 +535,42 @@ Full catalog: Blocks (see section: blocks/index.md) or MCP `gridview_catalog`.
 
 | Field | Use |
 |-------|-----|
-| `GridViewMeta.title` | Document/shell identity (tab title, SEO) |
-| `GridViewHeader` block | **Visible** page heading in layout |
-| `GridViewBlockBase.title` | Section heading for one block |
+| `GridViewSpec.title` | Title of generated exports; the HTML renderer does not print it |
+| `GridViewMeta` (`title`, `subtitle`, `icon`, `description`) | Page metadata for the host shell; the package does not render it |
+| `GridViewHeader` block | **Visible** heading in the layout |
+| `title` of any other block | Not printed as a section heading; exceptions are listed in [Shared block base](../blocks/index.md#shared-block-base) |
 
-When a header block exists, it owns the visible page title.
+To show a section heading, place a `GridViewHeader(presentation="section")` above the block.
 
-## Config and lazy defaults
+An export title is the first of `GridViewSpec.title`, a table's `title`, and a header's `title`, unless
+the export request supplies one.
 
-`GridViewConfig` controls renderer behavior (assets, lazy defaults, template shell override). Per-block lazy: `GridViewLazyBlock` on individual blocks.
+## Config
+
+| `GridViewConfig` field | Effect |
+|---|---|
+| `currency_formatter` | Default `CurrencyFormatter` for currency columns and KPI items without their own |
+| `assets` | `GridViewTemplateAsset` scripts and styles emitted once after the spec root |
+| `page_state_scope` | Namespace of browser-local state; see Browser page state (see section: persistence/page-state.md) |
+| `lazy` | `GridViewLazyDefaults`: `enabled`, `method`, `placeholder`, `mode`, `timeout_ms` |
+| `htmx`, `template` | Carried in the wire format for hosts; the package renderer does not read them |
+
+## Lazy blocks
+
+A block with `lazy=GridViewLazyBlock(endpoint=…)` renders a placeholder only when
+`GridViewConfig(lazy=GridViewLazyDefaults(enabled=True))` is set. Without it the block renders
+immediately. `GridViewLazyDefaults.enabled` is `False` by default.
+
+| `GridViewLazyBlock` field | Effect |
+|---|---|
+| `endpoint` | URL on the page's origin that returns the block HTML; an empty string uses the host's `lazy` route |
+| `trigger` | `visible` (default), `load`, or `manual` (the runtime starts no request) |
+| `method`, `placeholder`, `timeout_ms` | Override the page defaults |
+
+The runtime adds the current page query parameters to the endpoint, replaces the placeholder with the
+response, and boots it. A failed request adds the `cm-lazy-error` class to the placeholder. An
+endpoint or redirect that leaves the page's origin counts as failed.
+`params` and `mode` are carried in the wire format but the package runtime does not read them.
 
 ## Related
 
@@ -487,6 +599,8 @@ class GridViewArea:
     type: Literal["stack", "grid", "sidebar", "split", "tabs", "modal", "table-card"] = "stack"
     blocks: tuple[str, ...] = ()
     areas: tuple[GridViewArea, ...] = ()
+    style: GridViewStyle = field(default_factory=GridViewStyle)
+    extra: JsonObject = field(default_factory=empty_json_map)
 ```
 
 ## Area types
@@ -494,12 +608,33 @@ class GridViewArea:
 | `type` | Use |
 |--------|-----|
 | `stack` | Vertical stack (default page body) |
-| `grid` | CSS grid; column count in `extra` |
-| `sidebar` | Main + aside |
-| `split` | Resizable panes |
-| `tabs` | Tab panels referencing nested areas |
+| `split` | Child `areas` share one row in equal parts and stack at `768px` and below |
+| `sidebar` | Child of a `split` that holds a filter drawer or another narrow pane |
 | `table-card` | Fused toolbar + table in one card chrome |
-| `modal` | Overlay shell placement |
+| `grid`, `tabs`, `modal` | Marker classes for host CSS |
+
+Every area renders as `<section class="cm-area cm-area-{type}" data-area-id="{id}">`: its `blocks`
+first, then its child `areas`. The package stylesheet lays out `stack`, `split`, and `table-card`. For
+`grid`, `tabs`, and `modal` it supplies no columns or panels, so the host styles the class. The
+renderer does not read `extra`.
+
+Tab panes need no area type: any area that a `GridViewTab` references becomes a pane. See
+[Overlays and tabs](../blocks/overlays-tabs.md#gridviewtabs).
+
+## Area style
+
+`GridViewArea.style` adds classes for four `GridViewStyle` fields:
+
+| Field | Values | Class |
+|---|---|---|
+| `width` | `auto`, `full`, `content` | `cm-area-width-{value}` |
+| `gap` | `none`, `xs`, `sm`, `md`, `lg` | `cm-area-gap-{value}` |
+| `padding` | `none`, `xs`, `sm`, `md`, `lg` | `cm-area-pad-{value}` |
+| `surface` | `none`, `plain`, `card`, `panel` | `cm-area-surface-{value}` |
+
+The package stylesheet defines `cm-area-width-full` and `cm-area-width-content`; the other classes are
+hooks for host CSS. The HTML renderer does not read the remaining `GridViewStyle` fields or the
+`style` of a block.
 
 ## Table-card pattern
 
@@ -514,8 +649,8 @@ root stack
     └── table block
 ```
 
-`GridViewFilters` and `GridViewActions` are **not** separate layout blocks when the toolbar
-references them — the toolbar template renders filter UI and action buttons inline.
+When the toolbar references `GridViewFilters` and `GridViewActions`, keep both blocks in `spec.blocks` but
+out of the layout: the toolbar template renders them inline, and a second placement shows them twice.
 
 ### In-card toolbar (compact card)
 
@@ -534,11 +669,16 @@ Page-wide chrome: place `GridViewToolbar` at layout root with `target=None`.
 - `None` — page-wide toolbar (filters, shared search)
 - `"<table_id>"` — toolbar bound to one table (export sync, search scope)
 
+`validate_spec` rejects a target that is not a table (`INVALID_BLOCK_TARGET`) and a toolbar whose
+`filters` block has a different `target` (`FILTER_TARGET_MISMATCH`).
+
 Co-locating toolbar and table in one area does **not** auto-bind — `target` is always explicit.
 
 ## Nested overlays
 
-`GridViewOverlay` may embed a nested `GridViewSpec`. Block ids must remain unique across the full tree.
+`GridViewOverlay.spec` may hold a nested `GridViewSpec`. Block ids stay unique across the full tree. The
+HTML renderer prints its layout as the dialog body; see
+[Overlays and tabs](../blocks/overlays-tabs.md#gridviewoverlay).
 
 
 ---
@@ -558,9 +698,71 @@ if not result.ok:
     raise SystemExit([d.message for d in result.diagnostics])
 ```
 
-`validate_spec` returns a `GridViewResult` with `.ok`, `.diagnostics`, and `.spec` — it does **not** raise on errors. Check `result.ok` and inspect `result.diagnostics` to act on problems.
+`validate_spec` returns a `GridViewResult` with `.ok`, `.diagnostics`, and `.spec`. It does **not** raise on
+errors. Each `GridViewDiagnostic` has `severity`, `code`, `path`, and `message`; `ok` is `False` when at
+least one diagnostic has severity `error`.
 
-Checks include: unique block ids, layout references existing ids, one search per table, filter schema consistency, and optional `GridViewPolicy` gates (`strict_unknown_config`, trusted template modes).
+Rendering does not validate. Call `validate_spec` first.
+
+## Diagnostic codes
+
+| Area | Codes |
+|---|---|
+| Structure | `DUPLICATE_BLOCK_ID`, `MISSING_LAYOUT_REF`, `MISSING_BLOCK_REF`, `INVALID_BLOCK_TYPE`, `NON_SERIALIZABLE_VALUE` |
+| Header, tabs, overlays | `INVALID_HEADER_CONTENT`, `INVALID_TAB_TARGET`, `INVALID_OVERLAY`, `INVALID_OVERLAY_CONTENT` |
+| Toolbar, search, actions | `INVALID_BLOCK_TARGET`, `DUPLICATE_TABLE_SEARCH`, `INVALID_ACTION_TARGET` |
+| Filters | `FILTER_TARGET_MISMATCH`, `INVALID_FILTER_STATE`, `INVALID_SET_FILTER_MODEL`, `FILTER_DRAWER_LAYOUT_INVALID`, `FILTER_DRAWER_SECTION_INVALID`, `FILTER_DRAWER_SECTION_UNKNOWN_FILTER`, `FILTER_DRAWER_SECTION_DUPLICATE_FILTER` |
+| Tables | `UNKNOWN_RENDERER`, `EDITABLE_WITHOUT_EDIT`, `EDIT_COMMIT_XOR`, `EDITOR_SELECT_WITHOUT_OPTIONS`, `INVALID_TABLE_SETTINGS` |
+| Charts | `INVALID_CHART_OPTION_VALUE`, `UNKNOWN_CHART_OPTION` |
+| Images | `IMAGE_NO_URL`, `GALLERY_NO_SOURCE` (warning) |
+| Forms | `FORM_*`, `FIELDSET_UNKNOWN_FIELD`, `UNKNOWN_VALIDATOR_KIND`, `PATTERN_REQUIRES_VALUE`, `CUSTOM_VALIDATOR_MISSING_NAME` |
+| Trusted style | `TRUSTED_CSS_VARS_DENIED` |
+
+`gridview_catalog` returns the full list in `diagnostic_codes`.
+
+## Policy
+
+Pass `validate_spec(spec, policy=GridViewPolicy(…))` to change the defaults:
+
+| `GridViewPolicy` field | Default | Effect |
+|---|---|---|
+| `allow_trusted_css_vars` | `False` | `trusted_style.css_vars` is an error unless this is `True` |
+| `strict_unknown_config` | `False` | Undocumented `GridViewChart.options` keys are errors |
+| `registered_renderers` | `()` | When set, a column renderer outside this list and the built-ins is an error |
+| `registered_validators` | `()` | When set, a `custom` form validator outside this list is an error |
+| `allow_template_file` | `True` | A2UI patches may add `mode="file"` template blocks |
+| `allow_raw_html` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept `mode="raw"` template blocks only when this is `True` |
+| `allow_template_assets` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept `config.assets` and block `assets` only when this is `True` |
+| `allow_external_endpoints` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept a form `endpoint` or table `commit_endpoint` on another host only when this is `True` |
+
+Wire input is untrusted. `spec_from_wire`, the MCP tools, A2UI intents, and A2UI patches answer
+`POLICY_DENIED`, also for content inside an overlay, to:
+
+- a `mode="raw"` template block, whose `html` renders unescaped (`allow_raw_html`);
+- template assets, which the page loads as scripts and stylesheets (`allow_template_assets`);
+- a form `endpoint` or table `commit_endpoint` with a scheme or a host, such as
+  `https://host/save` or `//host/save` (`allow_external_endpoints`). Backslashes count as slashes,
+  and tab, newline, and leading control characters are ignored, as browsers read a URL. A
+  `commit_endpoint` must stay on the site with `{id}` empty or filled, so `/{id}/save` and
+  `{id}:save` are refused; `/orders/{id}/` and `{id}/save` are accepted.
+
+Pass `policy=GridViewPolicy(…)` with the matching field only for wire data that the host wrote
+itself. A spec built in Python is host code: `validate_spec` and the renderer do not apply these rules.
+
+> [!WARNING]
+> `allow_template_file` restricts A2UI patches only. A spec from untrusted JSON can name any template
+> the host can resolve. Check `mode="file"` blocks in the host before rendering.
+
+## Link URLs
+
+A link URL is relative (path, `?query`, `#hash`, `//host`) or uses `http`, `https`, `mailto`, or
+`tel`. Any other scheme, such as `javascript:`, `data:`, `vbscript:`, or `blob:`, is refused,
+however it is spelled. The rule covers link and export actions, breadcrumbs, navigation items,
+cards, row links, pagination endpoints, and form endpoints.
+
+`validate_spec` reports `UNSAFE_LINK_URL`, for wire and Python specs alike. The renderer and the
+browser runtime apply the same rule to URLs from row data, such as `{field}` values, `<field>__url`,
+and `__row_url__`: the text is shown without a link.
 
 ## Wire JSON
 
@@ -568,27 +770,55 @@ Checks include: unique block ids, layout references existing ids, one search per
 from grid_view_spec.validate import spec_from_wire, spec_to_wire
 
 wire = spec_to_wire(spec)
-restored = spec_from_wire(wire)
+result = spec_from_wire(wire)
+if result.ok:
+    restored = result.spec
 ```
 
+`spec_from_wire` returns a `GridViewResult`, not a spec. It decodes, normalizes, and validates; a value
+that cannot be decoded, including a non-object or a spec without an `id`, gives one `INVALID_WIRE`
+diagnostic. Normalization sorts `blocks` by id;
+the layout keeps its order.
+
 Schema: `schema/grid-view-spec.v2.json` in the repository.
+
+## Wire decoding
+
+`grid_view_spec.wire_decode.decode_spec` rejects a wire object it cannot represent: an unknown block
+`type`, or an enum field (`search_mode`, `editor.type`, `presentation`, …) holding a value outside its
+list, raises `ValueError` naming the field and the accepted values. An absent field takes its
+default. `gridview_validate` reports the rejection as `invalid_wire`.
+
+A wire value or decoded spec may be nested at most 128 levels, counting every object and array.
+`spec_from_wire` answers `INVALID_WIRE` past that, and so do the `render.a2ui` patch and intent
+functions, including when an op would push the result past the limit. The MCP tools answer
+`invalid_wire`, or `INVALID_WIRE` for a patch result, and leave out of `data` an input that they
+refused for its depth. The MCP transport has its own JSON limit: a request far past 128 levels can be
+dropped before it reaches a tool.
+
+Three fields fall back instead: the semantic tones (`GridViewContent.tone`, action `tone`,
+`GridViewTab.badge_tone`) map `error` to `danger` and `warn` to `warning`, and any other unknown value to
+an empty tone; an unknown action `variant` becomes `default`; and an unknown `method`, `placeholder`, or
+`mode` of `GridViewLazyBlock` is dropped.
 
 ## MCP tools
 
 | Tool | Purpose |
 |------|---------|
-| `gridview_catalog` | Block types, registries, rules |
+| `gridview_catalog` | Block types, registries, rules, accepted enum values, diagnostic codes |
 | `gridview_schema` | JSON Schema fragment |
 | `gridview_examples` | Fixture specs by case id |
 | `gridview_validate` | Diagnostics on wire JSON |
 | `gridview_normalize` | Canonical spec shape |
+| `gridview_a2ui_catalog` | Block types and policy of the A2UI projection |
 | `gridview_apply_patch` | Atomic A2UI patch ops |
 
 Install: MCP server (see section: tools/mcp-server.md). Contract file: `docs/grid-view-spec.mcp` (maintainer reference).
 
 ## A2UI projection
 
-A2UI is an adapter over `GridViewSpec` — not a competing page builder. `apply_a2ui_patch` returns a new immutable spec; errors abort the whole patch.
+A2UI is an adapter over `GridViewSpec` — not a competing page builder. `apply_a2ui_patch` (in `grid_view_spec.render.a2ui`) returns
+a `GridViewResult` with a new spec; one invalid operation aborts the whole patch.
 
 Details: [Maintainer architecture](../maintainers/gridviewspec-architecture.md#a2ui-projection).
 
@@ -615,7 +845,7 @@ All visible nodes live in `spec.blocks`. Layout places them by id.
 |-------|-----|
 | `GridViewTable` | Tables (see section: tables/index.md) |
 | `GridViewKpi`, `GridViewCharts` | KPI and charts (see section: visualization/kpi-charts.md) |
-| `GridViewCards`, `GridViewGallery`, `GridViewImage` | Cards and gallery (see section: visualization/cards-gallery.md) |
+| `GridViewCards`, `GridViewCardGroups`, `GridViewGallery`, `GridViewImage` | Cards and gallery (see section: visualization/cards-gallery.md) |
 
 ## Interaction
 
@@ -623,8 +853,10 @@ All visible nodes live in `spec.blocks`. Layout places them by id.
 |-------|-----|
 | `GridViewForm` | Forms (see section: blocks/forms.md) |
 | `GridViewOverlay`, `GridViewTabs` | Overlays and tabs (see section: blocks/overlays-tabs.md) |
-| `Dialogs & Notifications` | Dialogs & Notifications (see section: blocks/dialogs-notifications.md) |
 | `GridViewTemplate`, `GridViewContent` | Template and content (see section: blocks/template-content.md) |
+
+Confirmation dialogs and toasts are runtime services, not blocks:
+Dialogs and notifications (see section: blocks/dialogs-notifications.md).
 
 ## Shared block base
 
@@ -635,12 +867,25 @@ class GridViewBlockBase:
     id: str
     type: str
     title: str = ""
-    extra: Mapping[str, JsonValue] = field(default_factory=dict)
+    extra: JsonObject = field(default_factory=empty_json_map)
     style: GridViewStyle = field(default_factory=GridViewStyle)
+    trusted_style: GridViewTrustedStyle | None = None
     lazy: GridViewLazyBlock | None = None
 ```
 
-Rare options use documented keys in `extra` (+ `strict_unknown_config` when enabled).
+Blocks are keyword-only frozen dataclasses. Each class sets `type`; do not pass it.
+
+`title` is not printed as a section heading. The HTML renderer prints it only for `GridViewHeader`, for
+`GridViewContent` with the role `callout` or `banner`, and as the label of a `GridViewFilters` drawer. Put a
+`GridViewHeader(presentation="section")` above a block to give it a heading. A table's `title` can also name
+its export.
+
+The HTML renderer does not read a block's `style` or `trusted_style`. Set `GridViewArea.style` on the
+containing area; see [Area style](../spec/layout.md#area-style). `trusted_style.css_vars` is a validation
+error unless the policy allows it.
+
+`lazy` defers a block; see [Lazy blocks](../spec/index.md#lazy-blocks). Rare options use the `extra` keys
+documented for each block.
 
 ## Registries
 
@@ -649,11 +894,14 @@ Hosts extend behavior through **named ids** in the spec:
 | Registry | Spec field |
 |----------|------------|
 | Cell renderers | `GridViewColumn.renderer` |
-| Cell editors | `GridViewColumn.extra.editor` |
 | Form validators | `GridViewValidator.kind="custom"` |
-| Commit hooks | `GridViewTableEdit.commit_callback` |
+| Commit hooks | `GridViewTableEdit.commit_callback` (`GridView.registerCommit`) |
+| Named actions | `GridViewButtonAction.action`, `GridViewSelectAction.action` (`GridView.registerAction`) |
+| Tree drops | `GridViewNav.extra["drop_action"]` (`GridView.registerDrop`) |
 
-Built-in renderers: `badge`, `tag`, `link`, `money`, `progress`, `date`, `boolean`, `image`, `thumbnail`.
+Built-in renderers: `badge`, `button`, `date`, `image`, `link`, `money`, and `thumbnail` for both table
+backends; `chip`, `period_pills`, `progress`, `select`, and `tag` for `backend="simple"` only. Cell editors
+are typed values, not a registry: see Inline editing (see section: tables/editing.md).
 
 
 ---
@@ -668,9 +916,10 @@ Quick routing when authoring a page:
 | Need | Use |
 |------|-----|
 | Page identity | `GridViewHeader` |
-| Entity facts (simple) | `GridViewEntity.facts` |
-| Complex entity aside | `GridViewHeader.content` → `GridViewTemplate` id |
-| Breadcrumbs | `GridViewNav` |
+| Section heading | `GridViewHeader(presentation="section")` |
+| Entity aside | `GridViewHeader.content` → `GridViewTemplate` id |
+| Breadcrumbs, links | `GridViewNav` |
+| Resource tree | `GridViewNav(presentation="tree")` |
 | Page-wide toolbar | `GridViewToolbar` at root, `target=None` |
 | Table-bound toolbar | `GridViewToolbar` in `table-card`, `target=table_id` |
 | Filters | `GridViewFilters` (`target=None` or scoped block id) |
@@ -678,10 +927,14 @@ Quick routing when authoring a page:
 | Commands / export | `GridViewActions` |
 | Tabular data | `GridViewTable` |
 | Dynamic columns | `GridViewTable.column_source` |
-| Inline editing | `GridViewTable.edit` + `GridViewColumn.editable` |
+| Inline editing | `GridViewTable.edit` + `GridViewColumn.editable`, optional `GridViewColumn.editor` |
 | Custom cell | `GridViewColumn.renderer` |
 | Column checklist filter | `GridViewColumn.filter` with `type="set"` |
 | KPI / charts | `GridViewKpi`, `GridViewCharts` |
+| Cards, titled lists | `GridViewCards`, `GridViewCardGroups` |
+| Images | `GridViewGallery`, `GridViewImage` |
+| Notice, callout | `GridViewContent` |
+| Tabs | `GridViewTabs` |
 | Declarative form | `GridViewForm` |
 | Bespoke wizard/UI | `GridViewTemplate` |
 | Modal / drawer | `GridViewOverlay` |
@@ -707,37 +960,58 @@ Hard separation:
 | Backend | When |
 |---------|------|
 | `simple` (see section: tables/simple-table.md) | Server HTML, up to a few thousand rows, declarative renderers |
-| `ag_grid` (see section: tables/ag-grid.md) | Large/infinite datasets, custom `columnDefs`, heavy client filters |
+| `ag_grid` (see section: tables/ag-grid.md) | Large or infinite datasets, custom `columnDefs`, custom JavaScript renderers |
 
 ```python
+from grid_view_spec.types import GridViewColumn, GridViewDataSource, GridViewTable
+
 GridViewTable(
     id="records",
-    backend="simple",  # or "ag_grid"
+    backend="ag_grid",  # default: "simple"
     columns=(GridViewColumn(id="name", label="Name", field="name"),),
-    datasource=GridViewDataSource(endpoint="/api/records/"),  # ag_grid / remote
+    datasource=GridViewDataSource(endpoint="/api/records/"),  # ag_grid only
     settings=("drawer", "modal"),
 )
 ```
 
-## Shared table features (both backends)
+`id` is required and every table argument is keyword-only.
 
-| Feature | Spec surface |
-|---------|--------------|
-| Column definition | `GridViewColumn` |
-| Multi-sort state | `GridViewTable.sort` (URL-synced) |
-| Search scope | `GridViewTable.search_mode` + toolbar `GridViewSearch` |
-| Column settings | `GridViewTable.settings` |
-| Inline edit | `GridViewTable.edit` + `editable` columns |
-| Dynamic columns | `GridViewTable.column_source` |
-| Header groups | `GridViewTable.header` / `GridViewColumnGroup` |
-| Row action | `GridViewTable.row_action` |
-| Section rows | `__section__` row key + `section_label`; see [Simple table § Section rows](simple-table.md#section-rows) |
+## Table features
+
+| Feature | Spec surface | Backends |
+|---------|--------------|----------|
+| Column definition | `GridViewColumn` | both |
+| Search scope | `GridViewTable.search_mode` + toolbar `GridViewSearch` | both |
+| Column settings | `GridViewTable.settings` | both |
+| Inline edit | `GridViewTable.edit` + `editable` columns | both |
+| Rows in the spec | `GridViewTable.rows`; they replace the rows passed at render time | simple |
+| Remote rows | `GridViewTable.datasource` | ag_grid |
+| Dynamic columns | `GridViewTable.column_source` | ag_grid |
+| Column groups in settings | `GridViewTable.header` / `GridViewColumnGroup` | simple |
+| Row action | `GridViewTable.row_action` | simple |
+| Section rows | `__section__` row key; see [Section rows](simple-table.md#section-rows) | simple |
+| Pagination | `GridViewTable.pagination`; see [Pagination](simple-table.md#pagination) | simple |
+| Footer | `GridViewTable.footer`; see [Footer row](simple-table.md#footer-row) | simple |
+| Striping, empty text | `striped`, `empty_message` | simple |
+| Extra scripts and styles | `GridViewTable.assets` | both |
+
+`GridViewTable.sort`, `per_page`, and `title` are part of the wire shape; the renderer does not
+apply them. Sort the rows in the host before rendering.
+
+## Row action
+
+A `GridViewLinkAction` turns each row into a link. A `GridViewButtonAction` calls the handler
+registered with `GridView.registerAction(name, fn)`. `href` and `params` values may hold `{field}`
+placeholders, resolved per row; the handler receives the params as `ctx.params`. A resolved URL
+outside the [link URL rule](../spec/validation.md#link-urls) gives no link. An action with
+`confirm` asks before it runs. Without a `row_action`, a row that carries `__row_url__` links to
+that URL.
 
 ## Three chrome layers (do not mix)
 
 1. `GridViewHeader` — page identity
 2. `GridViewToolbar` — search, export, counters (layout block)
-3. `GridViewTable.header` — `<thead>` column labels only
+3. `GridViewTable.header` — column groups of the table
 
 ## Related
 
@@ -759,6 +1033,8 @@ GridViewTable(
 Server-rendered HTML table with client-side sort, search, column filters, and column settings.
 
 ```python
+from grid_view_spec.types import GridViewColumn, GridViewTable
+
 GridViewTable(
     id="orders_table",
     backend="simple",
@@ -767,38 +1043,34 @@ GridViewTable(
         GridViewColumn(id="name", label="Name", field="name"),
         GridViewColumn(id="price", label="Price", field="price", type="currency", hidden=True),
     ),
-    search_mode="global",  # global | per_column | disabled
+    search_mode="global",  # global | toolbar | column | disabled
     settings=("drawer", "modal"),
     striped=True,
-    footer=GridViewTableFooter(row=True, label="Total", label_span=2),
     empty_message="No orders found",
 )
 ```
 
-Pass rows at render time — not inside the spec (except small fixtures).
+`search_mode` selects the search surfaces of the table:
+
+| Value | Toolbar search bound to the table | Column filter controls |
+|---|---|---|
+| `global` (default) | yes | yes |
+| `toolbar` | yes | no |
+| `column` | no | yes |
+| `disabled` | no | no |
+
+Pass rows at render time. `GridViewTable.rows` holds rows inside the spec for small static tables;
+when set, they replace the rows passed at render time.
 
 ## When to use
 
 | Use `simple` | Use `ag_grid` |
 |--------------|---------------|
 | &lt; ~2–3k rows, server render OK | 10k+ rows, infinite model |
-| Built-in renderers suffice | Custom `cellRenderer` in JS |
-| Dashboard / report pages | Catalog, inventory, EMZ grids |
+| Built-in renderers suffice | Custom renderer in JavaScript |
+| Dashboard / report pages | Catalog, inventory, record grids |
 
-## Column options
-
-| Field | Purpose |
-|-------|---------|
-| `id` | Stable column id (settings, export, filters) |
-| `field` | Row dict key (default `""`; the simple-table renderer falls back to `id` when empty) |
-| `type` | `text`, `number`, `currency`, `date`, `datetime`, `boolean`, `link` |
-| `renderer` | Built-in or registered renderer id |
-| `sortable`, `searchable`, `exportable` | Client/server behavior flags |
-| `filter` | `GridViewFilter` (incl. `type="set"` checklist) |
-| `pinned` | `left` / `right` |
-| `editable` | With `GridViewTable.edit` |
-
-See Columns and renderers (see section: tables/columns.md).
+Column options, renderers, and row companion keys: Columns and renderers (see section: tables/columns.md).
 
 ## Layout
 
@@ -813,7 +1085,7 @@ Wide tables scroll inside the viewport. Toolbar lives in a `table-card` area —
 
 ## Browser-local layout
 
-Simple Table shares the page-state column namespace
+The simple table shares the page-state column namespace
 `grid.<block-id>.columns`. It does not use the AG-Grid-specific
 `grid.<block-id>.ag_grid` namespace. See Page state (see section: persistence/page-state.md).
 
@@ -842,9 +1114,59 @@ GridViewTable(
     id="departments",
     backend="simple",
     hide_sole_section_header=False,  # keep section header even when it's the only one
-    columns=(...),
+    columns=(GridViewColumn(id="name", label="Name"), GridViewColumn(id="beds", label="Beds")),
 )
 ```
+
+## Footer row
+
+`footer` enables the footer and `extra["footer_row"]` supplies its values, keyed by column `field`.
+Both are needed. `label` spans the first `label_span` columns.
+
+```python
+from grid_view_spec.types import GridViewColumn, GridViewTable, GridViewTableFooter
+
+GridViewTable(
+    id="orders_table",
+    columns=(
+        GridViewColumn(id="sku", label="SKU"),
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="qty", label="Quantity", type="number"),
+    ),
+    footer=GridViewTableFooter(row=True, label="Total", label_span=2),
+    extra={"footer_row": {"qty": 128}},
+)
+```
+
+## Pagination
+
+`pagination` renders page links under the table. The host slices the rows and reports `total`.
+
+```python
+from grid_view_spec.types import GridViewColumn, GridViewTable
+from grid_view_spec.types.table_v2 import GridViewTablePagination
+
+GridViewTable(
+    id="orders_table",
+    columns=(GridViewColumn(id="sku", label="SKU"),),
+    pagination=GridViewTablePagination(
+        page=2,
+        page_size=50,
+        total=430,
+        page_size_options=(25, 50, 100),
+    ),
+)
+```
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `page`, `page_size`, `total` | `1`, `25`, `0` | Current page (from 1), rows per page, rows after filters |
+| `mode` | `server` | `server` and `client` render plain links; `fragment` adds HTMX attributes |
+| `page_param`, `page_size_param` | `page`, `page_size` | Query parameter names |
+| `fragment_endpoint` | `""` | URL of the page links; empty keeps the current page URL. In `fragment` mode it is the HTMX URL |
+| `fragment_target`, `fragment_swap` | `""`, `outerHTML` | HTMX target and swap of the `fragment` mode |
+| `page_endpoint` | `""` | Full-page URL pushed to the browser history in `fragment` mode |
+| `page_size_options` | `()` | Choices of the page-size switch |
 
 ## Export
 
@@ -860,47 +1182,85 @@ Export overview (see section: export/page-pattern.md) · XLSX (see section: expo
 
 # AG-Grid integration
 
-Extension layer for [AG Grid Community](https://www.ag-grid.com/) 31.x in Django: toolbar,
-`AgGridHost`, browser-local page state, infinite-model HTTP contract, server XLSX sync.
+`GridViewTable(backend="ag_grid")` renders an [AG Grid Community](https://www.ag-grid.com/) 31.x
+table: toolbar, browser-local page state, infinite-model HTTP contract, server XLSX sync.
 
 | Component | Owner |
 |-----------|-------|
-| `gridApi`, `columnDefs`, cell renderers, filter components | Host |
+| `GridViewTable` spec, or `columnDefs` for a hand-wired grid | Host |
 | JSON data API, ORM field maps, row serialization | Host |
 | `AgGridPageSpec`, XLSX column resolution | Host (spec) + package (helpers) |
-| `AgGridHost`, toolbar, modal, search bar | Package |
-| `GridView.AgGrid`, `grid_view_spec.backends.django.ag_grid` | Package |
+| Boot, `GridView.AgGrid.Host`, filters, toolbar, column settings | Package |
+| `grid_view_spec.backends.django.ag_grid` | Package |
 | `GridPreference` (named presets, saved searches) | Package model; host mounts save URL |
 
-## CDN pins (`conf.py`)
+## Declare the table
 
-AG-Grid and SortableJS load from CDN on AG-Grid pages. Versions are **pinned in Django settings**, not hardcoded in templates — host apps can override for self-hosting or semver bumps without forking JS.
+```python
+from grid_view_spec.types import GridViewColumn, GridViewDataSource, GridViewTable
+
+GridViewTable(
+    id="products",
+    backend="ag_grid",
+    columns=(
+        GridViewColumn(id="sku", label="SKU"),
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="cost", label="Cost", type="currency", hidden=True),
+    ),
+    datasource=GridViewDataSource(endpoint="/api/products/"),
+    settings=("modal",),
+    extra={"cache_block_size": 100, "row_height": 48},
+)
+```
+
+The render emits the container `#cm-ag-grid-container-<id>` and a JSON boot config; the runtime
+loads the AG Grid assets and creates the grid. With a `datasource` the grid uses the infinite row
+model; without one it uses the client-side row model and the host supplies the row data.
+The endpoint is read with `GET`. Rows need an `id` key.
+
+| `GridViewTable.extra` key | Default | Effect |
+|---------------------------|---------|--------|
+| `sync_url_state` | `True` | Mirror search and filters to the page URL |
+| `url_page_state_keys` | `()` | URL parameters sent with every data request |
+| `filters_selector` | `""` | CSS selector of the filter bars whose values are sent with every data request |
+| `row_count_selector` | `""` | Element that receives the total row count |
+| `xlsx_export_selector` | `""` | Export link kept in sync with the grid |
+| `cache_block_size` | `100` | Rows per block |
+| `dictionary_url` | — | Set-filter endpoint; see [Faceted set filter](#faceted-set-filter-package-dictionary-endpoint) |
+| `columns_var` | — | Global JavaScript path of host `columnDefs`; replaces `columns` |
+| `row_selection` | — | AG Grid `rowSelection` |
+| `row_click_selection` | — | `"toggle"` toggles a row on click |
+| `row_drag_entire_row`, `row_drag_multi_row` | `False` | Row dragging |
+| `fit_columns` | `False` | Fit the columns to the grid width |
+| `row_height` | `60` | Row height in pixels |
+
+Column options: [Columns and renderers](columns.md#backend-options-in-extra).
+
+## Script and style sources
+
+The package ships AG Grid 31.3.4 as static files under `grid_view_spec/vendor/`, so AG Grid pages
+work without a CDN. ECharts loads from jsDelivr on pages with charts. Django settings replace the
+sources:
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
-| `GRID_VIEW_SPEC_AG_GRID_VERSION` | `31.3.4` | AG-Grid Community semver (jsDelivr URL built automatically) |
-| `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | *(built from version)* | Full script URL override (self-hosted mirror) |
-| `GRID_VIEW_SPEC_SORTABLE_VERSION` | `1.15.2` | SortableJS for column-settings drag-reorder |
-| `GRID_VIEW_SPEC_SORTABLE_CDN_URL` | *(built from version)* | Full Sortable script URL override |
-| `GRID_VIEW_SPEC_ECHARTS_VERSION` | `5.5.1` | ECharts semver (host base template) |
-| `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | *(built from version)* | Full ECharts script URL override |
+| `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | bundled file | AG Grid script URL |
+| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | bundled files | AG Grid stylesheet URLs; set both |
+| `GRID_VIEW_SPEC_AG_GRID_VERSION` | `31.3.4` | Version of the jsDelivr stylesheets used when only the script URL is replaced |
+| `GRID_VIEW_SPEC_ECHARTS_VERSION` | `5.5.1` | ECharts version |
+| `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | *(built from version)* | ECharts script URL |
 
 ```python
 # settings.py — optional overrides
-GRID_VIEW_SPEC_AG_GRID_VERSION = "31.3.4"
-# GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://static.myapp.example/vendor/ag-grid-community.min.js"
-GRID_VIEW_SPEC_SORTABLE_VERSION = "1.15.2"
+GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://static.myapp.example/vendor/ag-grid-community.min.js"
+GRID_VIEW_SPEC_AG_GRID_CSS_URL = "https://static.myapp.example/vendor/ag-grid.css"
+GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL = "https://static.myapp.example/vendor/ag-theme-quartz.css"
 GRID_VIEW_SPEC_ECHARTS_VERSION = "5.5.1"
 ```
 
-Host base template (charts):
-
-```django
-<script src="{{ echarts_cdn_url }}"></script>
-{# or in view context: from grid_view_spec.backends.django.conf import echarts_cdn_url #}
-```
-
-Python helpers: `grid_view_spec.backends.django.conf.ag_grid_cdn_url()`, `sortable_cdn_url()`, `echarts_cdn_url()`.
+`{% grid_view_spec_assets %}` emits the tags. A base template that loads a script itself uses the
+template tags `{% ag_grid_cdn_url %}` and `{% echarts_cdn_url %}`. The Python helpers of the same
+names live in `grid_view_spec.backends.django.conf`.
 
 ## Architecture
 
@@ -908,13 +1268,13 @@ Python helpers: `grid_view_spec.backends.django.conf.ag_grid_cdn_url()`, `sortab
 flowchart TB
   subgraph browser
     AG[gridApi infinite model]
-    MGR[AgGridHost]
+    MGR[GridView.AgGrid.Host]
     AJS[GridView.AgGrid]
     LS[(GridView.PageState)]
   end
 
   subgraph host_django
-    COL[columnDefs TS/JS]
+    COL[GridViewTable spec]
     VIEW[page view]
     API[GET data API]
     XLSX[GET export/xlsx builder]
@@ -953,8 +1313,9 @@ flowchart TB
 
 | Field | Type | Rule |
 |-------|------|------|
-| `data` | `object[]` | One object per row; keys = `columnDefs[].field` / `colId` |
-| `lastRow` | `int` | Total row count after server filters (not page size) |
+| `data` | `object[]` | One object per row; keys = column `field` |
+| `lastRow` | `int`, optional | Total row count after server filters (not page size); without it the grid keeps asking for blocks |
+| `totalCount` | `int`, optional | Count shown in the toolbar counters instead of `lastRow` |
 
 Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column order, not `Object.keys(row)`.
 
@@ -966,29 +1327,46 @@ Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column or
 | `endRow` | `createInfiniteDatasource` | int | Block end (exclusive) |
 | `filters` | AG Grid `filterModel` | JSON object | Server-side column filters |
 | `sort` | AG Grid sort model | JSON array | Server-side sort |
-| `q` | Search bar (`manager._searchText`) | string | Quick search |
+| `q` | Toolbar search, else URL `q` | string | Quick search |
 | `cols` | Visible columns | comma-separated | Multi-column search scope |
 | `export_cols` | `syncExportHref` only | comma-separated | XLSX column ids (not sent on infinite fetch) |
 | `action` | Host | string | e.g. `dictionary` for set-filter values |
 | `field` | Host | string | Column id when `action=dictionary` |
 
-Host-specific params (period, tab, …) pass via `getExtraParams` in JS and replay in export builders.
+Host-specific params (period, tab, …) come from `url_page_state_keys` and `filters_selector`, or from
+`getExtraParams` in a hand-wired grid, and replay in export builders.
 
 ### Filter JSON (`filters` param)
 
-Set filter (custom or AG set):
+Set filter:
 
 ```json
 { "status": { "values": ["Active", "Pending"] } }
 ```
 
-Text filter:
+Expression filter, the default column filter. `numeric` is `true` for `number` and `currency` columns:
+
+```json
+{ "cost": { "filterType": "cm-expr", "expr": ">10", "numeric": true } }
+```
+
+Empty and non-empty cells:
+
+```json
+{ "cost": { "mode": "empty", "numeric": true } }
+```
+
+Text filter of a host-defined column:
 
 ```json
 { "sku": { "filterType": "text", "type": "contains", "filter": "abc" } }
 ```
 
 Supported text `type` values in `apply_grid_filters`: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
+
+`apply_grid_filters` translates one expression per column: `!negation`, `^prefix`, `suffix$`, and `%`
+wildcards on text columns; comparisons, `10..20` ranges, and plain numbers on numeric columns. A blank
+or `-` text value and a `0` numeric value count as empty. It ignores columns missing from `field_map`.
 
 Pass `format_filter_value(col_id, display_value)` when DB values differ from filter labels.
 
@@ -998,16 +1376,21 @@ Pass `format_filter_value(col_id, display_value)` when DB values differ from fil
 [{ "colId": "registered_esoz", "sort": "desc" }]
 ```
 
-Only the first entry is applied; host supplies `field_map: colId → ORM path`.
+`apply_grid_sort` applies the first entry, keeps nulls last, and breaks ties by `-id`
+(`tie_breaker`). The host supplies `field_map: colId → ORM path`.
 
 ### Dictionary action
+
+A host endpoint can serve set-filter values itself, for example under `action=dictionary`:
 
 ```
 GET /api/products/?action=dictionary&field=record_match_status
 → { "values": ["…", "…"] }
 ```
 
-Wire `dictionaryUrl` in `gridOptions.context`.
+Set `extra={"dictionary_url": "/api/products/?action=dictionary"}`. The grid requests it with `field`,
+`grid`, the current page parameters, and `q`. Without a dictionary URL the checklist lists the loaded
+rows.
 
 ### Faceted set filter (package dictionary endpoint)
 
@@ -1019,33 +1402,45 @@ GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current params>
 → { "values": [{"value": "Adult", "count": 42}, …] }
 ```
 
-```javascript
-gridOptions.context = {
-  gridId: "doctors",
-  dictionaryUrl: "/grid/filter-dictionary/",
-  // …
-};
+```python
+extra={"dictionary_url": "/grid/filter-dictionary/"}
 ```
 
 Register a `FacetSource` per grid at startup so the endpoint can resolve the filtered
 source and count distinct values — see Faceted filtering (see section: filtering/facets.md) for the
-full callback contract and an NSZU example. Mount the route via
+full callback contract and an example. Mount the route via
 `include("grid_view_spec.backends.django.urls")` — Django integration (see section: integration/django.md).
 
 ### Python: `InfiniteGridParams`
 
 ```python
+from django.http import HttpRequest, JsonResponse
+
 from grid_view_spec.backends.django.ag_grid import (
     apply_grid_filters,
     apply_grid_sort,
     parse_infinite_params,
 )
+from grid_view_spec.backends.django.search import apply_queryset_search
 
-params = parse_infinite_params(request)  # default_page_size=100
-# params.start_row, params.end_row, params.search_query
-# params.visible_cols, params.filters, params.sort_model
-# params.action, params.action_field
+FIELD_MAP = {"sku": "sku", "name": "name", "cost": "cost"}
+
+
+def products_data(request: HttpRequest) -> JsonResponse:
+    params = parse_infinite_params(request)  # default_page_size=100
+    qs = Product.objects.all()
+    qs = apply_queryset_search(qs, params.search_query, fields=("sku", "name"))
+    qs = apply_grid_filters(qs, params.filters, FIELD_MAP)
+    qs = apply_grid_sort(qs, params.sort_model, FIELD_MAP)
+    page = qs[params.start_row : params.end_row]
+    return JsonResponse({
+        "data": list(page.values("id", "sku", "name", "cost")),
+        "lastRow": qs.count(),
+    })
 ```
+
+`params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
+raises `BadRequest`, which Django answers with status 400.
 
 ## AgGridPageSpec contract
 
@@ -1068,11 +1463,12 @@ PRODUCTS_PAGE_SPEC = AgGridPageSpec(
 | `label` | — | XLSX header, UI labels |
 | `hide` | `False` | Default visibility when no live grid snapshot |
 | `exportable` | `True` | Included in export resolution |
+| `column_filter` | `default` | Column filter kind |
 
 | `resolve_export_columns(spec, request)` input | Result |
 |-----------------------------------------------|--------|
 | `export_cols=a,b,c` (subset of exportable ids) | Those ids in request order |
-| `export_cols` absent or empty | All columns with `exportable=True` and `hide=False` |
+| `export_cols` absent, empty, or without any exportable id | All columns with `exportable=True` and `hide=False` |
 
 Constant: `EXPORT_COLS_PARAM = "export_cols"`.
 
@@ -1086,19 +1482,19 @@ Load assets once per page (base template, outside HTMX swaps):
 {% grid_view_spec_assets part='js' force_core=True %}
 ```
 
-AG Grid Community + SortableJS from CDN in the same base template.
+`render_grid_view_spec` marks the assets a page needs, so AG Grid files load only on AG Grid pages.
 
 ### Boot sequence
 
 ```mermaid
 sequenceDiagram
-  participant T as scripts.html
-  participant M as AgGridHost
+  participant T as GridView boot
+  participant M as AgGrid.Host
   participant G as gridApi
   participant A as GridView.AgGrid
   participant S as data API
 
-  T->>M: initGrid(container, gridOptions)
+  T->>M: initGrid()
   M->>M: resolve page state and native initialState
   M->>G: createGrid(initialState)
   Note over G: restored columns are present before first paint
@@ -1110,14 +1506,14 @@ sequenceDiagram
 ```
 
 ```javascript
-// This is a later dynamic-column update, after createGrid has made manager.gridApi.
-// PageState is resolved before grid creation and is not reapplied here.
-manager.gridApi.setGridOption("columnDefs", ProductColumns);
-manager.gridApi.setGridOption(
+// A later update by host code, after the grid is created.
+const host = GridView.byId.get("products");
+host.gridApi.setGridOption("columnDefs", ProductColumns);
+host.gridApi.setGridOption(
   "datasource",
   GridView.AgGrid.createInfiniteDatasource({
     url: "/api/products-data/",
-    manager: manager,
+    gridId: "products",
     getExtraParams: () => ({ period: "2025-01" }),
     onLastRow: (count) => { /* toolbar counter */ },
   })
@@ -1127,20 +1523,25 @@ manager.gridApi.setGridOption(
 Refreshing definitions keeps live width, visibility, pin, and order state for retained
 column ids; newly returned ids follow the refreshed definition order and removed ids
 disappear. Do not reapply startup `PageState` after a runtime refresh. See
-Dynamic columns (see section: tables/columns.md) for the source and anchor contract.
+[Dynamic columns](columns.md#dynamic-columns) for the source and anchor contract.
 
 ### `gridOptions.context`
 
+A rendered spec fills the context itself. A hand-wired grid sets it:
+
 | Key | Default | Contract |
 |-----|---------|----------|
-| `gridId` | — | Equals `grid_id` in `scripts.html` and `GridPreference.grid_id` |
+| `gridId` | — | Equals the block id and `GridPreference.grid_id` |
 | `syncUrlState` | `true` | `history.replaceState` for `q`, `filters`, `urlPageStateKeys` |
 | `urlPageStateKeys` | keys from `getPageState()` | Domain params mirrored to URL |
 | `getPageState()` | — | Returns `{ period: ["2024-01"], … }` for filter bar |
 | `applyPageState(state, opts)` | — | Restores domain filter bar |
-| `onFilterChanged(manager)` | — | Hook after AG filter change (export sync) |
-| `onDataReload(manager)` | — | Hook after manual search reload; otherwise export links are synced automatically |
+| `onFilterChange(host)` or `onFilterChanged(host)` | — | Hook after AG filter change (export sync) |
+| `onDataReload(host)` | — | Hook after manual search reload; otherwise export links are synced automatically |
 | `dictionaryUrl` | — | Base URL for set-filter dictionary fetch |
+
+`document` receives `cm-grid-ready` after the grid is created and `cm-grid-state-change` when its
+state changes, both with `detail.gridId`.
 
 The rendered spec identity and optional `GridViewConfig.page_state_scope` select
 browser page state. GridViewSpec does not read renderer-specific browser keys.
@@ -1148,14 +1549,15 @@ browser page state. GridViewSpec does not read renderer-specific browser keys.
 ### Export href sync
 
 ```javascript
-GridView.AgGrid.syncExportHref(linkEl, manager, {
+GridView.AgGrid.syncExportHref(linkEl, host, {
   getExtraParams: () => ({ period: "2025-01" }),
   exportColumns: true,  // writes export_cols (default true)
 });
 ```
 
 `syncExportHref` accepts either a runtime handle or a grid id string. `syncExportLinks`
-updates every `[data-cm-export-sync][data-cm-grid-id="…"]` link for the grid.
+updates every `[data-cm-export-sync][data-cm-grid-id="…"]` link for the grid. Both write the search,
+filters, sort, and visible columns of the grid.
 
 ```javascript
 GridView.AgGrid.syncExportHref(linkEl, "products", {
@@ -1164,7 +1566,8 @@ GridView.AgGrid.syncExportHref(linkEl, "products", {
 GridView.AgGrid.syncExportLinks("products");
 ```
 
-Call on first load and on filter/column/search changes; invoke again in link `onclick` before navigation.
+Toolbar export links stay in sync without host code. A host link outside the toolbar calls
+`syncExportHref` on first load and after filter, column, and search changes.
 
 | `syncExportHref` option | Default | Effect |
 |-------------------------|---------|--------|
@@ -1173,52 +1576,35 @@ Call on first load and on filter/column/search changes; invoke again in link `on
 
 ## Page wiring
 
-### Template (GridViewSpec v2)
+### Template
 
 ```django
 {% load grid_view_spec %}
 {% render_grid_view_spec page.spec page.rows %}
-{% grid_view_spec_assets part='ag_grid' %}
 ```
 
-For hand-wired AG-Grid pages (without full spec render), load assets in base layout:
+Render the spec before the asset tags run, or call
+`grid_view_spec.backends.django.assets.mark_assets_from_spec(request, spec)` in the view when the
+styles are emitted in `<head>`. `{% grid_view_spec_assets part='ag_grid' %}` adds only the AG Grid
+scripts; use it when the page shell already emitted the core bundle.
 
-```django
-{% grid_view_spec_assets part='css' %}
-{# … page body with #products-grid … #}
-{% grid_view_spec_assets part='js' force_core=True %}
-{% grid_view_spec_assets part='ag_grid' %}
-```
+### Saved presets and searches
 
-Column settings and export hrefs use `{% grid_view_spec_assets %}` with toolbar blocks.
-
-### Host view
-
-```python
-import json
-from grid_view_spec.backends.django.models import GridPreference
-
-def products_view(request):
-    presets, searches = {}, []
-    if request.user.is_authenticated:
-        pref = GridPreference.objects.filter(user=request.user, grid_id="products").first()
-        if pref:
-            presets, searches = pref.col_presets, pref.searches
-    return render(request, "products.html", {
-        "ag_grid_presets": json.dumps(presets),
-        "ag_grid_searches": json.dumps(searches),
-    })
-```
+`DjangoGridViewHost` loads the presets and searches of the signed-in user for the block id and passes
+them to the grid. The view does not add them to the template context.
 
 ### Save preferences URL (host-mounted)
 
-Package ships `save_grid_settings` view; host registers it with name **`api_grid_preferences`**:
+Include `grid_view_spec.backends.django.urls`, or register the view under the name
+**`api_grid_preferences`**:
 
 ```python
-from grid_view_spec.backends.django.views import save_grid_settings
+from django.urls import path
+
+from grid_view_spec.backends.django.views import save_grid_prefs
 
 urlpatterns = [
-    path("api/grid/preferences/", save_grid_settings, name="api_grid_preferences"),
+    path("api/grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
 ]
 ```
 
@@ -1226,25 +1612,27 @@ urlpatterns = [
 
 ```django
 <a href="{% export_xlsx_href 'products' period=period_filter %}"
-   id="products-xlsx"
-   onclick="syncProductsExport();">XLSX</a>
+   data-cm-export-sync data-cm-grid-id="products">XLSX</a>
 ```
 
 ```python
-register_xlsx_export("products_page", build_products_xlsx_job, filename_fn=…)
+from grid_view_spec.export import register_xlsx_export
+
+register_xlsx_export("products", build_products_xlsx_job)
 ```
+
+See XLSX export (see section: export/xlsx.md) for the builder contract.
 
 ## Persistence
 
-Column settings UI lives in `grid-view.min.js` (`GridView.createColumnSettings`).
-`AgGridHost` binds it after `gridApi` initialization; Simple Table uses the DOM
-adapter. See Column settings (see section: tables/settings.md).
+Column settings live in the core bundle (`GridView.createColumnSettings`). The grid host binds them
+after it creates the grid; the simple table uses the DOM adapter. See Column settings (see section: tables/settings.md).
 
 AG Grid uses two persistence mechanisms:
 
 | Mechanism | Identity | Contents |
 |-----------|----------|----------|
-| Browser-local `GridView.PageState` | `spec.id` + optional scope + namespace | `grid.<block-id>.columns` and `grid.<block-id>.ag_grid` snapshots |
+| Browser-local `GridView.PageState` | `spec.id` + optional scope + namespace | `grid.<block-id>.columns`, `grid.<block-id>.ag_grid`, and `grid.<block-id>.presets` |
 | Named `GridPreference` | Authenticated user + `grid_id` | User-named column presets and saved search bookmarks |
 
 The URL is not a persistence mechanism. It carries shareable request state. URL
@@ -1263,54 +1651,32 @@ layout without writing it to Django. Named presets and searches use
 | AG filters | URL `?filters=` → browser-local page state |
 | Host URL state | Host URL value → host page-state namespace |
 
-See Page state (see section: persistence/page-state.md) for namespaces and compatibility.
+See Page state (see section: persistence/page-state.md) for namespaces.
 See Saved preferences (see section: persistence/preferences.md) for the named-preference API.
 
 ## Integration checklist
 
 | # | Requirement |
 |---|-------------|
-| 1 | AG Grid + Sortable CDN in base template |
-| 2 | `{% grid_view_spec_assets part='js' force_core=True %}` once per page |
-| 3 | `grid_id` = `context.gridId` = `GridPreference.grid_id` |
-| 4 | `ag_grid_presets`, `ag_grid_searches` in view context |
-| 5 | `api_grid_preferences` → `save_grid_settings`; `migrate grid_view_spec_django` |
-| 6 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
-| 7 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + `syncExportHref` |
-| 8 | Late `columnDefs`: `reapplyPersistedState()` before datasource |
+| 1 | `{% grid_view_spec_assets part='css' %}` and `part='js' force_core=True` once per page |
+| 2 | Block id = `GridPreference.grid_id` = facet source id |
+| 3 | `include("grid_view_spec.backends.django.urls")`; `migrate grid_view_spec_django` |
+| 4 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
+| 5 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + a registered builder |
 
 ## Runtime constraints
 
 | Rule | Detail |
 |------|--------|
-| HTMX | AG Grid CDN and bundle load outside swapped fragments |
+| HTMX | The core bundle loads outside swapped fragments; it loads AG Grid on demand after a swap |
 | Search | Infinite model uses server `q`; not `quickFilterText` |
 | Export | Server XLSX via registered builder — XLSX export (see section: export/xlsx.md) |
 | License | AG Grid Community 31.x APIs only |
 
-## Filtered KPI strip
+## KPI and charts on grid rows
 
-```django
-{% render_grid_kpi_strip kpi_specs columns=4 %}
-```
-
-```javascript
-GridView.bindGridKpis({ gridAdapter: GridView.createAgGridAdapter(gridApi) });
-```
-
-See KPI and charts (see section: visualization/kpi-charts.md).
-
-## Reference: host integration
-
-| Layer | Module |
-|-------|--------|
-| Spec | `dashboard/items/ag_grid/spec.py` |
-| API | `ag_grid/api.py`, `queryset.py`, `fields.py`, `serializers.py` |
-| XLSX | `export.py` — builder key `items_grid` |
-| Columns | your frontend `columnDefs` |
-| Templates | `_grid_options.html`, `_grid_scripts.html`, `_toolbar.html` |
-
-Typical config: `grid_id="items"`, data endpoint `GET /api/items/data/`.
+`GridView.createAgGridAdapter(gridApi)` exposes the filtered rows of a grid to KPI strips and charts.
+See [KPI and charts](../visualization/kpi-charts.md#bind-to-ag-grid-rows).
 
 ## API reference
 
@@ -1327,78 +1693,84 @@ Typical config: `grid_id="items"`, data endpoint `GET /api/items/data/`.
 
 # Filter semantics
 
-Search and column filters use one matching contract across Simple Table, AG-Grid, exports, and the
-browser. The same query string should produce the same visible rows on every surface.
+Toolbar search and column filters share one expression syntax. The browser engine
+(`frontend/src/grid-view/search/`) and the Python engine (`grid_view_spec.search`) implement it. Database filtering supports a part of it; see
+Server filtering (see section: filtering/server.md).
 
 ## Search profiles
 
-Each column declares how its filter popover behaves via `Column.column_filter`:
+`GridViewColumn.filter` selects the profile of the column filter:
 
-| Value | Use for | Syntax |
-|-------|---------|--------|
-| `default` | General text or value columns | text, phrases, smart combiners, numeric expressions, wildcards |
-| `text` | Text-only columns | text, phrases, smart combiners, wildcards |
-| `numeric` | Numeric columns | comparisons, ranges, wildcards |
-| `list` | Checklist columns | set/list model plus expression support |
-| `nosearch` | Actions, buttons, service columns | no filter UI; excluded from toolbar search |
+| Profile | `GridViewColumn.filter` | Syntax |
+|---------|-------------------------|--------|
+| `default` | `None`, or a type not listed below | text, phrases, smart combiners, numeric expressions, wildcards |
+| `text` | `type="text"` | text, phrases, smart combiners, wildcards |
+| `numeric` | `type="number"` | combiners, comparisons, ranges, wildcards |
+| `list` | `type="set"` | value checklist |
+| `nosearch` | `None` with `searchable=False` | no filter control |
 
-Toolbar search uses the `toolbar` profile (same smart syntax as `default`, plus `label:term` scoping).
-
-Aliases such as `column_text`, `set`, and `none` still work; new code should use the values above.
+The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query
+with syntax outside the profile is not applied: a `numeric` column takes `=20`, not a plain `20`.
 
 ## Filter channels
 
 | Channel | Request param | UI | Scope |
 |---------|---------------|-----|-------|
-| Toolbar search | `q` | Toolbar or table search input | Row haystack across visible searchable columns |
+| Toolbar search | `GridViewSearch.param` (default `q`) | Toolbar search input | Visible columns of a simple-table row; the server searches `searchable` columns |
 | Column expression | `col_q` (string per key) | Header popover | One column |
 | Column list | `col_q` (set/list model) | Header checklist | One column |
-| AG-Grid set filter | `filters` | SmartFilter checklist | One column |
+| AG Grid column filters | `filters` | Header popover or checklist | One column |
 
 FilterBar parameters such as `period` or `department` are **page-level** filters. Apply them in the
 host loader before rows, KPIs, charts, and exports are built.
 
 ## Application order
 
-Apply filters in this order on server and client:
+1. Page-level FilterBar / queryset parameters, in the host loader
+2. Column filters: `col_q` for the simple table, `filters` for AG Grid (AND across columns)
+3. Toolbar `q` on the row
 
-1. Page-level FilterBar / queryset parameters  
-2. Column `col_q` filters (AND across columns)  
-3. Toolbar `q` on the row haystack  
-4. AG-Grid set filters from `filters` (AND across columns)  
-
-Simple Table client code applies `col_q` then `q`. Server export uses the same order through
-`filter_table_for_request()` and `resolve_simple_table_for_export()`.
+The simple table applies `col_q` and then `q` in the browser. Server rendering and export of a simple
+table do the same through `grid_view_spec.search.row_filter.filter_rows_for_export`.
 
 ## Toolbar search (`q`)
 
-Smart syntax:
-
 | Syntax | Meaning |
 |--------|---------|
+| `alpha` | Contains, ignoring case and spaces |
+| `alpha beta` | Contains the phrase, ignoring case |
 | `alpha,beta` | OR groups (`/` and `\` also accepted outside quotes) |
 | `alpha+beta` | AND inside one group |
 | `-term` | Exclude term |
+| `!term` | Negate one term; the term may be an expression, for example `!>10` |
 | `"literal phrase"` | Quoted literal |
-| `>10`, `<=20`, `10..20` | Numeric comparison or inclusive range |
-| `%fin%`, `oper%`, `%ions` | Contains, prefix, suffix wildcard |
+| `>10`, `>=10`, `<20`, `<=20`, `=20` | Numeric comparison |
+| `10..20` | Inclusive numeric range |
+| `^fin`, `fin%` | Starts with |
+| `ions$`, `%ions` | Ends with |
+| `%fin%` | Contains |
 
-Column scope is toolbar-only: `лікарів:10..20` limits that term to columns whose label matches.
-Column popovers do not use `:` scoping because they are already bound to one column key.
+`-term` and `!term` differ in scope: `-` belongs to the query syntax and excludes rows from its AND
+group; `!` belongs to the term and also works where a single expression is expected, such as the AG
+Grid column filter.
+
+Column scope is toolbar-only: `beds:10..20` limits that term to columns whose label matches.
+Column popovers do not use `:` scoping because they are already bound to one column.
 
 ## Column filters (`col_q`)
 
-`col_q` is a JSON object keyed by column key. Values are expression strings or set/list models:
+`col_q` is a JSON object keyed by column id. Values are expression strings or set/list models:
 
 ```text
 col_q={"amount": ">1000", "name": "%Alpha%", "status": {"values": ["Open"]}}
 ```
 
-Expression strings use the same parser as toolbar search, but the haystack is one cell.
+Expression strings use the same parser as toolbar search, but match one cell. AG Grid sends its column filters
+in `filters`; see [Filter JSON](../tables/ag-grid.md#filter-json-filters-param).
 
 ## Set/list model
 
-Shared by Simple Table list columns and AG-Grid SmartFilter:
+Shared by simple-table and AG Grid checklists:
 
 ```json
 null
@@ -1413,17 +1785,20 @@ null
 | `null` / missing | Filter inactive |
 | `{"mode": "empty"}` | Blank, dash, or null cells |
 | `{"mode": "non_empty"}` | Non-empty cells |
-| `{"values": [...]}` | Selected values (`exact` or `any_token` per column) |
+| `{"values": [...]}` | Selected values (`exact` or `any_token`); an empty list matches nothing |
 
-Use `Column(filter_match="any_token")` when a cell holds multiple space-separated tokens.
+In the simple table, `GridViewColumn.extra={"filter_match": "any_token"}` compares a cell that holds
+several values; the row lists them as a JSON array in `<field>__filter_tokens`.
+
+`GridViewFilterState` values of a `set` filter in Python always name both keys, for example
+`{"values": ["Open"], "match": "exact"}`.
 
 ## Export parity
 
-PDF, XLSX, and server-rendered tables should replay the same GET parameters: FilterBar params,
-`q`, `col_q`, and `export_cols` for column visibility.
-
-For Simple Table: `filter_table_for_request()` or `resolve_simple_table_for_export()`.
-For flat artifacts: `resolve_artifact_table_for_export()`.
+Export links carry the same GET parameters as the page: FilterBar params, `q`, `col_q`, and
+`export_cols` for column visibility. For a simple table the export pipeline applies `col_q` and `q` to
+the builder's rows. It reads a `col_q` expression as plain contained text and does not apply value
+lists, so a page that depends on column expressions or checklists filters its rows in the loader.
 
 ## Related
 
@@ -1434,8 +1809,8 @@ For flat artifacts: `resolve_artifact_table_for_export()`.
 
 ## Conformance
 
-Python and TypeScript implementations share JSON fixtures under `tests/fixtures/`. When behaviour
-changes, update both sides and run `tests/test_filter_conformance.py` and
+The expected results live in JSON fixtures under `tests/fixtures/`. When behaviour changes, update the
+Python and TypeScript engines and run `tests/test_search_operators.py` and
 `npm run test:conformance` in `frontend/`.
 
 
@@ -1457,7 +1832,7 @@ changes, update both sides and run `tests/test_filter_conformance.py` and
 | HTTP export routes | mount `grid_view_spec.backends.django.urls` (or explicit views) | views + registry |
 | Builder registration | `AppConfig.ready()` | `register_pdf_export`, `register_xlsx_export` |
 | Export links in spec | `GridViewExportAction` blocks or `export_*_href()` | pipeline + href helpers |
-| AG-Grid data API | host JSON endpoint | `ag_grid` helpers, `AgGridPageSpec` |
+| AG Grid data API | host JSON endpoint | helpers in `grid_view_spec.backends.django.ag_grid` |
 
 ## Recommended module layout
 
@@ -1465,7 +1840,7 @@ changes, update both sides and run `tests/test_filter_conformance.py` and
 myapp/dashboard/entities/
   page_data.py      # load_entity_page(request) -> EntityPageData
   export.py         # register_*_exports()
-  views.py            # render HTML only
+  views.py          # render HTML only
 ```
 
 Register once in `apps.py`:
@@ -1573,6 +1948,10 @@ GridViewActions(
 )
 ```
 
+`format` is `pdf`, `xlsx`, or `csv`; `csv` has no bundled route and needs an `endpoint`.
+Without a `builder` parameter the link uses `spec.id` as the key. `include_state=True`
+(default) carries the current search and filter parameters into the link.
+
 Or build URLs in Python:
 
 ```python
@@ -1581,16 +1960,38 @@ from grid_view_spec.backends.django.hrefs import export_xlsx_href
 href = export_xlsx_href("entities_list", q=request.GET.get("q", ""))
 ```
 
-## AG-Grid export
+## AG Grid export
 
-For `backend="ag_grid"` tables, the export builder still returns `GridViewExportJob` with the same spec/rows the HTML page uses. Replay filters from `ctx` (same GET params as the data API). Optional `export_cols` query param selects visible columns — see AG-Grid integration (see section: tables/ag-grid.md).
+The export pipeline prints only tables with `backend="simple"`. For an AG Grid page, the builder
+returns a spec with a simple table that reuses the same columns, and loads the rows itself:
+
+```python
+from dataclasses import replace
+
+from grid_view_spec.types import GridViewTable
+
+def _stock_job(host, ctx):
+    page = load_stock_page(ctx.request)
+    export_table = GridViewTable(id="stock", columns=STOCK_COLUMNS)  # backend="simple"
+    return GridViewExportJob(
+        spec=replace(page.spec, blocks=(export_table,)),
+        rows=tuple(query_stock_rows(ctx.request)),
+        table_id="stock",
+    )
+```
+
+Without a simple table, XLSX export fails with `ExportTableNotFoundError` (HTTP 400 in the Django
+view) and the PDF report cannot use the
+table's columns. Replay filters from `ctx.request`: the AG Grid runtime adds its `filters` and
+`sort` JSON to the export link, and `parse_infinite_params` reads them. The optional
+`export_cols` parameter selects visible columns — see AG Grid integration (see section: tables/ag-grid.md).
 
 ## Invariants
 
 1. **Never put row data in URLs** — rebuild from ORM in the loader.
 2. **One builder key per screen** — matches `?builder=` in export URLs.
 3. **One loader** — HTML and export call the same `load_*_page`.
-4. **Filter params in GET** — export context reads the same `q`, filter ids, and `export_cols` as the HTML view.
+4. **Filter params in GET** — the loader reads the same `q` and filter ids for HTML and export; the pipeline applies `q`, `col_q`, and `export_cols`.
 
 ## Related
 
@@ -1613,6 +2014,11 @@ doc_type: api
 # Python types — public import map
 
 Import from **`grid_view_spec`** at host boundaries. Do not copy type trees locally.
+
+The package root exports `GridViewSpec`, `GridViewBlock`, `GridViewTable`, `GridViewToolbar`,
+`CurrencyFormatter`, `DateTimeFormatter`, `format_datetime_value`, `normalize_spec`,
+`validate_spec`, `spec_from_wire`, `spec_to_wire`, and `__version__`. Everything else comes from the
+modules below.
 
 ## Core spec
 
@@ -1653,6 +2059,38 @@ from grid_view_spec.types import (
 )
 ```
 
+`GridViewCardGroups` and `GridViewCardGroup` are not re-exported; import them from
+`grid_view_spec.types.content`.
+
+## Other `grid_view_spec.types` exports
+
+| Topic | Names |
+|-------|-------|
+| Actions | `GridViewAction`, `GridViewButtonAction`, `GridViewLinkAction`, `GridViewMenuAction`, `GridViewOverlayAction`, `GridViewSelectAction`, `GridViewSelectOption`, `GridViewConfirmConfig`, `GridViewConfirmTone` |
+| Tables | `GridViewColumnSource`, `GridViewDataSource`, `GridViewEditor`, `GridViewSort`, `GridViewSortState`, `GridViewTableEdit`, `GridViewTableFooter`, `GridViewTableHeader`, `GridViewTableSettings` |
+| Filters | `GridViewFilterOption`, `GridViewFilterState`, `GridViewFilterValue`, `GridViewFilterDrawerPanel`, `GridViewFilterDrawerSection`, `GridViewSetPresets`, `SetFilterModel` |
+| Forms | `GridViewFieldset`, `GridViewFieldCondition`, `GridViewValidator`, `GridViewLocale`, `GridViewTranslationEnvelope` |
+| Header, navigation, tabs | `GridViewEntity`, `GridViewFact`, `GridViewNavItem`, `GridViewNavLevel`, `GridViewTab` |
+| Content and media | `GridViewTemplate`, `GridViewTemplateAsset`, `GridViewImageVariant` |
+| KPI and charts | `KpiSpec`, `KpiAggregate`, `ChartType`, `ChartDataSource`, `ColumnFormat`, `CHART_PALETTE`, `chart_palette_color` |
+| Layout and page | `GridViewStyle`, `GridViewTrustedStyle`, `GridViewMeta`, `GridViewBlock`, `GridViewBlockBase`, `GridViewBlockType`, `BlockType` |
+| Lazy blocks | `GridViewLazyBlock`, `GridViewLazyDefaults`, `GridViewLazyResponse` |
+| Host | `GridViewHost`, `GridViewHostConfig`, `GridPrefs` |
+| Validation | `GridViewResult`, `GridViewDiagnostic`, `GridViewPolicy` |
+| Wire shapes | `ChartSpecWire`, `ChartOverlayWire`, `SeriesSpecWire`, `ColumnSpecWire`, `KpiSpecWire` |
+| A2UI | `A2UICatalog`, `A2UIIntent`, `A2UIPatch`, `A2UIPatchOp`, `A2UISurface` |
+
+## Validation and wire
+
+```python
+from grid_view_spec import normalize_spec, spec_from_wire, spec_to_wire, validate_spec
+
+result = validate_spec(spec)
+result.ok, result.diagnostics
+```
+
+`validate_spec` and `spec_from_wire` return `GridViewResult`. See JSON Schema (see section: reference/json-schema.md).
+
 ## Export
 
 ```python
@@ -1666,6 +2104,14 @@ from grid_view_spec.export.xlsx import XlsxReport, XlsxSheet
 
 Builders: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
 
+`grid_view_spec.export` re-exports these names and adds:
+
+| Purpose | Names |
+|---------|-------|
+| Registry | `get_pdf_export`, `get_xlsx_export`, `clear_pdf_exports`, `clear_xlsx_exports`, `register_export_template_dir` |
+| Pipeline | `ExportRequestContext`, `GridViewExportPayload`, `ResolvedExportTable`, `build_export_payload`, `resolve_export_table`, `render_pdf_html`, `render_xlsx_report`, `spec_to_html` |
+| Workbook layout | `XlsxCell`, `XlsxRow`, `XlsxColWidth`, `XlsxMergeRange` |
+
 ## Django backend
 
 ```python
@@ -1677,25 +2123,57 @@ from grid_view_spec.backends.django.ag_grid import (
     apply_grid_filters,
     apply_grid_sort,
     parse_active_col_ids,
+    resolve_export_columns,
 )
+from grid_view_spec.backends.django.facets import compute_queryset_facets
+from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
 from grid_view_spec.backends.django.hrefs import export_pdf_href, export_xlsx_href
 from grid_view_spec.backends.django.models import GridPreference
 ```
 
+`grid_view_spec.backends.django` exports `DjangoGridViewHost`, `DjangoOrmPrefs`, `django_host`, and
+the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_response`,
+`save_grid_prefs`. Import `GridPreference` only after Django has loaded its apps.
+
+## Other hosts
+
+```python
+from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
+from grid_view_spec.backends.jinja2.renderer import render_html
+from grid_view_spec.backends.starlette.host import StarletteGridViewHost
+from grid_view_spec.backends.starlette.routes import page_route
+from grid_view_spec.backends.starlette.static import grid_static_mount
+from grid_view_spec.backends.fastapi import mount_page
+from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
+```
+
+See Host contract (see section: integration/host-contract.md).
+
 ## Search (ORM)
 
 ```python
-from grid_view_spec.backends.django.search import apply_queryset_search
-from grid_view_spec.search.smart import parse_smart_query, apply_smart_queryset_search
+from grid_view_spec.backends.django.search import (
+    apply_queryset_search,
+    parse_column_filters_from_request,
+)
+from grid_view_spec.backends.django.queryset_search import apply_smart_queryset_search
+from grid_view_spec.search.smart import parse_smart_query
 from grid_view_spec.search.column import parse_column_filters
+from grid_view_spec.search.facet_registry import FacetSource, register_facet_source
+from grid_view_spec.search.facets import apply_faceted_options, compute_row_facets
 ```
 
 ## Render
 
 ```python
 from grid_view_spec.render import render_grid_view_spec, build_render_context
+
+html = render_grid_view_spec(spec, rows, host=host)
 ```
+
+`backend="context"` returns the `GridViewRenderContext` and `backend="json"` a wire dictionary.
+The module also exports the context types `GridViewAssetPlan` and `GridViewResolvedBlock`.
 
 Strict typing: package ships `py.typed`; run `basedpyright --warnings` on host code that constructs specs.
 
@@ -1771,22 +2249,39 @@ Page state (see section: persistence/page-state.md).
 
 # Template tags
 
-Load with `{% load grid_view_spec %}`.
+Load with `{% load grid_view_spec %}`. The tag library comes with the
+`grid_view_spec.backends.django` app.
 
 ## Page assets (unified loader)
 
-One tag loads CSS or JS; `render_grid_view_spec` marks AG-Grid/chart requirements on the request.
+One tag loads CSS or JS; `render_grid_view_spec` marks AG Grid and chart requirements on the request.
 
 | Tag | Where |
 |-----|-------|
 | `{% grid_view_spec_assets part='css' %}` | `<head>` |
-| `{% grid_view_spec_assets part='js' force_core=True %}` | before `</body>` — loads `gridviewspec.min.js`, optional AG-Grid/charts |
+| `{% grid_view_spec_assets part='js' force_core=True %}` | before `</body>` — loads `gridviewspec.min.js` and, when marked, AG Grid, charts, and the filter workspace |
 
-HTMX partial reload after the main JS bundle already ran:
+| Argument | Default | Effect |
+|----------|---------|--------|
+| `part` | `'js'` | `'css'`, `'js'`, or `'ag_grid'` |
+| `force_core` | `False` | Emit the core bundle even when nothing on the request asked for it |
+| `force_ag_grid` | `False` | Emit AG Grid assets without the request mark |
+| `force_charts` | `False` | Emit ECharts and the chart bundle without the request mark |
+
+Each part is emitted once per request; a repeated call emits nothing.
+
+The CSS tag usually runs before `render_grid_view_spec`, so it cannot see the mark. The runtime
+then adds the AG Grid stylesheets at boot. To have them in `<head>`, pass `force_ag_grid=True`,
+or call `mark_assets_from_spec(request, spec)` from `grid_view_spec.backends.django.assets` in
+the view.
+
+Partial that brings an AG Grid table after the main JS bundle already ran:
 
 ```django
 {% grid_view_spec_assets part='ag_grid' %}
 ```
+
+It emits scripts only, no CSS, and only when the request is marked or `force_ag_grid=True` is set.
 
 ## GridViewSpec
 
@@ -1794,15 +2289,22 @@ HTMX partial reload after the main JS bundle already ran:
 {% render_grid_view_spec page.spec page.rows %}
 ```
 
-Lazy HTMX blocks: `/grid/lazy/` — Django integration (see section: integration/django.md).
+`page.rows` is optional; AG Grid tables with a datasource do not need it. The tag reads
+`request` from the template context, so render with a request and keep the
+`django.template.context_processors.request` context processor enabled.
+
+Lazy blocks: `/grid/lazy/` — [Django integration](../integration/django.md#lazy-blocks).
 
 ## CDN helpers
 
 | Tag | Purpose |
 |-----|---------|
-| `{% sortable_cdn_url %}` | SortableJS (column settings) |
-| `{% ag_grid_cdn_url %}` | AG-Grid Community |
+| `{% sortable_cdn_url %}` | SortableJS (column settings) — the host adds this script |
+| `{% ag_grid_cdn_url %}` | AG Grid Community; the vendored static file unless a CDN URL is configured |
 | `{% echarts_cdn_url %}` | Apache ECharts |
+
+`grid_view_spec_assets` already loads AG Grid and ECharts. Use their URL tags only on pages
+that need the libraries on their own.
 
 ## Export URLs
 
@@ -1810,6 +2312,12 @@ Lazy HTMX blocks: `/grid/lazy/` — Django integration (see section: integration
 |-----|---------|
 | `{% export_pdf_href builder … %}` | PDF export GET URL |
 | `{% export_xlsx_href builder … %}` | XLSX export GET URL |
+
+Keyword arguments become query parameters; empty values are dropped:
+
+```django
+<a href="{% export_xlsx_href 'orders' q=request.GET.q %}">Excel</a>
+```
 
 Prefer **`GridViewExportAction`** in the spec. Python: `grid_view_spec.backends.django.hrefs`.
 
@@ -1838,10 +2346,8 @@ After `{% grid_view_spec_assets part='js' force_core=True %}`, one script initia
 | `GridView.bootScope(scope?)` | Scan a DOM subtree (default `document`) and boot tables, filters, KPI, charts, column settings, and GridViewSpec roots |
 | `GridView.boot(root?)` | Boot one element, or re-run scope boot when omitted |
 
-| `GridView.confirm(options)` | Show unified modal confirmation dialog (returns `Promise<boolean>`) |
-| `GridView.notify(options)` | Show toast notification in unified notification stack |
-`DOMContentLoaded` and HTMX `afterSwap` call `GridView.bootScope()`. Do not load separate chart, KPI,
-or artifact boot scripts.
+The script from the JS tag calls `GridView.bootScope(document)` on `DOMContentLoaded`, and the
+runtime boots elements swapped by HTMX (`htmx:afterSwap`, `htmx:oobAfterSwap`).
 
 ## Loading scripts
 
@@ -1854,8 +2360,16 @@ or artifact boot scripts.
 
 Load order:
 
-1. Inline — `GridView.preferencesUrl`, `GridViewI18n`  
-2. `gridviewspec.min.js` — unified runtime  
+1. Inline — `GridView.preferencesUrl`, `window.GridViewI18n`, `window.__GridViewAssets`
+2. AG Grid library, on AG Grid pages
+3. `gridviewspec.min.js` — core runtime
+4. `gridviewspec-filter-workspace.min.js`, `gridviewspec-ag-grid.min.js`, and ECharts with
+   `gridviewspec-charts.min.js`, each only when the page needs it
+5. Inline — boot call
+
+`window.__GridViewAssets` holds the URLs that `GridView.assets.ensureAgGrid()`,
+`ensureCharts()`, and `ensureFilterDrawerWorkspace()` use to load a bundle that the page did not
+start with.
 
 Inclusion tags (`render_grid_view_spec`, …) only **mark** which optional bundles a page
 needs; the actual ``<script>``/``<link>`` tags are emitted by ``{% grid_view_spec_assets %}``.
@@ -1863,38 +2377,114 @@ Always call it once per page (CSS in ``<head>`` + JS before ``</body>``).
 
 ### Declarative confirmation
 
-Managed GridView action, cell-action, and link dispatch paths read `data-cm-confirm` as a
-JSON string or object. Cancellation prevents the managed action, while acceptance invokes it
-once. Plain DOM buttons, links, and forms are not intercepted by this attribute. Boot also
-adapts global `window.confirm` and `window.alert`, and bridges `htmx:confirm`.
+GridView actions, cell actions, and links (`<a data-cm-confirm>`) read `data-cm-confirm` as a
+JSON string or object. Cancellation prevents the action, while acceptance invokes it once. Plain
+buttons and forms are not intercepted by this attribute. The runtime also answers `htmx:confirm`
+with the same dialog and shows `window.alert` messages as error toasts. It does not replace
+`window.confirm`.
 
-**Globals the host must provide** (before the bundle):
+### Globals from the host
 
 | Global | Required for |
 |--------|----------------|
-| `echarts` | Charts |
-| `Sortable` | Column drag-reorder in settings modal |
+| `Sortable` | Column drag-reorder in the settings panel — `{% sortable_cdn_url %}` |
 
-Use `{% echarts_cdn_url %}` and `{% sortable_cdn_url %}` or your own CDN links.
+ECharts and AG Grid load through the asset tag or on demand.
 
-### AG-Grid pages
+### AG Grid pages
 
-Load CDN scripts, `ag-grid-host.js`, and boot JSON — see AG-Grid integration (see section: tables/ag-grid.md).
+Boot JSON comes from the rendered spec; the host writes no boot script. See
+AG Grid integration (see section: tables/ag-grid.md).
+
+## Handlers
+
+Register handlers after the bundle and before `DOMContentLoaded`. In Django use the
+[`after_grid_view_js` block](../integration/django-host-extensions.md#asset-and-script-order).
+
+| API | Handler receives | Handler returns |
+|-----|------------------|-----------------|
+| `GridView.registerRenderer(id, fn)` | AG Grid cell params plus `column.extra` | HTML string or DOM element |
+| `GridView.registerAction(id, fn)` | `{ rowId, gridId, params, selectedValue, event, source }`; `source` is `row`, `cell`, `batch`, or `keyboard` | Nothing |
+| `GridView.registerCommit(id, fn)` | `{ rowId, gridId, columnId, field, oldValue, newValue, changes }` | `false` or `{ ok, status, message, row }`; may be a promise |
+| `GridView.registerDrop(id, fn)` | `{ treeId, sourceId, targetId, sourceType, targetType, position }`; `position` is `inside` or `after` | `true` once the move is saved; may be a promise |
+
+A renderer's string is inserted as HTML: escape every row value in it, quotes included, or return a
+DOM element and set `textContent`.
+
+`GridView.invokeAction`, `invokeCommit`, and `invokeDrop` run a registered handler by id.
+
+```javascript
+GridView.registerAction("archive_order", async function (ctx) {
+  var response = await fetch("/orders/" + encodeURIComponent(ctx.rowId) + "/archive/", {
+    method: "POST",
+    headers: { "X-CSRFToken": csrfToken },
+  });
+  GridView.notify(
+    response.ok
+      ? { message: "Order archived", tone: "success" }
+      : { message: "Archive failed", tone: "error" }
+  );
+});
+```
+
+## Dialogs and notifications
+
+`GridView.confirm(options)` returns `Promise<boolean>`. Pass a message string or an object:
+
+| Option | Values |
+|--------|--------|
+| `title`, `message`, `confirmText`, `cancelText` | Text |
+| `tone` | `default`, `primary`, `warning`, `danger` |
+| `closeOnBackdrop` | `true` by default |
+
+`GridView.notify(options)` shows a toast and returns `{ id, element, dismiss }`. Pass a message
+string or an object:
+
+| Option | Values |
+|--------|--------|
+| `id`, `title`, `message` | Text |
+| `tone` | `info` (default), `success`, `warning`, `error`, `danger` |
+| `duration` | Milliseconds, default `4000`; `0` or less keeps the toast open |
+| `action` | `{ label, onClick }` |
+
+See Dialogs and notifications (see section: blocks/dialogs-notifications.md).
+
+## Events
+
+The runtime dispatches these DOM events:
+
+| Event | Target | `detail` |
+|-------|--------|----------|
+| `cm-filter-change` | `document`, or the filter bar (bubbles) after a facet refresh | `{ state, bar }`; a facet refresh adds `facetsRefreshComplete: true` |
+| `cm-grid-state-change` | `document` | `{ gridId }`, or `{ source: "column-filter" }` for a simple table |
+| `cm-grid-ready` | `document` | `{ gridId }`, when an AG Grid table is ready |
+| `cm:row-saved` | Simple table (bubbles) | `{ rowId, changes, row }` after an inline edit is saved; AG Grid tables do not dispatch it |
+| `cm:nav-item-drop` | Navigation tree (bubbles, cancelable) | `{ treeId, sourceId, targetId, position, sourceNode, targetNode, originalEvent }`; `preventDefault()` cancels the move |
+| `gridview:gallery-open`, `gridview:gallery-close` | `document` | `{ galleryId, index, images }` |
+
+The runtime listens for one host event. Dispatch `cm:notify` on `window` with a message string or
+`notify` options as `detail` to show a toast without calling the API:
+
+```javascript
+window.dispatchEvent(
+  new CustomEvent("cm:notify", { detail: { message: "Import finished", tone: "success" } })
+);
+```
 
 ## GridView.init
 
-Used by chat panels and SPAs that receive a resolved spec or table root:
+Used by chat panels and SPAs that receive resolved KPI, chart, and row data:
 
 ```javascript
 var disconnect = GridView.init({
   root: document,
-  artifact: payload,
+  artifact: { kpis: kpis, charts: charts, rows: rows },
   gridAdapter: adapter,
 });
 ```
 
-Initializes simple tables, KPI strips, charts, and optional AG-Grid bindings. `disconnect()` removes
-listeners.
+Initializes simple tables, KPI strips, charts, and optional AG Grid bindings. With a `gridAdapter`
+it returns a function that removes the adapter's listeners; without one it returns `undefined`.
 
 ## AG-Grid infinite model
 
@@ -1903,20 +2493,25 @@ GridView.AgGrid.createInfiniteDatasource({
   url: "/api/my-grid-data/",
   gridId: "my-grid",
   getExtraParams: function () { return { period: "2024-01" }; },
+  onLastRow: function (total) { console.log(total); },
 });
 
 GridView.AgGrid.syncExportHref(linkEl, "my-grid", { exportColumns: true });
 GridView.AgGrid.syncExportLinks("my-grid");
 ```
 
+Tables rendered from a spec with a `datasource` do this on their own. Call the API directly only
+for a grid you create yourself, and register it first with `GridView.byId.register(gridId, handle)`:
+without a handle every request fails. The endpoint answers `{ data, lastRow, totalCount }`.
+
 | API | Purpose |
 |-----|---------|
-| `createInfiniteDatasource(options)` | Wire AG-Grid infinite `getRows` to your JSON API |
+| `createInfiniteDatasource(options)` | Wire AG Grid infinite `getRows` to your JSON API |
 | `buildInfiniteQueryParams(...)` | Serialize block params, filters, sort, search |
 | `syncExportHref(linkEl, gridId, options)` | Copy filters, sort, `q`, `col_q`, `export_cols` into export URL |
 | `syncExportLinks(gridId, options)` | Update all `[data-cm-export-sync]` links |
 | `GridView.byId.get(gridId)` | Runtime handle (`AgGridHost` or column settings) |
-| `GridView.createColumnSettings(...)` | Column settings for AG-Grid or Simple Table |
+| `GridView.createColumnSettings(gridId, adapter, options)` | Column settings; build the adapter with `createAgGridColumnAdapter` or `createDomTableColumnAdapter` |
 
 Toolbar markup uses `data-cm-grid-id`, `data-cm-col-action`, `data-cm-grid-action`, and
 `data-cm-grid-search` — no inline JS required.
@@ -1973,9 +2568,10 @@ For static rows: `GridView.staticRowsAdapter(rowsArray)`.
 | `GridView.initChart(el, config, rows)` | Mount one ECharts instance |
 | `GridView.initAllCharts(scope)` | Scan `[data-cm-chart-config]` |
 | `GridView.buildEchartsOption(config, rows)` | Build ECharts option object |
-| `GridView.bindGridFilteredCharts(scope, adapter)` | Charts with `data_source: grid_filtered` |
+| `GridView.bindGridFilteredCharts(scope, adapter)` | Charts with `data_source="grid_filtered"` |
 
-Requires global `echarts`.
+These calls need ECharts and the chart bundle. Await `GridView.assets.ensureCharts()` first when the
+page had no chart at load.
 
 ## Simple Table
 
@@ -1987,13 +2583,21 @@ Usually called automatically from `GridView.bootScope()`.
 
 ## Search and filters
 
+| API | Purpose |
+|-----|---------|
+| `GridView.parseSmartQuery(text)` | Parse smart-search syntax |
+| `GridView.matchToolbarQuery`, `matchColumnFilter`, `matchAgGridQuickFilter` | Client matching |
+| `GridView.buildFilterUrl(baseUrl, state)` | Put filter state into a URL; empty values are removed |
+| `GridView.FilterBar.selectedFilterValues(root)` | Read the current values of a filter bar |
+| `GridView.initToolbarSearch`, `GridView.ToolbarSearch` | Toolbar search and saved searches |
+
 Client matching must stay aligned with Python search modules. Conformance fixtures live under
 `tests/fixtures/`; run `npm run test:conformance` in `frontend/` and pytest filter tests after
 behaviour changes. See Filter semantics (see section: filtering/semantics.md).
 
 ## Gallery
 
-`GridView.bootScope()` calls `initGalleryBlocks`. Thumbs come from `GridViewGallery` markup
+`GridView.bootScope()` boots galleries. Thumbs come from `GridViewGallery` markup
 (`data-cm-gallery`). When `lightbox` is true, click opens the package overlay (Escape, arrows,
 prev/next). Overlay DOM is created on first open.
 
@@ -2018,7 +2622,7 @@ document.addEventListener("gridview:gallery-open", function (event) {
 GridView.i18n.t("search.placeholder", "Search…");
 ```
 
-Translations ship in `grid_view_spec/locale/`. The bundle injects `window.GridViewI18n` before
+Translations ship in `grid_view_spec/locale/`. The JS tag writes `window.GridViewI18n` before
 `gridviewspec.min.js`.
 
 ## Maintainer build
@@ -2049,29 +2653,45 @@ Import them from the `frontend/src/types/spec.ts` barrel. Drift is enforced by
 
 # Internationalization (i18n)
 
-**grid-view-spec** is host-agnostic: UI chrome uses dotted msgids (`column_settings.title`, `export.pdf`, …) in Django templates and the JS catalog.
+**grid-view-spec** is host-agnostic: UI chrome uses dotted msgids (`column_settings.title`, `export.pdf`, …) that the host resolves through `GridViewHost.translate`.
 
-## Requirements
+## Requirements (Django)
 
-1. Add `grid_view_spec.backends.django` to `INSTALLED_APPS` (loads `grid_view_spec/locale/`).
+1. Add `grid_view_spec.backends.django` to `INSTALLED_APPS`. The app adds `grid_view_spec/locale/` (English and Ukrainian).
 2. Set `LANGUAGE_CODE` and enable `LocaleMiddleware` in the host project.
 3. Include `{% grid_view_spec_assets part='js' force_core=True %}` once per page (injects `GridViewI18n` before bundle scripts).
 
 Optional host overrides: add the same msgids under the host `LOCALE_PATHS`.
 
+## Other hosts
+
+`InMemoryHost` and `StarletteGridViewHost` have no catalog: `translate` returns the msgid
+itself. Implement `translate` in your host, or pass a mapping:
+
+```python
+from grid_view_spec.hosts import InMemoryHost
+from grid_view_spec.i18n import get_js_i18n_catalog_json
+
+host = InMemoryHost(translations={"column_settings.title": "Columns"})
+catalog = get_js_i18n_catalog_json(host)
+```
+
+Write the catalog to the page before the bundle: `<script>window.GridViewI18n = …;</script>`.
+
 ## Two surfaces, one catalog
 
 | Surface | Pattern | Example |
 |---------|---------|---------|
-| Django templates | `{% translate "column_settings.title" %}` | Modal shell, export buttons, filter bar |
+| Package templates (Jinja2) | `host.translate("column_settings.title")` | Modal shell, export buttons, filter bar |
 | JavaScript | `window.GridViewI18n` via `GridView.i18n.t(key, fallback)` | Dynamic modal groups, multiselect labels |
 
-All JS keys are listed in `grid_view_spec.backends.django.i18n.JS_I18N_KEYS` (canonical list in `grid_view_spec.i18n`) and compiled into `locale/*/LC_MESSAGES/django.po`.
+All JS keys are listed in `grid_view_spec.i18n.JS_I18N_KEYS` and translated in
+`src/grid_view_spec/locale/*/LC_MESSAGES/django.po`.
 
-After editing `.po` files:
+After editing `.po` files, compile them from the package directory:
 
 ```bash
-django-admin compilemessages -l en -l uk
+cd src/grid_view_spec && django-admin compilemessages -l en -l uk
 ```
 
 ## Host-owned labels
@@ -2103,22 +2723,134 @@ doc_type: guide
 
 # Changelog
 
+## 2.2.0 — Unreleased
+
+### Added
+
+- Typed column editors: `GridViewColumn.editor` takes a `GridViewEditor` (`text`, `number`, `select`,
+  `checkbox`, `date`). AG Grid tables edit inline with the same row-commit contract as simple tables.
+  A simple table dispatches `cm:row-saved` after each saved row. A select editor without options is the validation error
+  `EDITOR_SELECT_WITHOUT_OPTIONS`.
+- `KpiSpec.currency_formatter`, and `GridViewConfig.currency_formatter` as the default for every
+  currency column and KPI item of a spec.
+- `search_mode="toolbar"`: toolbar search without per-column filters.
+- `compute_facets` in `grid_view_spec.search.facets`.
+- JSON Schema `$defs` for nested shapes, including `GridViewColumn`, `GridViewEditor`,
+  `GridViewTableEdit`, `GridViewDataSource`, `GridViewColumnSource`, `GridViewChart`, `KpiSpec`,
+  `CurrencyFormatter`, and `DateTimeFormatter`; the generated TypeScript types follow.
+- MCP `gridview_catalog` returns `enums`, `diagnostic_codes`, and `registries.editor_types`.
+- `mount_page` is importable from `grid_view_spec.backends.fastapi`.
+
+### Changed
+
+- **Breaking:** `fastmcp` is installed only with the `mcp` extra. Install `grid-view-spec[mcp]` to run
+  `gridviewspec-mcp`.
+- **Breaking:** `GridViewTable.search_mode="per_column"` is now `"column"`.
+- **Breaking:** wire decoding rejects an enum value outside its list instead of using the default. The
+  error names the field and the accepted values; MCP tools answer `invalid_wire`.
+- **Breaking:** column editors are read from `GridViewColumn.editor`; the `editor` key in
+  `GridViewColumn.extra` has no effect.
+- A commit for a row without an `id`, or with `id: None`, carries an empty `row_id` (`rowId` in a
+  commit callback).
+- The package ships light and dark `--cm-*` colour palettes, selected by `data-theme` or `.dark`.
+- `echarts_theme` defaults to `"auto"` and follows the page theme; the default was `"dark"`.
+- Entity header classes are `cm-entity-header*` instead of `cm-doctor-page__*`.
+- `grid_view_spec.export.xlsx` has no Django import: `render_xlsx_workbook(report, *, engine="xlsxwriter")`
+  returns the workbook bytes, `XLSX_CONTENT_TYPE` holds the MIME type, and the Django export view
+  reads `GRID_VIEW_XLSX_ENGINE`.
+- Module moves: `grid_view_spec.export.rows` to `grid_view_spec.search.row_filter`, and
+  `grid_view_spec.backends.json.wire` to `grid_view_spec.render.context_wire`. `ExportRequestContext`
+  is defined in `grid_view_spec.types.export_context`; `grid_view_spec.export` still exports it.
+- **Breaking:** `spec_from_wire` and the MCP `gridview_validate`, `gridview_normalize`, and
+  `gridview_apply_patch` tools reject a `mode="raw"` template block with `POLICY_DENIED`. Pass
+  `policy=GridViewPolicy(allow_raw_html=True)` for wire data the host wrote itself. Python-built
+  specs render raw HTML as before.
+- **Breaking:** wire decoding requires a spec `id`; `{}` or a non-object gives `INVALID_WIRE`.
+- **Breaking:** `StarletteGridViewHost.current_subject_id()` returns the authenticated user or
+  `None`, not `"test-subject"`. Preferences are kept in one store per process.
+- **Breaking:** link URLs must be relative or use `http`, `https`, `mailto`, or `tel`. Others are the
+  validation error `UNSAFE_LINK_URL` and render without a link, also from row data.
+  `GridViewNavItem` no longer raises on construction and accepts `mailto` and `tel`.
+- **Breaking:** wire JSON nested deeper than 128 levels is rejected with `INVALID_WIRE`.
+- **Breaking:** A2UI patches apply `allow_raw_html`, `allow_template_file`, and
+  `allow_trusted_css_vars` to the blocks they bring in.
+- **Breaking:** `spec_from_wire`, the MCP tools, A2UI intents, and A2UI patches reject `config.assets`
+  and block `assets` with `POLICY_DENIED` unless `GridViewPolicy(allow_template_assets=True)` or
+  `--policy-allow-template-assets` is set.
+- **Breaking:** the same entry points reject a form `endpoint` or table `commit_endpoint` with a
+  scheme or a host unless `allow_external_endpoints` (`--policy-allow-external-endpoints`) is set.
+- **Breaking:** lazy blocks load only from the page's own origin; other endpoints and redirects show
+  the error state.
+- **Breaking:** row commits and preference saves send the CSRF token only to the page's own origin,
+  and fail on a redirect to another origin.
+- **Breaking:** XLSX export writes every string as text; a string starting with `=` is no longer a
+  formula and a URL is no longer a hyperlink, also in a pre-built `XlsxReport`.
+
+### Security
+
+- AG Grid cells run no script from row data. Earlier releases are affected: a value or `<field>__url`
+  with a quote broke out of an attribute in the built-in `image`, `thumbnail`, `link`, `button`, and
+  `money` renderers, and a column with an unregistered renderer id inserted its value as HTML, also
+  for data from the page's own data source.
+- KPI cards built in the browser and the pie center-total and packages chart tooltips show labels,
+  names, and values as text. Earlier releases are affected.
+- A commit endpoint such as `/{id}/host` can no longer reach another host through a row without an
+  `id`: nothing is posted, and wire input with such a template is refused. **Breaking:** rows without
+  an `id` are not saved to any `{id}` endpoint.
+
+### Removed
+
+- `xlsx_response_from_report`; use `render_xlsx_workbook`.
+- `bind_search_profile_for_column` and the modules `grid_view_spec.render.lazy`,
+  `grid_view_spec.search.query_commit`, and `grid_view_spec.types.narrowing`.
+
+### Fixed
+
+- The AG Grid server endpoint answers HTTP 400 to malformed `filters` or `sort` JSON instead of
+  ignoring it.
+- NaN and infinity in `data-*` JSON payloads are written as `null`, so the browser can parse them.
+- Charts with both `group_by` and `series` show one category per group.
+- `GridViewCardGroups` is planned for assets and listed in the A2UI catalog.
+- An inline edit answered with a redirect (an expired session) or a non-JSON body is reported as
+  failed and reverted instead of shown as saved.
+- Saving a search no longer clears the user's column presets, and saving presets no longer clears the
+  searches. A redirected preference save is reported in the browser console.
+- The gallery lightbox closes. Buttons and filter options with the `hidden` attribute stay hidden;
+  this includes bulk action buttons until rows are selected.
+- Link actions accept the targets `_blank`, `_self`, `_parent`, and `_top`, also on table row
+  actions, and the toolbar "more" menu links to the action `href`.
+- Disabled actions render as disabled.
+- A filter value stored under the filter `id` or `param` is shown as selected.
+- A `GridViewOverlay.spec` renders its blocks, with their assets.
+- Exports apply value-list filters and search expressions, also on columns that are not exported, and
+  select the same rows as the screen.
+- XLSX export of a page without a simple table answers HTTP 400.
+- The AG Grid server endpoint answers HTTP 400 to a non-integer `startRow` or `endRow`.
+- MCP `gridview_apply_patch`: `move_block` with `after` inside one area lands behind that block,
+  `add_block` honours `area_id` and `after`, and each operation reads the result of the earlier ones.
+- `move_block` to another area removes the block from the old one.
+
 ## 2.1.3 — 2026-11-24
 
 ### Added
 
-- Declared `facet_params` and `facets_endpoint` on `GridViewFilters` for scoped in-place facet
-  refreshes via lightweight fragment endpoints.
-- Added dynamic filter card reconciliation in `prepareFacetReconciliation`, `replaceUrlPreservingState`,
-  and documented GV-202 hardening in docs/filtering/facets.md (see section: filtering/facets.md).
+- Declared `facet_params` and `facets_endpoint` on `GridViewFilters` (schemas, wire decoder,
+  templates, and generated TypeScript types) so hosts can route in-place facet refreshes to a
+  lightweight fragment endpoint and skip HTML fetches for non-facet controls.
+- Filter and grid lifecycle hardening: `replaceUrlPreservingState` across history updates, and
+  filter card add/remove reconciliation that keeps card scroll and focus. See
+  Faceted filtering (see section: filtering/facets.md).
 
 ### Fixed
 
-- Deduplicated `Enter` + unchanged `blur` on filter inputs, cancelled pending 650ms multiselect
-  debounce timers on reset/clear, and synced toolbar search inputs on `popstate`.
-- Scoped `clearAllFilters` cleanly across multiple bars while keeping `display-setting` controls,
-  preserved active search predicates when toggling tree nodes, and prevented stale async
-  `window.agGrid` boot timers from initializing superseded swaps.
+- Deduplicated `[data-cm-filter-input]` `Enter` followed by unchanged `blur`, cancelled pending
+  650ms multiselect debounce timers on reset/clear, and resynchronized toolbar search inputs across
+  `popstate`.
+- Coordinated `clearAllFilters` across multiple bars while preserving `display-setting` controls and
+  `navigate_on_change="0"`; preserved active search predicates when toggling tree branches in
+  workspace drawers and composed workspace vs card searches independently.
+- Cleared stale `window.agGrid` polling timers across HTMX swaps and guarded async grid init with
+  `isCurrent()`.
 
 ## 2.1.2 — 2026-10-20
 
@@ -2213,6 +2945,8 @@ doc_type: guide
 - Validation diagnostics: `editable_without_edit`, `edit_commit_xor`, `gallery_no_source` (warning),
   `image_no_url`, `unknown_validator_kind`, `pattern_requires_value`, `custom_validator_missing_name`,
   `form_field_duplicate_name`, `fieldset_unknown_field`, `invalid_block_target`, `trusted_css_vars_denied`.
+- Browser-local column settings and working overlay actions.
+- AG Grid set filters, export-column synchronization, and chart titles.
 
 ### Fixed
 
@@ -2222,10 +2956,12 @@ doc_type: guide
   (no full page reload); toolbar facet filters refresh the AG datasource with fresh URL state
   (filter-bar syncs the URL before notifying listeners). Computed price columns are not
   server-filterable (`agFilter: "none"`), and unresolvable column filters no-op instead of erroring.
+- Simple Table and AG Grid toolbar/filter state stays synchronized without a full page navigation
+  when an HTMX runtime is present.
+- Dashboard KPI/chart binding is deterministic for multi-table layouts.
+- Pie/donut slices aggregate by the declared `group_by` key in Python and the browser runtime.
 
-## 2.0.0
-
-**2026-06-11** — GridViewSpec release.
+## 2.0.0 — 2026-06-11
 
 ### Changed
 

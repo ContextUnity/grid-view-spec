@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from grid_view_spec.backends.django.host import DjangoGridViewHost
@@ -22,6 +24,8 @@ from grid_view_spec.types.actions import (
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
+from grid_view_spec.types.toolbar import GridViewToolbar
+from grid_view_spec.validate import validate_spec
 
 pytest.importorskip("jinja2")
 
@@ -244,6 +248,35 @@ def test_actions_html_renders_typed_targets_for_top_level_and_menu_items() -> No
     assert 'href="/menu-blank"' in menu_html
     assert 'target="_blank" rel="noopener noreferrer"' in menu_html
     assert 'target="_self"' in menu_html
+
+    toolbar_spec = GridViewSpec(
+        id="toolbar_actions",
+        blocks=(
+            GridViewActions(
+                id="actions",
+                items=(
+                    GridViewLinkAction(
+                        id="docs", label="Docs", href="/docs/", target="_blank", disabled=True
+                    ),
+                    GridViewButtonAction(id="run", label="Run", action="run", disabled=True),
+                ),
+            ),
+            GridViewToolbar(id="bar", actions="actions"),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("bar",))),
+    )
+    assert validate_spec(toolbar_spec).ok
+    toolbar_html = render_grid_view_spec(toolbar_spec, (), host=InMemoryHost(), backend="html")
+
+    links = re.findall(r'<a\s[^>]*href="/docs/"[^>]*>', toolbar_html)
+    assert len(links) == 2  # inline toolbar link and the "more" menu item
+    for link in links:
+        assert 'target="_blank"' in link
+        assert 'rel="noopener noreferrer"' in link
+        assert 'aria-disabled="true"' in link
+    button = re.search(r'<button[^>]*data-cm-action="run"[^>]*>', toolbar_html)
+    assert button is not None
+    assert re.search(r"\sdisabled\s", button.group())
 
 
 def test_actions_html_renders_select_action_contract() -> None:

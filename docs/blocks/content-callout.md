@@ -1,8 +1,8 @@
 # Content callout and banner
 
 Semantic info blocks extend **`GridViewContent`** with roles **`callout`** and **`banner`**. Tone
-uses **`GridViewSemanticTone`**: `default | info | success | warning | danger`. Wire aliases
-`error` → `danger` and `warn` → `warning` normalize on ingest.
+uses **`GridViewSemanticTone`**: `default | info | success | warning | danger`, or an empty string.
+Wire decoding maps `error` to `danger` and `warn` to `warning`.
 
 ## Callout (in-flow)
 
@@ -11,12 +11,13 @@ GridViewContent(
     id="finances_empty",
     role="callout",
     tone="success",
-    title="✅",
-    body="Фінансові дані заповнені…",
+    title="Complete",
+    body="All financial data is filled in.",
 )
 ```
 
-Renders: `cm-callout cm-tone-{tone}` with left accent border.
+Renders: `cm-callout cm-tone-{tone}` with left accent border. The `default` and empty tones add no
+tone class.
 
 ## Banner (full-width strip)
 
@@ -38,34 +39,44 @@ GridViewContent(
     id="hint",
     role="callout",
     tone="info",
-    body="…",
+    body="Click a row to open the order.",
     dismissible=True,
 )
 ```
 
-Close button persists dismiss in `sessionStorage` under `cm-dismiss-{id}`.
+The close button stores the dismissal in `sessionStorage` under `cm-dismiss-{id}`. `dismissible` applies
+to the `callout` and `banner` roles.
 
-## Pseudo-toast (variant A)
+## Reveal a callout on click
 
-Not a floating toast stack — a hidden callout revealed by action:
+A hidden callout stays in the layout and a button reveals it. For floating messages use
+[`GridView.notify`](dialogs-notifications.md#3-toast-notifications-gridviewnotify).
 
 ```python
 GridViewContent(
     id="save_hint",
     role="callout",
     tone="info",
-    body="Зміни не збережені.",
+    body="Changes are not saved.",
     extra={"initial_hidden": True},
 )
 
-GridViewButtonAction(
-    id="validate_btn",
-    label="Validate",
-    action="show_content",
-    target="save_hint",
-    params={"auto_hide_ms": 4000},
+GridViewActions(
+    id="page_actions",
+    items=(
+        GridViewButtonAction(
+            id="validate_btn",
+            label="Validate",
+            action="show_content",
+            target="save_hint",
+            params={"auto_hide_ms": 4000},
+        ),
+    ),
 )
 ```
+
+`auto_hide_ms` takes effect when the actions block is placed in the layout. A button that a toolbar
+renders reveals the callout and leaves it visible.
 
 Runtime: `initContentActions` in unified `bootScope` (HTMX-safe).
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 
 from grid_view_spec.types.chart_server import (
     ChartPaletteColor,
@@ -26,7 +26,6 @@ from grid_view_spec.types.numbers import parse_number
 __all__ = [
     "aggregate_grouped",
     "build_chart_runtime",
-    "build_chart_runtimes",
     "resolve_chart_data",
 ]
 
@@ -64,6 +63,14 @@ def resolve_chart_data(spec: ChartSpec, rows: Sequence[RowDict]) -> ResolvedChar
     return _resolve_simple_value_chart(spec, row_list, overlay)
 
 
+def _positive_rows(rows: Sequence[RowDict], value_key: str) -> Iterator[tuple[RowDict, float]]:
+    """Rows that can form a slice, with their parsed value."""
+    for row in rows:
+        value = parse_number(row.get(value_key))
+        if value is not None and value > 0:
+            yield row, value
+
+
 def _resolve_pie_or_donut(
     spec: ChartSpec,
     rows: Sequence[RowDict],
@@ -74,11 +81,7 @@ def _resolve_pie_or_donut(
     slices: list[ChartSliceDict] = []
     if spec.group_by:
         totals: dict[str, float] = {}
-        for row in rows:
-            parsed = parse_number(row.get(value_key))
-            value = 0.0 if parsed is None else parsed
-            if value <= 0:
-                continue
+        for row, value in _positive_rows(rows, value_key):
             label = str(row.get(spec.group_by, ""))
             totals[label] = totals.get(label, 0.0) + value
         for slice_index, (label, value) in enumerate(totals.items()):
@@ -96,12 +99,7 @@ def _resolve_pie_or_donut(
             slices=slices,
             overlay=overlay,
         )
-    slice_index = 0
-    for row in rows:
-        parsed = parse_number(row.get(value_key))
-        value = 0.0 if parsed is None else parsed
-        if value <= 0:
-            continue
+    for slice_index, (row, value) in enumerate(_positive_rows(rows, value_key)):
         color = row.get("color")
         slice_color = (
             color
@@ -111,7 +109,6 @@ def _resolve_pie_or_donut(
         slices.append(
             ChartSliceDict(label=str(row.get(label_key, "")), value=value, color=slice_color)
         )
-        slice_index += 1
     return ResolvedChartData(
         chartType=spec.chart_type.value,
         categories=[],
@@ -121,11 +118,37 @@ def _resolve_pie_or_donut(
     )
 
 
+def _category_result(
+    spec: ChartSpec,
+    categories: list[str],
+    series: list[ChartSeriesPointDict],
+    overlay: ChartOverlayDict | None,
+) -> ResolvedChartData:
+    return ResolvedChartData(
+        chartType=spec.chart_type.value,
+        categories=categories,
+        series=series,
+        slices=[],
+        overlay=overlay,
+    )
+
+
+def _group_totals(
+    rows: Sequence[RowDict], group_by: str, value_key: str, aggregate: KpiAggregate
+) -> dict[str, float]:
+    return {
+        str(item["label"]): parse_number(item["value"]) or 0.0
+        for item in aggregate_grouped(rows, group_by, value_key, aggregate)
+    }
+
+
 def _resolve_series_chart(
     spec: ChartSpec,
     rows: Sequence[RowDict],
     overlay: ChartOverlayDict | None,
 ) -> ResolvedChartData:
+    if spec.group_by:
+        return _resolve_grouped_series_chart(spec, rows, spec.group_by, overlay)
     category_key = spec.x_key or "label"
     categories = [str(row.get(category_key, "")) for row in rows]
     series: list[ChartSeriesPointDict] = []
@@ -149,13 +172,7 @@ def _resolve_series_chart(
                 color=series_spec.color,
             )
         )
-    return ResolvedChartData(
-        chartType=spec.chart_type.value,
-        categories=categories,
-        series=series,
-        slices=[],
-        overlay=overlay,
-    )
+    return _category_result(spec, categories, series, overlay)
 
 
 def _resolve_grouped_chart(
@@ -165,16 +182,10 @@ def _resolve_grouped_chart(
 ) -> ResolvedChartData:
     group_by = spec.group_by or "label"
     value_key = spec.value_key or "value"
-    aggregated = aggregate_grouped(rows, group_by, value_key, spec.aggregate)
-    categories = [str(row.get("label", "")) for row in aggregated]
-    values = [float(parse_number(row.get("value")) or 0) for row in aggregated]
-    return ResolvedChartData(
-        chartType=spec.chart_type.value,
-        categories=categories,
-        series=[ChartSeriesPointDict(name=value_key, values=values, color=None)],
-        slices=[],
-        overlay=overlay,
-    )
+    totals = _group_totals(rows, group_by, value_key, spec.aggregate)
+    values = list(totals.values())
+    series = [ChartSeriesPointDict(name=value_key, values=values, color=None)]
+    return _category_result(spec, list(totals), series, overlay)
 
 
 def _resolve_simple_value_chart(
@@ -189,52 +200,53 @@ def _resolve_simple_value_chart(
     for row in rows:
         parsed = parse_number(row.get(value_key))
         values.append(0.0 if parsed is None else parsed)
-    return ResolvedChartData(
-        chartType=spec.chart_type.value,
-        categories=categories,
-        series=[ChartSeriesPointDict(name=value_key, values=values, color=None)],
-        slices=[],
-        overlay=overlay,
+    return _category_result(
+        spec, categories, [ChartSeriesPointDict(name=value_key, values=values, color=None)], overlay
     )
 
 
-def build_chart_runtimes(
-    specs: Sequence[ChartSpec], rows: Sequence[RowDict]
-) -> tuple[ChartRuntimeConfig, ...]:
-    return tuple(build_chart_runtime(spec, rows) for spec in specs)
+def _pie_bind(spec: ChartSpec, rows: list[RowDict]) -> ChartBindDict:
+    bind = ChartBindDict(
+        labelKey=spec.label_key or "label",
+        valueKey=spec.value_key or "value",
+        rows=rows,
+    )
+    if spec.group_by:
+        bind["groupBy"] = spec.group_by
+    if spec.pie_variant:
+        bind["pieVariant"] = spec.pie_variant
+    return bind
+
+
+def _series_bind(spec: ChartSpec, rows: list[RowDict]) -> ChartBindDict:
+    bind = ChartBindDict(
+        xKey=spec.x_key,
+        series=[_series_dict(series) for series in spec.series],
+        rows=rows,
+    )
+    if spec.group_by:
+        bind["groupBy"] = spec.group_by
+        bind["aggregate"] = spec.aggregate.value
+    if spec.orientation:
+        bind["orientation"] = spec.orientation
+    if spec.stacked:
+        bind["stacked"] = True
+    if spec.tooltip_kind:
+        bind["tooltipKind"] = spec.tooltip_kind
+    if spec.y_axis_format:
+        bind["yAxisFormat"] = spec.y_axis_format
+    if spec.y_axis_symbol:
+        bind["yAxisSymbol"] = spec.y_axis_symbol
+    return bind
 
 
 def _build_bind(spec: ChartSpec, rows: Sequence[RowDict]) -> ChartBindDict:
     row_list = list(rows)
     if spec.chart_type in (ChartType.PIE, ChartType.DONUT):
-        bind: ChartBindDict = ChartBindDict(
-            labelKey=spec.label_key or "label",
-            valueKey=spec.value_key or "value",
-            rows=row_list,
-        )
-        if spec.group_by:
-            bind["groupBy"] = spec.group_by
-        if spec.pie_variant:
-            bind["pieVariant"] = spec.pie_variant
-        return bind
+        return _pie_bind(spec, row_list)
 
     if spec.series:
-        bind = ChartBindDict(
-            xKey=spec.x_key,
-            series=[_series_dict(series) for series in spec.series],
-            rows=row_list,
-        )
-        if spec.orientation:
-            bind["orientation"] = spec.orientation
-        if spec.stacked:
-            bind["stacked"] = True
-        if spec.tooltip_kind:
-            bind["tooltipKind"] = spec.tooltip_kind
-        if spec.y_axis_format:
-            bind["yAxisFormat"] = spec.y_axis_format
-        if spec.y_axis_symbol:
-            bind["yAxisSymbol"] = spec.y_axis_symbol
-        return bind
+        return _series_bind(spec, row_list)
 
     if spec.group_by:
         return ChartBindDict(
@@ -250,6 +262,27 @@ def _build_bind(spec: ChartSpec, rows: Sequence[RowDict]) -> ChartBindDict:
         aggregate=spec.aggregate.value,
         rows=row_list,
     )
+
+
+def _resolve_grouped_series_chart(
+    spec: ChartSpec,
+    rows: Sequence[RowDict],
+    group_by: str,
+    overlay: ChartOverlayDict | None,
+) -> ResolvedChartData:
+    """One category per ``group_by`` value; each series aggregates its own key."""
+    categories = list(dict.fromkeys(str(row.get(group_by, "")) for row in rows))
+    series: list[ChartSeriesPointDict] = []
+    for series_spec in spec.series:
+        totals = _group_totals(rows, group_by, series_spec.key, spec.aggregate)
+        series.append(
+            ChartSeriesPointDict(
+                name=series_spec.label or series_spec.key,
+                values=[totals.get(category, 0.0) for category in categories],
+                color=series_spec.color,
+            )
+        )
+    return _category_result(spec, categories, series, overlay)
 
 
 def _series_dict(series: SeriesSpec) -> SeriesBindDict:

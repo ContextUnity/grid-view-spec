@@ -2,27 +2,32 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+from dataclasses import replace
 from importlib import resources
 from typing import TypeGuard
 
 import pytest
+from fastmcp import Client, FastMCP
 
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import (
     BLOCKS,
     HOST_BACKENDS,
     HTTP_ROUTES,
-    RENDERERS,
     run_catalog,
 )
-from grid_view_spec.mcp.envelope import envelope
+from grid_view_spec.mcp.envelope import GridViewMcpPolicy, envelope
 from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS, load_fixture, run_examples
 from grid_view_spec.mcp.schema import SCHEMA_TARGETS, get_schema, run_schema
+from grid_view_spec.mcp.server import build_server
 from grid_view_spec.mcp.validate import run_validate
+from grid_view_spec.types.content import GridViewContent
+from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
-from grid_view_spec.validate import spec_to_wire, validate_spec
+from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
 from tests.gridviewspec_fixtures import minimal_valid_spec
 from tests.wire_helpers import as_str
 
@@ -46,6 +51,19 @@ def _list(value: object) -> list[object]:
     return value
 
 
+def _is_sequence(value: object) -> TypeGuard[list[object] | tuple[object, ...]]:
+    return isinstance(value, (list, tuple))
+
+
+def _list_or_tuple(value: object) -> list[object] | tuple[object, ...]:
+    assert _is_sequence(value), f"expected a sequence, got {type(value)!r}"
+    return value
+
+
+def _is_fastmcp(server: object) -> TypeGuard[FastMCP[object]]:
+    return isinstance(server, FastMCP)
+
+
 def _load_fixture(case: str) -> GridViewSpec:
     fixture = load_fixture(case)
     assert fixture is not None, f"unknown fixture case: {case!r}"
@@ -54,11 +72,20 @@ def _load_fixture(case: str) -> GridViewSpec:
 
 @pytest.mark.parametrize("case", list(FIXTURE_CASE_IDS))
 def test_each_example_spec_validates_clean(case: str) -> None:
-    """Every MCP example case must pass validate_spec with no error diagnostics."""
+    """Every MCP example case passes validation, including the strict unknown-config policy."""
     result = validate_spec(_load_fixture(case))
     assert result.ok, [
         (d.code, d.path, d.message) for d in result.diagnostics if d.severity == "error"
     ]
+    wire = spec_to_wire(_load_fixture(case))
+    policy = GridViewMcpPolicy(strict_unknown_config=True)
+    if case == "rich_spec":
+        # It exercises every field, assets included, which the default policy refuses.
+        refused = run_validate(wire, policy=policy)
+        assert {item["code"] for item in refused["diagnostics"]} == {"POLICY_DENIED"}
+        policy = replace(policy, allow_template_assets=True)
+    strict = run_validate(wire, policy=policy)
+    assert strict["ok"] is True, strict["diagnostics"]
 
 
 def test_envelope_ok_when_no_error_diagnostics() -> None:
@@ -87,7 +114,13 @@ def test_gridview_catalog_payload() -> None:
     assert data["blocks"] == list(BLOCKS)
     registries_obj = data.get("registries")
     assert is_wire_mapping(registries_obj)
-    assert registries_obj.get("renderers") == list(RENDERERS)
+    assert "image" in _list(registries_obj.get("ag_grid_renderers"))
+    column = _obj(run_schema(target="GridViewColumn")["data"]["schema"])
+    column_properties = _obj(column["properties"])
+    assert {"editable", "editor", "renderer", "currency_formatter"} <= set(column_properties)
+    codes = _obj(data["diagnostic_codes"])
+    assert "EDITOR_SELECT_WITHOUT_OPTIONS" in _list(codes["validate"])
+    assert "invalid_wire" in _obj(codes["tool"])
     assert "area_types" in data
     assert "rules" in data
     table_settings = _obj(data["table_settings"])
@@ -113,11 +146,43 @@ def test_gridview_table_schema_exposes_settings_and_toolbar_contract() -> None:
     assert "target" in _obj(toolbar_properties)
 
 
-def test_catalog_advertises_every_builtin_renderer() -> None:
-    """Package-builtin renderers must be discoverable via the MCP catalog."""
-    from grid_view_spec.validate.validate import BUILTIN_RENDERERS
+def _editable_table_wire(editor: dict[str, object], **table: object) -> dict[str, object]:
+    return {
+        "id": "page",
+        "blocks": [
+            {
+                "id": "t",
+                "type": "table",
+                "columns": [
+                    {"id": "c", "label": "C", "field": "c", "editable": True, "editor": editor}
+                ],
+                "edit": {"mode": "cell", "commit_endpoint": "/commit"},
+                **table,
+            }
+        ],
+        "layout": {"root": {"id": "root", "blocks": ["t"]}},
+    }
 
-    assert BUILTIN_RENDERERS <= set(RENDERERS)
+
+def test_catalog_enums_are_the_values_validation_accepts() -> None:
+    """An advertised enum value validates; a value outside the list is rejected by name."""
+    enums = _obj(run_catalog()["data"]["enums"])
+    option = {"options": [{"value": "a", "label": "A"}]}
+    for editor_type in _list(enums["GridViewEditor.type"]):
+        for search_mode in _list(enums["GridViewTable.search_mode"]):
+            wire = _editable_table_wire({"type": editor_type, **option}, search_mode=search_mode)
+            result = run_validate(wire)
+            assert result["ok"] is True, (editor_type, search_mode, result["diagnostics"])
+
+    for wire, field in (
+        (_editable_table_wire({"type": "textarea"}), "editor.type"),
+        (_editable_table_wire({"type": "text"}, search_mode="per_column"), "search_mode"),
+    ):
+        result = run_validate(wire)
+        assert result["ok"] is False
+        diagnostic = _obj(result["diagnostics"][0])
+        assert diagnostic["code"] == "invalid_wire"
+        assert field in as_str(diagnostic["message"])
 
 
 def test_gridview_schema_loads_package_resource() -> None:
@@ -203,7 +268,7 @@ def test_gridview_catalog_exposes_host_integration() -> None:
     assert any(_obj(route)["name"] == "api_export_xlsx" for route in included)
     assert any(_obj(route)["name"] == "lazy" for route in included)
     backend_ids = [_obj(item)["id"] for item in _list(data["host_backends"])]
-    assert backend_ids == ["django", "jinja2", "starlette", "fastapi", "wire"]
+    assert backend_ids == ["django", "jinja2", "starlette", "fastapi", "fragment", "wire"]
 
 
 def test_gridview_catalog_exposes_facet_dictionary_route_and_rules() -> None:
@@ -304,42 +369,148 @@ def test_gridview_a2ui_catalog_payload() -> None:
     assert table["dynamic_columns"] is True
 
 
-def test_gridview_apply_patch_add_and_place_block() -> None:
-    wire = spec_to_wire(minimal_valid_spec())
-    result = run_apply_patch(
-        wire,
-        [
-            {
-                "op": "add_block",
-                "block": {"id": "note", "type": "content", "body": "hello"},
-            },
-            {
-                "op": "place_block",
-                "area_id": "root",
-                "block_id": "note",
-                "after": "page_header",
-            },
-        ],
-    )
-    assert result["ok"] is True
-    data = _obj(result["data"])
-    spec_payload = _obj(data["spec"])
-    blocks = _list(spec_payload["blocks"])
-    block_ids = [item["id"] for item in blocks if _is_dict(item)]
-    assert "note" in block_ids
+_NOTE = {"id": "note", "type": "content", "body": "hello"}
 
 
-def test_gridview_apply_patch_atomic_abort_returns_input_spec() -> None:
-    wire = spec_to_wire(minimal_valid_spec())
-    result = run_apply_patch(
-        wire,
-        [{"op": "remove_block", "block_id": "missing_block"}],
+@pytest.mark.parametrize(
+    ("patch", "root", "side"),
+    [
+        (
+            [
+                {"op": "add_block", "block": _NOTE},
+                {"op": "place_block", "area_id": "root", "block_id": "note", "after": "t"},
+            ],
+            ["t", "note", "q", "w"],
+            [],
+        ),
+        ([{"op": "add_block", "block": _NOTE, "area_id": "side"}], ["t", "q", "w"], ["note"]),
+        (
+            [{"op": "add_block", "block": _NOTE, "area_id": "root", "after": "q"}],
+            ["t", "q", "note", "w"],
+            [],
+        ),
+        (
+            [{"op": "move_block", "block_id": "t", "area_id": "root", "after": "q"}],
+            ["q", "t", "w"],
+            [],
+        ),
+        (
+            [{"op": "move_block", "block_id": "w", "area_id": "root", "after": "t"}],
+            ["t", "w", "q"],
+            [],
+        ),
+        (
+            [{"op": "move_block", "block_id": "q", "area_id": "root", "after": "q"}],
+            ["t", "q", "w"],
+            [],
+        ),
+        (
+            [{"op": "move_block", "block_id": "t", "area_id": "side"}],
+            ["q", "w"],
+            ["t"],
+        ),
+        # ``after`` is read from the spec the earlier op produced.
+        (
+            [
+                {"op": "move_block", "block_id": "w", "area_id": "root", "after": "t"},
+                {"op": "move_block", "block_id": "t", "area_id": "root", "after": "w"},
+            ],
+            ["w", "t", "q"],
+            [],
+        ),
+        (
+            [
+                {"op": "add_block", "block": _NOTE, "area_id": "side"},
+                {"op": "update_block", "block_id": "note", "set": {"body": "changed"}},
+            ],
+            ["t", "q", "w"],
+            ["note"],
+        ),
+    ],
+)
+def test_gridview_apply_patch_add_and_place_block(
+    patch: list[object], root: list[str], side: list[str]
+) -> None:
+    spec = GridViewSpec(
+        id="page",
+        blocks=tuple(GridViewContent(id=block_id) for block_id in ("t", "q", "w")),
+        layout=GridViewLayout(
+            root=GridViewArea(id="root", blocks=("t", "q", "w"), areas=(GridViewArea(id="side"),))
+        ),
     )
+    result = run_apply_patch(spec_to_wire(spec), patch)
+    assert result["ok"] is True, result["diagnostics"]
+    # Whatever the tool accepts, the next call can read.
+    assert spec_from_wire(_obj(result["data"])["spec"]).ok
+    layout_root = _obj(_obj(_obj(result["data"])["spec"])["layout"])["root"]
+    assert list(_list_or_tuple(_obj(layout_root)["blocks"])) == root
+    side_area = _obj(_list_or_tuple(_obj(layout_root)["areas"])[0])
+    assert list(_list_or_tuple(side_area["blocks"])) == side
+
+
+def _nested(levels: int) -> dict[str, object]:
+    value: dict[str, object] = {}
+    for _ in range(levels - 1):
+        value = {"n": value}
+    return value
+
+
+@pytest.mark.parametrize(
+    ("op", "code"),
+    [
+        ({"op": "remove_block", "block_id": "missing_block"}, "PATCH_MISSING_BLOCK"),
+        ({"op": _nested(100_000)}, "unknown_patch_op"),
+        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(150)}}, "invalid_wire"),
+        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(900)}}, "invalid_wire"),
+        (
+            {"op": "update_block", "block_id": "page_header", "set": {"extra": _nested(900)}},
+            "invalid_wire",
+        ),
+        # The block is within the limit on its own; inside the spec it is not.
+        ({"op": "add_block", "block": {**_NOTE, "extra": _nested(126)}}, "INVALID_WIRE"),
+    ],
+    ids=[
+        "missing-block",
+        "nested-op-name",
+        "add-deep",
+        "add-very-deep",
+        "update-deep",
+        "near-limit-result",
+    ],
+)
+def test_gridview_apply_patch_atomic_abort_returns_input_spec(
+    op: dict[str, object], code: str
+) -> None:
+    wire = spec_to_wire(minimal_valid_spec())
+    result = run_apply_patch(wire, [op])
     assert result["ok"] is False
     data = _obj(result["data"])
     assert data["spec"] == wire
-    assert result["diagnostics"][0]["code"] == "PATCH_MISSING_BLOCK"
+    assert result["diagnostics"][0]["code"] == code
     assert result["diagnostics"][0]["path"] == "ops[0]"
+
+
+# Echoing 252 levels broke the server's answer; past 254 the Python client cannot send the request.
+@pytest.mark.parametrize("levels", [150, 252])
+@pytest.mark.parametrize(
+    "tool", ["gridview_validate", "gridview_normalize", "gridview_apply_patch"]
+)
+def test_mcp_client_gets_a_diagnostic_for_a_spec_nested_too_deeply(tool: str, levels: int) -> None:
+    server = build_server()
+    assert _is_fastmcp(server)
+    spec: dict[str, object] = {"id": "deep", "blocks": [{**_NOTE, "extra": _nested(levels)}]}
+    arguments: dict[str, object] = {"spec": spec}
+    if tool == "gridview_apply_patch":
+        arguments["patch"] = []
+
+    async def call() -> object:
+        async with Client(server) as client:
+            return (await client.call_tool(tool, arguments)).structured_content
+
+    envelope = _obj(asyncio.run(call()))
+    assert envelope["ok"] is False
+    assert envelope["data"] == {}
+    assert _obj(_list_or_tuple(envelope["diagnostics"])[0])["code"] == "invalid_wire"
 
 
 def test_gridview_apply_patch_unknown_op() -> None:

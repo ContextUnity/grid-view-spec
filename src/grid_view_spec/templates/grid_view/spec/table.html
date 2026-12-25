@@ -75,7 +75,7 @@
                   </span>
                   {% endif %}
                 </span>
-                {% if cf != 'nosearch' %}
+                {% if cf != 'nosearch' and block.search_mode not in ('toolbar', 'disabled') %}
                 <span class="cm-th-rail cm-th-rail--right">
                   <span class="cm-th-icon-slot cm-th-icon-slot--filter">
                     <button type="button" class="cm-col-filter-btn" data-cm-col-filter-trigger aria-label="{{ host.translate('column_filter.open') | e }}">
@@ -98,25 +98,29 @@
           <td colspan="{{ block.columns | list | length }}" class="cm-section-label">{{ row.get('section_label', '') | e }}</td>
         </tr>
         {% else %}
+        {# A row without an id posts no id, not "None". #}
+        {% set row_id = row.get('id') if row.get('id') is not none else '' %}
         <tr
           class="cm-row"
-          data-cm-row-id="{{ row.get('id', '') | e }}"
+          data-cm-row-id="{{ row_id | e }}"
           {% if row.get('__chart_row_json__') %}data-cm-chart-row="{{ row.get('__chart_row_json__') | e }}"{% endif %}
-          {% if row.get('care') %}data-cm-care="{{ row.get('care') | e }}"{% endif %}
-          {% if row.get('period') %}data-cm-period="{{ row.get('period') | e }}"{% endif %}
-          {% if row.get('dept_id') %}data-cm-dept-id="{{ row.get('dept_id') | e }}"{% endif %}
-          {% if row.get('_no_modal') %}data-cm-no-modal="1"{% endif %}
           {% if block.row_action %}
             {% if block.row_action.type == 'link' and block.row_action.href %}
-          data-cm-row-url="{{ row_link_url(block.row_action.href, row) | e }}"
+          {{ row_link_url(block.row_action.href, row) | link_attr("data-cm-row-url") }}
+              {% if block.row_action.target in ('_blank', '_self', '_parent', '_top') %}
+          data-cm-row-target="{{ block.row_action.target | e }}"
+              {% endif %}
             {% elif block.row_action.type == 'button' and block.row_action.action %}
           data-cm-row-action="{{ block.row_action.action | e }}"
+              {% if block.row_action.params %}
+          data-cm-row-params="{{ row_action_params_json(block.row_action.params, row) | e }}"
+              {% endif %}
             {% endif %}
             {% if block.row_action and block.row_action.confirm is not none %}
           data-cm-confirm="{{ confirm_config_json(block.row_action.confirm) | e }}"
             {% endif %}
           {% elif row.get('__row_url__') %}
-          data-cm-row-url="{{ row.get('__row_url__') | e }}"
+          {{ row.get('__row_url__') | link_attr("data-cm-row-url") }}
           {% endif %}
         >
           {% for col in block.columns %}
@@ -143,42 +147,38 @@
             data-cm-filter-match="{{ (col.extra.get('filter_match', 'any_token') if col.extra else 'any_token') | e }}"
             {% endif %}
           >
-            {% if col.editable and col.extra and col.extra.get('editor') == 'select' %}
-              {% set display_field = col.extra.get('display_field', field) %}
-              {% set display_val = row.get(display_field, '') %}
-              {% set empty_label = col.extra.get('empty_label', '—') %}
-              {% set skin = col.extra.get('skin', '') %}
-              {% set view_cls = 'cm-dept-view' if skin == 'department' else 'cm-cell-edit-view' %}
-              {% set cell_cls = 'cm-dept-cell' if skin == 'department' else 'cm-cell-edit' %}
-              {% set select_cls = 'cm-dept-edit' if skin == 'department' else 'cm-cell-edit-input' %}
-              {% set wrap_cls = 'cm-dept-select-wrap' if skin == 'department' else 'cm-cell-edit-input-wrap' %}
+            {% set ed = column_editor(col) %}
+            {% if ed %}
+              {% set view_cls = 'cm-cell-edit-view' %}
+              {% set input_cls = 'cm-cell-edit-input' %}
               <div
-                class="{{ cell_cls | e }}"
+                class="cm-cell-edit"
                 data-cm-cell-edit="1"
-                data-cm-editor="select"
+                data-cm-editor="{{ ed.type | e }}"
                 data-cm-field="{{ field | e }}"
-                data-cm-display-field="{{ display_field | e }}"
-                data-cm-row-id="{{ row.get('id', '') | e }}"
+                data-cm-display-field="{{ (ed.editor.display_field or field) | e }}"
+                {%- if ed.editor.empty_label %} data-cm-empty-label="{{ ed.editor.empty_label | e }}"{% endif %}
+                data-cm-row-id="{{ row_id | e }}"
                 onclick="event.stopPropagation()"
               >
-                <span class="{{ view_cls | e }}">{% if display_val %}{{ display_val | e }}{% else %}{{ empty_label | e }}{% endif %}</span>
-                <div class="{{ wrap_cls | e }}" hidden>
-                  <select
-                    class="{{ select_cls | e }}"
-                    data-cm-inline-edit
-                    aria-label="{{ col.label | e }}"
-                    data-cm-row-id="{{ row.get('id', '') | e }}"
-                  >
-                    {% for opt in col.extra.get('options', []) %}
-                      {% if opt is mapping %}
-                        {% set opt_val = opt.get('value', '') %}
-                        {% set opt_label = opt.get('label', opt_val) %}
-                    <option value="{{ opt_val | e }}"{% if (val is not none and val | string == opt_val | string) or (val is none and opt_val == '') %} selected{% endif %}>{{ opt_label | e }}</option>
-                      {% endif %}
-                    {% endfor %}
-                  </select>
-                </div>
-              </div>
+              {% if ed.type != 'select' %}<span class="{{ view_cls | e }}">{% endif %}
+            {% endif %}
+            {% if ed and ed.type == 'select' %}
+              {% set display_val = row.get(ed.editor.display_field, '') if ed.editor.display_field else '' %}
+              {% set stored = val | string if val is not none else '' %}
+              {% if not ed.editor.display_field %}
+                {% set display_val = (ed.editor.options | selectattr('value', 'equalto', val) | map(attribute='label') | first) or stored %}
+              {% endif %}
+              {% set edit_badges = col.extra.get('badges', {}) if col.renderer == 'badge' else none %}
+              {% if edit_badges is not none %}
+                {% set edit_badge_cls = edit_badges.get(val | string, 'badge-empty') %}
+                {% set display_val = col.extra.get('badge_labels', {}).get(val | string, display_val) %}
+              {% endif %}
+                <span class="{{ view_cls | e }}{% if edit_badges is not none %} badge {{ edit_badge_cls | e }}{% endif %}"{% if edit_badges is not none %} data-cm-badge-class="{{ edit_badge_cls | e }}"{% endif %}>{% if display_val %}{{ display_val | e }}{% else %}{{ (ed.editor.empty_label or '—') | e }}{% endif %}</span>
+            {% elif ed and ed.type == 'checkbox' %}
+              {# Ticked as in table-edit.ts isTicked: the strings "0" and "false" are not. #}
+              {% set ticked = val and val | string | lower not in ('0', 'false') %}
+              {% if ticked %}✓{% else %}{{ (ed.editor.empty_label or '—') | e }}{% endif %}
             {% elif col.type == 'currency' and col.currency_formatter %}
               {% set currency_parts = format_currency_parts(val, col.currency_formatter, row.get(field ~ '_currency')) %}
               <span class="cm-currency{% if css %} {{ css | e }}{% endif %}{% if val_css %} {{ val_css }}{% endif %}">
@@ -248,7 +248,7 @@
                 {% set pill_url = item.get(url_key, '#') %}
                 {% set pill_label = item.get('label', '') %}
                 {% set pill_count = item.get('count', '') %}
-                <a href="{{ pill_url | e }}" class="cm-period-pill{% if pill_tone %} cm-tone-{{ pill_tone | e }}{% elif pill_class %} {{ pill_class | e }}{% else %} cm-tone-danger{% endif %}" onclick="event.stopPropagation();">
+                <a {{ pill_url | link_attr }} class="cm-period-pill{% if pill_tone %} cm-tone-{{ pill_tone | e }}{% elif pill_class %} {{ pill_class | e }}{% else %} cm-tone-danger{% endif %}" onclick="event.stopPropagation();">
                   <span>{{ pill_label | e }}</span>
                   {% if pill_count not in (none, '') %}<span class="cm-period-pill-count">{{ pill_count | e }}</span>{% endif %}
                 </a>
@@ -260,10 +260,10 @@
               {% set cell_action = col.extra.get('action', '') if col.extra else '' %}
               {% set cell_confirm = col.extra.get('confirm') if col.extra else none %}
               <a
-                href="{{ row.get(field ~ '__url', '#') | e }}"
+                {{ row.get(field ~ '__url', '#') | link_attr }}
                 class="cm-link"
                 {% if link_target %}target="{{ link_target | e }}"{% endif %}
-                {% if cell_action %}data-cm-cell-action="{{ cell_action | e }}" data-cm-row-id="{{ row.get('id', '') | e }}"{% endif %}
+                {% if cell_action %}data-cm-cell-action="{{ cell_action | e }}" data-cm-row-id="{{ row_id | e }}"{% endif %}
                 {% if cell_confirm is not none %}data-cm-confirm="{{ confirm_config_json(cell_confirm) | e }}"{% endif %}
               >{{ val | e }}</a>
             {% elif col.type == 'currency' %}
@@ -274,6 +274,47 @@
               <span class="cm-number{% if css %} {{ css | e }}{% endif %}{% if val_css %} {{ val_css }}{% endif %}">{{ val }}</span>
             {% else %}
               <span class="cm-cell{% if css %} {{ css | e }}{% endif %}{% if val_css %} {{ val_css }}{% endif %}">{{ val | e }}</span>
+            {% endif %}
+            {% if ed %}
+              {% if ed.type != 'select' %}</span>{% endif %}
+                <div class="cm-cell-edit-input-wrap" hidden>
+                  {% if ed.type == 'select' %}
+                  <select
+                    class="{{ input_cls | e }}"
+                    data-cm-inline-edit
+                    aria-label="{{ col.label | e }}"
+                    data-cm-row-id="{{ row_id | e }}"
+                    {%- for name, attr_value in ed.attrs %} {{ name | e }}="{{ attr_value | e }}"{% endfor %}
+                  >
+                    {% if stored not in ed.editor.options | map(attribute='value') | map('string') | list %}
+                    <option value="{{ stored | e }}" selected>{{ (display_val or stored) | e }}</option>
+                    {% endif %}
+                    {% for opt in ed.editor.options %}
+                    <option value="{{ opt.value | e }}"{% if edit_badges is not none %} data-cm-badge-class="{{ edit_badges.get(opt.value | string, 'badge-empty') | e }}"{% endif %}{% if (val is not none and val | string == opt.value | string) or (val is none and opt.value == '') %} selected{% endif %}>{{ opt.label | e }}</option>
+                    {% endfor %}
+                  </select>
+                  {% elif ed.type == 'checkbox' %}
+                  <input
+                    type="checkbox"
+                    class="{{ input_cls | e }}"
+                    data-cm-inline-edit
+                    aria-label="{{ col.label | e }}"
+                    data-cm-row-id="{{ row_id | e }}"
+                    {%- if ticked %} checked{% endif %}
+                  >
+                  {% else %}
+                  <input
+                    type="{{ ed.input_type | e }}"
+                    class="{{ input_cls | e }}"
+                    data-cm-inline-edit
+                    aria-label="{{ col.label | e }}"
+                    data-cm-row-id="{{ row_id | e }}"
+                    value="{{ ed.input_value(val) | e }}"
+                    {%- for name, attr_value in ed.attrs %} {{ name | e }}="{{ attr_value | e }}"{% endfor %}
+                  >
+                  {% endif %}
+                </div>
+              </div>
             {% endif %}
           </td>
           {% endfor %}

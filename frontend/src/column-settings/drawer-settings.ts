@@ -1,5 +1,5 @@
 import { enableDragReorder } from "../grid-view/drag-drop";
-import { colT } from "./helpers";
+import { t } from "../grid-view/i18n";
 import type { ColumnAdapter, ColumnStateItem, StoredColumnPreset } from "./types";
 export interface DrawerSettingsActions {
   gridId: string;
@@ -19,7 +19,7 @@ function dragHandle(): HTMLElement {
   const handle = document.createElement("span");
   handle.className = "cm-col-settings-drag-handle";
   handle.dataset.cmColDragHandle = "1";
-  handle.setAttribute("aria-label", colT("column_settings.reorder", "Reorder column"));
+  handle.setAttribute("aria-label", t("column_settings.reorder", "Reorder column"));
   handle.textContent = "⠿";
   return handle;
 }
@@ -76,29 +76,34 @@ function columnRow(actions: DrawerSettingsActions, state: ColumnStateItem): HTML
   return row;
 }
 
-function renderPresetList(actions: DrawerSettingsActions): HTMLElement {
-  const section = document.createElement("section");
-  section.className = "cm-filter-drawer-card cm-filter-drawer-presets";
+function cardHeader(titleText: string, ...badges: HTMLElement[]): HTMLElement {
   const header = document.createElement("header");
   header.className = "cm-filter-drawer-card-header";
   const heading = document.createElement("div");
   heading.className = "cm-filter-drawer-card-heading";
   const title = document.createElement("h3");
-  title.textContent = colT("column_settings.presets", "Saved presets");
+  title.textContent = titleText;
+  heading.append(title, ...badges);
+  header.append(heading);
+  return header;
+}
+
+function renderPresetList(actions: DrawerSettingsActions): HTMLElement {
+  const section = document.createElement("section");
+  section.className = "cm-filter-drawer-card cm-filter-drawer-presets";
   const count = document.createElement("span");
   count.className = "cm-filter-drawer-card-count";
   count.textContent = String(Object.keys(actions.savedPresets).length);
-  heading.append(title, count);
-  header.append(heading);
+  const header = cardHeader(t("column_settings.presets", "Saved presets"), count);
   section.appendChild(header);
   const inputRow = document.createElement("div");
   inputRow.className = "cm-filter-drawer-preset-input";
   const input = document.createElement("input");
   input.type = "text";
-  input.placeholder = colT("column_settings.preset_placeholder", "Preset name");
+  input.placeholder = t("column_settings.preset_placeholder", "Preset name");
   const save = document.createElement("button");
   save.type = "button";
-  save.textContent = colT("column_settings.save", "Save");
+  save.textContent = t("column_settings.save", "Save");
   const saveCurrent = () => {
     if (!actions.savePreset(input.value)) return;
     input.value = "";
@@ -127,7 +132,7 @@ function renderPresetList(actions: DrawerSettingsActions): HTMLElement {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "cm-filter-drawer-preset-delete";
-    remove.setAttribute("aria-label", colT("column_settings.delete", "Delete preset"));
+    remove.setAttribute("aria-label", t("column_settings.delete", "Delete preset"));
     remove.textContent = "×";
     remove.addEventListener("click", () => {
       actions.deletePreset(name);
@@ -139,7 +144,7 @@ function renderPresetList(actions: DrawerSettingsActions): HTMLElement {
   if (!list.childElementCount) {
     const empty = document.createElement("p");
     empty.className = "cm-filter-drawer-presets-empty";
-    empty.textContent = colT("column_settings.no_presets_hint", "No saved presets yet.");
+    empty.textContent = t("column_settings.no_presets_hint", "No saved presets yet.");
     list.appendChild(empty);
   }
   section.appendChild(list);
@@ -147,7 +152,7 @@ function renderPresetList(actions: DrawerSettingsActions): HTMLElement {
   const resetLink = document.createElement("button");
   resetLink.type = "button";
   resetLink.className = "cm-filter-drawer-settings-reset-link";
-  resetLink.textContent = colT("column_settings.reset", "Reset to default");
+  resetLink.textContent = t("column_settings.reset", "Reset to default");
   resetLink.addEventListener("click", actions.resetColumns);
   section.appendChild(resetLink);
 
@@ -166,14 +171,7 @@ function saveOrder(actions: DrawerSettingsActions, list: HTMLElement): void {
   actions.saveColumns();
 }
 export function renderDrawerColumnSettings(container: HTMLElement, actions: DrawerSettingsActions): { destroy: () => void } | null {
-  const header = document.createElement("header");
-  header.className = "cm-filter-drawer-card-header";
-  const heading = document.createElement("div");
-  heading.className = "cm-filter-drawer-card-heading";
-  const title = document.createElement("h3");
-  title.textContent = colT("column_settings.title", "Column Settings");
-  heading.append(title);
-  header.append(heading);
+  const header = cardHeader(t("column_settings.title", "Column Settings"));
   const list = document.createElement("div");
   list.className = "cm-col-checkboxes cm-col-checkboxes--drawer";
   list.dataset.cmColSettingsDrawerList = actions.gridId;

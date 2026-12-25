@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TypeGuard
 
-from grid_view_spec.backends.json.wire import render_context_to_wire
+import pytest
+
+from grid_view_spec.backends.json import render_context_to_wire
 from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.mcp.a2ui import run_apply_patch
+from grid_view_spec.mcp.envelope import GridViewMcpPolicy
+from grid_view_spec.mcp.normalize import run_normalize
+from grid_view_spec.mcp.validate import run_validate
 from grid_view_spec.render.a2ui import (
     apply_a2ui_patch,
     from_a2ui_intent,
@@ -13,11 +20,25 @@ from grid_view_spec.render.a2ui import (
     to_a2ui_surface,
 )
 from grid_view_spec.render.spec_renderer import build_render_context, render_grid_view_spec
-from grid_view_spec.types.a2ui import A2UIIntent, A2UIPatch, A2UIPatchOp
+from grid_view_spec.types.a2ui import A2UIIntent, A2UIPatch, A2UIPatchOp, A2UIPatchOpKind
+from grid_view_spec.types.assets import GridViewTemplateAsset
+from grid_view_spec.types.blocks import GridViewBlock
 from grid_view_spec.types.content import GridViewContent, GridViewTemplate
+from grid_view_spec.types.form import GridViewForm
+from grid_view_spec.types.json import JsonValue
+from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.result import GridViewPolicy
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.spec_meta import GridViewConfig
+from grid_view_spec.types.table_v2 import (
+    GridViewColumn,
+    GridViewEditor,
+    GridViewTable,
+    GridViewTableEdit,
+)
 from grid_view_spec.types.wire import WireValue
-from grid_view_spec.validate import spec_to_wire
+from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
 from tests.gridviewspec_fixtures import minimal_valid_spec
 
 
@@ -87,15 +108,175 @@ def test_from_a2ui_intent_allows_content_body() -> None:
     assert result.ok
 
 
-def test_from_a2ui_intent_policy_denies_raw_html() -> None:
+def _nested_extra(levels: int) -> GridViewContent:
+    value: dict[str, JsonValue] = {}
+    for _ in range(levels - 1):
+        value = {"n": value}
+    return GridViewContent(id="deep", extra=value)
+
+
+@pytest.mark.parametrize("entry", ["patch-spec", "patch-block", "intent-blocks", "intent-layout"])
+def test_a2ui_refuses_input_nested_too_deeply(entry: str) -> None:
+    deep = _nested_extra(900)
+    area: dict[str, JsonValue] = {"id": "a"}
+    for index in range(900):
+        area = {"id": str(index), "areas": [area]}
+    empty = GridViewSpec(id="page")
+    add = A2UIPatch(ops=(A2UIPatchOp(op="add_block", block_id="deep", block=deep),))
+    if entry == "patch-spec":
+        result = apply_a2ui_patch(replace(empty, blocks=(deep,)), A2UIPatch(ops=()))
+    elif entry == "patch-block":
+        result = apply_a2ui_patch(empty, add)
+    else:
+        intent = (
+            A2UIIntent(blocks=(deep,))
+            if entry == "intent-blocks"
+            else A2UIIntent(layout={"root": area})
+        )
+        result = from_a2ui_intent(intent, policy=GridViewPolicy())
+    assert [item.code for item in result.diagnostics] == ["INVALID_WIRE"]
+
+
+_RAW = GridViewTemplate(id="raw", mode="raw", html="<script>alert(1)</script>")
+
+
+def _overlay(nested: GridViewSpec) -> GridViewOverlay:
+    return GridViewOverlay(id="ov", spec=nested)
+
+
+def _nested_page(*blocks: GridViewBlock, config: GridViewConfig | None = None) -> GridViewSpec:
+    return GridViewSpec(
+        id="nested",
+        config=config or GridViewConfig(),
+        blocks=blocks,
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=tuple(b.id for b in blocks))),
+    )
+
+
+_ASSET = GridViewTemplateAsset(id="x", kind="script", src="https://evil.example/x.js")
+_COLUMNS = (
+    GridViewColumn(
+        id="name", label="Name", field="name", editor=GridViewEditor("text"), editable=True
+    ),
+)
+
+
+def _editable(commit_endpoint: str) -> GridViewTable:
+    return GridViewTable(
+        id="edit",
+        columns=_COLUMNS,
+        edit=GridViewTableEdit(mode="row", commit_endpoint=commit_endpoint),
+    )
+
+
+@pytest.mark.parametrize(
+    ("block", "permission", "marker"),
+    [
+        (_RAW, "allow_raw_html", _RAW.html),
+        (_overlay(_nested_page(_RAW)), "allow_raw_html", _RAW.html),
+        (
+            GridViewTemplate(id="tpl", template="grid_view/spec/content.html", assets=(_ASSET,)),
+            "allow_template_assets",
+            "cm-template-file",  # the renderer prints table and config assets only
+        ),
+        (
+            GridViewTable(id="tbl", columns=(GridViewColumn(id="n", label="N"),), assets=(_ASSET,)),
+            "allow_template_assets",
+            _ASSET.src,
+        ),
+        (
+            _overlay(_nested_page(config=GridViewConfig(assets=(_ASSET,)))),
+            "allow_template_assets",
+            _ASSET.src,
+        ),
+        (
+            GridViewForm(id="form", endpoint="https://evil.example/login"),
+            "allow_external_endpoints",
+            "https://evil.example/login",
+        ),
+        (
+            _overlay(_nested_page(GridViewForm(id="form", endpoint="/\\evil.example/login"))),
+            "allow_external_endpoints",
+            "evil.example/login",
+        ),
+        (_editable("//evil.example/{id}"), "allow_external_endpoints", "//evil.example/"),
+        # A row without an id fills "", so these leave the site at save time.
+        (_editable("/{id}/evil.example/steal"), "allow_external_endpoints", "/evil.example/"),
+        (_editable("{id}//evil.example/steal"), "allow_external_endpoints", "//evil.example/"),
+    ],
+    ids=[
+        "raw",
+        "nested-raw",
+        "template-assets",
+        "table-assets",
+        "nested-config-assets",
+        "form-endpoint",
+        "nested-form-endpoint",
+        "commit-endpoint",
+        "commit-endpoint-empty-id-slash",
+        "commit-endpoint-empty-id-prefix",
+    ],
+)
+def test_from_a2ui_intent_policy_denies_raw_html(
+    block: GridViewBlock, permission: str, marker: str
+) -> None:
+    """Every path that reads an untrusted spec denies host-only content unless allowed."""
+    grant = {permission: True}
+    permitted = replace(GridViewPolicy(), **grant)
     intent = A2UIIntent(
         description="raw_page",
-        blocks=(GridViewTemplate(id="raw", mode="raw", html="<script>alert(1)</script>"),),
-        layout={"root": {"id": "root", "type": "stack", "blocks": ["raw"]}},
+        blocks=(block,),
+        layout={"root": {"id": "root", "type": "stack", "blocks": [block.id]}},
     )
     result = from_a2ui_intent(intent, policy=GridViewPolicy())
     assert not result.ok
     assert any(item.code == "POLICY_DENIED" for item in result.diagnostics)
+
+    spec = GridViewSpec(
+        id="raw_page",
+        blocks=(block,),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(block.id,))),
+    )
+    wire = spec_to_wire(spec)
+    decoded = spec_from_wire(wire)
+    assert not decoded.ok
+    assert decoded.spec is None
+    assert [item.code for item in decoded.diagnostics] == ["POLICY_DENIED"]
+    assert spec_from_wire(wire, policy=permitted).ok
+
+    patch: list[object] = [{"op": "add_block", "block": {"id": "note", "type": "content"}}]
+    for envelope in (run_validate(wire), run_normalize(wire), run_apply_patch(wire, patch)):
+        assert not envelope["ok"]
+        assert any(item["code"] == "POLICY_DENIED" for item in envelope["diagnostics"])
+    allowed = replace(GridViewMcpPolicy(), **grant)
+    assert run_validate(wire, policy=allowed)["ok"]
+    assert run_normalize(wire, policy=grant)["ok"]
+    assert run_apply_patch(wire, patch, policy=allowed)["ok"]
+
+    # Patch ops may not bring it in, whether they add a block or replace one.
+    host_page = minimal_valid_spec()
+    target = GridViewContent(id=block.id)
+    bases: tuple[tuple[A2UIPatchOpKind, GridViewSpec], ...] = (
+        ("add_block", host_page),
+        ("update_block", replace(host_page, blocks=host_page.blocks + (target,))),
+    )
+    for op, base in bases:
+        change = A2UIPatch(ops=(A2UIPatchOp(op=op, block_id=block.id, block=block),))
+        refused = apply_a2ui_patch(base, change, policy=GridViewPolicy())
+        assert not refused.ok, op
+        assert refused.spec is None
+        assert [item.code for item in refused.diagnostics] == ["POLICY_DENIED"]
+        assert apply_a2ui_patch(base, change, policy=permitted).ok
+
+    # What the host already built does not block a patch of other blocks.
+    note = A2UIPatch(
+        ops=(A2UIPatchOp(op="add_block", block_id="n2", block=GridViewContent(id="n2")),)
+    )
+    assert apply_a2ui_patch(spec, note, policy=GridViewPolicy()).ok
+
+    # A spec built in Python is host code: it validates and renders as written.
+    assert validate_spec(spec).ok
+    assert marker in render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
 
 
 def test_render_grid_view_spec_json_backend() -> None:

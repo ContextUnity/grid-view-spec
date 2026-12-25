@@ -7,7 +7,7 @@ import {
 } from "../grid-view/search/filter-engine";
 import type { ColumnFilterDictionary } from "../grid-view/search/column-filter-dictionary";
 import { SetFilterPanel } from "../grid-view/set-filter-panel";
-import type { AgGridGridContext, SmartFilterInitParams } from "./types";
+import type { AgGridFilterComponent, AgGridGridContext, SmartFilterInitParams } from "./types";
 import type { GridViewFilterOption } from "../types/spec";
 
 /**
@@ -16,7 +16,9 @@ import type { GridViewFilterOption } from "../types/spec";
  */
 type DictionaryEntry = Pick<GridViewFilterOption, "value"> & { count?: number };
 
-export class AgGridSmartFilter {
+export class AgGridSmartFilter
+  implements AgGridFilterComponent<SmartFilterInitParams, SetFilterModel>
+{
   params!: SmartFilterInitParams;
   field!: string;
   filterMatch!: FilterMatch;
@@ -29,6 +31,7 @@ export class AgGridSmartFilter {
     this.filterMatch = normalizeFilterMatch(params.colDef.filterMatch);
     this.panel = new SetFilterPanel({
       fieldId: this.field,
+      valueLabels: params.colDef.filterLabels,
       onChange: () => this.params.filterChangedCallback(),
       loadValues: () => this._loadValues(),
     });
@@ -49,44 +52,8 @@ export class AgGridSmartFilter {
     const dictUrl = gridCtx.dictionaryUrl;
 
     if (rowModelType === "infinite" && dictUrl) {
-      try {
-        const qs = window.location.search;
-        const sep = dictUrl.includes("?") ? "&" : "?";
-        let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
-        if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
-        if (qs.length > 1) {
-          const urlParams = new URLSearchParams(qs);
-          urlParams.delete("q");
-          const extra = urlParams.toString();
-          if (extra) fetchUrl += "&" + extra;
-        }
-        if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
-        const response = await fetch(fetchUrl);
-        if (response.ok) {
-          const data: unknown = await response.json();
-          if (isDictionaryResponse(data)) {
-            const values: string[] = [];
-            const counts: Record<string, number> = {};
-            let hasCounts = false;
-            data.values.forEach((entry) => {
-              const parsed = readDictionaryEntry(entry);
-              values.push(parsed.value);
-              if (parsed.count !== undefined) {
-                counts[parsed.value] = parsed.count;
-                hasCounts = true;
-              }
-            });
-            return {
-              values,
-              hasEmpty: false,
-              emptyCount: 0,
-              counts: hasCounts ? counts : undefined,
-            };
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load filter dictionary:", err);
-      }
+      const dictionary = await this._fetchDictionary(dictUrl, gridId, qfLower);
+      if (dictionary) return dictionary;
     }
 
     this.params.api.forEachNode((node) => {
@@ -109,6 +76,48 @@ export class AgGridSmartFilter {
     });
 
     return Array.from(valuesSet);
+  }
+
+  /** Server-side filter dictionary, or null when the panel must use client values. */
+  async _fetchDictionary(
+    dictUrl: string,
+    gridId: string | undefined,
+    qfLower: string
+  ): Promise<ColumnFilterDictionary | null> {
+    try {
+      const qs = window.location.search;
+      const sep = dictUrl.includes("?") ? "&" : "?";
+      let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
+      if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
+      if (qs.length > 1) {
+        const urlParams = new URLSearchParams(qs);
+        urlParams.delete("q");
+        const extra = urlParams.toString();
+        if (extra) fetchUrl += "&" + extra;
+      }
+      if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
+      const response = await fetch(fetchUrl);
+      const data: unknown = response.ok ? await response.json() : null;
+      if (!isDictionaryResponse(data)) {
+        console.error("Failed to load filter dictionary:", fetchUrl, response.status);
+        return null;
+      }
+      const values: string[] = [];
+      const counts: Record<string, number> = {};
+      let hasCounts = false;
+      data.values.forEach((entry) => {
+        const parsed = readDictionaryEntry(entry);
+        values.push(parsed.value);
+        if (parsed.count !== undefined) {
+          counts[parsed.value] = parsed.count;
+          hasCounts = true;
+        }
+      });
+      return { values, hasEmpty: false, emptyCount: 0, counts: hasCounts ? counts : undefined };
+    } catch (err) { // allow-discard: the panel falls back to client values; the failure is logged
+      console.error("Failed to load filter dictionary:", err);
+      return null;
+    }
   }
 
   afterGuiAttached(): void {

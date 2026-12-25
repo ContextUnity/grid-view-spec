@@ -7,7 +7,7 @@ import type { AgGridApi, GridHandle } from "../grid-view/types";
 export interface AgGridHostApi extends AgGridColumnAdapterApi, AgGridApi {
   getColumnDefs: () => AgGridColumnDef[];
   getSelectedRows: () => unknown[];
-  forEachNode: (callback: (node: { setSelected: (selected: boolean) => void }) => void) => void;
+  forEachNode: (callback: (node: { data?: unknown; setSelected: (selected: boolean) => void }) => void) => void;
   getFilterModel: () => Record<string, unknown>;
   setFilterModel: (model: Record<string, unknown> | null) => void;
   getDisplayedRowCount: () => number;
@@ -139,6 +139,7 @@ export interface SmartFilterInitParams {
   colDef: {
     field: string;
     filterMatch?: FilterMatch;
+    filterLabels?: Record<string, string>;
   };
   filterChangedCallback: () => void;
   api: SmartFilterGridApi;
@@ -182,27 +183,29 @@ export interface AgGridTooltipInitParams {
   value?: unknown;
 }
 
-export function readSearchInputValue(el: HTMLElement | null): string {
-  return el instanceof HTMLInputElement ? el.value : "";
+/** Members AG Grid calls on a custom component instance. */
+export interface AgGridComponent<Params> {
+  init(params: Params): void;
+  getGui(): HTMLElement;
 }
 
-export function readSearchInputTrimmed(el: HTMLElement | null): string {
-  return readSearchInputValue(el).trim();
+/** Members AG Grid calls on a custom column filter. */
+export interface AgGridFilterComponent<Params, Model> extends AgGridComponent<Params> {
+  afterGuiAttached(): void;
+  doesFilterPass(params: { data?: Record<string, unknown> }): boolean;
+  isFilterActive(): boolean;
+  getModel(): Model | null;
+  setModel(model: Model | null | undefined): void;
+}
+
+export function readSearchInputValue(el: HTMLElement | null): string {
+  return el instanceof HTMLInputElement ? el.value : "";
 }
 
 export function writeSearchInputValue(el: HTMLElement | null, value: string): void {
   if (el instanceof HTMLInputElement) {
     el.value = value;
   }
-}
-
-export function gridViewT(key: string, fallback: string): string {
-  const catalog = window.GridViewI18n;
-  if (catalog && catalog[key]) {
-    const val = catalog[key];
-    if (val && val !== key) return val;
-  }
-  return fallback;
 }
 
 export function isInfiniteRowModel(gridApi: AgGridHostApi | AgGridApi | null): boolean {

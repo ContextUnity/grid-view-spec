@@ -7,8 +7,12 @@ from django.test import RequestFactory
 from grid_view_spec.backends.django.assets import (
     FILTER_WORKSPACE_REQUEST_FLAG,
     grid_view_asset_version,
+    mark_assets_from_spec,
 )
 from grid_view_spec.backends.django.i18n import get_js_i18n_catalog
+from grid_view_spec.types.overlay import GridViewOverlay
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
 
 _PKG_TEMPLATES = Path(__file__).resolve().parents[1] / "src/grid_view_spec/templates"
 _ENGINE_LIBS = {
@@ -98,3 +102,19 @@ def test_workspace_assets_are_emitted_only_for_workspace_specs() -> None:
         '<script src="/static/grid_view_spec/gridviewspec-filter-workspace.min.js' in workspace_html
     )
     assert f"?v={grid_view_asset_version()}" in workspace_html
+
+    table = GridViewTable(
+        id="nested_grid",
+        backend="ag_grid",
+        columns=(GridViewColumn(id="c", label="C", field="c"),),
+        datasource=GridViewDataSource(endpoint="/rows/"),
+    )
+    nested_request = RequestFactory().get("/")
+    mark_assets_from_spec(
+        nested_request,
+        GridViewSpec(
+            id="page",
+            blocks=(GridViewOverlay(id="ov", spec=GridViewSpec(id="nested", blocks=(table,))),),
+        ),
+    )
+    assert "gridviewspec-ag-grid" in template.render(Context({"request": nested_request}))

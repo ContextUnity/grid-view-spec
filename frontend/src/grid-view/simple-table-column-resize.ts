@@ -2,7 +2,8 @@
  * SimpleTable column resize — uses <colgroup>/<col> widths, persists via column-settings state.
  */
 
-import { refreshTableHeaderTooltips, refreshTableCellTooltips } from "./table-cell-ui";
+import { cssEscape } from "./dom-utils";
+import { refreshTableHeaderTooltips, refreshTableCellOverflowActions } from "./table-cell-ui";
 
 const MIN_COL_WIDTH = 28;
 
@@ -43,9 +44,7 @@ export function ensureColgroup(table: HTMLTableElement) {
 
 export function colElementForKey(table: HTMLTableElement, colKey: string): HTMLTableColElement | null {
   const esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(colKey)
-      : colKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(colKey);
   const col = table.querySelector('colgroup col[data-cm-col-key="' + esc + '"]');
   return col instanceof HTMLTableColElement ? col : null;
 }
@@ -58,9 +57,7 @@ function visibleLeafHeaderCells(table: HTMLTableElement): HTMLElement[] {
 
 function leafHeaderCell(table: HTMLTableElement, colKey: string): HTMLElement | null {
   const esc =
-    typeof CSS !== "undefined" && CSS.escape
-      ? CSS.escape(colKey)
-      : colKey.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    cssEscape(colKey);
   const rows = table.querySelectorAll("thead tr");
   const leaf = rows.length ? rows[rows.length - 1] : null;
   if (!leaf) return null;
@@ -227,18 +224,6 @@ export function readColumnWidthPx(table: HTMLTableElement, colKey: string): numb
   return null;
 }
 
-export function syncColgroupOrder(table: HTMLTableElement, colKeys: readonly string[]) {
-  const cg = table.querySelector("colgroup[data-cm-colgroup]");
-  if (!cg) return;
-  colKeys.forEach(function (key) {
-    const col = colElementForKey(table, key);
-    if (col) cg.appendChild(col);
-  });
-  if (table.classList.contains("cm-table--has-col-widths")) {
-    rebalanceTableColumnLayout(table);
-  }
-}
-
 function persistColumnWidths(table: HTMLTableElement) {
   const shell = table.closest('[data-cm-column-settings="1"]') as
     | (HTMLElement & { _colSettings?: { saveState?: () => void } })
@@ -277,7 +262,7 @@ function bindResizeHandle(table: HTMLTableElement, handle: HTMLElement, colKey: 
       window.clearTimeout(moveRefreshTimer);
       moveRefreshTimer = window.setTimeout(function () {
         refreshTableHeaderTooltips(table);
-        refreshTableCellTooltips(table);
+        refreshTableCellOverflowActions(table);
       }, 50);
     }
 
@@ -290,7 +275,7 @@ function bindResizeHandle(table: HTMLTableElement, handle: HTMLElement, colKey: 
       rebalanceTableColumnLayout(table);
       persistColumnWidths(table);
       refreshTableHeaderTooltips(table);
-      refreshTableCellTooltips(table);
+      refreshTableCellOverflowActions(table);
     }
 
     document.addEventListener("mousemove", onMove);

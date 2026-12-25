@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
+import html
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Literal, overload
 
-from grid_view_spec.export.context import ExportRequestContext
 from grid_view_spec.render.action_urls import (
     action_href,
     confirm_config_json,
@@ -25,6 +24,7 @@ from grid_view_spec.render.bind import (
     format_kpi_value,
     kpi_block_rows,
     resolve_kpi_value,
+    with_currency_default,
 )
 from grid_view_spec.render.block_registry import (
     AG_GRID_BUNDLE_IDS,
@@ -46,7 +46,6 @@ from grid_view_spec.render.context import (
     GridViewResolvedBlock,
 )
 from grid_view_spec.render.jinja import grid_view_jinja_env, template_dir_exists
-from grid_view_spec.render.refs import block_index
 from grid_view_spec.render.request_state import (
     display_rows_for_bind,
     export_context_from_filter_state,
@@ -54,14 +53,19 @@ from grid_view_spec.render.request_state import (
     search_value_from_filter_state,
     table_rows_for_render,
 )
-from grid_view_spec.render.row_template import interpolate_row_fields, row_link_url
+from grid_view_spec.render.row_template import (
+    interpolate_row_fields,
+    row_action_params_json,
+    row_link_url,
+)
 from grid_view_spec.render.tab_panes import build_tab_pane_registry
-from grid_view_spec.render.table_edit import table_edit_config_json
+from grid_view_spec.render.table_edit import column_editor_view, table_edit_config_json
 from grid_view_spec.types.actions import GridViewAction, GridViewExportAction
 from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.content import GridViewCharts, GridViewKpi
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import JsonObject, JsonValue, RowDict, empty_json_map
+from grid_view_spec.types.json import JsonObject, JsonValue, RowDict, empty_json_map, json_attr
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
     GridViewTable,
@@ -73,7 +77,11 @@ from grid_view_spec.types.table_v2 import (
 )
 from grid_view_spec.types.toolbar import GridViewToolbar
 from grid_view_spec.types.wire import WireObject
-from grid_view_spec.validate.refs import search_bind_target
+from grid_view_spec.validate.refs import (
+    build_block_index,
+    iter_nested_specs,
+    search_bind_target,
+)
 
 
 def _saved_preferences_for_grid(
@@ -95,7 +103,7 @@ def build_render_context(
     host: GridViewHost,
 ) -> GridViewRenderContext:
     """Resolve blocks, bind rows, and plan assets for one render pass."""
-    index = block_index(spec)
+    index = build_block_index(spec)
     filter_state = host.filter_state_from_request(spec)
     export_ctx = export_context_from_filter_state(filter_state)
     source_rows = tuple(rows)
@@ -104,7 +112,8 @@ def build_render_context(
     chart_source_table_id = _simple_chart_source_table_id(spec) if has_charts else None
 
     resolved: dict[str, GridViewResolvedBlock] = {}
-    for block_id, block in index.items():
+    for block_id, indexed_block in index.items():
+        block = with_currency_default(indexed_block, spec.config.currency_formatter)
         render_block = block
         extra: JsonObject = empty_json_map()
         bound_rows: tuple[RowDict, ...] = ()
@@ -142,9 +151,11 @@ def build_render_context(
         elif isinstance(block, GridViewKpi):
             bound_rows = kpi_block_rows(block, display_rows)
             kpi_values: list[JsonValue] = [
-                format_kpi_value(item.value, item.format)
-                if item.value is not None
-                else format_kpi_value(resolve_kpi_value(item, bound_rows), item.format)
+                format_kpi_value(
+                    item.value if item.value is not None else resolve_kpi_value(item, bound_rows),
+                    item.format,
+                    item.currency_formatter,
+                )
                 for item in block.items
             ]
             extra = {"kpi_values": tuple(kpi_values)}
@@ -172,7 +183,7 @@ def build_render_context(
             }
             if block.search.saved:
                 _, saved = _saved_preferences_for_grid(host, pref_grid_id)
-                extra["saved_searches_json"] = json.dumps(saved, ensure_ascii=False)
+                extra["saved_searches_json"] = json_attr(saved)
         resolved[block_id] = GridViewResolvedBlock(block=render_block, rows=bound_rows, extra=extra)
 
     block_types = frozenset(block.type for block in index.values())
@@ -186,7 +197,9 @@ def build_render_context(
     assets = GridViewAssetPlan(
         block_types=block_types,
         manifest_bundles=manifest_bundles,
-        config_assets=spec.config.assets,
+        config_assets=tuple(
+            asset for nested in iter_nested_specs(spec) for asset in nested.config.assets
+        ),
         block_assets=tuple(block_assets_list),
     )
     return GridViewRenderContext(
@@ -317,7 +330,7 @@ def render_grid_view_spec(
     if backend == "context":
         return ctx
     if backend == "json":
-        from grid_view_spec.backends.json.wire import render_context_to_wire
+        from grid_view_spec.render.context_wire import render_context_to_wire
 
         return render_context_to_wire(ctx)
     if backend != "html":
@@ -356,17 +369,20 @@ def render_grid_view_spec(
             gridview_table_page_window=gridview_table_page_window,
             interpolate_row=interpolate_row_fields,
             row_link_url=row_link_url,
+            row_action_params_json=row_action_params_json,
             column_filter_wire=column_filter_wire,
             format_currency=format_currency,
             format_currency_parts=format_currency_parts,
             format_datetime=format_datetime,
+            column_editor=column_editor_view,
         )
     return _placeholder_html(ctx)
 
 
 def _placeholder_html(ctx: GridViewRenderContext) -> str:
-    block_ids = ", ".join(sorted(ctx.blocks))
+    spec_id = html.escape(ctx.spec.id)
+    block_ids = html.escape(", ".join(sorted(ctx.blocks)))
     return (
-        f'<div class="cm-grid-view-spec" data-spec-id="{ctx.spec.id}">'
+        f'<div class="cm-grid-view-spec" data-spec-id="{spec_id}">'
         f'<span data-blocks="{block_ids}"></span></div>'
     )

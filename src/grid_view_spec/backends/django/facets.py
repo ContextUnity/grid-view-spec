@@ -10,12 +10,12 @@ faceting). Option building is shared with the row core via
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING
 
 from django.db.models import Count
 from grid_view_spec.search.facets import (
-    FACETABLE_TYPES,
-    build_faceted_options,
+    FacetQuerySet,
+    compute_facets,
     facet_value,
     field_for_filter,
 )
@@ -26,14 +26,6 @@ if TYPE_CHECKING:
 __all__ = ["FacetQuerySet", "compute_queryset_facets", "queryset_value_counts"]
 
 
-class FacetQuerySet(Protocol):
-    """Minimal queryset surface the adapter needs (Django ``QuerySet`` satisfies it)."""
-
-    def values(self, *fields: str) -> Any: ...
-
-    def annotate(self, **kwargs: Any) -> Any: ...
-
-
 def queryset_value_counts(qs: FacetQuerySet, field: str) -> dict[str, int]:
     """Distinct value counts for ``field`` via a single grouped DB aggregate."""
     counts: dict[str, int] = {}
@@ -41,7 +33,8 @@ def queryset_value_counts(qs: FacetQuerySet, field: str) -> dict[str, int]:
         key = facet_value(row.get(field))
         if not key:
             continue
-        counts[key] = counts.get(key, 0) + int(row["_facet_n"])
+        found = row.get("_facet_n")
+        counts[key] = counts.get(key, 0) + (found if isinstance(found, int) else 0)
     return counts
 
 
@@ -58,11 +51,10 @@ def compute_queryset_facets(
     active facet + search except ``exclude_param``. Returns a mapping of
     ``filter.param`` → counted options, for facetable filters only.
     """
-    result: dict[str, tuple[GridViewFilterOption, ...]] = {}
-    for filter_def in schema:
-        if filter_def.type not in FACETABLE_TYPES:
-            continue
-        qs = apply_filters(filter_def.param)
-        counts = queryset_value_counts(qs, field_for(filter_def))
-        result[filter_def.param] = build_faceted_options(filter_def, counts, keep_zero=keep_zero)
-    return result
+    return compute_facets(
+        schema,
+        apply_filters=apply_filters,
+        count_values=queryset_value_counts,
+        field_for=field_for,
+        keep_zero=keep_zero,
+    )

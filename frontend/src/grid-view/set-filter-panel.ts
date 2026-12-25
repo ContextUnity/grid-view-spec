@@ -14,6 +14,7 @@ export type SetFilterPanelLabels = {
 };
 
 export type SetFilterPanelOptions = {
+  valueLabels?: Record<string, string>;
   fieldId: string;
   labels?: SetFilterPanelLabels;
   onChange?: () => void;
@@ -61,9 +62,12 @@ export class SetFilterPanel {
   listContainer: HTMLElement;
   modeCheckboxes: HTMLInputElement[];
   labels: Required<SetFilterPanelLabels>;
+  /** Display labels for raw option values; the filter model keeps raw values. */
+  valueLabels: Record<string, string>;
 
   constructor(options: SetFilterPanelOptions) {
     this.fieldId = options.fieldId;
+    this.valueLabels = options.valueLabels ?? {};
     this.onChange = options.onChange || (() => {});
     this.loadValues =
       options.loadValues || (() => ({ values: [], hasEmpty: false, emptyCount: 0 }));
@@ -286,7 +290,10 @@ export class SetFilterPanel {
 
   visibleValues(): string[] {
     const searchTerm = this.listSearchInput.value.toLowerCase().trim();
-    return this.allValues.filter((v) => v.toLowerCase().includes(searchTerm));
+    return this.allValues.filter((v) =>
+      v.toLowerCase().includes(searchTerm) ||
+      (this.valueLabels[v] ?? "").toLowerCase().includes(searchTerm)
+    );
   }
 
   async refreshValues() {
@@ -346,16 +353,15 @@ export class SetFilterPanel {
           ? ""
           : '<span class="cm-set-filter-item-count">' + String(count) + "</span>";
       item.innerHTML =
-        '<input type="checkbox" id="' +
-        id +
-        '"' +
+        '<input type="checkbox"' +
         (isChecked ? " checked" : "") +
         ">" +
         '<span class="cm-set-filter-item-label"></span>' +
         countHtml;
       const label = requiredElement(item, ".cm-set-filter-item-label", HTMLElement);
-      label.textContent = val;
+      label.textContent = this.valueLabels[val] ?? val;
       const checkbox = requiredElement(item, "input", HTMLInputElement);
+      checkbox.id = id;
       checkbox.addEventListener("mousedown", (e) => e.stopPropagation());
       checkbox.addEventListener("click", (e) => e.stopPropagation());
       checkbox.addEventListener("change", (e) => {

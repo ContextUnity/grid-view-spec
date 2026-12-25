@@ -1,0 +1,34 @@
+{% extends "main.html" %}
+{% macro card(url, kicker, title, text) %}
+<a class="doc-card" href="{{ url | url }}"><span class="doc-card__kicker">{{ kicker }}</span><strong>{{ title }}</strong><span>{{ text }}</span></a>
+{% endmacro %}
+{% block container %}
+<div class="md-content" data-md-component="content">
+<article class="md-content__inner md-typeset doc-home">
+  <header class="doc-hero">
+    <p class="doc-hero__eyebrow">Declarative data UI for Python</p>
+    <h1>Describe the screen in Python. Ship tables, filters, charts, and exports.</h1>
+    <p class="doc-hero__lede">GridViewSpec is a typed specification and a small browser runtime. Your application keeps the queries, permissions, and endpoints; the spec declares the structure and the package renders it.</p>
+    <div class="doc-hero__actions">
+      <a class="doc-btn" href="{{ 'getting-started/' | url }}">Get started</a>
+      <a class="doc-btn doc-btn--ghost" href="{{ 'demo/' | url }}">Explore the demo</a>
+    </div>
+  </header>
+  {# The page puts its example before this marker and its reference text after it. #}
+  {% set parts = page.content.split("<!-- sections -->") %}
+  {{ parts[0] }}
+  <nav class="doc-cards" aria-label="Documentation sections">
+    {{ card('concepts/overview/', 'Concepts', 'Architecture overview', 'What the spec owns, what your application owns, and how a page renders.') }}
+    {{ card('blocks/', 'Reference', 'Block catalog', 'Every block type with its fields and rendered result.') }}
+    {{ card('tables/', 'Tables', 'Tables and AG Grid', 'Columns, renderers, column settings, and server-side grids.') }}
+    {{ card('tables/editing/', 'Tables', 'Inline editing', 'Typed editors and the commit contract your host implements.') }}
+    {{ card('filtering/semantics/', 'Filtering', 'Search, filters, facets', 'Operators, server filtering, and live facet counts.') }}
+    {{ card('visualization/kpi-charts/', 'Visualization', 'KPI and charts', 'Numbers computed from your rows, never from the spec.') }}
+    {{ card('integration/django/', 'Integration', 'Django', 'Template tags, routes, preferences, and export views.') }}
+    {{ card('integration/theming/', 'Integration', 'Theming', 'Light and dark CSS tokens you can override.') }}
+    {{ card('tools/mcp-server/', 'AI tooling', 'MCP server', 'Schema, catalog, and validation for coding agents.') }}
+  </nav>
+  {{ parts[1] }}
+</article>
+</div>
+{% endblock %}

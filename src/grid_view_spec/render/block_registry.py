@@ -18,6 +18,7 @@ BLOCK_TYPES: frozenset[GridViewBlockType] = frozenset(
         "charts",
         "kpi",
         "cards",
+        "card_groups",
         "gallery",
         "image",
         "tabs",

@@ -41,15 +41,6 @@ export function parseScopedTerm(
   return { scope: null, inner: raw };
 }
 
-/** @deprecated Scope is resolved per AND term. */
-export function parseScopedOrGroup(
-  group: string,
-  columns: readonly ColumnSearchMeta[]
-): { scope: string | null; rest: string } {
-  const { scope, inner } = parseScopedTerm(group, columns);
-  return { scope, rest: inner };
-}
-
 export function cellsForScope(
   hint: string | null,
   cellsByKey: Readonly<Record<string, string>>,

@@ -399,5 +399,8 @@ msgstr "Failed to save changes"
 msgid "table.network_error"
 msgstr "Network error"
 
+msgid "table.invalid_value"
+msgstr "Invalid value"
+
 msgid "filter.settings_tab"
 msgstr "Settings"

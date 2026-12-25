@@ -1,6 +1,9 @@
 /**
  * Default AG-Grid cell renderers — wired from column spec `renderer` + `extra`.
  */
+import { escapeHtml } from "../../grid-view/escape-html";
+import { isSafeLinkUrl } from "../../grid-view/link-url";
+import type { CurrencyParts } from "../../types/currency";
 import { registerRenderer } from "../../grid-view/registry-api";
 import { serializeConfirmAttribute } from "../../grid-view/action-confirmation";
 import { dateTimeRenderer } from "./date-time";
@@ -42,18 +45,39 @@ function isCurrencyFormatterConfig(value: unknown): value is CurrencyFormatterCo
   );
 }
 
-function escHtml(value: unknown): string {
-  if (value === undefined || value === null || value === "") return "";
-  const d = document.createElement("div");
-  d.textContent = String(value);
-  return d.innerHTML;
-}
-
 function isValidGrouping(groups: string[]): boolean {
   if (!groups || groups.length < 2) return false;
   const first = groups[0];
   if (first.length < 1 || first.length > 3 || !/^\d+$/.test(first)) return false;
   return groups.slice(1).every((g) => g.length === 3 && /^\d+$/.test(g));
+}
+
+/** Normalize a number that uses both a grouping and a decimal separator. */
+function mixedSeparatorNumber(body: string, thousands: string, decimal: string): string | null {
+  const split = body.lastIndexOf(decimal);
+  let intPart = body.slice(0, split);
+  const decPart = body.slice(split + 1);
+  if (!/^\d+$/.test(decPart)) return null;
+  if (intPart.includes(thousands)) {
+    const groups = intPart.split(thousands);
+    if (!isValidGrouping(groups)) return null;
+    intPart = groups.join("");
+  } else if (!/^\d+$/.test(intPart)) {
+    return null;
+  }
+  return `${intPart}.${decPart}`;
+}
+
+/** Normalize a number with one kind of separator, grouping or decimal by locale. */
+function singleSeparatorNumber(body: string, separator: string, groupingLocale: boolean): string | null {
+  const groups = body.split(separator);
+  if (groups.length > 2 || (groupingLocale && isValidGrouping(groups))) {
+    return isValidGrouping(groups) ? groups.join("") : null;
+  }
+  if (groups.length === 2 && /^\d+$/.test(groups[0]) && /^\d+$/.test(groups[1])) {
+    return `${groups[0]}.${groups[1]}`;
+  }
+  return null;
 }
 
 function parseFormattedNumber(value: unknown, locale: string): number | string | null {
@@ -119,74 +143,23 @@ function parseFormattedNumber(value: unknown, locale: string): number | string |
   const isDotGroupingLocale = loc.startsWith("de");
   const isCommaGroupingLocale = loc.startsWith("en") || loc.startsWith("ja");
 
-  let normalized: string | null = null;
-
+  let number: string | null;
   if (hasComma && hasDot) {
-    const lastComma = body.lastIndexOf(",");
-    const lastDot = body.lastIndexOf(".");
-    if (lastComma > lastDot) {
-      const intPart = body.slice(0, lastComma);
-      const decPart = body.slice(lastComma + 1);
-      if (!/^\d+$/.test(decPart)) return null;
-      if (intPart.includes(".")) {
-        const groups = intPart.split(".");
-        if (!isValidGrouping(groups)) return null;
-        normalized = `${sign}${groups.join("")}.${decPart}`;
-      } else {
-        if (!/^\d+$/.test(intPart)) return null;
-        normalized = `${sign}${intPart}.${decPart}`;
-      }
-    } else {
-      const intPart = body.slice(0, lastDot);
-      const decPart = body.slice(lastDot + 1);
-      if (!/^\d+$/.test(decPart)) return null;
-      if (intPart.includes(",")) {
-        const groups = intPart.split(",");
-        if (!isValidGrouping(groups)) return null;
-        normalized = `${sign}${groups.join("")}.${decPart}`;
-      } else {
-        if (!/^\d+$/.test(intPart)) return null;
-        normalized = `${sign}${intPart}.${decPart}`;
-      }
-    }
+    // Whichever separator comes last is the decimal one: 1.234,56 or 1,234.56.
+    number = body.lastIndexOf(",") > body.lastIndexOf(".")
+      ? mixedSeparatorNumber(body, ".", ",")
+      : mixedSeparatorNumber(body, ",", ".");
   } else if (hasComma) {
-    const groups = body.split(",");
-    if (groups.length > 2) {
-      if (!isValidGrouping(groups)) return null;
-      normalized = `${sign}${groups.join("")}`;
-    } else if (isCommaGroupingLocale && isValidGrouping(groups)) {
-      normalized = `${sign}${groups.join("")}`;
-    } else {
-      if (groups.length === 2 && /^\d+$/.test(groups[0]) && /^\d+$/.test(groups[1])) {
-        normalized = `${sign}${groups[0]}.${groups[1]}`;
-      } else {
-        return null;
-      }
-    }
+    number = singleSeparatorNumber(body, ",", isCommaGroupingLocale);
   } else if (hasDot) {
-    const groups = body.split(".");
-    if (groups.length > 2) {
-      if (!isValidGrouping(groups)) return null;
-      normalized = `${sign}${groups.join("")}`;
-    } else if (isDotGroupingLocale && isValidGrouping(groups)) {
-      normalized = `${sign}${groups.join("")}`;
-    } else {
-      if (groups.length === 2 && /^\d+$/.test(groups[0]) && /^\d+$/.test(groups[1])) {
-        normalized = `${sign}${groups[0]}.${groups[1]}`;
-      } else {
-        return null;
-      }
-    }
+    number = singleSeparatorNumber(body, ".", isDotGroupingLocale);
   } else {
-    if (!/^\d+$/.test(body)) return null;
-    normalized = `${sign}${body}`;
+    number = /^\d+$/.test(body) ? body : null;
   }
 
-  if (normalized === null) return null;
-  return normalized;
+  return number === null ? null : `${sign}${number}`;
 }
 
-export type CurrencyParts = readonly [prefix: string, symbol: string, suffix: string, color: string];
 
 export function formatCurrencyParts(
   value: unknown, formatter: unknown, currencyOverride: unknown = null,
@@ -220,7 +193,8 @@ export function formatCurrencyParts(
       formatted.slice(index + 1).map((part) => part.value).join(""),
       color,
     ];
-  } catch {
+  } catch (error) { // allow-discard: the formatter's empty value is shown; reported
+    console.warn("currency formatting failed:", value, error);
     return fallback;
   }
 }
@@ -234,11 +208,11 @@ function moneyRenderer(params: AgCellParams): string {
       const [prefix, symbol, suffix, color] = formatCurrencyParts(
         value, formatter, params.data?.[`${field}_currency`],
       );
-      const safeValue = escHtml(prefix) +
-        (symbol ? (color ? `<span style="color:${color}">${escHtml(symbol)}</span>` : escHtml(symbol)) : "") +
-        escHtml(suffix);
+      const safeValue = escapeHtml(prefix) +
+        (symbol ? (color ? `<span style="color:${color}">${escapeHtml(symbol)}</span>` : escapeHtml(symbol)) : "") +
+        escapeHtml(suffix);
       const cssClass = String(params.colDef?.cellRendererParams?.css_class || "");
-      return cssClass ? `<span class="${escHtml(cssClass)}">${safeValue}</span>` : safeValue;
+      return cssClass ? `<span class="${escapeHtml(cssClass)}">${safeValue}</span>` : safeValue;
     }
 
     if (
@@ -260,9 +234,10 @@ function moneyRenderer(params: AgCellParams): string {
       : Math.round(numValue).toLocaleString("uk-UA");
     const cssClass = String(params.colDef?.cellRendererParams?.css_class || "");
     const inner =
-      escHtml(displayValue) + ` ${escHtml(sym)}`;
-    return cssClass ? `<span class="${escHtml(cssClass)}">${inner}</span>` : inner;
-  } catch {
+      escapeHtml(displayValue) + ` ${escapeHtml(sym)}`;
+    return cssClass ? `<span class="${escapeHtml(cssClass)}">${inner}</span>` : inner;
+  } catch (error) { // allow-discard: the cell stays blank; reported
+    console.warn("money cell formatting failed:", error);
     return "";
   }
 }
@@ -275,24 +250,24 @@ function linkRenderer(params: AgCellParams): string {
   const action = extra.action ? String(extra.action) : "";
   const recordKey = String(extra.record_key || "id");
   const rowId = params.data?.[recordKey];
-  const rowAttr = rowId != null ? ` data-cm-row-id="${escHtml(rowId)}"` : "";
+  const rowAttr = rowId != null ? ` data-cm-row-id="${escapeHtml(rowId)}"` : "";
   const confirm = serializeConfirmAttribute(extra.confirm);
-  const confirmAttr = confirm ? ` data-cm-confirm="${escHtml(confirm)}"` : "";
-  if (typeof url === "string" && url) {
-    const actionAttr = action ? ` data-cm-cell-action="${escHtml(action)}"` : "";
+  const confirmAttr = confirm ? ` data-cm-confirm="${escapeHtml(confirm)}"` : "";
+  if (typeof url === "string" && url && isSafeLinkUrl(url)) {
+    const actionAttr = action ? ` data-cm-cell-action="${escapeHtml(action)}"` : "";
     return (
-      `<a href="${escHtml(url)}" class="cm-grid-link cm-link"${actionAttr}${rowAttr}${confirmAttr}` +
-      ` style="font-weight:500;color:#818cf8">${escHtml(text)}</a>`
+      `<a href="${escapeHtml(url)}" class="cm-grid-link cm-link"${actionAttr}${rowAttr}${confirmAttr}` +
+      ` style="font-weight:500;color:var(--cm-primary)">${escapeHtml(text)}</a>`
     );
   }
   if (action) {
     return (
       `<span class="cm-grid-link cm-link" role="button" tabindex="0"` +
-      ` data-cm-cell-action="${escHtml(action)}"${rowAttr}${confirmAttr}` +
-      ` style="font-weight:500;cursor:pointer;color:#818cf8">${escHtml(text)}</span>`
+      ` data-cm-cell-action="${escapeHtml(action)}"${rowAttr}${confirmAttr}` +
+      ` style="font-weight:500;cursor:pointer;color:var(--cm-primary)">${escapeHtml(text)}</span>`
     );
   }
-  return escHtml(text);
+  return escapeHtml(text);
 }
 
 function badgeRenderer(params: AgCellParams): string {
@@ -308,21 +283,21 @@ function badgeRenderer(params: AgCellParams): string {
   if (labelField && params.data?.[labelField] != null) {
     label = String(params.data[labelField]);
   }
-  return `<span class="badge ${escHtml(cls)}">${escHtml(label)}</span>`;
+  return `<span class="badge ${escapeHtml(cls)}">${escapeHtml(label)}</span>`;
 }
 
 function dateRenderer(params: AgCellParams): string {
   const value = params.value;
   if (!value) return "";
   const date = new Date(String(value));
-  if (Number.isNaN(date.getTime())) return escHtml(value);
-  return escHtml(date.toLocaleDateString("uk-UA"));
+  if (Number.isNaN(date.getTime())) return escapeHtml(value);
+  return escapeHtml(date.toLocaleDateString("uk-UA"));
 }
 
 function buttonRenderer(params: AgCellParams): string {
   const extra = params.colDef?.cellRendererParams || {};
   const action = String(extra.action || "");
-  if (!action) return escHtml(params.value ?? "");
+  if (!action) return escapeHtml(params.value ?? "");
   const label =
     String(extra.label || "") ||
     (extra.label_from_field && params.data
@@ -333,11 +308,11 @@ function buttonRenderer(params: AgCellParams): string {
   const recordKey = String(extra.record_key || "id");
   const rowId = params.data?.[recordKey];
   const confirm = serializeConfirmAttribute(extra.confirm);
-  const confirmAttr = confirm ? ` data-cm-confirm="${escHtml(confirm)}"` : "";
+  const confirmAttr = confirm ? ` data-cm-confirm="${escapeHtml(confirm)}"` : "";
   return (
-    `<button type="button" class="${escHtml(btnClass)}"` +
-    ` data-cm-cell-action="${escHtml(action)}"` +
-    ` data-cm-row-id="${escHtml(rowId ?? "")}"${confirmAttr}>${escHtml(label)}</button>`
+    `<button type="button" class="${escapeHtml(btnClass)}"` +
+    ` data-cm-cell-action="${escapeHtml(action)}"` +
+    ` data-cm-row-id="${escapeHtml(rowId ?? "")}"${confirmAttr}>${escapeHtml(label)}</button>`
   );
 }
 function imageRenderer(params: AgCellParams): string {
@@ -347,15 +322,11 @@ function imageRenderer(params: AgCellParams): string {
   }
   return (
     `<div class="cm-grid-img-cell flex items-center justify-center" style="width:36px;height:36px;margin:auto">` +
-    `<img src="${escHtml(value)}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:4px" loading="lazy"` +
+    `<img src="${escapeHtml(value)}" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:4px" loading="lazy"` +
     ` onerror="this.style.display='none';this.nextElementSibling&&(this.nextElementSibling.style.display='inline')" />` +
     `<span class="text-xs text-slate-400" style="display:none">📦</span>` +
     `</div>`
   );
-}
-
-function thumbnailRenderer(params: AgCellParams): string {
-  return imageRenderer(params);
 }
 
 
@@ -371,5 +342,5 @@ export function initBuiltinRenderers(): void {
   registerRenderer("dateTimeRenderer", dateTimeRenderer);
   registerRenderer("button", buttonRenderer);
   registerRenderer("image", imageRenderer);
-  registerRenderer("thumbnail", thumbnailRenderer);
+  registerRenderer("thumbnail", imageRenderer);
 }

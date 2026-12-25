@@ -3,7 +3,7 @@
 /* ── Export button ────────────────────────────────────────────────────────── */
 [data-cm-export] {
     background: var(--cm-primary);
-    color: #fff;
+    color: var(--cm-primary-contrast);
     border: none;
     border-radius: 7px;
     padding: 5px 12px;
@@ -29,7 +29,7 @@
 }
 .cm-record-detail-btn:hover {
     background: var(--cm-primary);
-    color: #fff;
+    color: var(--cm-primary-contrast);
 }
 
 /* ── Export button group ────────────────────────────────────────────────────── */
@@ -103,13 +103,13 @@ html:not(.dark) .cm-export-btn:hover {
     font-weight: 500;
 }
 .cm-export-btn--xlsx .cm-export-btn-icon {
-    color: #22c55e;
+    color: var(--cm-success);
 }
 .cm-export-btn--pdf .cm-export-btn-icon {
-    color: #ef4444;
+    color: var(--cm-danger);
 }
 .cm-export-btn--csv .cm-export-btn-icon {
-    color: #60a5fa;
+    color: var(--cm-info);
 }
 
 /* Icon-only toolbar controls — same shell as cm-export-btn (28px, surface, inset shadow) */
@@ -197,7 +197,7 @@ html:not(.dark) .cm-toolbar-btn:hover {
     color: var(--cm-text);
 }
 .cm-toolbar-stat-value.is-positive {
-    color: #4ade80;
+    color: var(--cm-success);
 }
 .cm-toolbar-stat-divider {
     width: 1px;
@@ -214,7 +214,7 @@ html:not(.dark) .cm-toolbar-btn:hover {
     padding: 2px 8px;
     border-radius: 6px;
     border: none;
-    background: rgba(99, 102, 241, 0.1);
+    background: color-mix(in srgb, var(--cm-primary) 10%, transparent);
     color: var(--cm-primary);
     font-size: 0.65rem;
     font-weight: 600;
@@ -224,7 +224,7 @@ html:not(.dark) .cm-toolbar-btn:hover {
     transition: background 0.15s, color 0.15s;
 }
 .cm-action-btn:hover {
-    background: rgba(99, 102, 241, 0.2);
+    background: color-mix(in srgb, var(--cm-primary) 20%, transparent);
 }
 
 /* vNext GridViewActions block (spec/actions.html) */
@@ -250,7 +250,7 @@ a.cm-action-export {
     padding: 5px 12px;
     border-radius: 7px;
     background: var(--cm-primary);
-    color: #fff;
+    color: var(--cm-primary-contrast);
 }
 a.cm-action-export:hover {
     opacity: 0.85;
@@ -259,7 +259,7 @@ button.cm-action {
     padding: 5px 12px;
     border-radius: 7px;
     border: 1px solid var(--cm-border);
-    background: var(--cm-surface, var(--cm-bg));
+    background: var(--cm-surface);
     color: var(--cm-text);
 }
 .cm-action-menu-items {
@@ -279,9 +279,9 @@ button.cm-action {
     font-size: 12px;
     padding: 0 8px;
     border-radius: 6px;
-    border: 1px solid var(--cm-border, #cbd5e1);
-    background: var(--cm-surface, #ffffff);
-    color: var(--cm-text, #0f172a);
+    border: 1px solid var(--cm-border);
+    background: var(--cm-surface);
+    color: var(--cm-text);
     outline: none;
     cursor: pointer;
     max-width: 220px;

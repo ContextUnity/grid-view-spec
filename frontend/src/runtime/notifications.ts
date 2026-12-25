@@ -2,6 +2,7 @@
  * Unified toast notification system for GridViewSpec.
  * Manages toast queue, auto-dismiss timers, tone-based styling, and cm:notify event listening.
  */
+import { escapeHtml } from "../grid-view/escape-html";
 
 export type ToastTone = "info" | "success" | "warning" | "error" | "danger";
 
@@ -158,16 +159,6 @@ export function notify(options: ToastOptions | string): ToastInstance {
   container.appendChild(toastEl);
   return instance;
 }
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
 /**
  * Bind global event listeners for `cm:notify` so that HTMX response headers,
  * background tasks, and Alpine micro-UIs can post notifications decoupled from GVS code.

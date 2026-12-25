@@ -4,10 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
-from urllib.parse import urlencode
 
 from django.utils.translation import gettext
-from grid_view_spec.types.host import GridPrefs, GridViewHostConfig
+from grid_view_spec.types.host import (
+    GridPrefs,
+    GridViewHost,
+    GridViewHostConfig,
+    append_query,
+)
 from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.spec import GridViewSpec
 
@@ -15,7 +19,7 @@ if TYPE_CHECKING:
     from django.http import HttpRequest
 
 
-class DjangoGridViewHost:
+class DjangoGridViewHost(GridViewHost):
     """Wrap Django request/settings as a :class:`GridViewHost`."""
 
     def __init__(self, request: HttpRequest, *, config: GridViewHostConfig | None = None) -> None:
@@ -45,10 +49,7 @@ class DjangoGridViewHost:
             base = reverse(name)
         except NoReverseMatch:
             base = f"/{name}"
-        if not params:
-            return base
-        query = urlencode(sorted(params.items()))
-        return f"{base}?{query}"
+        return append_query(base, params)
 
     def template_exists(self, name: str, /) -> bool:
         from django.template import TemplateDoesNotExist

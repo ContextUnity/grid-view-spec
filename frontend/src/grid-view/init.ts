@@ -2,7 +2,7 @@ import { ChartsBridge } from "./charts-bridge";
 import { Kpi } from "./kpi";
 import { bindGridKpis, bindGridFilteredCharts } from "./grid-adapter";
 import { initFilterBars, initTabGroups } from "./filter-bar";
-import { initAllSimpleTables } from "./simple-table";
+import { initAllSimpleTables } from "./simple-table-boot";
 import { initButtonEllipsisTips } from "./table-cell-ui";
 import { initTableEdit } from "./table-edit";
 import { asHTMLElement } from "./dom-guards";

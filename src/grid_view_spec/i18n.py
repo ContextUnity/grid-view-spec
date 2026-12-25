@@ -9,9 +9,8 @@ needs no Django translation machinery; the Django host wires ``translate`` to
 
 from __future__ import annotations
 
-import json
-
 from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.json import json_script
 
 # Dotted msgids shared by spec templates and the JS runtime (window.GridViewI18n).
 JS_I18N_KEYS: tuple[str, ...] = (
@@ -131,6 +130,7 @@ JS_I18N_KEYS: tuple[str, ...] = (
     "table.select_row",
     "table.save_error",
     "table.network_error",
+    "table.invalid_value",
     "filter.settings_tab",
 )
 
@@ -142,4 +142,4 @@ def get_js_i18n_catalog(host: GridViewHost) -> dict[str, str]:
 
 def get_js_i18n_catalog_json(host: GridViewHost) -> str:
     """JSON string of the resolved catalog, safe to embed in a ``<script>`` tag."""
-    return json.dumps(get_js_i18n_catalog(host), ensure_ascii=False)
+    return json_script(get_js_i18n_catalog(host))

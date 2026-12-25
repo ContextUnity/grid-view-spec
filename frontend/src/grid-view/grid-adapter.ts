@@ -62,7 +62,8 @@ export function bindGridKpis(opts: {
     let specs: KpiSpecDict[] = [];
     try {
       specs = JSON.parse(wrap.dataset.cmGridKpiSpecs || "[]");
-    } catch (_e) {
+    } catch (error) { // allow-discard: the strip renders without specs; reported
+      console.error("KPI specs are not valid JSON:", wrap.dataset.cmGridKpiSpecs, error);
       specs = [];
     }
     const columns = parseInt(wrap.dataset.cmKpiColumns || "4", 10);
@@ -87,7 +88,8 @@ export function bindGridFilteredCharts(
     let config: Record<string, unknown>;
     try {
       config = JSON.parse(node.dataset.cmChartConfig || "{}") as Record<string, unknown>;
-    } catch (_e) {
+    } catch (error) { // allow-discard: other charts still bind; reported
+      console.error("chart config is not valid JSON:", node.dataset.cmChartConfig, error);
       return;
     }
     if (config.dataSource !== "grid_filtered") return;

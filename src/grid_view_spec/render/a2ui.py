@@ -13,16 +13,17 @@ from grid_view_spec.types.json import JsonObject, empty_json_map
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy, GridViewResult
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.validate import codes as c
 from grid_view_spec.validate import normalize_spec, spec_to_wire
-from grid_view_spec.validate.refs import build_block_index
+from grid_view_spec.validate.refs import build_block_index, iter_all_blocks
+from grid_view_spec.validate.validate import wire_policy_diagnostics
 from grid_view_spec.validate.wire import wire_json_object
-from grid_view_spec.wire_decode import decode_area
+from grid_view_spec.wire_decode import WireDepthError, check_wire_depth, decode_area
 
 _PATCH_MISSING_BLOCK = "PATCH_MISSING_BLOCK"
 _PATCH_DUPLICATE_BLOCK = "PATCH_DUPLICATE_BLOCK"
 _PATCH_MISSING_AREA = "PATCH_MISSING_AREA"
 _PATCH_INVALID_OP = "PATCH_INVALID_OP"
-_POLICY_DENIED = "POLICY_DENIED"
 
 
 def _patch_error(code: str, message: str) -> GridViewDiagnostic:
@@ -52,32 +53,38 @@ def _policy_check_block(block: GridViewBlock, policy: GridViewPolicy) -> list[Gr
         if block.mode == "file" and not policy.allow_template_file:
             diagnostics.append(
                 _patch_error(
-                    _POLICY_DENIED,
+                    c.POLICY_DENIED,
                     f"template file block {block.id!r} requires allow_template_file",
-                )
-            )
-        if block.mode == "raw" and not policy.allow_raw_html:
-            diagnostics.append(
-                _patch_error(
-                    _POLICY_DENIED,
-                    f"raw html block {block.id!r} requires allow_raw_html",
                 )
             )
     if block.trusted_style is not None and not policy.allow_trusted_css_vars:
         diagnostics.append(
             _patch_error(
-                _POLICY_DENIED,
+                c.POLICY_DENIED,
                 f"trusted css vars on block {block.id!r} require allow_trusted_css_vars",
             )
         )
     return diagnostics
 
 
-def _policy_check_intent(intent: A2UIIntent, policy: GridViewPolicy) -> list[GridViewDiagnostic]:
-    diagnostics: list[GridViewDiagnostic] = []
-    for block in intent.blocks:
+def _policy_check_blocks(
+    blocks: tuple[GridViewBlock, ...], policy: GridViewPolicy
+) -> list[GridViewDiagnostic]:
+    """Check untrusted blocks, and the blocks of their nested overlay specs, against ``policy``."""
+    untrusted = GridViewSpec(id="untrusted", blocks=blocks)
+    # Without a path: MCP then points each denial at the patch op that brought the block in.
+    diagnostics = [replace(item, path="") for item in wire_policy_diagnostics(untrusted, policy)]
+    for block in iter_all_blocks(untrusted):
         diagnostics.extend(_policy_check_block(block, policy))
     return diagnostics
+
+
+def _depth_failure(value: object) -> GridViewResult | None:
+    try:
+        check_wire_depth(value)
+    except WireDepthError as exc:
+        return GridViewResult.failure(_patch_error("INVALID_WIRE", str(exc)))
+    return None
 
 
 def _layout_from_intent(raw: JsonObject) -> GridViewLayout:
@@ -89,7 +96,10 @@ def _layout_from_intent(raw: JsonObject) -> GridViewLayout:
 
 def from_a2ui_intent(intent: A2UIIntent, *, policy: GridViewPolicy) -> GridViewResult:
     """Build a spec from an A2UI intent and validate under ``policy``."""
-    denied = _policy_check_intent(intent, policy)
+    too_deep = _depth_failure((intent.blocks, intent.layout))
+    if too_deep:
+        return too_deep
+    denied = _policy_check_blocks(intent.blocks, policy)
     if denied:
         return GridViewResult.failure(*denied)
     spec = GridViewSpec(
@@ -97,7 +107,7 @@ def from_a2ui_intent(intent: A2UIIntent, *, policy: GridViewPolicy) -> GridViewR
         blocks=intent.blocks,
         layout=_layout_from_intent(intent.layout),
     )
-    return normalize_spec(spec, policy=policy)
+    return _depth_failure(spec) or normalize_spec(spec, policy=policy)
 
 
 def _map_area(
@@ -141,27 +151,30 @@ def _place_block(area: GridViewArea, block_id: str, *, index: int) -> GridViewAr
     return replace(area, blocks=tuple(blocks))
 
 
+def _update_area(
+    spec: GridViewSpec, area_id: str, update: Callable[[GridViewArea], GridViewArea]
+) -> GridViewResult:
+    root = spec.layout.root
+    if _find_area(root, area_id) is None:
+        return GridViewResult.failure(
+            _patch_error(_PATCH_MISSING_AREA, f"unknown area id {area_id!r}")
+        )
+    layout = GridViewLayout(root=_map_area(root, area_id, update))
+    return GridViewResult.success(replace(spec, layout=layout))
+
+
 def _apply_place(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
     if not op.area_id:
         return GridViewResult.failure(
             _patch_error(_PATCH_INVALID_OP, "place_block requires area_id")
         )
-    index = build_block_index(spec)
-    if op.block_id not in index:
+    if op.block_id not in build_block_index(spec):
         return GridViewResult.failure(
             _patch_error(_PATCH_MISSING_BLOCK, f"unknown block id {op.block_id!r}")
         )
-    root = spec.layout.root
-    if _find_area(root, op.area_id) is None:
-        return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_AREA, f"unknown area id {op.area_id!r}")
-        )
-    updated_root = _map_area(
-        root,
-        op.area_id,
-        lambda area: _place_block(area, op.block_id, index=op.index),
+    return _update_area(
+        spec, op.area_id, lambda area: _place_block(area, op.block_id, index=op.index)
     )
-    return GridViewResult.success(replace(spec, layout=GridViewLayout(root=updated_root)))
 
 
 def _apply_unplace(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
@@ -169,19 +182,13 @@ def _apply_unplace(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
         return GridViewResult.failure(
             _patch_error(_PATCH_INVALID_OP, "unplace_block requires area_id")
         )
-    root = spec.layout.root
-    if _find_area(root, op.area_id) is None:
-        return GridViewResult.failure(
-            _patch_error(_PATCH_MISSING_AREA, f"unknown area id {op.area_id!r}")
-        )
-    updated_root = _map_area(
-        root,
+    return _update_area(
+        spec,
         op.area_id,
         lambda area: replace(
             area, blocks=tuple(item for item in area.blocks if item != op.block_id)
         ),
     )
-    return GridViewResult.success(replace(spec, layout=GridViewLayout(root=updated_root)))
 
 
 def _apply_move(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
@@ -189,10 +196,8 @@ def _apply_move(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
         return GridViewResult.failure(
             _patch_error(_PATCH_INVALID_OP, "move_block requires area_id")
         )
-    unplaced = _apply_unplace(spec, op)
-    if not unplaced.ok or unplaced.spec is None:
-        return unplaced
-    return _apply_place(unplaced.spec, op)
+    root = _remove_block_from_area(spec.layout.root, op.block_id)
+    return _apply_place(replace(spec, layout=GridViewLayout(root=root)), op)
 
 
 def _apply_add_block(spec: GridViewSpec, op: A2UIPatchOp) -> GridViewResult:
@@ -267,11 +272,24 @@ def apply_a2ui_patch(
     *,
     policy: GridViewPolicy | None = None,
 ) -> GridViewResult:
-    """Apply ordered patch ops atomically; re-validate before return."""
+    """Apply ordered patch ops atomically; re-validate before return.
+
+    ``policy`` gates the blocks the ops bring in. Blocks already in ``spec`` are the
+    host's own and are not checked by template mode.
+    """
+    active_policy = policy or GridViewPolicy()
+    brought = tuple(op.block for op in patch.ops if op.block is not None)
+    too_deep = _depth_failure(spec) or _depth_failure(brought)
+    if too_deep:
+        return too_deep
+    denied = _policy_check_blocks(brought, active_policy)
+    if denied:
+        return GridViewResult.failure(*denied)
     current = spec
     for op in patch.ops:
         result = _apply_one_op(current, op)
         if not result.ok or result.spec is None:
             return result
         current = result.spec
-    return normalize_spec(current, policy=policy or GridViewPolicy())
+    # A shallow op can push a near-limit spec over the limit.
+    return _depth_failure(current) or normalize_spec(current, policy=active_policy)

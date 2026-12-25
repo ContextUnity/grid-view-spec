@@ -16,17 +16,17 @@
   {% macro render_option(option, selected, depth=0) -%}
   <label class="cm-multiselect-option{% if option.disabled %} cm-multiselect-option--disabled{% endif %}"{% if depth %} style="--cm-filter-option-depth: {{ depth }}"{% endif %}>
     <input type="checkbox" value="{{ option.value | e }}" data-label="{{ option.label | e }}"
-      {% if option.exclusive %}data-exclusive-solo="1"{% endif %}
-      {% if option.count is not none %}data-cm-facet-count="{{ option.count }}"{% endif %}
-      {% if option.disabled %}disabled{% endif %}
-      {% if option.value in selected %}checked{% endif %}>
+      {%- if option.exclusive %} data-exclusive-solo="1"{% endif %}
+      {%- if option.count is not none %} data-cm-facet-count="{{ option.count }}"{% endif %}
+      {%- if option.disabled %} disabled{% endif %}
+      {%- if option.value in selected %} checked{% endif %}>
     <span class="cm-multiselect-option__label">{{ option.label | e }}</span>
     {% if option.count is not none %}<span class="cm-multiselect-option__count">{{ option.count }}</span>{% endif %}
   </label>
   {% for child in option.children %}{{ render_option(child, selected, depth + 1) }}{% endfor %}
   {%- endmacro %}
   {% for filter in fb.schema %}
-  {% set selected = fb.state.values.get(filter.param, ()) if fb.state else () %}
+  {% set selected = fb.state.values.get(filter.id, fb.state.values.get(filter.param, ())) if fb.state else () %}
   {% if filter.type == 'grouped_select' %}
   <section class="cm-filter-grouped-select" data-cm-filter-search-item data-filter-id="{{ filter.id | e }}" data-filter-param="{{ filter.param | e }}" data-filter-type="{{ filter.type | e }}" data-filter-scope="{{ filter.scope | e }}">
     <span class="cm-filter-grouped-select__label">{{ filter.label | e }}</span>

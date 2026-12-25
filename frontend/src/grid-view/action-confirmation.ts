@@ -68,7 +68,8 @@ export function parseConfirmAttribute(raw: string | null): ConfirmValue | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     return decodeConfirmValue(parsed);
-  } catch {
+  } catch (error) { // allow-discard: the action is not run; reported
+    console.error("confirmation payload is not valid JSON:", raw, error);
     return null;
   }
 }
@@ -98,7 +99,8 @@ export function confirmAndInvokeFromElement(
         pendingConfirmations.delete(element);
       }
     },
-    () => {
+    (error: unknown) => {
+      console.error("confirmation dialog failed:", error);
       pendingConfirmations.delete(element);
     },
   );

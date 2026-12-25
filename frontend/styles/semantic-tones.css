@@ -1,21 +1,21 @@
 /* Semantic tone tokens and UI surfaces (buttons, badges, callouts, period pills). */
 
-:root {
-    --cm-tone-info-bg: color-mix(in srgb, #3b82f6 18%, transparent);
-    --cm-tone-info-fg: #60a5fa;
-    --cm-tone-info-border: color-mix(in srgb, #3b82f6 45%, transparent);
+:where(:root, [data-theme], .dark) {
+    --cm-tone-info-bg: color-mix(in srgb, var(--cm-info) 18%, transparent);
+    --cm-tone-info-fg: var(--cm-info);
+    --cm-tone-info-border: color-mix(in srgb, var(--cm-info) 45%, transparent);
 
-    --cm-tone-success-bg: color-mix(in srgb, #10b981 18%, transparent);
-    --cm-tone-success-fg: #34d399;
-    --cm-tone-success-border: color-mix(in srgb, #10b981 45%, transparent);
+    --cm-tone-success-bg: color-mix(in srgb, var(--cm-success) 18%, transparent);
+    --cm-tone-success-fg: var(--cm-success);
+    --cm-tone-success-border: color-mix(in srgb, var(--cm-success) 45%, transparent);
 
-    --cm-tone-warning-bg: color-mix(in srgb, #f59e0b 20%, transparent);
-    --cm-tone-warning-fg: #fbbf24;
-    --cm-tone-warning-border: color-mix(in srgb, #f59e0b 45%, transparent);
+    --cm-tone-warning-bg: color-mix(in srgb, var(--cm-warning) 20%, transparent);
+    --cm-tone-warning-fg: var(--cm-warning);
+    --cm-tone-warning-border: color-mix(in srgb, var(--cm-warning) 45%, transparent);
 
-    --cm-tone-danger-bg: color-mix(in srgb, #ef4444 22%, transparent);
-    --cm-tone-danger-fg: #f87171;
-    --cm-tone-danger-border: color-mix(in srgb, #ef4444 45%, transparent);
+    --cm-tone-danger-bg: color-mix(in srgb, var(--cm-danger) 22%, transparent);
+    --cm-tone-danger-fg: var(--cm-danger);
+    --cm-tone-danger-border: color-mix(in srgb, var(--cm-danger) 45%, transparent);
 }
 
 /* ── Tone surfaces ─────────────────────────────────────────────────────── */
@@ -46,10 +46,10 @@
     align-items: center;
     justify-content: center;
     gap: 0.35rem;
-    border: 1px solid var(--cm-border, rgba(148, 163, 184, 0.35));
+    border: 1px solid var(--cm-border);
     border-radius: 8px;
-    background: var(--cm-surface, transparent);
-    color: var(--cm-text, inherit);
+    background: var(--cm-surface);
+    color: var(--cm-text);
     font: inherit;
     line-height: 1.2;
     cursor: pointer;
@@ -75,9 +75,9 @@
 .cm-btn-primary {
     padding: 0.35rem 0.85rem;
     min-height: 2rem;
-    background: var(--cm-primary, #2563eb);
+    background: var(--cm-primary);
     border-color: transparent;
-    color: #fff;
+    color: var(--cm-primary-contrast);
 }
 .cm-btn-ghost {
     padding: 0.35rem 0.75rem;
@@ -105,24 +105,24 @@
     background: transparent;
 }
 .cm-btn-segment.is-active {
-    background: color-mix(in srgb, var(--cm-primary, #2563eb) 14%, var(--cm-surface, #fff));
-    color: var(--cm-text, inherit);
+    background: color-mix(in srgb, var(--cm-primary) 14%, var(--cm-surface));
+    color: var(--cm-text);
 }
 .cm-btn-soft {
     padding: 5px 12px;
     min-height: 28px;
     border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--cm-primary, #2563eb) 35%, transparent);
-    background: color-mix(in srgb, var(--cm-primary, #2563eb) 12%, transparent);
-    color: var(--cm-primary, #2563eb);
+    border: 1px solid color-mix(in srgb, var(--cm-primary) 35%, transparent);
+    background: color-mix(in srgb, var(--cm-primary) 12%, transparent);
+    color: var(--cm-primary);
     font-size: 0.75rem;
     font-weight: 600;
     text-decoration: none;
     white-space: nowrap;
 }
 .cm-btn-soft:hover {
-    background: color-mix(in srgb, var(--cm-primary, #2563eb) 20%, transparent);
-    border-color: var(--cm-primary, #2563eb);
+    background: color-mix(in srgb, var(--cm-primary) 20%, transparent);
+    border-color: var(--cm-primary);
 }
 .cm-btn-soft.cm-tone-success {
     border-color: var(--cm-tone-success-border);
@@ -130,24 +130,24 @@
     color: var(--cm-tone-success-fg);
 }
 .cm-btn-soft.cm-tone-success:hover {
-    background: color-mix(in srgb, #10b981 28%, transparent);
+    background: color-mix(in srgb, var(--cm-success) 28%, transparent);
     border-color: var(--cm-tone-success-fg);
 }
 .cm-btn-shadow {
     padding: 5px 12px;
     min-height: 28px;
     border-radius: 8px;
-    border: 1px solid color-mix(in srgb, var(--cm-muted, #64748b) 35%, transparent);
-    background: color-mix(in srgb, var(--cm-muted, #64748b) 10%, var(--cm-surface, #fff));
-    color: var(--cm-muted, #64748b);
+    border: 1px solid color-mix(in srgb, var(--cm-muted) 35%, transparent);
+    background: color-mix(in srgb, var(--cm-muted) 10%, var(--cm-surface));
+    color: var(--cm-muted);
     font-size: 0.75rem;
     font-weight: 600;
     white-space: nowrap;
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 .cm-btn-shadow:hover {
-    background: color-mix(in srgb, var(--cm-muted, #64748b) 16%, var(--cm-surface, #fff));
-    border-color: var(--cm-muted, #64748b);
+    background: color-mix(in srgb, var(--cm-muted) 16%, var(--cm-surface));
+    border-color: var(--cm-muted);
 }
 .cm-btn-shadow.cm-tone-warning {
     border-color: var(--cm-tone-warning-border);
@@ -155,7 +155,7 @@
     color: var(--cm-tone-warning-fg);
 }
 .cm-btn-shadow.cm-tone-warning:hover {
-    background: color-mix(in srgb, #f59e0b 24%, transparent);
+    background: color-mix(in srgb, var(--cm-warning) 24%, transparent);
     border-color: var(--cm-tone-warning-fg);
 }
 .cm-bulk-action-group--leading {
@@ -183,8 +183,8 @@
     position: relative;
     border-radius: 10px;
     padding: 0.85rem 1rem;
-    background: var(--cm-surface, #fff);
-    border: 1px solid var(--cm-border, rgba(148, 163, 184, 0.35));
+    background: var(--cm-surface);
+    border: 1px solid var(--cm-border);
 }
 .cm-callout.cm-tone-info,
 .cm-callout.cm-tone-success,
@@ -195,16 +195,16 @@
 .cm-banner.cm-tone-warning,
 .cm-banner.cm-tone-danger {
     border-color: var(--cm-tone-border);
-    background: color-mix(in srgb, var(--cm-tone-bg) 55%, var(--cm-surface, #fff));
+    background: color-mix(in srgb, var(--cm-tone-bg) 55%, var(--cm-surface));
 }
 .cm-callout {
     border-left-width: 4px;
-    border-left-color: var(--cm-tone-border, var(--cm-primary, #2563eb));
+    border-left-color: var(--cm-tone-border, var(--cm-primary));
 }
 .cm-banner {
     width: 100%;
     border-top-width: 3px;
-    border-top-color: var(--cm-tone-border, var(--cm-primary, #2563eb));
+    border-top-color: var(--cm-tone-border, var(--cm-primary));
 }
 .cm-callout-title,
 .cm-banner-title {
@@ -243,7 +243,7 @@
     font-weight: 600;
     text-decoration: none;
     border: 1px solid var(--cm-tone-border, var(--cm-border));
-    background: var(--cm-tone-bg, color-mix(in srgb, #ef4444 12%, transparent));
+    background: var(--cm-tone-bg, color-mix(in srgb, var(--cm-danger) 12%, transparent));
     color: var(--cm-tone-fg, inherit);
 }
 .cm-period-pill:hover {

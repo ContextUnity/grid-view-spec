@@ -1,4 +1,4 @@
-import { i18n } from "../grid-view/i18n";
+import { t } from "../grid-view/i18n";
 
 interface GalleryItem {
   url: string;
@@ -23,10 +23,6 @@ let activeIndex = 0;
 let activeGalleryId = "";
 let lastFocus: HTMLElement | null = null;
 let delegated = false;
-
-function t(key: string, fallback: string): string {
-  return i18n.t(key, fallback);
-}
 
 function parseLightboxEnabled(root: Element): boolean {
   return root.getAttribute("data-cm-gallery-lightbox") !== "false";
@@ -229,13 +225,16 @@ async function hydrateLazy(root: Element): Promise<void> {
   if (!endpoint || root.querySelector("[data-cm-gallery-item]")) return;
   try {
     const response = await fetch(endpoint);
-    if (!response.ok) return;
+    if (!response.ok) {
+      console.error("gallery endpoint failed:", endpoint, response.status);
+      return;
+    }
     const payload: unknown = await response.json();
     const items = normalizePayload(payload);
     if (!items.length) return;
     appendThumbs(root, items);
-  } catch {
-    /* host endpoint may be absent in static render tests */
+  } catch (error) { // allow-discard: the gallery stays empty; the failure is reported
+    console.error("gallery endpoint failed:", endpoint, error);
   }
 }
 

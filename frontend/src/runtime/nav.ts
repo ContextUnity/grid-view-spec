@@ -1,3 +1,4 @@
+import { t } from "../grid-view/i18n";
 import { invokeDrop } from "../grid-view/registry-api";
 
 /**
@@ -15,10 +16,8 @@ type NavScope = Document | Element | null | undefined;
 
 function matchQuery(haystack: string, query: string): boolean {
   if (!query || !query.trim()) return true;
-  const gv = (window as unknown as { GridView?: { matchToolbarQuery?: (h: string, q: string) => boolean } }).GridView;
-  if (gv && typeof gv.matchToolbarQuery === "function") {
-    return gv.matchToolbarQuery(haystack, query);
-  }
+  const match = window.GridView?.matchToolbarQuery;
+  if (match) return match(haystack, query);
   return haystack.toLowerCase().includes(query.trim().toLowerCase());
 }
 
@@ -58,7 +57,8 @@ function moveTreeNode(source: HTMLElement, target: HTMLElement, root: Element | 
     } else if (targetAtRoot || children || target.getAttribute("data-cm-node-can-have-children") === "1") {
       if (!children) {
         children = document.createElement("div");
-        children.className = "cm-nav-tree-children pl-3 space-y-0.5 border-l border-slate-100 dark:border-[#1e263d] ml-3 mt-0.5";
+        children.className = "cm-nav-tree-children";
+        target.classList.add("is-branch");
         target.append(children);
       }
       children.append(source);
@@ -109,10 +109,7 @@ export function initNavTrees(scope?: NavScope): void {
         if (children) {
           const isHidden = children.style.display === "none";
           children.style.display = isHidden ? "" : "none";
-          const svg = toggle.querySelector<SVGElement>("svg");
-          if (svg) {
-            svg.style.transform = isHidden ? "" : "rotate(-90deg)";
-          }
+          toggle.setAttribute("aria-expanded", String(isHidden));
         }
         return;
       }
@@ -154,23 +151,9 @@ export function initNavTrees(scope?: NavScope): void {
       const row = target.closest(".cm-nav-tree-row");
       if (row && !row.hasAttribute("data-disabled") && !target.closest(".cm-nav-tree-action")) {
         tree.querySelectorAll(".cm-nav-tree-row.is-active").forEach((r) => {
-          r.classList.remove(
-            "is-active",
-            "font-semibold",
-            "text-indigo-600",
-            "dark:text-indigo-400",
-            "bg-indigo-50/70",
-            "dark:bg-indigo-950/40"
-          );
+          r.classList.remove("is-active");
         });
-        row.classList.add(
-          "is-active",
-          "font-semibold",
-          "text-indigo-600",
-          "dark:text-indigo-400",
-          "bg-indigo-50/70",
-          "dark:bg-indigo-950/40"
-        );
+        row.classList.add("is-active");
       }
     });
 
@@ -232,7 +215,8 @@ export function initNavTrees(scope?: NavScope): void {
           try {
             const raw = localStorage.getItem(storageKey);
             return raw ? JSON.parse(raw) : [];
-          } catch {
+          } catch (error) { // allow-discard: the list starts empty; reported
+            console.warn("saved searches could not be read:", storageKey, error);
             return [];
           }
         };
@@ -240,8 +224,8 @@ export function initNavTrees(scope?: NavScope): void {
         const persistSaved = (items: string[]): void => {
           try {
             localStorage.setItem(storageKey, JSON.stringify(items));
-          } catch {
-            // ignore storage errors
+          } catch (error) { // allow-discard: the tree works unsaved; the failure is reported
+            console.warn("saved searches were not stored:", storageKey, error);
           }
         };
 
@@ -250,21 +234,20 @@ export function initNavTrees(scope?: NavScope): void {
           savedList.innerHTML = "";
           if (!items.length) {
             const empty = document.createElement("div");
-            empty.className = "p-2 text-slate-400 dark:text-gray-500 text-center text-[11px]";
+            empty.className = "cm-nav-tree-saved-empty";
             empty.textContent =
               savedList.getAttribute("data-empty-label") ||
-              (window as unknown as { GridViewI18n?: Record<string, string> }).GridViewI18n?.["search.no_saved_searches"] ||
-              "No saved searches";
+              t("search.no_saved_searches", "No saved searches");
             savedList.appendChild(empty);
             return;
           }
           items.forEach((query) => {
             const row = document.createElement("div");
             row.className =
-              "flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-[#202b48] cursor-pointer group";
+              "cm-nav-tree-saved-item";
 
             const label = document.createElement("span");
-            label.className = "truncate flex-1 font-mono text-[11px] text-slate-700 dark:text-gray-200";
+            label.className = "cm-nav-tree-saved-label";
             label.textContent = query;
             label.title = query;
             label.addEventListener("click", () => {
@@ -276,11 +259,10 @@ export function initNavTrees(scope?: NavScope): void {
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className =
-              "text-slate-400 hover:text-rose-500 text-xs px-1 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer";
+              "cm-nav-tree-saved-delete";
             delBtn.title =
               savedList.getAttribute("data-delete-title") ||
-              (window as unknown as { GridViewI18n?: Record<string, string> }).GridViewI18n?.["common.delete"] ||
-              "Delete";
+              t("common.delete", "Delete");
             delBtn.textContent = "×";
             delBtn.addEventListener("click", (e) => {
               e.stopPropagation();
@@ -360,7 +342,8 @@ export function initNavTrees(scope?: NavScope): void {
         let accepted: unknown;
         try {
           accepted = JSON.parse(target.getAttribute("data-cm-node-accept") || "[]");
-        } catch {
+        } catch (error) { // allow-discard: the drop is refused; reported
+          console.error("node accept list is not valid JSON:", target.getAttribute("data-cm-node-accept"), error);
           return false;
         }
         return Boolean(sourceType) && Array.isArray(accepted) &&
@@ -414,36 +397,21 @@ export function initNavTrees(scope?: NavScope): void {
       if (!rootDropZone && itemsContainer && rootDropLabel) {
         rootDropZone = document.createElement("div");
         rootDropZone.className =
-          "cm-root-drop-zone hidden p-2 mb-1.5 rounded-lg border border-dashed border-indigo-400/50 dark:border-indigo-400/40 bg-indigo-50/20 dark:bg-indigo-950/15 text-center text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-all cursor-pointer";
+          "cm-root-drop-zone hidden";
         rootDropZone.textContent = rootDropLabel;
         itemsContainer.insertBefore(rootDropZone, itemsContainer.firstChild);
 
         rootDropZone.addEventListener("dragover", (e) => {
           e.preventDefault();
           if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
-          rootDropZone?.classList.add(
-            "ring-1",
-            "ring-indigo-400/50",
-            "bg-indigo-50/30",
-            "dark:bg-indigo-900/20"
-          );
+          rootDropZone?.classList.add("is-over");
         });
         rootDropZone.addEventListener("dragleave", () => {
-          rootDropZone?.classList.remove(
-            "ring-1",
-            "ring-indigo-400/50",
-            "bg-indigo-50/30",
-            "dark:bg-indigo-900/20"
-          );
+          rootDropZone?.classList.remove("is-over");
         });
         rootDropZone.addEventListener("drop", async (e) => {
           e.preventDefault();
-          rootDropZone?.classList.remove(
-            "ring-1",
-            "ring-indigo-400/50",
-            "bg-indigo-50/30",
-            "dark:bg-indigo-900/20"
-          );
+          rootDropZone?.classList.remove("is-over");
           if (!draggedNode) return;
           if (rootDropZone) await commitDrop(draggedNode, rootDropZone, "root", "inside", e);
         });
@@ -475,7 +443,7 @@ export function initNavTrees(scope?: NavScope): void {
             e.dataTransfer.setData("text/plain", node?.getAttribute("data-node-id") || "");
             e.dataTransfer.effectAllowed = "move";
           }
-          row.classList.add("opacity-50");
+          row.classList.add("is-dragging");
           const parentNode = draggedNode?.parentElement?.closest<HTMLElement>(".cm-nav-tree-node");
           if (rootDropZone && parentNode) {
             rootDropZone.classList.remove("hidden");
@@ -483,7 +451,7 @@ export function initNavTrees(scope?: NavScope): void {
         });
 
         row.addEventListener("dragend", () => {
-          row.classList.remove("opacity-50");
+          row.classList.remove("is-dragging");
           if (rootDropZone) rootDropZone.classList.add("hidden");
           clearDropZones();
           dragEndTime = Date.now();

@@ -12,7 +12,8 @@ Host rows + GridViewSpec  →  render_grid_view_spec  →  HTML + asset plan
 Browser: gridviewspec.min.js → GridView.bootScope()     →  tables, filters, KPI, charts
 ```
 
-KPI and chart **values** always come from Python `rows`. The spec carries labels, wiring, and layout — not untrusted numbers.
+KPI and chart **values** come from the Python `rows` or from numbers the host computes
+(`KpiSpec.value`, `GridViewChart.data`). They never come from untrusted spec input.
 
 ## Core package (`grid_view_spec`)
 
@@ -20,10 +21,13 @@ KPI and chart **values** always come from Python `rows`. The spec carries labels
 |------|------|
 | `types/` | Block dataclasses (`GridViewTable`, `GridViewFilters`, …) |
 | `validate/` | Structural validation, wire encode/decode |
-| `render/` | Jinja templates, block registry |
+| `render/` | Render context, block registry, table edit and chart binding |
+| `templates/` | Jinja templates for every block and export report |
+| `search/` | Smart-search parser, row filtering, facet counts |
 | `export/` | PDF/XLSX registry and HTML reports |
 | `backends/django/` | Django host, views, ORM preferences |
-| `backends/jinja2/`, `starlette/`, `fastapi/` | Non-Django HTML |
+| `backends/jinja2/`, `starlette/`, `fastapi/`, `fragment/` | Non-Django HTML |
+| `hosts/` | `InMemoryHost` for tests and headless rendering |
 | `mcp/` | MCP tools — no framework imports |
 
 Wire interchange: [`schema/grid-view-spec.v2.json`](https://github.com/alpiua/grid-view-spec/blob/main/schema/grid-view-spec.v2.json).
@@ -49,13 +53,13 @@ Wheels ship pre-built assets under `grid_view_spec/static/grid_view_spec/`. Host
 {% grid_view_spec_assets part='js' force_core=True %}
 ```
 
-One bundle boots column settings, KPI, charts, filter bar, simple tables, and spec roots (`GridView.bootScope` on load and HTMX swap).
-
-AG-Grid pages load additional scripts — [AG-Grid integration](../tables/ag-grid.md).
+The core bundle boots column settings, KPI, filter bars, simple tables, tabs, trees, inline
+editing, and spec roots (`GridView.bootScope` on load and HTMX swap). Charts, the workspace filter
+drawer, and AG Grid have separate bundles, which the asset tag adds when a rendered spec needs them — [AG-Grid integration](../tables/ag-grid.md).
 
 ## Export flow
 
-1. Page registers a builder key in `grid_view_spec.export.registry`
+1. The host registers a builder with `register_pdf_export(key, …)` or `register_xlsx_export(key, …)`
 2. Browser links include `?builder=<key>` and current filter query params
 3. Host view resolves the builder → PDF or XLSX response
 

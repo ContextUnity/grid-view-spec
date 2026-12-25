@@ -28,7 +28,8 @@ function parseColumnsMeta(raw: string): ColumnMetaInput[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(isColumnMetaInput);
-  } catch {
+  } catch (error) { // allow-discard: settings open without it; reported
+    console.error("column metadata is not valid JSON:", raw, error);
     return [];
   }
 }
@@ -38,12 +39,13 @@ function parseStringArray(raw: string): string[] {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item): item is string => typeof item === "string");
-  } catch {
+  } catch (error) { // allow-discard: default order applies; reported
+    console.error("column group order is not valid JSON:", raw, error);
     return [];
   }
 }
 
-function isColumnStateItem(value: unknown): value is ColumnStateItem {
+function hasColumnId(value: unknown): value is ColumnStateItem {
   return (
     typeof value === "object" &&
     value !== null &&
@@ -59,7 +61,7 @@ function isSavedColumnPreset(value: unknown): value is SavedColumnPreset {
     !Array.isArray(value) &&
     "columns" in value &&
     Array.isArray(value.columns) &&
-    value.columns.every(isColumnStateItem)
+    value.columns.every(hasColumnId)
   );
 }
 
@@ -69,14 +71,15 @@ function parsePresets(raw: string): Record<string, StoredColumnPreset> {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const out: Record<string, StoredColumnPreset> = {};
     for (const [name, state] of Object.entries(parsed)) {
-      if (Array.isArray(state) && state.every(isColumnStateItem)) {
+      if (Array.isArray(state) && state.every(hasColumnId)) {
         out[name] = state;
       } else if (isSavedColumnPreset(state)) {
         out[name] = state;
       }
     }
     return out;
-  } catch {
+  } catch (error) { // allow-discard: settings open without them; reported
+    console.error("column presets are not valid JSON:", raw, error);
     return {};
   }
 }

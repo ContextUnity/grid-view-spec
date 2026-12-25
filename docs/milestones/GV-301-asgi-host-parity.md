@@ -23,9 +23,9 @@ owners:
 invariants:
 - 'INV-HOST-SINGLE-OWNER: Preference payload parsing, lazy block resolution, export dispatch, filter-dictionary counting, and the asset plan each have one framework-free owner in hosts/ or an existing core module. Django and ASGI adapters only translate requests, responses, and errors.'
 - 'INV-HOST-LAYERS: hosts/ imports no backend and no web framework. Starlette is imported only under backends/starlette and backends/fastapi; Django only under backends/django.'
-- 'INV-DJANGO-UNCHANGED: Django URL names, settings, template tags, public imports, status codes, and response bodies stay the same. The one exception: a preference body that is not UTF-8 or is nested too deeply gets 400 instead of 500.'
+- 'INV-DJANGO-UNCHANGED: Django URL names, settings, template tags, public imports, status codes, and response bodies stay the same. The one exception: a preference body that cannot be parsed for any reason gets 400 instead of 500.'
 - 'INV-ASGI-NONBLOCKING: Rendering, export builders, and other synchronous host callbacks started by GridView do not run on the event loop. mount_page and page_route keep their current behavior.'
-- 'INV-HOST-ACCESS: The adapter grants no access of its own. Every data route passes the current request to the host callback, and the host can put one guard in front of all routes.'
+- 'INV-HOST-ACCESS: The adapter grants no access of its own. Every data route passes the current request to the host callback, and the host can put one guard in front of all routes. Only an explicit approval from the guard lets a request through; any other result or an error refuses it.'
 acceptance_criteria:
 - 'AC-1: GIVEN a FastAPI or Starlette app with one GridView(app) call, WHEN a route returns grid.page(request, spec=…, rows=…), THEN the response is a complete HTML page that loads exactly the bundles the spec needs, and every asset URL that the package serves answers 200.'
 - 'AC-2: GIVEN a host with its own Jinja2 page, WHEN the template calls the registered grid_view and grid_view_assets functions, THEN it gets the same block markup and asset tags as grid.page.'
@@ -122,6 +122,8 @@ Edge cases:
 - a spec with charts or an AG Grid table -> the bundles load without extra host code
 - `GridView` is called twice for one app -> a clear error at start-up
 - the host supplies a translation function -> block and runtime labels use it
+- a template block that names a host file -> rendered with the host's Jinja2 templates; without them, or with
+  an unknown name, a clear error and never a blank block
 
 ```yaml
 task_ref: asgi-pages-and-assets
@@ -144,6 +146,9 @@ Edge cases:
 - an async export builder or page loader -> awaited; a sync one -> run off the event loop
 - repeated query parameters, such as `status=new&status=paid` -> both values reach the builder
 - an anonymous preference save -> `local_only`, no store call
+- the guard returns false, returns an unexpected value, or raises -> the request is refused
+- no guard -> the documentation states that every registered builder, loader, and facet source is public
+- a lazy loader raises `ValueError` -> 400, as in Django
 - the host names the user through its own function, sync or async -> that user's preferences are read and saved
 - no function and no authentication middleware -> anonymous, not an error
 - a file name with non-ASCII characters -> a valid `Content-Disposition` header

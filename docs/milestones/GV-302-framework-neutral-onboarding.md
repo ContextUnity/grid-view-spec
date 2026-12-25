@@ -13,13 +13,17 @@ owners:
 invariants:
 - 'INV-ONBOARDING-PARITY: Every page that starts a new project shows Django and FastAPI with the same page and the same depth.'
 - 'INV-ONBOARDING-HONEST: A feature that one host lacks is named where the hosts are compared.'
-- 'INV-ONBOARDING-EXECUTED: The start-up examples for both hosts run in CI against the package source.'
+- 'INV-ONBOARDING-EXECUTED: The FastAPI example and the Django demo run in CI against the package source.'
 acceptance_criteria:
 - 'AC-1: GIVEN a new user of Django or FastAPI, WHEN they follow the quickstart for their framework, THEN they get the same working orders page without opening another guide.'
 - 'AC-2: GIVEN the README, landing page, and demo install page, WHEN a reader compares the hosts, THEN each shows both install commands and links to a feature table that matches the shipped code.'
 - 'AC-3: GIVEN the FastAPI example in the repository, WHEN CI runs, THEN its page, assets, search, export, and preference save are checked in the same way as in the Django demo.'
 depends_on:
 - GV-301
+- GV-304
+- GV-305
+- GV-306
+- GV-307
 ---
 
 # Django and FastAPI side by side in documentation, README, and demo
@@ -43,8 +47,11 @@ as equal choices.
 
 Edge cases:
 
-- the example starts from a clean checkout with one command
-- the example runs without a database and without network access, except for the CDN libraries
+- the example starts from a clean checkout with one command that names its dependencies
+- the demo is deployed -> the FastAPI example is not copied to the server
+- the example runs without a database server and without network access, except for the CDN libraries
+- preferences are kept in a SQLite file through the standard library -> they survive a restart, and two users do
+  not see each other's values
 
 ```yaml
 task_ref: fastapi-example
@@ -65,6 +72,8 @@ Edge cases:
 
 - a reader opens a Django-only guide, such as database search -> the page says so in its first lines
 - the README on PyPI -> links and images are absolute
+- a FastAPI reader wants to save table preferences -> the host guide shows the complete SQLite store of the
+  example, ready to copy, and names the two methods to replace for PostgreSQL or another store
 
 ```yaml
 task_ref: side-by-side-guides
@@ -77,6 +86,8 @@ scope:
 - docs/demo.md
 - docs/concepts/backends.md
 - docs/export/**
+- docs/filtering/server.md
+- docs/filtering/facets.md
 - docs/integration/**
 - docs/llm/grid-view-spec-llm-context.md
 - website/templates/index.html

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" role="img" aria-label="Climbing">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2d4cf"/><stop offset="1" stop-color="#d98c7f"/></linearGradient></defs>
+  <rect width="1200" height="800" fill="url(#sky)"/>
+  <path d="M0 560 L220 380 L420 520 L640 340 L860 500 L1040 400 L1200 520 V800 H0 Z" fill="#9a5a52" opacity=".55"/>
+  <path d="M0 650 Q300 560 600 640 T1200 620 V800 H0 Z" fill="#5c3a3a"/>
+  <path fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M520 300 h160 a70 70 0 0 1 70 70 v120 a70 70 0 0 1 -70 70 h-160 a70 70 0 0 1 -70 -70 v-120 a70 70 0 0 1 70 -70 Z M680 300 L600 420"/>
+  <text x="600" y="725" text-anchor="middle" font-family="system-ui, sans-serif" font-size="44" font-weight="600" fill="#fff" opacity=".92">Climbing</text>
+</svg>

@@ -35,39 +35,34 @@ uv run python manage.py test demo.test_browser  # browser interactions
 
 ## Pages
 
-- `/` — overview and quick start
-- `/elements/<slug>/` — individual component documentation and live examples
-- `/simple/` — Simple Table: pagination, search, filters, export, settings
-- `/formatters/` — explicit date/time locales and timezones, per-row currency formatting, and Simple Table server rendering
-- `/data-grid/` — AG Grid with a Django JSON datasource, locale-aware dates and escaped invalid-value fallback, browser-local PageState, and named presets that restore host inspector state
-- `/filters/` — server-recomputed facets, single-select, and debounced multiselect filters
-- `/collections/` — AG Grid multi-row selection and drag-and-drop batch assignment
-- `/example/` — complete analytics dashboard example
-- `/workflows/` — inline cell/row editing with validated commit endpoints
-- `/composition/` — tabbed multi-area composition and asymmetric splits
-- `/products/` — product catalog with filters and adjacent row details
-- `/product-tree/` — product navigation tree with drag-and-drop category moves and adjacent details
-- `/schema/` — wire JSON → validation → renderer → runtime example
-- `/mcp/` — Model Context Protocol (MCP) server integration & tool references
-- `/install/` — package installation for Django and Starlette
-- `/integration/` — redirect to the `/install/` host integration guide
+Every page reads one deterministic sample dataset (`demo/data.py`): a fictional
+outdoor-gear wholesaler with 2,400 orders, 36 products, and 22 customers.
 
-The product tree stores its category assignments and order in a signed browser
-session cookie. Its `GridViewNav` declares `extra.drop_action` and per-level
-drag/drop rules. The host registers that named action with
-`GridView.registerDrop`; the handler sends the move to Django and returns
-`true` only after the server accepts it. The package leaves the tree unchanged
-when the handler rejects the move. No database migration is needed for this
-example. See the package's `docs/blocks/header-nav.md` for the integration
-contract.
+- `/` — overview: a spec builder's source next to its live output
+- `/example/` — sales dashboard: filters with facet counts drive KPI cards, four charts, and a paginated order list; PDF/XLSX export of the filtered slice
+- `/data-grid/` — orders grid on AG Grid: infinite datasource over all orders, server-side sort, set filters, smart search, export, browser-local PageState with named presets
+- `/simple/` — server-rendered product table: smart search, filters, pagination, column settings, export
+- `/filters/` — faceted filters: option counts recomputed on the server, HTMX fragment swaps
+- `/workflows/` — inline status editing with host-validated transitions and rollback on rejection
+- `/editing/` — every inline editor type (text, number, select, checkbox, date) on the HTML table and AG Grid, saved through one endpoint
+- `/products/` — master–detail: product table with a host-rendered detail panel
+- `/product-tree/` — tree navigation with drag-and-drop moves accepted or rejected by the server
+- `/collections/` — batch assignment: multi-row selection, row drag onto collections, confirm and toasts
+- `/composition/` — tabs and split layouts declared as one layout tree
+- `/formatters/` — per-column date/time locales, timezones, and currencies
+- `/elements/<slug>/` — component catalog: live preview, Python spec, wire JSON, and ownership for each block type
+- `/schema/` — wire JSON playground: edit a document, validate it, and render it
+- `/mcp/` — MCP server tools and client configuration
+- `/install/` — installation for Django and Starlette (`/integration/` redirects here)
 
-Exports work through the mounted package routes and reuse the same page loader
-with `ctx.request`. Collections assignments change shared in-memory sample rows only;
-they reset when the demo process restarts. No user records or durable preferences are stored.
+State that visitors change (workflow statuses, tree moves, collection assignments)
+lives in a signed session cookie; each page has a reset link. No database rows are written.
 
 ## Development notes
 
-- Edit `demo/data.py` for sample rows.
+- Edit `demo/data.py` for sample rows; all showcases share it.
+- `demo/nav.py` declares the sidebar; `demo/templates/demo/info.html` is the shared showcase page.
+- `demo/static/demo/demo.css` holds the host colour tokens (`--cm-*`) and shared components; page styles live in `demo/static/demo/pages/`.
 - Edit `demo/showcases/*.py` to change specs; each builder asserts `validate_spec(...).ok`.
 - Loaders live in showcases and are reused by the HTML and export paths.
 - The column-settings runtime persists only browser-local state in `localStorage`.
@@ -75,3 +70,13 @@ they reset when the demo process restarts. No user records or durable preference
 
 This demo follows the [GridViewSpec documentation](https://alpiua.github.io/grid-view-spec/),
 including the page-pattern and Django integration guides.
+
+## Documentation
+
+Repository-specific architecture, runbooks, and testing documentation live in the [`docs/`](docs/README.md) directory:
+
+- [Host Architecture & Boundaries](docs/architecture/README.md)
+- [Development & Local Operations](docs/runbooks/development.md)
+- [Testing & Verification Strategy](docs/testing/README.md)
+- [Design Audit Plans & Proposals](docs/plans/README.md)
+- [Documentation Governance](docs/AGENTS.md)

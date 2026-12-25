@@ -1,0 +1,8 @@
+{% extends "demo/tables_showcase.html" %}
+{% load i18n %}
+{% block showcase_after %}
+<div class="tree-status">
+  <p class="muted">{% trans "Accepted changes are stored in a signed cookie for this browser." %}</p>
+  <a class="btn btn--ghost" href="?reset=1">{% trans "Reset statuses" %}</a>
+</div>
+{% endblock %}

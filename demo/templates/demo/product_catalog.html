@@ -1,48 +1,23 @@
 {% extends "demo/info.html" %}
-{% block showcase_after %}
-{{ catalog_rows|json_script:"catalog-detail-records" }}
-{% endblock %}
+{% load static %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/tables.css' %}?v=3"><link rel="stylesheet" href="{% static 'demo/pages/details.css' %}">{% endblock %}
 {% block scripts %}
 {{ block.super }}
 <script>
   (() => {
-    const root = document.querySelector('[data-spec-id="product_catalog"]');
-    const details = root?.querySelector('[data-catalog-details]');
-    const table = root?.querySelector('#block-catalog_table table');
-    const source = document.getElementById('catalog-detail-records');
-    if (!root || !details || !table || !source) return;
-    const records = new Map(JSON.parse(source.textContent || '[]').map(record => [record.id, record]));
-    const rows = Array.from(table.querySelectorAll('.cm-row[data-cm-row-id]'));
-    function chooseRow(row) {
-      const record = records.get(row.dataset.cmRowId);
-      if (!record) return;
-      details.dataset.selectedRowId = record.id;
-      details.querySelectorAll('[data-detail-field]').forEach(field => {
-        const value = record[field.dataset.detailField];
-        field.textContent = value == null ? '' : String(value);
-      });
-      rows.forEach(candidate => {
-        const selected = candidate === row;
-        candidate.classList.toggle('is-detail-selected', selected);
-        candidate.setAttribute('aria-current', String(selected));
-        candidate.tabIndex = selected ? 0 : -1;
-      });
-    }
-    rows.forEach(row => {
-      row.setAttribute('aria-controls', details.id);
-      row.addEventListener('click', event => {
-        if (event.target.closest('a, button, input, select, textarea')) return;
-        chooseRow(row);
-      });
-      row.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          chooseRow(row);
-        }
-      });
+    const table = document.querySelector('#block-catalog_table');
+    const panel = document.getElementById('catalog-details');
+    if (!table || !panel || !window.GridView) return;
+    const mark = (rowId) => table.querySelectorAll('.cm-row[data-cm-row-id]').forEach((row) => {
+      row.classList.toggle('is-detail-selected', row.dataset.cmRowId === rowId);
     });
-    const initial = rows.find(row => row.dataset.cmRowId === details.dataset.selectedRowId);
-    if (initial) chooseRow(initial);
+    // The table's row_action names this function; the host fetches its own detail fragment.
+    window.GridView.registerAction('{{ select_action }}', ({ rowId }) => {
+      if (!rowId) return;
+      mark(rowId);
+      htmx.ajax('GET', '{{ details_url }}'.replace('__id__', encodeURIComponent(rowId)), { target: '#catalog-details', swap: 'innerHTML' });
+    });
+    mark('{{ selected_id|escapejs }}');
   })();
 </script>
 {% endblock %}

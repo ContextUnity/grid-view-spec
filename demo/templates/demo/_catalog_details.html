@@ -1,14 +1,4 @@
 {% load i18n %}
-<aside class="catalog-details" id="catalog-details" data-catalog-details data-selected-row-id="{{ id }}" aria-labelledby="catalog-details-title" aria-live="polite">
-  <p class="catalog-details__eyebrow">{% trans "Product detail" %}</p>
-  <h3 id="catalog-details-title" data-detail-field="name">{{ name }}</h3>
-  <p class="catalog-details__sku" data-detail-field="sku">{{ sku }}</p>
-  <dl>
-    <div><dt>{% trans "Category" %}</dt><dd data-detail-field="category">{{ category }}</dd></div>
-    <div><dt>{% trans "Availability" %}</dt><dd data-detail-field="availability">{{ availability }}</dd></div>
-    <div><dt>{% trans "Units in stock" %}</dt><dd data-detail-field="stock">{{ stock }}</dd></div>
-    <div><dt>{% trans "Price" %}</dt><dd data-detail-field="price">{{ price }}</dd></div>
-    <div><dt>{% trans "Updated" %}</dt><dd data-detail-field="updated">{{ updated }}</dd></div>
-  </dl>
-  <p class="catalog-details__note">{% trans "Select a product row to update these details." %}</p>
+<aside class="detail-panel" id="catalog-details" aria-live="polite" aria-label="{% trans 'Selected product details' %}">
+  {% include "demo/_product_tree_details_content.html" %}
 </aside>

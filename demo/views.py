@@ -6,32 +6,70 @@ import json
 
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 from grid_view_spec import GridViewSpec, spec_to_wire
+from grid_view_spec.types.result import GridViewDiagnostic
 
-from demo.data import get_grid_sales, get_sales
-from demo.showcases.ag_grid import load_ag_grid_page
-from demo.showcases.product_catalog import build_product_catalog_spec
+from demo.data import get_customers, get_orders, get_products
+from demo.showcases import schema_renderer as schema_playground
+from demo.showcases.ag_grid import (
+    ag_grid_page_copy,
+    load_ag_grid_page,
+    load_ag_grid_rows,
+)
 from demo.showcases.catalog import (
     build_composition_spec,
-    build_install_spec,
 )
-from demo.showcases.collections import build_collections_grid_spec
-from demo.showcases.collections_data import get_demo_collection_products
-from demo.showcases.element_specs import get_element_entry
+from demo.showcases.collections import (
+    AssignmentError,
+    assign_products,
+    collections_page_copy,
+    load_collection_rows,
+    load_collections_page,
+    reset_assignment,
+    save_assignment,
+)
+from demo.showcases.composition import composition_source
+from demo.showcases.editing import (
+    EditError,
+    editing_page_copy,
+    editing_rows,
+    load_editing_page,
+    reset_editing_state,
+    save_editing_state,
+    save_row,
+)
+from demo.showcases.element_specs import ELEMENT_ALIASES, ELEMENTS, Element, get_element
 from demo.showcases.example_dashboard import load_example_dashboard
 from demo.showcases.filter_lab import load_filter_lab_page
-from demo.showcases.formatters import build_formatter_showcase
-from demo.showcases.schema_renderer import load_schema_renderer_page
-from demo.showcases.simple_table import load_simple_table_page
+from demo.showcases.formatters import build_formatter_showcase, formatters_page_copy
+from demo.showcases.home import load_home_example
+from demo.showcases.product_catalog import (
+    SELECT_ACTION,
+    build_product_catalog_spec,
+    product_catalog_page_copy,
+)
+from demo.showcases.rows import grid_block
+from demo.showcases.simple_table import load_simple_table_page, simple_table_page_copy
 from demo.showcases.tree import (
     build_product_tree_spec,
     get_product_tree_detail,
     move_product_tree_item,
+    product_tree_page_copy,
+    reset_product_tree_state,
     save_product_tree_state,
 )
-from demo.showcases.workflows import load_workflow_page
+from demo.showcases.workflows import (
+    StatusChangeError,
+    change_order_status,
+    load_workflow_page,
+    reset_workflow_state,
+    save_workflow_state,
+    workflows_page_copy,
+)
 
 _DEFAULTS_TO_STRIP = {
     "sortable": True,
@@ -109,188 +147,140 @@ def _spec_wire(spec: GridViewSpec) -> str:
     return json.dumps(cleaned, indent=2, sort_keys=True)
 
 
+_DOCS = "https://alpiua.github.io/grid-view-spec/"
 DOCS_URL_MAP: dict[str, str] = {
-    "tables": "https://alpiua.github.io/grid-view-spec/tables/simple-table/",
-    "ag-grid": "https://alpiua.github.io/grid-view-spec/tables/ag-grid/",
-    "columns": "https://alpiua.github.io/grid-view-spec/tables/columns/",
-    "column-filters": "https://alpiua.github.io/grid-view-spec/filtering/semantics/",
-    "pagination": "https://alpiua.github.io/grid-view-spec/tables/simple-table/#pagination",
-    "column-settings": "https://alpiua.github.io/grid-view-spec/tables/settings/",
-    "info-blocks": "https://alpiua.github.io/grid-view-spec/blocks/content-callout/",
-    "cards": "https://alpiua.github.io/grid-view-spec/visualization/cards-gallery/",
-    "gallery": "https://alpiua.github.io/grid-view-spec/visualization/cards-gallery/",
-    "toolbar": "https://alpiua.github.io/grid-view-spec/blocks/toolbar-filters-actions/",
-    "actions": "https://alpiua.github.io/grid-view-spec/blocks/toolbar-filters-actions/#actions-and-export",
-    "filters": "https://alpiua.github.io/grid-view-spec/filtering/facets/",
-    "kpi-cards": "https://alpiua.github.io/grid-view-spec/visualization/kpi-charts/",
-    "charts": "https://alpiua.github.io/grid-view-spec/visualization/kpi-charts/#echarts-integration",
-    "layout": "https://alpiua.github.io/grid-view-spec/spec/layout/",
-    "inline-edit": "https://alpiua.github.io/grid-view-spec/tables/editing/",
+    "tables": _DOCS + "tables/simple-table/",
+    "ag-grid": _DOCS + "tables/ag-grid/",
+    "columns": _DOCS + "tables/columns/",
+    "currency-formatting": _DOCS + "tables/columns/",
+    "column-filters": _DOCS + "filtering/semantics/",
+    "pagination": _DOCS + "tables/simple-table/",
+    "column-settings": _DOCS + "tables/settings/",
+    "info-blocks": _DOCS + "blocks/content-callout/",
+    "cards": _DOCS + "visualization/cards-gallery/",
+    "gallery": _DOCS + "visualization/cards-gallery/",
+    "tree": _DOCS + "blocks/header-nav/",
+    "toolbar": _DOCS + "blocks/toolbar-filters-actions/",
+    "actions": _DOCS + "blocks/toolbar-filters-actions/#gridviewactions",
+    "filters": _DOCS + "blocks/toolbar-filters-actions/#gridviewfilters",
+    "kpi-cards": _DOCS + "visualization/kpi-charts/",
+    "charts": _DOCS + "visualization/kpi-charts/#gridviewcharts",
+    "layout": _DOCS + "spec/layout/",
+    "inline-edit": _DOCS + "tables/editing/",
 }
 
 
 def _element_page(request: HttpRequest, slug: str) -> dict[str, object] | None:
-    entry = get_element_entry(request, slug)
-    if not entry:
+    element = get_element(slug)
+    if element is None:
         return None
-    slugs = (
-        ("tables", _("Tables"), _("Simple table"), "Tables"),
-        ("ag-grid", _("Tables"), _("AG Grid"), "Tables"),
-        ("columns", _("Tables"), _("Columns & Formats"), "Tables"),
-        ("currency-formatting", _("Tables"), _("Currency formatting"), "Tables"),
-        ("column-filters", _("Tables"), _("Column search"), "Tables"),
-        ("pagination", _("Tables"), _("Pagination"), "Tables"),
-        ("column-settings", _("Tables"), _("Column settings"), "Tables"),
-        ("info-blocks", _("Content & Info"), _("Info blocks & Callouts"), "Content"),
-        ("cards", _("Content & Info"), _("Cards & Status"), "Content"),
-        ("gallery", _("Content & Info"), _("Gallery & Lightbox"), "Content"),
-        ("tree", _("Content & Info"), _("Product tree template"), "Content"),
-        ("toolbar", _("Toolbar & Actions"), _("Toolbar & Smart Search"), "Toolbar"),
-        ("actions", _("Toolbar & Actions"), _("Action bars & Modals"), "Toolbar"),
-        ("filters", _("Filtering"), _("Filters & Facets"), "Filtering"),
-        ("kpi-cards", _("Analytics"), _("KPI & Metrics"), "Analytics"),
-        ("charts", _("Analytics"), _("ECharts Visualization"), "Analytics"),
-        ("layout", _("Layout & Composition"), _("Layout engine & Area tree"), "Layout"),
-        ("inline-edit", _("Workflows"), _("Inline editing"), "Workflows"),
-    )
-    group_order = {"Tables": 0, "Content": 1, "Toolbar": 2, "Filtering": 3, "Analytics": 4, "Layout": 5, "Workflows": 6}
-    navigation = tuple(sorted(
-        [{"slug": s[0], "group": s[1], "label": s[2], "raw_group": s[3]} for s in slugs],
-        key=lambda item: (group_order[item["raw_group"]], str(item["label"])),
-    ))
-    active_slug = "toolbar" if slug in ("toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons") else slug
+    spec, rows = element.build(request)
+    active_slug = element.nav_slug or element.slug
+    groups: dict[str, list[Element]] = {}
+    for item in ELEMENTS:
+        groups.setdefault(str(item.group), []).append(item)
     return {
-        "navigation": navigation,
+        "element": element,
+        "nav_groups": tuple(groups.items()),
+        "active_group": str(element.group),
         "active_slug": active_slug,
-        "group": entry["group"],
-        "title": entry["title"],
-        "description": entry["description"],
-        "how_it_works": entry["how_it_works"],
-        "python_contract": entry["python_contract"],
-        "spec": entry["spec"],
-        "rows": entry["rows"],
-        "spec_wire": _spec_wire(entry["spec"]),
-        "docs_url": DOCS_URL_MAP.get(active_slug, "https://alpiua.github.io/grid-view-spec/"),
-        "controls_reference": entry.get("controls_reference"),
-        "callout_reference": entry.get("callout_reference"),
-        "cards_reference": entry.get("cards_reference"),
-        "actions_reference": entry.get("actions_reference"),
-        "layout_guide": entry.get("layout_guide"),
+        "spec": spec,
+        "rows": rows,
+        "python_source": element.python_source(),
+        "spec_wire": _spec_wire(spec),
+        "docs_url": DOCS_URL_MAP.get(active_slug, _DOCS),
     }
 
 
 def index(request: HttpRequest) -> HttpResponse:
-    return render(request, "demo/index.html")
+    spec, rows, source = load_home_example()
+    return render(
+        request,
+        "demo/index.html",
+        {
+            "example_spec": spec,
+            "example_rows": rows,
+            "example_source": source,
+            "order_count": len(get_orders()),
+            "product_count": len(get_products()),
+            "customer_count": len(get_customers()),
+        },
+    )
 
 
 def elements(request: HttpRequest, slug: str) -> HttpResponse:
+    if slug in ELEMENT_ALIASES:
+        return redirect("demo_elements", slug=ELEMENT_ALIASES[slug])
     context = _element_page(request, slug)
     if context is None:
-        return redirect("demo_index")
+        raise Http404("Unknown component")
     return render(request, "demo/components.html", context)
 
 
 def example_dashboard(request: HttpRequest) -> HttpResponse:
     page = load_example_dashboard(request)
+    specs = {"summary_spec": page.dashboard_spec, "worklist_spec": page.orders_spec, "page_rows": page.page_rows}
+    if request.headers.get("HX-Request") and not request.headers.get("HX-History-Restore-Request"):
+        if request.headers.get("HX-Target") == "dashboard-orders":
+            # Pagination only replaces the order list.
+            return render(request, "demo/spec_fragment.html", {"spec": page.orders_spec, "rows": page.page_rows})
+        # A filter or search change refreshes the dashboard spec; the order list rides along out-of-band.
+        return render(request, "demo/_dashboard_specs.html", {**specs, "oob": True})
     return render(
         request,
-        "demo/info.html",
+        "demo/dashboard.html",
         {
-            "orders_spec": page.orders_spec,
-            "orders_rows": page.orders_rows,
-            "analytics_spec": page.analytics_spec,
-            "analytics_rows": page.analytics_rows,
+            **specs,
             "dashboard_contracts": (
-                (_("Orders section"), _spec_wire(page.orders_spec)),
-                (_("Analytics section"), _spec_wire(page.analytics_spec)),
+                (_("Dashboard"), _spec_wire(page.dashboard_spec)),
+                (_("Order list"), _spec_wire(page.orders_spec)),
             ),
-            "badge": _("📊 Full Enterprise Showcase"),
-            "page_title": _("SaaS Financial Dashboard"),
+            "contract": page.source,
+            "badge": _("Showcase"),
+            "page_title": _("Sales dashboard"),
             "page_subtitle": _(
-                "Multi-surface executive workspace combining local order tracking, filterable financial analytics, interactive ECharts visual trends, and PDF/XLSX export."
+                "One request, one filtered slice: KPIs, four charts, and a paginated order list over a year of 2,400 orders."
             ),
             "highlights": [
                 {
-                    "icon": "📈",
-                    "title": _("ECharts Visual Trends"),
-                    "desc": _("Dynamic revenue MRR/ARR trends and active subscriber cohort visualizations that update with the dataset."),
+                    "title": _("Filter everything at once"),
+                    "desc": _("Pick a region, status, category, or channel. The KPIs, all four charts, and the order list are recomputed on the server from the same slice."),
                 },
                 {
-                    "icon": "🔀",
-                    "title": _("Dual Operations Surfaces"),
-                    "desc": _("A local order overview side-by-side with an independently filterable financial analytics worklist."),
+                    "title": _("Read the facet counts"),
+                    "desc": _("Open another filter afterwards: every option shows how many orders it matches within the current selection."),
                 },
                 {
-                    "icon": "📄",
-                    "title": _("PDF & Excel Exports"),
-                    "desc": _("Instant document generation reflecting active column filters, formatting, and visible order status."),
+                    "title": _("Search with operators"),
+                    "desc": _("Type tent+europe (both terms), tent,rope (either), or -delivered (exclude) in the search box. Search narrows the same slice as the filters."),
                 },
                 {
-                    "icon": "⚙️",
-                    "title": _("Per-Table Settings"),
-                    "desc": _("Independent column reordering, pinning, and visibility modals for each table on the dashboard."),
+                    "title": _("Export the slice"),
+                    "desc": _("PDF and XLSX contain every order in the current slice, not only the visible page. The gear icon hides, reorders, and pins columns."),
                 },
             ],
             "host_boundary": _(
-                "Fetches DB querysets, computes financial metrics (MRR/ARR/churn), handles tenancy, and executes WeasyPrint/XlsxWriter export endpoints."
+                "Reads filters, search, and page from the request, filters the orders once, and computes totals, chart series, facet counts, and export rows from that slice."
             ),
             "spec_boundary": _(
-                "Declares the multi-area dashboard layout, links toolbar targets, binds ECharts options, and manages browser-local column state."
+                "Declares the filter bar, KPI cards, charts, table columns, pagination, and layout; renders them and re-renders the spec through HTMX when the URL state changes."
             ),
         },
     )
 
 
+def _showcase(spec: GridViewSpec, rows: object, copy: dict[str, object]) -> dict[str, object]:
+    """Context for demo/info.html: one spec, its rows, and the page texts."""
+    return {"spec": spec, "spec_wire": _spec_wire(spec), "rows": rows, **copy}
+
+
 def _table_context(request: HttpRequest) -> dict[str, object]:
     page = load_simple_table_page(request)
-    return {
-        "spec": page.spec,
-        "spec_wire": _spec_wire(page.spec),
-        "rows": page.rows,
-        "badge": _("⚡ Server-Rendered HTML (0 JS Dependencies)"),
-        "page_title": _("Simple Table & Smart Search"),
-        "page_subtitle": _(
-            "Lightweight, accessible standard HTML table with progressive client enhancements: "
-            "smart query syntax, column filters, and browser-local settings."
-        ),
-        "highlights": [
-            {
-                "icon": "🔍",
-                "title": _("Smart Search Query"),
-                "desc": _("Try typing 'category:Peripherals', 'price:>100', or '-desk' in the search bar for instant evaluated filtering."),
-            },
-            {
-                "icon": "⚙️",
-                "title": _("Column Settings Modal"),
-                "desc": _("Click the gear icon to reorder columns with drag & drop (SortableJS), toggle visibility, and pin left/right."),
-            },
-            {
-                "icon": "📑",
-                "title": _("Server-Side Pagination"),
-                "desc": _("Snappy page switching and page size selection (10, 25, 50) without transferring full database tables."),
-            },
-            {
-                "icon": "📄",
-                "title": _("Direct File Exports"),
-                "desc": _("Download formatted PDF reports or Excel spreadsheets that match active search terms and visible columns."),
-            },
-        ],
-        "host_boundary": _(
-            "Queries database rows with pagination (LIMIT/OFFSET), validates permissions, and generates PDF/Excel binary files."
-        ),
-        "spec_boundary": _(
-            "Generates semantic HTML with typed cells, evaluates search operators, manages settings modal, and stores preferences in localStorage."
-        ),
-        "contract": (
-            "page = load_simple_table_page(request)\n"
-            "assert validate_spec(page.spec).ok\n"
-            "return render(request, 'demo/info.html', {'spec': page.spec, 'rows': page.rows})"
-        ),
-    }
+    return _showcase(page.spec, page.rows, simple_table_page_copy())
 
 
 def simple_table(request: HttpRequest) -> HttpResponse:
-    return render(request, "demo/info.html", _table_context(request))
+    return render(request, "demo/tables_showcase.html", _table_context(request))
 
 
 def simple_table_fragment(request: HttpRequest) -> HttpResponse:
@@ -299,300 +289,94 @@ def simple_table_fragment(request: HttpRequest) -> HttpResponse:
 
 def formatters(request: HttpRequest) -> HttpResponse:
     spec, rows = build_formatter_showcase()
-    return render(
-        request,
-        "demo/info.html",
-        {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": rows,
-            "badge": _("Explicit locale and timezone"),
-            "page_title": _("Dates, times & locales"),
-            "page_subtitle": _(
-                "Compare the same ISO instants in Ukrainian and US formats, "
-                "show a time-only value, and format per-row currencies."
-            ),
-            "highlights": [
-                {
-                    "icon": "🌍",
-                    "title": _("Stable locale output"),
-                    "desc": _("Each column declares its locale and timezone, independent of the visitor's browser settings."),
-                },
-                {
-                    "icon": "🕒",
-                    "title": _("Date, time, and ISO formats"),
-                    "desc": _("DateTimeFormatter handles date/time values, UTC instants, and a time-only format."),
-                },
-                {
-                    "icon": "💱",
-                    "title": _("Per-row currencies"),
-                    "desc": _("CurrencyFormatter uses row currency metadata for UAH, USD, and JPY precision."),
-                },
-            ],
-            "host_boundary": _(
-                "The host supplies JSON-safe ISO values and per-row currency codes; it keeps the original data unchanged."
-            ),
-            "spec_boundary": _(
-                "Typed column formatters define display locale, timezone, output format, currency, and precision."
-            ),
-        },
-    )
+    return render(request, "demo/tables_showcase.html", _showcase(spec, rows, formatters_page_copy()))
 
 
 def ag_grid(request: HttpRequest) -> HttpResponse:
     spec, rows = load_ag_grid_page(request)
-    return render(
-        request,
-        "demo/info.html",
-        {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": rows,
-            "badge": _("🚀 High-Throughput Virtualized Grid"),
-            "page_title": _("AG Grid (1,000+ Rows)"),
-            "page_subtitle": _(
-                "High-throughput virtualized data grid streaming a 1,000-order Django JSON datasource with infinite scrolling, server-side set filtering, and column sorting."
-            ),
-            "highlights": [
-                {
-                    "icon": "⚡",
-                    "title": _("Infinite Scrolling"),
-                    "desc": _("Scroll smoothly through 1,000+ records with on-demand chunk fetching from the Django JSON datasource."),
-                },
-                {
-                    "icon": "🎯",
-                    "title": _("Column Set Filters"),
-                    "desc": _("Click the filter icon on the 'Region' column header to filter rows by selectable checkboxes."),
-                },
-                {
-                    "icon": "🗓️",
-                    "title": _("Locale-aware date cells"),
-                    "desc": _("Dates use en-US in UTC. Invalid values fall back to the escaped text <invalid date>."),
-                },
-                {
-                    "icon": "↕️",
-                    "title": _("Server-Side Sorting"),
-                    "desc": _("Click any column header to sort ascending or descending directly through the Django backend API."),
-                },
-                {
-                    "icon": "📊",
-                    "title": _("Live Slice Export"),
-                    "desc": _("Export the current filtered and sorted data slice into a formatted spreadsheet."),
-                },
-                {
-                    "icon": "💾",
-                    "title": _("Browser-local Page State"),
-                    "desc": _("Reload the page to keep table settings and the host-owned inspector layout below."),
-                },
-                {
-                    "icon": "🧩",
-                    "title": _("Named presets include host layout"),
-                    "desc": _("Save a column preset to capture the inspector's open state and width, then restore them when the preset is applied."),
-                },
-            ],
-            "host_boundary": _(
-                "Provides Django JSON endpoint (/grid/sales/rows/), handles startRow/endRow slicing, and executes SQL/Python filtering."
-            ),
-            "spec_boundary": _(
-                "Provides AG Grid integration, localized dates with escaped invalid-value fallbacks, infinite data loading, column presets, and the PageState browser API."
-            ),
-            "page_state_demo": True,
-            "contract": (
-                "spec = GridViewSpec(\n"
-                "    id='sales_grid',\n"
-                "    config=GridViewConfig(page_state_scope='ag-grid-showcase'),\n"
-                ")\n"
-                "state = GridView.PageState.forRoot(spec_root)\n"
-                "state.put('layout.inspector', {'open': True, 'width': 360})\n"
-                "settings = GridView.byId.get('sales_grid_table')._colSettings\n"
-                "settings.setPageStateHooks({\n"
-                "    getPageState: () => ({ inspector: readInspectorState() }),\n"
-                "    applyPageState: ({ inspector }) => applyInspectorState(inspector),\n"
-                "})\n"
-                "assert validate_spec(spec).ok\n"
-                "return render(request, 'demo/info.html', {'spec': spec, 'rows': rows})"
-            ),
-        },
-    )
+    return render(request, "demo/tables_showcase.html", _showcase(spec, rows, ag_grid_page_copy()))
 
 
 def ag_grid_rows(request: HttpRequest) -> JsonResponse:
-    rows = list(get_grid_sales())
-    regions = {item for item in request.GET.get("region", "").split(",") if item}
-    if regions:
-        rows = [row for row in rows if row["region"] in regions]
-    try:
-        column_filters = json.loads(request.GET.get("filters", "{}"))
-    except json.JSONDecodeError:
-        column_filters = {}
-    if isinstance(column_filters, dict):
-        region_filter = column_filters.get("region")
-        if isinstance(region_filter, dict):
-            region_values = region_filter.get("values", ())
-            if isinstance(region_values, list):
-                rows = [row for row in rows if row["region"] in region_values]
-        product_filter = column_filters.get("product")
-        if isinstance(product_filter, dict):
-            product_query = str(product_filter.get("filter", "")).casefold().strip()
-            if product_query:
-                rows = [row for row in rows if product_query in str(row["product"]).casefold()]
-    query = request.GET.get("q", "").casefold().strip()
-    if query:
-        rows = [
-            row
-            for row in rows
-            if query in " ".join(str(value) for value in row.values()).casefold()
-        ]
-    try:
-        sort_model = json.loads(request.GET.get("sort", "[]"))
-    except json.JSONDecodeError:
-        sort_model = []
-    if (
-        rows
-        and isinstance(sort_model, list)
-        and sort_model
-        and isinstance(sort_model[0], dict)
-    ):
-        field = sort_model[0].get("colId")
-        if isinstance(field, str) and field in rows[0]:
-            rows.sort(
-                key=lambda row: row[field], reverse=sort_model[0].get("sort") == "desc"
-            )
-    try:
-        start, end = (
-            max(0, int(request.GET.get("startRow", "0"))),
-            max(1, int(request.GET.get("endRow", "100"))),
-        )
-    except ValueError:
-        start, end = 0, 100
-    return JsonResponse({"data": rows[start:end], "lastRow": len(rows)})
-_DEMO_PRODUCTS = get_demo_collection_products()
+    payload = load_ag_grid_rows(request)
+    if payload is None:
+        return JsonResponse({"error": "Unknown dictionary field"}, status=400)
+    return JsonResponse(payload)
 
 
 def collections_showcase(request: HttpRequest) -> HttpResponse:
-    spec = build_collections_grid_spec()
-    return render(
-        request,
-        "demo/collections.html",
-        {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": (),
-            "page_title": _("Collections & Batch Drag-and-Drop"),
-            "page_subtitle": _(
-                "Assigning catalog products to collections via AG Grid multi-select checkboxes, "
-                "batch drag-and-drop into HTML drop targets, and unified feedback dialogs."
-            ),
-        },
-    )
+    if "reset" in request.GET:
+        response = redirect("demo_collections")
+        reset_assignment(response)
+        return response
+    spec = load_collections_page(request)
+    return render(request, "demo/collections.html", _showcase(spec, (), collections_page_copy()))
 
 
 def collections_products_rows(request: HttpRequest) -> JsonResponse:
-    rows = list(_DEMO_PRODUCTS)
-    collection = request.GET.get("collection", "").strip()
-    if collection and collection != "all":
-        rows = [r for r in rows if r["collection_id"] == collection]
-    q = request.GET.get("q", "").casefold().strip()
-    if q:
-        rows = [r for r in rows if q in r["title"].casefold() or q in r["upc"].casefold()]
-
-    try:
-        sort_model = json.loads(request.GET.get("sort", "[]"))
-    except json.JSONDecodeError:
-        sort_model = []
-    if (
-        rows
-        and isinstance(sort_model, list)
-        and sort_model
-        and isinstance(sort_model[0], dict)
-    ):
-        field = sort_model[0].get("colId")
-        if isinstance(field, str) and field in rows[0]:
-            rows.sort(
-                key=lambda row: row[field],
-                reverse=sort_model[0].get("sort") == "desc",
-            )
-
-    try:
-        start = max(0, int(request.GET.get("startRow", 0)))
-        end = max(start, int(request.GET.get("endRow", start + 50)))
-    except ValueError:
-        return JsonResponse({"error": "Invalid row range"}, status=400)
-    return JsonResponse({"data": rows[start:end], "lastRow": len(rows)})
+    return JsonResponse(load_collection_rows(request))
 
 
+@require_POST
 def collections_products_assign(request: HttpRequest) -> JsonResponse:
-    if request.method != "POST":
-        return JsonResponse({"error": "POST required"}, status=405)
     try:
-        body = json.loads(request.body.decode("utf-8"))
+        body = json.loads(request.body)
     except ValueError:
-        return JsonResponse({"error": "Invalid JSON"}, status=400)
-    p_ids = body.get("product_ids") if isinstance(body, dict) else None
-    target_id = body.get("collection_id") if isinstance(body, dict) else None
-    product_ids = {row["id"] for row in _DEMO_PRODUCTS}
-    target = next((p for p in get_demo_collection_products() if p["collection_id"] == target_id), None)
-    if not isinstance(p_ids, list) or target is None or any(
-        not isinstance(product_id, str) or product_id not in product_ids for product_id in p_ids
-    ):
-        return JsonResponse({"error": "Invalid assignment"}, status=400)
-    target_name = target["collection_name"]
-
-    for r in _DEMO_PRODUCTS:
-        if r["id"] in p_ids:
-            r["collection_id"] = target_id
-            r["collection_name"] = target_name
-
-    return JsonResponse({"ok": True, "updated": len(p_ids)})
-
+        return JsonResponse({"ok": False, "error": "JSON body required"}, status=400)
+    if not isinstance(body, dict):
+        return JsonResponse({"ok": False, "error": "JSON object required"}, status=400)
+    try:
+        assignment = assign_products(request, body.get("product_ids"), body.get("collection_id"))
+    except AssignmentError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    response = JsonResponse(
+        {
+            "ok": True,
+            "updated": len(body["product_ids"]),
+            "counts": {target: list(assignment.values()).count(target) for target in set(assignment.values())},
+        }
+    )
+    save_assignment(response, request, assignment)
+    return response
 
 
 def filters(request: HttpRequest) -> HttpResponse:
     page = load_filter_lab_page(request)
+    if request.headers.get("HX-Request") and not request.headers.get("HX-History-Restore-Request"):
+        # A filter change re-requests this URL and swaps only the spec.
+        return render(request, "demo/spec_fragment.html", {"spec": page.spec, "rows": page.rows})
     return render(
         request,
-        "demo/info.html",
+        "demo/analytics.html",
         {
             "spec": page.spec,
             "spec_wire": _spec_wire(page.spec),
             "rows": page.rows,
-            "badge": _("🔬 Server-Side Facets & Debounce"),
-            "page_title": _("Faceted Filtering Lab"),
+            "contract": page.source,
+            "badge": _("Showcase · HTMX"),
+            "page_title": _("Faceted filters"),
             "page_subtitle": _(
-                "Interactive filtering laboratory demonstrating server-side facet recalculation (exclude-own model) and 350ms debounced multiselect menus."
+                "Four multiselect filters over the 400 most recent orders; every option shows how many orders it would match."
             ),
             "highlights": [
                 {
-                    "icon": "🔬",
-                    "title": _("Dynamic Facet Counters"),
-                    "desc": _("Select a Region or Status to see remaining matching counts update dynamically using the exclude-own rule."),
+                    "title": _("Watch the counts move"),
+                    "desc": _("Tick a region, then open Status, Category, or Channel: their counts now describe that region only, and options with no orders are disabled."),
                 },
                 {
-                    "icon": "⏱️",
-                    "title": _("350ms Debounced Batching"),
-                    "desc": _("Click multiple checkboxes quickly; requests are batched to avoid overwhelming the server."),
+                    "title": _("Widen the same filter"),
+                    "desc": _("Reopen Region: its own counts are unchanged, because a filter is counted with every other filter applied but not itself."),
                 },
                 {
-                    "icon": "🔄",
-                    "title": _("HTMX Partial Swaps"),
-                    "desc": _("Results and facet counts refresh seamlessly via lightweight HTML fragment swaps without full page reloads."),
-                },
-                {
-                    "icon": "📊",
-                    "title": _("KPI Result Cards"),
-                    "desc": _("Summary cards update in real time to reflect the total revenue and order volume for current filter selections."),
+                    "title": _("No page reload"),
+                    "desc": _("Changes are sent after a short pause and only the spec is swapped: filter bar, summary cards, and table. The URL keeps the selection, so it can be shared."),
                 },
             ],
             "host_boundary": _(
-                "Reads active filter parameters, executes exclude-own facet aggregations, filters source records, and renders fragment HTML."
+                "Reads the selected values from the URL, filters the orders, counts each option against the other filters, and computes the summary cards."
             ),
             "spec_boundary": _(
-                "Renders dropdown menus, handles 350ms input debouncing, maintains menu open state across swaps, and binds target cards."
-            ),
-            "contract": (
-                "page = load_filter_lab_page(request)\n"
-                "assert validate_spec(page.spec).ok\n"
-                "return render(request, 'demo/spec_fragment.html', {'spec': page.spec, 'rows': page.rows})"
+                "Renders the multiselect menus with counts and disabled options, debounces changes, requests the page through HTMX, and swaps the re-rendered spec."
             ),
         },
     )
@@ -604,115 +388,96 @@ def filters_fragment(request: HttpRequest) -> HttpResponse:
 
 
 def workflows(request: HttpRequest) -> HttpResponse:
-    spec, rows = load_workflow_page()
-    return render(
-        request,
-        "demo/info.html",
-        {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": rows,
-            "badge": _("✍️ Transactional UI & Optimistic Updates"),
-            "page_title": _("Inline Editing & Workflows"),
-            "page_subtitle": _(
-                "Direct cell editing with optimistic client updates, validation error diagnostics, and secure POST commit endpoints."
-            ),
-            "highlights": [
-                {
-                    "icon": "✍️",
-                    "title": _("One-Click Status Change"),
-                    "desc": _("Click any order's status dropdown in the table to modify its state directly inline."),
-                },
-                {
-                    "icon": "🛡️",
-                    "title": _("Server Validation & Commit"),
-                    "desc": _("Changes are submitted via POST JSON to a real Django endpoint with full validation and permission checks."),
-                },
-                {
-                    "icon": "🔄",
-                    "title": _("Optimistic UI & Diagnostics"),
-                    "desc": _("UI updates immediately with subtle visual feedback; automatically reverts and shows an error banner if the server rejects."),
-                },
-                {
-                    "icon": "🔄",
-                    "title": _("Session Reset"),
-                    "desc": _("Sample data resets on page refresh so you can safely test different workflow transitions."),
-                },
-            ],
-            "host_boundary": _(
-                "Validates POST JSON payload, enforces allowed status transitions, checks permissions, and returns JSON success/error response."
-            ),
-            "spec_boundary": _(
-                "Declares editable columns, renders inline dropdown editor, manages optimistic UI state, and dispatches HTTP commit requests."
-            ),
-            "contract": (
-                "spec, rows = load_workflow_page()\n"
-                "assert validate_spec(spec).ok\n"
-                "return JsonResponse({'status': 'ok', 'id': order_id, 'status_value': status})"
-            ),
-        },
-    )
+    if "reset" in request.GET:
+        response = redirect("demo_workflows")
+        reset_workflow_state(response)
+        return response
+    spec, rows = load_workflow_page(request)
+    context = _showcase(spec, rows, workflows_page_copy())
+    return render(request, "demo/workflows.html", context)
 
 
+@require_POST
 def sample_edit(request: HttpRequest, order_id: int) -> HttpResponse:
-    if request.method != "POST":
-        return JsonResponse({"detail": "POST required"}, status=405)
     try:
         payload = json.loads(request.body)
-    except json.JSONDecodeError:
+    except ValueError:
         return JsonResponse({"status": "error", "detail": "JSON body required"}, status=400)
-    status = payload.get("status")
-    if order_id not in {row["id"] for row in get_sales()} or status not in {"pending", "shipped"}:
-        return JsonResponse({"status": "error", "detail": "Invalid order or status"}, status=400)
-    return JsonResponse({"status": "ok", "id": order_id, "status_value": status})
+    if not isinstance(payload, dict):
+        return JsonResponse({"status": "error", "detail": "JSON object required"}, status=400)
+    try:
+        statuses = change_order_status(request, order_id, payload.get("status"))
+    except StatusChangeError as exc:
+        return JsonResponse({"status": "error", "detail": str(exc)}, status=400)
+    response = JsonResponse({"status": "ok", "id": order_id, "status_value": statuses[order_id]})
+    save_workflow_state(response, request, statuses)
+    return response
+
+
+def editing(request: HttpRequest) -> HttpResponse:
+    if "reset" in request.GET:
+        response = redirect("demo_editing")
+        reset_editing_state(response)
+        return response
+    spec = load_editing_page(request)
+    return render(request, "demo/editing.html", _showcase(spec, (), editing_page_copy()))
+
+
+def editing_grid_rows(request: HttpRequest) -> JsonResponse:
+    return JsonResponse(grid_block(editing_rows(request, "editing_grid"), request.GET))
+
+
+@require_POST
+def editing_save(request: HttpRequest, row_id: str) -> HttpResponse:
+    try:
+        payload = json.loads(request.body)
+    except ValueError:
+        payload = None
+    if not isinstance(payload, dict):
+        return JsonResponse({"status": "error", "message": "JSON object required"}, status=400)
+    try:
+        row, changes = save_row(request, row_id, payload.get("values"))
+    except EditError as exc:
+        return JsonResponse({"status": "error", "message": str(exc)}, status=400)
+    response = JsonResponse({"status": "ok", "row": row})
+    save_editing_state(response, request, changes)
+    return response
 
 
 def composition(request: HttpRequest) -> HttpResponse:
     spec = build_composition_spec()
     return render(
         request,
-        "demo/info.html",
+        "demo/analytics.html",
         {
             "spec": spec,
             "spec_wire": _spec_wire(spec),
-            "rows": get_sales(),
-            "badge": _("📑 Declarative Layout Engine"),
-            "page_title": _("Split Panes & Tabbed Composition"),
+            "rows": (),
+            "contract": composition_source(),
+            "badge": _("Showcase"),
+            "page_title": _("Tabs & split layouts"),
             "page_subtitle": _(
-                "Multi-area composition within a single declarative specification: tabs, asymmetric split panes, side-by-side worklists, and isolated KPI cards."
+                "One spec with three tab panes; the layout tree decides which blocks sit in which pane and which share a row."
             ),
             "highlights": [
                 {
-                    "icon": "📑",
-                    "title": _("Tabs Without Navigation"),
-                    "desc": _("Switch between Overview, Charts, Tables, and Mixed views instantly within a single page specification."),
+                    "title": _("Switch tabs"),
+                    "desc": _("Overview stacks KPI cards above two charts, Tables puts two worklists side by side, Split pairs a table with a chart. All three panes are rendered once; switching makes no request."),
                 },
                 {
-                    "icon": "🪟",
-                    "title": _("Asymmetric Split Panes"),
-                    "desc": _("Display complementary side-by-side worklists and charts with responsive stacking on narrower screens."),
+                    "title": _("Filter the Split table"),
+                    "desc": _("On the Split tab, click the filter icon in the Orders header and type >400. The chart beside the table, and both charts on Overview, redraw from the rows that remain."),
                 },
                 {
-                    "icon": "🧩",
-                    "title": _("Unified Area Tree"),
-                    "desc": _("Declare complex screen structures in pure Python without writing bespoke CSS grid layouts or custom HTML templates."),
-                },
-                {
-                    "icon": "📊",
-                    "title": _("Context-Isolated KPIs"),
-                    "desc": _("KPI metrics and charts render within their own isolated scopes without interfering with adjacent table states."),
+                    "title": _("Narrow the window"),
+                    "desc": _("Below tablet width every split row stacks into a single column."),
                 },
             ],
             "host_boundary": _(
-                "Supplies datasets for all declared blocks, handles permissions, and processes individual block data requests."
+                "Aggregates orders by category, picks the newest orders and the products at or below their reorder level, and formats the KPI totals."
             ),
             "spec_boundary": _(
-                "Defines the complete area tree, tab activation state, responsive CSS Grid layout, and DOM block mounting."
-            ),
-            "contract": (
-                "spec = build_composition_spec()\n"
-                "assert validate_spec(spec).ok\n"
-                "return render(request, 'demo/info.html', {'spec': spec, 'rows': ()})"
+                "Declares tabs, the nested area tree, and each block's placement; renders the panes and switches them in the browser."
             ),
         },
     )
@@ -720,91 +485,26 @@ def composition(request: HttpRequest) -> HttpResponse:
 
 def product_catalog(request: HttpRequest) -> HttpResponse:
     spec, rows = build_product_catalog_spec(request)
+    context = _showcase(spec, rows, product_catalog_page_copy())
     return render(
         request,
         "demo/product_catalog.html",
         {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": rows,
-            "catalog_rows": rows,
-            "page_title": _("Product Catalog"),
-            "badge": _("🧭 Search, Filters & Details"),
-            "page_subtitle": _(
-                "Explore the shared sample products with smart search, category and availability filters, and a detail panel beside the table."
-            ),
-            "highlights": [
-                {
-                    "icon": "🔎",
-                    "title": _("Smart Product Search"),
-                    "desc": _(
-                        "Search product names, categories, and SKUs from the toolbar."
-                    ),
-                },
-                {
-                    "icon": "🎛️",
-                    "title": _("Category and Stock Filters"),
-                    "desc": _(
-                        "Narrow the table by category or availability in the filter drawer."
-                    ),
-                },
-                {
-                    "icon": "🧾",
-                    "title": _("Product Details"),
-                    "desc": _(
-                        "Select a product row to inspect its stock, price, and update date."
-                    ),
-                },
-            ],
-            "host_boundary": _(
-                "Supplies the shared sample products and resolves the initially selected detail record."
-            ),
-            "spec_boundary": _(
-                "Declares the filter drawer, smart-search toolbar, product table, and detail area."
-            ),
+            **context,
+            "select_action": SELECT_ACTION,
+            "selected_id": rows[0]["id"],
+            "details_url": reverse("demo_product_tree_details", kwargs={"item_id": "__id__"}),
         },
     )
 
 
 def product_tree(request: HttpRequest) -> HttpResponse:
+    if "reset" in request.GET:
+        response = redirect("demo_product_tree")
+        reset_product_tree_state(response)
+        return response
     spec = build_product_tree_spec(request)
-    return render(
-        request,
-        "demo/product_tree.html",
-        {
-            "spec": spec,
-            "spec_wire": _spec_wire(spec),
-            "rows": (),
-            "page_title": _("Product Tree"),
-            "badge": _("🌳 Categories & Products"),
-            "page_subtitle": _(
-                "Browse the shared sample products by category and inspect details beside the tree."
-            ),
-            "highlights": [
-                {
-                    "icon": "🌿",
-                    "title": _("Searchable Product Tree"),
-                    "desc": _("GridViewSpec handles tree search, category expansion, and active selection."),
-                },
-                {
-                    "icon": "🧾",
-                    "title": _("Details on Selection"),
-                    "desc": _("Select a category or product to load its details in the panel beside the tree."),
-                },
-                {
-                    "icon": "↕",
-                    "title": _("Drag to Reorder"),
-                    "desc": _("Move products between categories or reorder categories. The host saves the tree for this browser session."),
-                },
-            ],
-            "host_boundary": _(
-                "Groups the shared sample products, serves each detail record, and saves tree moves in a signed browser cookie."
-            ),
-            "spec_boundary": _(
-                "Renders the native navigation tree and positions the detail area in the page layout."
-            ),
-        },
-    )
+    return render(request, "demo/product_tree.html", _showcase(spec, (), product_tree_page_copy()))
 
 
 def product_tree_details(request: HttpRequest, item_id: str) -> HttpResponse:
@@ -828,22 +528,74 @@ def product_tree_move(request: HttpRequest) -> HttpResponse:
     return response
 
 
+def _wire_result_html(request: HttpRequest, text: str) -> str:
+    """Decode, validate, and render one wire document as the result fragment."""
+    result = schema_playground.process_wire_json(text)
+    context = {"result": result, "diagnostics": result.diagnostics}
+    try:
+        return render_to_string("demo/_schema_result.html", context, request=request)
+    except Exception as exc:  # noqa: BLE001 - a visitor's document must never produce a 500
+        failed = schema_playground.WireResult(
+            diagnostics=(GridViewDiagnostic(severity="error", code="RENDER_ERROR", message=f"{type(exc).__name__}: {exc}"),),
+            stage="render",
+        )
+        return render_to_string(
+            "demo/_schema_result.html", {"result": failed, "diagnostics": failed.diagnostics}, request=request
+        )
+
+
 def schema_renderer(request: HttpRequest) -> HttpResponse:
-    page = load_schema_renderer_page()
+    sample = schema_playground.sample_json()
     return render(
         request,
         "demo/schema_renderer.html",
         {
-            "spec": page.spec,
-            "wire_json": page.wire_json,
-            "full_spec_json": page.full_spec_json,
-            "data_sources": page.data_sources,
+            "wire_json": sample,
+            "result_html": _wire_result_html(request, sample),
+            "samples": {
+                "valid": sample,
+                "broken": schema_playground.broken_reference_json(),
+                "malformed": schema_playground.malformed_json(),
+            },
         },
     )
 
 
+@require_POST
+def schema_render(request: HttpRequest) -> HttpResponse:
+    """Playground endpoint: returns diagnostics and the rendered fragment, never an error page."""
+    return HttpResponse(_wire_result_html(request, request.POST.get("wire", "")))
+
+
+_MCP_TOOLS = (
+    ("gridview_catalog", "", _("Block types, area types, registries and rules, plus the host contract: backends, the GridViewHost protocol, and the HTTP routes.")),
+    ("gridview_schema", 'target="GridViewSpec"', _("The JSON Schema of the whole spec or of one named definition, such as GridViewTable.")),
+    ("gridview_examples", "case", _("A ready-made valid spec for a named case, to start from instead of a blank page.")),
+    ("gridview_validate", "spec", _("Checks a wire document and returns diagnostics with a code, a path, and a message.")),
+    ("gridview_normalize", "spec, policy=None", _("Fills in defaults and puts fields in a stable order.")),
+    ("gridview_a2ui_catalog", "", _("The catalog of the A2UI projection: what a patch may address.")),
+    ("gridview_apply_patch", "spec, patch", _("Applies a list of patch operations to a spec; if any operation is invalid, nothing is applied.")),
+)
+
+
 def mcp_server(request: HttpRequest) -> HttpResponse:
-    return render(request, "demo/mcp.html")
+    from grid_view_spec.mcp.envelope import GridViewMcpPolicy
+    from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS
+    from grid_view_spec.mcp.validate import run_validate
+
+    # A real call of the gridview_validate implementation on the broken sample from the playground.
+    document = json.loads(schema_playground.broken_reference_json())
+    envelope = dict(run_validate(document, policy=GridViewMcpPolicy()))
+    envelope["data"] = {"spec": "(the submitted document, echoed back)"}  # shortened for display
+    return render(
+        request,
+        "demo/mcp.html",
+        {
+            "tools": _MCP_TOOLS,
+            "example_cases": FIXTURE_CASE_IDS,
+            "validate_envelope": json.dumps(envelope, indent=2),
+        },
+    )
 
 
 def integration(request: HttpRequest) -> HttpResponse:
@@ -851,5 +603,4 @@ def integration(request: HttpRequest) -> HttpResponse:
 
 
 def install(request: HttpRequest) -> HttpResponse:
-    spec = build_install_spec()
-    return render(request, "demo/install.html", {"spec": spec, "spec_wire": _spec_wire(spec)})
+    return render(request, "demo/install.html")

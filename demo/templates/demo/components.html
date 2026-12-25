@@ -1,573 +1,130 @@
 {% extends "demo/base.html" %}
-{% load i18n grid_view_spec %}
-{% block title %}{{ title }} · {% trans "Elements" %} · {% trans "GridViewSpec demo" %}{% endblock %}
-{% block heading %}{% trans "Elements Catalog" %}{% endblock %}
-{% block subtitle %}{% trans "Interactive reference for every validated building block in the GridViewSpec ecosystem." %}{% endblock %}
+{% load i18n static grid_view_spec %}
+{% block title %}{{ element.label }} · {% trans "Component catalog" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/reference.css' %}?v=3"><link rel="stylesheet" href="{% static 'demo/pages/details.css' %}">{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
+    <div>
+      <p class="eyebrow">{% trans "Component catalog" %} · {{ element.group }}</p>
+      <h1>{{ element.label }}</h1>
+    </div>
+    <div class="ref-head-links">
+      {% if element.showcase %}<a class="btn btn--ghost" href="{% url element.showcase.0 %}">{{ element.showcase.1 }} →</a>{% endif %}
+      <a class="btn btn--ghost" href="{{ docs_url }}" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>
+    </div>
+  </div>
+  <p class="page-head__lede">{{ element.description }}</p>
+</header>
+{% endblock %}
 {% block content %}
-<div class="element-docs-layout">
-  <aside class="element-nav" aria-label="{% trans 'Elements' %}">
-    <button type="button" class="element-nav-mobile-bar" aria-controls="elements-nav-content" aria-expanded="false">
-      <span class="element-nav-summary-left">
-        <span class="element-nav-summary-icon">🧱</span>
-        <span class="element-nav-summary-info">
-          <span class="element-nav-summary-badge">{{ group }}</span>
-          <span class="element-nav-summary-current">{{ title }}</span>
-        </span>
-      </span>
-      <span class="element-nav-summary-toggle">
-        <span class="element-nav-summary-hint">{% trans "Catalog menu" %}</span>
-        <span class="element-nav-summary-chevron">▾</span>
-      </span>
-    </button>
-    <div class="element-nav-content" id="elements-nav-content">
-      <div class="element-nav-title-row">
-        <strong>{% trans "Building Blocks" %}</strong>
-      </div>
-      {% regroup navigation by group as groups %}
-      {% for category in groups %}
-      <div class="element-nav-group">
-        <p class="element-nav-category-title">{{ category.grouper }}</p>
-        <div class="element-nav-group-items">
-          {% for item in category.list %}
-          <a href="{% url 'demo_elements' item.slug %}" class="element-nav-link{% if item.slug == active_slug %} is-active{% endif %}"{% if item.slug == active_slug %} aria-current="page"{% endif %}>
-            {{ item.label }}
-          </a>
-          {% endfor %}
-        </div>
-      </div>
+<nav class="catalog-nav" aria-label="{% trans 'Components' %}">
+  <label class="catalog-nav__jump">
+    <span>{% trans "Component" %}</span>
+    <select data-catalog-jump>
+      {% for group, items in nav_groups %}
+      <optgroup label="{{ group }}">
+        {% for item in items %}<option value="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} selected{% endif %}>{{ item.label }}</option>{% endfor %}
+      </optgroup>
       {% endfor %}
-      <div class="element-nav-group element-nav-group--docs">
-        <p class="element-nav-category-title">{% trans "Documentation" %}</p>
-        <div class="element-nav-group-items">
-          <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" class="element-nav-link element-nav-link--external">
-            📖 {% trans "Docs Website" %} ↗
-          </a>
-        </div>
+    </select>
+  </label>
+  <div class="catalog-nav__chips">
+    <div class="catalog-nav__groups">
+      {% for group, items in nav_groups %}
+      <a href="{% url 'demo_elements' items.0.slug %}"{% if group == active_group %} class="is-active" aria-current="true"{% endif %}>{{ group }}<span class="catalog-nav__count">{{ items|length }}</span></a>
+      {% endfor %}
+    </div>
+    <div class="subnav catalog-nav__items" aria-label="{{ active_group }}">
+      {% for group, items in nav_groups %}{% if group == active_group %}
+      {% for item in items %}<a href="{% url 'demo_elements' item.slug %}"{% if item.slug == active_slug %} class="is-active" aria-current="page"{% endif %}>{{ item.label }}</a>{% endfor %}
+      {% endif %}{% endfor %}
+    </div>
+  </div>
+</nav>
+
+<section aria-label="{{ element.label }}">
+  {# data-tabs is on the tablist only, so the shell script does not also bind tabs rendered inside the preview #}
+  <div class="tabs" role="tablist" data-tabs>
+    <button type="button" role="tab" id="tab-live" aria-controls="panel-live" aria-selected="true">{% trans "Live preview" %}</button>
+    <button type="button" role="tab" id="tab-python" aria-controls="panel-python" aria-selected="false" tabindex="-1">{% trans "Python spec" %}</button>
+    <button type="button" role="tab" id="tab-wire" aria-controls="panel-wire" aria-selected="false" tabindex="-1">{% trans "Wire JSON" %}</button>
+    <button type="button" role="tab" id="tab-owns" aria-controls="panel-owns" aria-selected="false" tabindex="-1">{% trans "Who owns what" %}</button>
+  </div>
+
+  <div id="panel-live" role="tabpanel" aria-labelledby="tab-live" class="ref-panel">
+    {% if element.variants %}
+    <div class="subnav ref-variants" aria-label="{% trans 'Variants' %}">
+      <span class="catalog-nav__label">{% trans "Presentation" %}</span>
+      {% for variant_slug, variant_label in element.variants %}<a href="{% url 'demo_elements' variant_slug %}"{% if variant_slug == element.slug %} class="is-active" aria-current="page"{% endif %}>{{ variant_label }}</a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if element.try_it %}
+    <div class="ref-try">
+      <h2 class="ref-try__title">{% trans "Try it" %}</h2>
+      <ul>{% for hint in element.try_it %}<li>{{ hint }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="stage ref-stage ref-stage--{{ active_slug }}">{% render_grid_view_spec spec rows %}</div>
+    {% if element.reference %}
+    <div class="panel ref-reference">
+      <h2>{{ element.reference_title }}</h2>
+      <div class="ref-table-wrap">
+        <table class="ref-table">
+          <tbody>
+            {% for code, meaning in element.reference %}<tr><th scope="row"><code>{{ code }}</code></th><td>{{ meaning }}</td></tr>{% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
-  </aside>
-  <article class="element-docs">
-    <section class="showcase-intro-card element-intro-card">
-      <div class="element-header-row">
-        <div>
-          <span class="badge-tag" style="margin-bottom: 0.4rem; display: inline-block;">{{ group }}</span>
-          <h2 style="margin: 0.2rem 0 0.5rem; font-size: clamp(1.5rem, 3.5vw, 2.2rem); letter-spacing: -0.02em;">{{ title }}</h2>
-        </div>
-        <div class="element-quick-links" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-          {% if docs_url %}
-          <a href="{{ docs_url }}" target="_blank" rel="noreferrer" class="btn-subtle" style="font-size: 0.82rem; border: 1px solid var(--cm-primary); background: var(--cm-surface);" title="{% trans 'Read documentation for this component' %}">
-            📖 {% trans "Docs" %} ↗
-          </a>
-          {% endif %}
-        </div>
-      </div>
-      <p class="showcase-desc" style="margin-bottom: 0;">{{ description }}</p>
-    </section>
+    {% endif %}
+  </div>
 
-    <!-- Interactive Inspector Tabs -->
-    <div class="inspector-tabs" role="tablist">
-      <button class="inspector-tab is-active" type="button" role="tab" aria-selected="true" data-tab-target="tab-live">{% trans "Live Preview" %}</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-python">{% trans "Python Spec" %}</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-wire">{% trans "Wire JSON" %}</button>
-      <button class="inspector-tab" type="button" role="tab" aria-selected="false" data-tab-target="tab-architecture">{% trans "Contract Boundary" %}</button>
+  <div id="panel-python" role="tabpanel" aria-labelledby="tab-python" class="ref-panel" hidden>
+    <p class="muted ref-panel__note">{% trans "The function that built this preview, read from the running demo with inspect.getsource." %}</p>
+    <div class="code-wrap">
+      <button type="button" class="btn btn--ghost" data-copy="#element-python" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      <pre class="code-block"><code class="language-python" id="element-python">{{ python_source }}</code></pre>
     </div>
+  </div>
 
-    <!-- Tab 1: Live Preview -->
-    <div id="tab-live" class="inspector-pane is-active" role="tabpanel">
-      {% if active_slug == "currency-formatting" %}
-      <p class="currency-scroll-hint" role="note">{% trans "Scroll horizontally to see all eight currency examples." %}</p>
-      {% endif %}
-      <div class="demo-render-wrapper">
-        {% render_grid_view_spec spec rows %}
-      </div>
-      <div class="behavior-card">
-        <h3>{% trans "How it works" %}</h3>
-        <p>{{ how_it_works }}</p>
-      </div>
-
-      {% if controls_reference %}
-      <div class="controls-reference-section" style="margin-top: 1.5rem;">
-        <div class="element-header-row" style="margin-bottom: 0.5rem;">
-          <div>
-            <span class="badge-tag">🎛️ {% trans "Toolbar Controls & Actions Reference" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Interactive Controls & Visual Element Reference" %}</h3>
-          </div>
-        </div>
-        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
-          {% trans "Detailed breakdown of every toolbar control rendered by GridViewSpec, its visual element, functional behavior, and user interactions." %}
-        </p>
-
-        <div class="controls-reference-list">
-          {% for item in controls_reference %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-rendered-preview">
-                {{ item.element_html|safe }}
-              </div>
-              <div class="control-ref-heading">
-                <h4>{{ item.title }}</h4>
-                <span class="control-ref-tag">{{ item.tag }}</span>
-              </div>
-            </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">
-                <strong>{% trans "Overview" %}:</strong> {{ item.description }}
-              </p>
-              <div class="control-ref-action">
-                <span class="control-ref-action-label">⚡ {% trans "Triggered Action" %}:</span>
-                <span class="control-ref-action-text">{{ item.action }}</span>
-              </div>
-
-              {% if item.rules %}
-              <div class="search-rules-wrap">
-                <h5 style="margin: 0.85rem 0 0.45rem; font-size: 0.95rem; color: var(--cm-text);">
-                  🔍 {% trans "Supported Search Operators & Evaluation Rules" %}:
-                </h5>
-                <table class="search-rules-table">
-                  <thead>
-                    <tr>
-                      <th>{% trans "Operator Mode" %}</th>
-                      <th>{% trans "Syntax Pattern" %}</th>
-                      <th>{% trans "Evaluation Rule" %}</th>
-                      <th>{% trans "Example Query" %}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {% for op_title, op_syntax, op_rule, op_example in item.rules %}
-                    <tr>
-                      <td><strong>{{ op_title }}</strong></td>
-                      <td><code>{{ op_syntax }}</code></td>
-                      <td>{{ op_rule }}</td>
-                      <td><code>{{ op_example }}</code></td>
-                    </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-              {% endif %}
-
-              {% if item.spec_snippet %}
-              <div class="control-ref-code" style="margin-top: 0.65rem;">
-                <code>{{ item.spec_snippet }}</code>
-              </div>
-              {% endif %}
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if callout_reference %}
-      <div class="controls-reference-section" style="margin-top: 1.5rem;">
-        <div class="element-header-row" style="margin-bottom: 0.5rem;">
-          <div>
-            <span class="badge-tag">📢 {% trans "Semantic Notice & Callout Tokens" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Tones, Roles & Accessible Semantics Reference" %}</h3>
-          </div>
-        </div>
-        <p style="color: var(--cm-muted); font-size: 0.92rem; margin-bottom: 1.25rem;">
-          {% trans "GridViewContent supports semantic tone accents, dismiss states, and accessible ARIA attributes for contextual notifications." %}
-        </p>
-
-        <div class="controls-reference-list">
-          {% for item in callout_reference %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-heading">
-                <h4>{{ item.name }}</h4>
-                <span class="control-ref-tag">{{ item.badge }}</span>
-              </div>
-            </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">
-                <strong>{% trans "Supported Roles" %}:</strong> <code>{{ item.role }}</code> · <strong>{% trans "ARIA Semantics" %}:</strong> <code>{{ item.aria }}</code>
-              </p>
-              <div class="control-ref-action">
-                <span class="control-ref-action-label">💡 {% trans "Recommended Usage" %}:</span>
-                <span class="control-ref-action-text">{{ item.usage }}</span>
-              </div>
-              <div class="control-ref-code" style="margin-top: 0.65rem;">
-                <code>{{ item.code }}</code>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if cards_reference %}
-      <div class="controls-reference-section" style="margin-top: 1.5rem;">
-        <div class="element-header-row" style="margin-bottom: 0.5rem;">
-          <div>
-            <span class="badge-tag">🃏 {% trans "Card Presentation Styles" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Card Layouts & Entity Snapshot Reference" %}</h3>
-          </div>
-        </div>
-        <div class="controls-reference-list">
-          {% for item in cards_reference %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-heading">
-                <h4>{{ item.title }}</h4>
-                <span class="control-ref-tag">{{ item.presentation }}</span>
-              </div>
-            </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">{{ item.desc }}</p>
-              <div class="control-ref-code" style="margin-top: 0.65rem;">
-                <code>{{ item.code }}</code>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if actions_reference %}
-      <div class="controls-reference-section" style="margin-top: 1.5rem;">
-        <div class="element-header-row" style="margin-bottom: 0.5rem;">
-          <div>
-            <span class="badge-tag">⚡ {% trans "Action Types & Triggers" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Action Handlers & Modal Triggers Reference" %}</h3>
-          </div>
-        </div>
-        <div class="controls-reference-list">
-          {% for item in actions_reference %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-heading">
-                <h4>{{ item.title }}</h4>
-                <span class="control-ref-tag">{{ item.type }}</span>
-              </div>
-            </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">{{ item.desc }}</p>
-              <div class="control-ref-code" style="margin-top: 0.65rem;">
-                <code>{{ item.code }}</code>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-
-      {% if layout_guide %}
-      <div class="layout-guide-section" style="margin-top: 1.75rem;">
-        <div class="element-header-row" style="margin-bottom: 0.5rem;">
-          <div>
-            <span class="badge-tag">📐 {% trans "Layout Architecture & Assembly System" %}</span>
-            <h3 style="margin: 0.35rem 0 0.2rem; font-size: 1.3rem;">{% trans "How Layout is Assembled in GridViewSpec" %}</h3>
-          </div>
-        </div>
-        <p style="color: var(--cm-muted); font-size: 0.93rem; margin-bottom: 1.25rem; line-height: 1.55;">
-          {% trans "In GridViewSpec, screens are constructed declaratively in pure Python. The specification engine compiles isolated blocks into a responsive hierarchical DOM area tree with zero handwritten CSS or template boilerplate." %}
-        </p>
-
-        <!-- 1. Visual Hierarchy Tree Diagram (Vector SVG) -->
-        <div class="layout-diagram-card">
-          <div class="diagram-header">
-            <h4>{% trans "Visual Hierarchy Diagram" %}</h4>
-            <span class="diagram-tag">🌳 {% trans "Area Tree Structure" %}</span>
-          </div>
-
-          <div class="diagram-svg-wrap">
-            <svg class="layout-tree-svg" viewBox="0 0 860 380" width="100%" height="auto" role="img" aria-label="GridViewSpec Layout Tree Architecture">
-              <defs>
-                <linearGradient id="rootGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#2563eb"/>
-                  <stop offset="100%" stop-color="#1d4ed8"/>
-                </linearGradient>
-                <linearGradient id="splitGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#7c3aed"/>
-                  <stop offset="100%" stop-color="#6d28d9"/>
-                </linearGradient>
-                <marker id="arrow" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#3b82f6"/>
-                </marker>
-                <marker id="arrow-split" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                  <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#8b5cf6"/>
-                </marker>
-                <filter id="cardShadow" x="-5%" y="-5%" width="110%" height="115%">
-                  <feDropShadow dx="0" dy="3" stdDeviation="5" flood-opacity="0.10"/>
-                </filter>
-              </defs>
-
-              <!-- Connecting Curves from Root (430, 72) -->
-              <path d="M 430,72 C 430,105 140,105 140,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
-              <path d="M 430,72 L 430,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
-              <path d="M 430,72 C 430,105 720,105 720,140" fill="none" stroke="#3b82f6" stroke-width="2.5" marker-end="url(#arrow)"/>
-
-              <!-- Connecting Curves from Split (720, 212) -->
-              <path d="M 720,212 C 720,238 640,238 640,260" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
-              <path d="M 720,212 C 720,238 795,238 795,260" fill="none" stroke="#8b5cf6" stroke-width="2" marker-end="url(#arrow-split)"/>
-
-              <!-- 1. ROOT NODE -->
-              <g class="svg-node svg-node--root" transform="translate(260, 20)" filter="url(#cardShadow)">
-                <rect width="340" height="52" rx="8" fill="url(#rootGrad)" stroke="#60a5fa" stroke-width="1.5"/>
-                <text x="170" y="32" fill="#ffffff" font-size="14.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">GridViewLayout(type="stack")</text>
-              </g>
-
-              <!-- 2. CALLOUT BLOCK -->
-              <g class="svg-node svg-node--block" transform="translate(30, 140)" filter="url(#cardShadow)">
-                <rect width="220" height="72" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
-                <text x="110" y="32" class="svg-card-title" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📢 GridViewContent</text>
-                <text x="110" y="52" class="svg-card-mono" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">role="callout" · tone="info"</text>
-              </g>
-
-              <!-- 3. KPI BLOCK -->
-              <g class="svg-node svg-node--block" transform="translate(320, 140)" filter="url(#cardShadow)">
-                <rect width="220" height="72" rx="8" class="svg-card-bg" stroke="var(--cm-border)" stroke-width="1.5"/>
-                <text x="110" y="32" class="svg-card-title" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📈 GridViewKpi</text>
-                <text x="110" y="52" class="svg-card-mono" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">presentation="cards"</text>
-              </g>
-
-              <!-- 4. SPLIT AREA -->
-              <g class="svg-node svg-node--area" transform="translate(610, 140)" filter="url(#cardShadow)">
-                <rect width="220" height="72" rx="8" fill="url(#splitGrad)" stroke="#a78bfa" stroke-width="1.5"/>
-                <text x="110" y="32" fill="#ffffff" font-size="13.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">🔀 GridViewArea</text>
-                <text x="110" y="52" fill="#ede9fe" font-size="11.5" font-weight="600" text-anchor="middle" font-family="ui-monospace, monospace">type="split" · 70% / 30%</text>
-              </g>
-
-              <!-- 5. LEFT PANE (Toolbar + Table) -->
-              <g class="svg-node svg-node--subarea" transform="translate(555, 260)" filter="url(#cardShadow)">
-                <rect width="170" height="106" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
-                <text x="85" y="19" fill="#8b5cf6" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">width="full"</text>
-                
-                <rect x="10" y="27" width="150" height="32" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="85" y="48" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">🎛️ GridViewToolbar</text>
-
-                <rect x="10" y="65" width="150" height="32" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="85" y="86" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📋 GridViewTable</text>
-              </g>
-
-              <!-- 6. RIGHT PANE (Charts) -->
-              <g class="svg-node svg-node--subarea" transform="translate(735, 260)" filter="url(#cardShadow)">
-                <rect width="120" height="106" rx="8" class="svg-card-bg" stroke="#8b5cf6" stroke-width="1.5"/>
-                <text x="60" y="19" fill="#8b5cf6" font-size="10.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, monospace">surface="card"</text>
-                
-                <rect x="10" y="27" width="100" height="70" rx="5" class="svg-card-inner-bg" stroke="var(--cm-border)"/>
-                <text x="50" y="66" class="svg-card-title" font-size="11.5" font-weight="700" text-anchor="middle" font-family="system-ui, sans-serif">📊 Charts</text>
-              </g>
-
-            </svg>
-          </div>
-        </div>
-
-        <!-- 2. Core Principles (No Numbers) -->
-        <h4 style="margin: 1.85rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
-          📐 {% trans "Core Principles of Area Composition" %}
-        </h4>
-        <div class="layout-principles-grid">
-          {% for p in layout_guide.principles %}
-          <div class="layout-principle-card">
-            <div class="layout-principle-header">
-              <div class="layout-principle-title-wrap">
-                <span class="layout-principle-icon">{{ p.icon }}</span>
-                <h4>{{ p.title }}</h4>
-              </div>
-              <span class="control-ref-tag">{{ p.tag }}</span>
-            </div>
-            <p class="layout-principle-desc">{{ p.desc_html|safe }}</p>
-          </div>
-          {% endfor %}
-        </div>
-
-        <!-- 3. The 5 Area Types Comparison Table -->
-        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
-          🏗️ {% trans "Comparison of the 5 Area Kinds (type='...')" %}
-        </h4>
-        <div class="search-rules-wrap" style="margin-bottom: 1.5rem;">
-          <table class="search-rules-table layout-matrix-table">
-            <thead>
-              <tr>
-                <th style="width: 16%;">{% trans "Area Kind" %}</th>
-                <th style="width: 22%;">{% trans "Visual Flow" %}</th>
-                <th style="width: 26%;">{% trans "Responsive Behavior" %}</th>
-                <th style="width: 36%;">{% trans "Code Pattern" %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for m in layout_guide.area_matrix %}
-              <tr>
-                <td>
-                  <strong>{{ m.name }}</strong>
-                  <br><code style="font-size: 0.75rem;">{{ m.kind }}</code>
-                </td>
-                <td>{{ m.flow }}</td>
-                <td>{{ m.responsive }}</td>
-                <td>
-                  <pre class="code-block" style="margin: 0; padding: 0.35rem 0.55rem; font-size: 0.75rem;"><code class="language-python">{{ m.code }}</code></pre>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- 4. Target Wiring Protocol Matrix -->
-        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
-          ⚡ {% trans "Cross-Block Target Wiring Protocol" %}
-        </h4>
-        <div class="search-rules-wrap" style="margin-bottom: 1.5rem;">
-          <table class="search-rules-table">
-            <thead>
-              <tr>
-                <th style="width: 25%;">{% trans "Wiring Attribute" %}</th>
-                <th style="width: 32%;">{% trans "Owner Spec Class" %}</th>
-                <th style="width: 43%;">{% trans "Functional Effect" %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for w in layout_guide.wiring_rules %}
-              <tr>
-                <td><code>{{ w.attribute }}</code></td>
-                <td><strong>{{ w.owner }}</strong></td>
-                <td>{{ w.effect }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- 5. Complete Python Layout Recipes -->
-        <h4 style="margin: 2rem 0 0.75rem; font-size: 1.1rem; color: var(--cm-text);">
-          💡 {% trans "Complete Production Python Layout Recipes" %}
-        </h4>
-        <div class="controls-reference-list">
-          {% for recipe in layout_guide.recipes %}
-          <div class="control-ref-block">
-            <div class="control-ref-block-header">
-              <div class="control-ref-heading">
-                <h4>{{ recipe.title }}</h4>
-                <span class="control-ref-tag">{{ recipe.badge }}</span>
-              </div>
-            </div>
-            <div class="control-ref-block-body">
-              <p class="control-ref-desc">{{ recipe.desc }}</p>
-              <div class="code-panel" style="margin: 0.35rem 0 0;">
-                <div class="code-panel-header">
-                  <span>Python Architecture Recipe</span>
-                  <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-                </div>
-                <pre class="code-block" style="margin: 0;"><code class="language-python">{{ recipe.python_code }}</code></pre>
-              </div>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-
-      </div>
-      {% endif %}
+  <div id="panel-wire" role="tabpanel" aria-labelledby="tab-wire" class="ref-panel" hidden>
+    <p class="muted ref-panel__note">{% trans "The same spec serialized with spec_to_wire, with default values and row data left out for readability." %}</p>
+    <div class="code-wrap">
+      <button type="button" class="btn btn--ghost" data-copy="#element-wire" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      <pre class="code-block" id="element-wire">{{ spec_wire }}</pre>
     </div>
+  </div>
 
-    <!-- Tab 2: Python Contract -->
-    <div id="tab-python" class="inspector-pane" role="tabpanel" hidden>
-      <h3 id="contract-title">{% trans "Minimal Python contract" %}</h3>
-      <div class="code-panel">
-        <div class="code-panel-header">
-          <span>{% trans "Python Definition (GridViewSpec)" %}</span>
-          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-        </div>
-        <pre class="code-block"><code class="language-python">{{ python_contract }}</code></pre>
+  <div id="panel-owns" role="tabpanel" aria-labelledby="tab-owns" class="ref-panel" hidden>
+    <div class="panel boundary">
+      <div class="boundary__side boundary__side--host">
+        <h3>{% trans "Your application" %}</h3>
+        <p>{{ element.host_owns }}</p>
       </div>
-      <p class="panel-hint">{% trans "Constructed in your Django view / ASGI route. Validated via" %} <code>validate_spec(spec).ok</code> {% trans "before rendering." %}</p>
-    </div>
-
-    <!-- Tab 3: Wire JSON -->
-    <div id="tab-wire" class="inspector-pane" role="tabpanel" hidden>
-      <div class="code-panel">
-        <div class="code-panel-header">
-          <span>{% trans "Wire JSON Payload (Serialized Contract)" %}</span>
-          <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('code').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-        </div>
-        <pre class="code-block schema-json-code"><code>{{ spec_wire }}</code></pre>
+      <div class="boundary__side boundary__side--spec">
+        <h3>GridViewSpec</h3>
+        <p>{{ element.spec_owns }}</p>
       </div>
     </div>
-
-    <!-- Tab 4: Architecture Boundary -->
-    <div id="tab-architecture" class="inspector-pane" role="tabpanel" hidden>
-      <div class="boundary-grid">
-        <div class="boundary-card boundary-host">
-          <h3>🏛️ {% trans "Host Application Owns" %}</h3>
-          <ul>
-            <li><strong>{% trans "Data & Queries" %}:</strong> {% trans "ORM querysets, DB slicing, tenancy, filtering logic." %}</li>
-            <li><strong>{% trans "Security" %}:</strong> {% trans "User authentication, permission gates, row/column authorization." %}</li>
-            <li><strong>{% trans "Endpoints" %}:</strong> {% trans "HTTP routing, JSON datasource endpoints, export generation (PDF/XLSX)." %}</li>
-            <li><strong>{% trans "State" %}:</strong> {% trans "Durable preferences, DB persistence." %}</li>
-          </ul>
-        </div>
-        <div class="boundary-card boundary-spec">
-          <h3>⚡ {% trans "GridViewSpec Owns" %}</h3>
-          <ul>
-            <li><strong>{% trans "Contract Validation" %}:</strong> {% trans "Schema conformance (TypeScript & Python), diagnostics." %}</li>
-            <li><strong>{% trans "Renderer Selection" %}:</strong> {% trans "Simple HTML tables, AG-Grid infinite scrolling, KPI cards, ECharts." %}</li>
-            <li><strong>{% trans "Browser Runtime" %}:</strong> {% trans "Sort, facet counting, filter batching (350ms), HTMX lifecycle swaps." %}</li>
-            <li><strong>{% trans "Settings UI" %}:</strong> {% trans "Column reordering, visibility drawer, localStorage persistence." %}</li>
-          </ul>
-        </div>
-      </div>
-    </div>
-  </article>
-</div>
-
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
 <script>
-  (() => {
-    const tabs = document.querySelectorAll('.inspector-tab');
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        const targetId = tab.getAttribute('data-tab-target');
-        const parent = tab.closest('.element-docs');
-        parent.querySelectorAll('.inspector-tab').forEach(t => {
-          t.classList.remove('is-active');
-          t.setAttribute('aria-selected', 'false');
-        });
-        parent.querySelectorAll('.inspector-pane').forEach(p => {
-          p.classList.remove('is-active');
-          p.setAttribute('hidden', '');
-          p.style.display = 'none';
-        });
-        tab.classList.add('is-active');
-        tab.setAttribute('aria-selected', 'true');
-        const targetPane = document.getElementById(targetId);
-        if (targetPane) {
-          targetPane.classList.add('is-active');
-          targetPane.removeAttribute('hidden');
-          targetPane.style.display = 'block';
-          if (window.highlightAllCode) {
-            window.highlightAllCode();
-          }
-        }
-      });
-    });
-    if (window.highlightAllCode) {
-      window.highlightAllCode();
-    }
-  })();
+  document.querySelector("[data-catalog-jump]")?.addEventListener("change", (event) => { window.location.href = event.target.value; });
 </script>
 {% if active_slug == "actions" %}
 <script>
-  (() => {
-    let attempts = 0;
-    const registerDemoActions = () => {
-      const gridView = window.GridView;
-      if (!gridView || typeof gridView.registerAction !== "function") {
-        if (attempts++ < 100) window.setTimeout(registerDemoActions, 30);
-        return;
-      }
-      if (gridView.__demoActionsRegistered) return;
-      gridView.__demoActionsRegistered = true;
-      gridView.registerAction("demo-alert-interceptor", () => window.alert("Alert intercepted by GridViewSpec."));
-      gridView.registerAction("demo-push-toast", () => gridView.notify({
-        message: "Toast sent through GridView.notify.",
-        tone: "success",
-      }));
-    };
-    registerDemoActions();
-  })();
+  // Host-side handlers for the GridViewButtonAction items in this preview.
+  window.GridView.registerAction("catalog.notify", () => window.GridView.notify({
+    message: "{% trans 'Handler catalog.notify ran.' %}",
+    tone: "success",
+  }));
+  window.GridView.registerAction("catalog.archive", () => window.GridView.notify({
+    message: "{% trans 'Confirmed: handler catalog.archive ran.' %}",
+    tone: "info",
+  }));
 </script>
 {% endif %}
 {% endblock %}

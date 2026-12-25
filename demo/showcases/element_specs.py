@@ -1,25 +1,43 @@
-"""Rich, distinct specifications for each element in the Elements catalog.
+"""Component catalog: one small, validated spec per building block.
 
-Every element demonstrates a unique domain scenario (SaaS, Cloud Fleet,
-Clinical Trials, Logistics, Security Incidents) instead of repeating
-the same accessory product catalog everywhere.
+Every preview reads the shared dataset in ``demo.data``. Each builder is shown
+verbatim on its page (``inspect.getsource``), so the "Python spec" tab is always
+the code that produced the preview.
 """
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from urllib.parse import urlencode
+
 from django.http import HttpRequest
-from django.utils.translation import gettext as _
+from django.templatetags.static import static
+from django.utils.functional import Promise
+from django.utils.translation import gettext_lazy as _
 from grid_view_spec import CurrencyFormatter, GridViewSpec, validate_spec
+from grid_view_spec.export.registry import (
+    GridViewExportJob,
+    register_pdf_export,
+    register_xlsx_export,
+)
 from grid_view_spec.types.actions import (
     GridViewActions,
     GridViewButtonAction,
+    GridViewConfirmConfig,
     GridViewExportAction,
+    GridViewLinkAction,
 )
 from grid_view_spec.types.content import (
     GridViewCard,
     GridViewCards,
+    GridViewChart,
+    GridViewCharts,
     GridViewContent,
     GridViewKpi,
+    GridViewTab,
+    GridViewTabs,
     KpiSpec,
 )
 from grid_view_spec.types.filters_v2 import (
@@ -34,1072 +52,1184 @@ from grid_view_spec.types.table_v2 import (
     GridViewTable,
     GridViewTablePagination,
 )
-from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
+from grid_view_spec.types.toolbar import (
+    GridViewCounter,
+    GridViewSearch,
+    GridViewToolbar,
+)
 
 from demo.data import (
-    get_patient_registry,
-    get_saas_accounts,
-    get_sales,
-    get_server_fleet,
+    CATEGORIES,
+    CHANNELS,
+    ORDER_STATUSES,
+    REGIONS,
+    get_orders,
+    get_products,
+    get_recent_orders,
+    revenue_by_month,
+    sum_by,
 )
-from demo.showcases.ag_grid import load_ag_grid_page
-from demo.showcases.catalog import build_composition_spec
-from demo.showcases.dashboard import load_dashboard_page
-from demo.showcases.filter_lab import load_filter_lab_page
-from demo.showcases.simple_table import load_simple_table_page
-from demo.showcases.tree import build_product_tree_nav
-from demo.showcases.workflows import load_workflow_page
+from demo.showcases.ag_grid import build_ag_grid_spec, load_ag_grid_page
+from demo.showcases.shared import CHART_THEME, DATE, STATUS_LABELS, USD, USD_WHOLE
+from demo.showcases.tree import build_product_tree_nav, build_product_tree_spec
+from demo.showcases.workflows import build_workflow_spec, load_workflow_page
 
-# ---------------------------------------------------------------------------
-# Incident Alerts dataset for Saved Searches
-# ---------------------------------------------------------------------------
-INCIDENT_ALERTS: tuple[dict, ...] = (
-    {"id": "INC-801", "severity": "Critical", "resource": "pg-primary-01.us-east", "message": "High replication lag (>120s)", "status": "active", "created": "2026-08-30 14:12"},
-    {"id": "INC-802", "severity": "Critical", "resource": "worker-ml-01.eu", "message": "OOM Killer invoked on process 4120", "status": "investigating", "created": "2026-08-30 15:45"},
-    {"id": "INC-803", "severity": "Warning", "resource": "redis-cluster-01.eu", "message": "Memory utilization exceeded 85%", "status": "investigating", "created": "2026-08-30 16:20"},
-    {"id": "INC-804", "severity": "Warning", "resource": "edge-gw-02.us-east", "message": "Elevated 5xx rate (3.2%)", "status": "active", "created": "2026-08-30 17:05"},
-    {"id": "INC-805", "severity": "Info", "resource": "edge-gw-01.eu-west", "message": "Automated TLS cert renewal succeeded", "status": "resolved", "created": "2026-08-30 18:00"},
+Rows = Sequence[dict]
+Built = tuple[GridViewSpec, Rows]
+
+# Badge renderer config: value -> package badge class, value -> display label.
+STATUS_BADGE = {
+    "badges": {
+        "pending": "badge-amber",
+        "processing": "badge-blue",
+        "shipped": "badge-purple",
+        "delivered": "badge-green",
+        "returned": "badge-red",
+    },
+    "badge_labels": STATUS_LABELS,
+}
+AVAILABILITY_BADGE = {
+    "badges": {"in_stock": "badge-green", "low_stock": "badge-amber", "out_of_stock": "badge-red"},
+    "badge_labels": {"in_stock": "In stock", "low_stock": "Low stock", "out_of_stock": "Out of stock"},
+}
+EXPORT_BUILDER = "catalog_orders"
+
+
+def sample_orders() -> tuple[dict, ...]:
+    """Twenty recent orders spread over the last days, so every status appears."""
+    return get_recent_orders(60)[::3]
+
+
+def _checked(spec: GridViewSpec) -> GridViewSpec:
+    result = validate_spec(spec)
+    assert result.ok, [item.message for item in result.diagnostics]
+    return spec
+
+
+def _order_columns() -> tuple[GridViewColumn, ...]:
+    """The order columns reused by the toolbar, actions, and filter previews."""
+    return (
+        GridViewColumn(id="number", label="Order", field="number", width="130"),
+        GridViewColumn(id="date", label="Date", field="date", type="date", date_time_formatter=DATE),
+        GridViewColumn(id="customer", label="Customer", field="customer"),
+        GridViewColumn(id="region", label="Region", field="region"),
+        GridViewColumn(id="channel", label="Channel", field="channel"),
+        GridViewColumn(id="qty", label="Qty", field="qty", type="number", align="right"),
+        GridViewColumn(
+            id="amount", label="Amount", field="amount", type="currency", align="right", currency_formatter=USD
+        ),
+        GridViewColumn(id="status", label="Status", field="status", renderer="badge", extra=STATUS_BADGE),
+    )
+
+
+# ── Tables ─────────────────────────────────────────────────────────────────
+
+
+def build_simple_table(request: HttpRequest) -> Built:
+    rows = get_products()[:12]
+    spec = GridViewSpec(
+        id="catalog_simple_table",
+        blocks=(
+            GridViewTable(
+                id="products",
+                backend="simple",
+                striped=True,
+                columns=(
+                    GridViewColumn(id="sku", label="SKU", field="sku", width="130"),
+                    GridViewColumn(id="name", label="Product", field="name"),
+                    GridViewColumn(id="category", label="Category", field="category"),
+                    GridViewColumn(
+                        id="price", label="Price", field="price", type="currency", align="right", currency_formatter=USD
+                    ),
+                    GridViewColumn(id="stock", label="In stock", field="stock", type="number", align="right"),
+                    GridViewColumn(
+                        id="availability",
+                        label="Availability",
+                        field="availability",
+                        renderer="badge",
+                        extra=AVAILABILITY_BADGE,
+                    ),
+                ),
+                empty_message="No products match.",
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("products",))),
+    )
+    return _checked(spec), rows
+
+
+def build_ag_grid(request: HttpRequest) -> Built:
+    # The same spec as the "Orders grid" showcase: rows come from its JSON datasource.
+    return load_ag_grid_page(request)
+
+
+def build_columns(request: HttpRequest) -> Built:
+    rows = sample_orders()[::2]
+    spec = GridViewSpec(
+        id="catalog_columns",
+        blocks=(
+            GridViewTable(
+                id="orders",
+                backend="simple",
+                striped=True,
+                columns=(
+                    # text (the default type), fixed width
+                    GridViewColumn(id="number", label="Order", field="number", width="130"),
+                    # date: ISO string in the row, formatted for display
+                    GridViewColumn(id="date", label="Date", field="date", type="date", date_time_formatter=DATE),
+                    # long text that may wrap instead of being cut
+                    GridViewColumn(id="product", label="Product", field="product", wrap=True),
+                    # number and currency, right-aligned
+                    GridViewColumn(id="qty", label="Qty", field="qty", type="number", align="right"),
+                    GridViewColumn(
+                        id="unit_price",
+                        label="Unit price",
+                        field="unit_price",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
+                    ),
+                    GridViewColumn(
+                        id="amount",
+                        label="Amount",
+                        field="amount",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
+                    ),
+                    # badge renderer: value -> colour class and label
+                    GridViewColumn(
+                        id="status", label="Status", field="status", renderer="badge", align="center", extra=STATUS_BADGE
+                    ),
+                    # not sortable, and hidden until the user enables it in column settings
+                    GridViewColumn(id="rep", label="Sales rep", field="rep", sortable=False),
+                    GridViewColumn(id="sku", label="SKU", field="sku", hidden=True),
+                ),
+                settings=("modal",),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders",))),
+    )
+    return _checked(spec), rows
+
+
+def build_currency_formatting(request: HttpRequest) -> Built:
+    # Each row repeats one real order amount; "discount" is absent on purpose.
+    rows = tuple(
+        {"number": order["number"], "amount": order["amount"], "discount": None} for order in get_recent_orders(5)
+    )
+
+    def money(column_id: str, label: str, formatter: CurrencyFormatter, field: str = "amount") -> GridViewColumn:
+        return GridViewColumn(
+            id=column_id, label=label, field=field, type="currency", align="right", currency_formatter=formatter
+        )
+
+    spec = GridViewSpec(
+        id="catalog_currency",
+        blocks=(
+            GridViewTable(
+                id="amounts",
+                backend="simple",
+                striped=True,
+                columns=(
+                    GridViewColumn(id="number", label="Order", field="number", width="130"),
+                    money("usd", "USD · en-US", CurrencyFormatter(currency="USD", locale="en-US")),
+                    money("eur", "EUR · de-DE", CurrencyFormatter(currency="EUR", locale="de-DE")),
+                    money("uah", "UAH · uk-UA", CurrencyFormatter(currency="UAH", locale="uk-UA")),
+                    money("jpy", "JPY · ja-JP", CurrencyFormatter(currency="JPY", locale="ja-JP", precision=0)),
+                    money("plain", "No symbol", CurrencyFormatter(locale="en-US", show_symbol=False)),
+                    money(
+                        "missing",
+                        "Missing value",
+                        CurrencyFormatter(currency="USD", locale="en-US", empty_value="Not supplied"),
+                        field="discount",
+                    ),
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("amounts",))),
+    )
+    return _checked(spec), rows
+
+
+def build_column_filters(request: HttpRequest) -> Built:
+    rows = sample_orders()
+
+    def set_filter(column_id: str, label: str) -> GridViewFilter:
+        # "set": a checklist of the distinct values found in the loaded rows.
+        return GridViewFilter(id=f"{column_id}_filter", label=label, param=column_id, type="set", scope="client")
+
+    spec = GridViewSpec(
+        id="catalog_column_filters",
+        blocks=(
+            GridViewTable(
+                id="orders",
+                backend="simple",
+                striped=True,
+                search_mode="column",
+                columns=(
+                    GridViewColumn(id="number", label="Order", field="number", width="130"),
+                    GridViewColumn(id="customer", label="Customer", field="customer"),
+                    GridViewColumn(id="region", label="Region", field="region", filter=set_filter("region", "Region")),
+                    GridViewColumn(
+                        id="category", label="Category", field="category", filter=set_filter("category", "Category")
+                    ),
+                    GridViewColumn(id="qty", label="Qty", field="qty", type="number", align="right"),
+                    GridViewColumn(
+                        id="amount",
+                        label="Amount",
+                        field="amount",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
+                    ),
+                    GridViewColumn(
+                        id="status",
+                        label="Status",
+                        field="status",
+                        renderer="badge",
+                        extra=STATUS_BADGE,
+                        filter=set_filter("status", "Status"),
+                    ),
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders",))),
+    )
+    return _checked(spec), rows
+
+
+def build_pagination(request: HttpRequest) -> Built:
+    orders = get_orders()[::-1]  # newest first
+    sizes = (10, 25, 50)
+    try:
+        page_size = int(request.GET.get("page_size", sizes[0]))
+        page = int(request.GET.get("page", 1))
+    except ValueError:
+        page_size, page = sizes[0], 1
+    if page_size not in sizes:
+        page_size = sizes[0]
+    last_page = max(1, -(-len(orders) // page_size))
+    page = min(max(page, 1), last_page)
+    # The host slices; the spec only reports where the slice sits in the total.
+    rows = orders[(page - 1) * page_size : page * page_size]
+    spec = GridViewSpec(
+        id="catalog_pagination",
+        blocks=(
+            GridViewTable(
+                id="orders",
+                backend="simple",
+                striped=True,
+                columns=(
+                    GridViewColumn(id="number", label="Order", field="number", width="130", sortable=False),
+                    GridViewColumn(
+                        id="date", label="Date", field="date", type="date", date_time_formatter=DATE, sortable=False
+                    ),
+                    GridViewColumn(id="customer", label="Customer", field="customer", sortable=False),
+                    GridViewColumn(id="product", label="Product", field="product", sortable=False),
+                    GridViewColumn(
+                        id="amount",
+                        label="Amount",
+                        field="amount",
+                        type="currency",
+                        align="right",
+                        currency_formatter=USD,
+                        sortable=False,
+                    ),
+                ),
+                pagination=GridViewTablePagination(
+                    page=page,
+                    page_size=page_size,
+                    total=len(orders),
+                    page_size_options=sizes,
+                    mode="server",  # plain links: ?page=3&page_size=10
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders",))),
+    )
+    return _checked(spec), rows
+
+
+def build_column_settings(request: HttpRequest) -> Built:
+    rows = get_products()[:10]
+    spec = GridViewSpec(
+        id="catalog_column_settings",
+        blocks=(
+            GridViewToolbar(
+                id="products_toolbar",
+                target="products",
+                search=GridViewSearch(bind="products", backend="client", saved=False),
+            ),
+            GridViewTable(
+                id="products",
+                backend="simple",
+                striped=True,
+                settings=("modal",),  # adds the gear button and the settings dialog
+                columns=(
+                    GridViewColumn(id="sku", label="SKU", field="sku", width="130", pinned="left"),
+                    GridViewColumn(id="name", label="Product", field="name"),
+                    GridViewColumn(id="category", label="Category", field="category"),
+                    GridViewColumn(
+                        id="price", label="Price", field="price", type="currency", align="right", currency_formatter=USD
+                    ),
+                    GridViewColumn(id="stock", label="In stock", field="stock", type="number", align="right"),
+                    GridViewColumn(
+                        id="reorder_level", label="Reorder at", field="reorder_level", type="number", align="right"
+                    ),
+                    GridViewColumn(id="rating", label="Rating", field="rating", type="number", align="right"),
+                    GridViewColumn(
+                        id="updated", label="Updated", field="updated", type="date", date_time_formatter=DATE, hidden=True
+                    ),
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("products_toolbar", "products"))),
+    )
+    return _checked(spec), rows
+
+
+# ── Content ────────────────────────────────────────────────────────────────
+
+
+def build_info_blocks(request: HttpRequest) -> Built:
+    products, orders = get_products(), get_orders()
+    out_of_stock = sum(1 for product in products if product["availability"] == "out_of_stock")
+    low_stock = sum(1 for product in products if product["availability"] == "low_stock")
+    pending = sum(1 for order in orders if order["status"] == "pending")
+    delivered = sum(1 for order in orders if order["status"] == "delivered")
+    spec = GridViewSpec(
+        id="catalog_info_blocks",
+        blocks=(
+            GridViewContent(
+                id="note_info",
+                role="callout",
+                tone="info",
+                title="Info",
+                body=f"{pending} orders are waiting to be processed.",
+            ),
+            GridViewContent(
+                id="note_success",
+                role="callout",
+                tone="success",
+                title="Success",
+                body=f"{delivered} of {len(orders)} orders have been delivered this year.",
+                dismissible=True,
+            ),
+            GridViewContent(
+                id="note_warning",
+                role="callout",
+                tone="warning",
+                title="Warning",
+                body=f"{low_stock} products are at or below their reorder level.",
+            ),
+            GridViewContent(
+                id="note_danger",
+                role="callout",
+                tone="danger",
+                title="Danger",
+                body=f"{out_of_stock} products are out of stock and cannot be ordered.",
+            ),
+            GridViewContent(
+                id="note_banner",
+                role="banner",
+                title="Banner",
+                body="A banner spans the full width of its area and suits page-level announcements.",
+            ),
+            GridViewContent(id="note_text", role="text", body="Plain text content has no frame at all."),
+        ),
+        layout=GridViewLayout(
+            root=GridViewArea(
+                id="root",
+                blocks=("note_info", "note_success", "note_warning", "note_danger", "note_banner", "note_text"),
+            )
+        ),
+    )
+    return _checked(spec), ()
+
+
+def build_cards(request: HttpRequest) -> Built:
+    by_category = sum_by(get_orders(), "category")
+    by_region = sum_by(get_orders(), "region")
+    best = by_category[0]["category"]
+    spec = GridViewSpec(
+        id="catalog_cards",
+        blocks=(
+            GridViewCards(
+                id="category_cards",
+                title="Revenue by category",
+                presentation="grid",
+                cards=tuple(
+                    GridViewCard(
+                        id=f"category_{index}",
+                        title=row["category"],
+                        value=USD_WHOLE.format(row["revenue"]),
+                        subtitle=f"{row['orders']} orders · open in the orders grid",
+                        tone="success" if row["category"] == best else "",
+                        # a card with href renders as a link; the orders grid reads ?category=
+                        href=f"/data-grid/?{urlencode({'category': row['category']})}",
+                    )
+                    for index, row in enumerate(by_category[:4])
+                ),
+            ),
+            GridViewCards(
+                id="region_cards",
+                title="Regions",
+                presentation="list",
+                cards=tuple(
+                    GridViewCard(
+                        id=f"region_{index}",
+                        title=row["region"],
+                        value=USD_WHOLE.format(row["revenue"]),
+                        subtitle=f"{row['orders']} orders",
+                    )
+                    for index, row in enumerate(by_region)
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("category_cards", "region_cards"))),
+    )
+    return _checked(spec), ()
+
+
+def build_gallery(request: HttpRequest) -> Built:
+    # The host resolves URLs (here: local static SVG files, one per product category).
+    images = tuple(
+        GridViewImageSource(
+            id=slug,
+            url=static(f"demo/img/gallery-{slug}.svg"),
+            alt=category,
+            width=1200,
+            height=800,
+        )
+        for slug, category in zip(
+            ("tents", "sleep-systems", "packs", "climbing", "lighting", "camp-kitchen"), CATEGORIES, strict=True
+        )
+    )
+    spec = GridViewSpec(
+        id="catalog_gallery",
+        blocks=(
+            GridViewGallery(
+                id="category_photos",
+                presentation="grid",
+                columns=3,
+                aspect="3 / 2",
+                lightbox=True,
+                images=images,
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("category_photos",))),
+    )
+    return _checked(spec), ()
+
+
+def build_tree(request: HttpRequest) -> Built:
+    return build_product_tree_spec(request, spec_id="catalog_tree", draggable=False), ()
+
+
+# ── Toolbar & actions ──────────────────────────────────────────────────────
+
+
+def build_toolbar(request: HttpRequest) -> Built:
+    rows = sample_orders()
+    spec = GridViewSpec(
+        id="catalog_toolbar",
+        blocks=(
+            GridViewToolbar(
+                id="orders_toolbar",
+                target="orders",
+                search=GridViewSearch(
+                    bind="orders",
+                    backend="client",  # filter the rendered rows in the browser
+                    mode="smart",  # operators: status:shipped  amount:>500  -online  "exact phrase"
+                    saved=True,  # bookmark button + saved-search menu (browser-local)
+                    placeholder="Search orders",
+                ),
+                counters=(GridViewCounter(id="order_count", label="orders", value=len(rows)),),
+                actions="orders_exports",
+            ),
+            GridViewActions(
+                id="orders_exports",
+                items=(
+                    GridViewExportAction(
+                        id="pdf", format="pdf", label="PDF", target="orders", params={"builder": EXPORT_BUILDER}
+                    ),
+                    GridViewExportAction(
+                        id="xlsx", format="xlsx", label="XLSX", target="orders", params={"builder": EXPORT_BUILDER}
+                    ),
+                ),
+            ),
+            GridViewTable(
+                id="orders",
+                backend="simple",
+                striped=True,
+                settings=("modal",),
+                columns=_order_columns(),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_toolbar", "orders"))),
+    )
+    return _checked(spec), rows
+
+
+def build_actions(request: HttpRequest) -> Built:
+    rows = sample_orders()[::2]
+    spec = GridViewSpec(
+        id="catalog_actions",
+        blocks=(
+            GridViewActions(
+                id="order_actions",
+                items=(
+                    # export: a download link to the host's export route
+                    GridViewExportAction(
+                        id="xlsx", format="xlsx", label="XLSX", target="orders", params={"builder": EXPORT_BUILDER}
+                    ),
+                    # link: plain navigation
+                    GridViewLinkAction(id="open_grid", label="Open orders grid", href="/data-grid/", variant="ghost"),
+                    # button: calls a handler the page registered with GridView.registerAction
+                    GridViewButtonAction(
+                        id="notify", label="Show a toast", action="catalog.notify", target="orders", variant="primary"
+                    ),
+                    # confirm: the handler runs only after the dialog is confirmed
+                    GridViewButtonAction(
+                        id="archive",
+                        label="Archive delivered",
+                        action="catalog.archive",
+                        target="orders",
+                        tone="danger",
+                        confirm=GridViewConfirmConfig(
+                            title="Archive delivered orders?",
+                            message="This demo only shows a toast; nothing is changed.",
+                            tone="danger",
+                            confirm_text="Archive",
+                        ),
+                    ),
+                    # disabled: the reason is shown as a tooltip
+                    GridViewButtonAction(
+                        id="refund", label="Refund", action="catalog.notify", disabled=True, reason="Select an order first"
+                    ),
+                ),
+            ),
+            GridViewTable(id="orders", backend="simple", striped=True, columns=_order_columns()),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("order_actions", "orders"))),
+    )
+    return _checked(spec), rows
+
+
+# ── Filtering ──────────────────────────────────────────────────────────────
+
+
+def build_filters(request: HttpRequest) -> Built:
+    rows = sample_orders()
+
+    def options(values: Sequence[str], labels: dict[str, str] | None = None) -> tuple[GridViewFilterOption, ...]:
+        return tuple(GridViewFilterOption(value=value, label=(labels or {}).get(value, value)) for value in values)
+
+    spec = GridViewSpec(
+        id="catalog_filters",
+        blocks=(
+            GridViewToolbar(
+                id="orders_toolbar",
+                target="orders",
+                filters="orders_filters",  # the toolbar hosts the filter controls
+                clear_all=True,
+                search=GridViewSearch(bind="orders", backend="client", saved=False),
+            ),
+            GridViewFilters(
+                id="orders_filters",
+                target="orders",
+                navigate_on_change=False,  # no page reload
+                schema=(
+                    # scope="client": the runtime filters the rendered rows itself
+                    GridViewFilter(
+                        id="region", label="Region", param="region", type="multiselect", scope="client",
+                        options=options(REGIONS),
+                    ),
+                    GridViewFilter(
+                        id="channel", label="Channel", param="channel", type="select", scope="client",
+                        options=options(CHANNELS),
+                    ),
+                    GridViewFilter(
+                        id="status", label="Status", param="status", type="multiselect", scope="client",
+                        options=options(ORDER_STATUSES, STATUS_LABELS),
+                    ),
+                ),
+            ),
+            GridViewTable(id="orders", backend="simple", striped=True, columns=_order_columns()),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_toolbar", "orders"))),
+    )
+    return _checked(spec), rows
+
+
+# ── Analytics ──────────────────────────────────────────────────────────────
+
+
+def build_kpi_cards(request: HttpRequest) -> Built:
+    rows = sample_orders()
+    year = get_orders()
+    spec = GridViewSpec(
+        id="catalog_kpi",
+        blocks=(
+            # Explicit values: the host computed and formatted them (e.g. in SQL).
+            GridViewKpi(
+                id="year_totals",
+                title="Server-computed values",
+                presentation="cards",
+                items=(
+                    KpiSpec(label="Revenue, full year", value=USD_WHOLE.format(sum(row["amount"] for row in year))),
+                    KpiSpec(label="Orders, full year", value=f"{len(year):,}"),
+                    KpiSpec(
+                        label="Returned",
+                        value=sum(1 for row in year if row["status"] == "returned"),
+                        format="number",
+                        tone="danger",
+                    ),
+                ),
+            ),
+            # Aggregates: computed from the rows passed to the renderer (the table below).
+            GridViewKpi(
+                id="slice_totals",
+                title="Aggregated from the 20 rows below",
+                presentation="strip",
+                items=(
+                    KpiSpec(label="Orders", column_key="id", aggregate="count", format="number"),
+                    KpiSpec(label="Units", column_key="qty", aggregate="sum", format="number"),
+                    KpiSpec(label="Largest quantity", column_key="qty", aggregate="max", format="number"),
+                    KpiSpec(label="Smallest quantity", column_key="qty", aggregate="min", format="number"),
+                ),
+            ),
+            GridViewTable(id="orders", backend="simple", striped=True, columns=_order_columns()),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("year_totals", "slice_totals", "orders"))),
+    )
+    return _checked(spec), rows
+
+
+def build_charts(request: HttpRequest) -> Built:
+    orders = get_orders()
+    # The host aggregates; every chart gets exactly the points it draws.
+    by_month = tuple(revenue_by_month(orders))  # {"month", "revenue", "orders", "units"}
+    by_category = tuple(sum_by(orders, "category"))  # {"category", "revenue", "orders"}
+    by_region = tuple(sum_by(orders, "region"))
+    by_status = tuple(
+        {"status": STATUS_LABELS[row["status"]], "orders": row["orders"]} for row in sum_by(orders, "status")
+    )
+    money_axis = {"y_axis_format": "symbol", "y_axis_symbol": " $"}
+    revenue_series = ({"key": "revenue", "label": "Revenue"},)
+    spec = GridViewSpec(
+        id="catalog_charts",
+        blocks=(
+            GridViewCharts(
+                id="sales_charts",
+                presentation="grid",
+                charts=(
+                    GridViewChart(
+                        id="revenue_by_month",
+                        type="line",
+                        title="Revenue by month",
+                        x="month",
+                        y=("revenue",),
+                        data=by_month,
+                        options={"height": 280, "series": revenue_series, **money_axis, **CHART_THEME},
+                    ),
+                    GridViewChart(
+                        id="revenue_by_category",
+                        type="bar",
+                        title="Revenue by category",
+                        x="category",
+                        y=("revenue",),
+                        data=by_category,
+                        options={"height": 280, "series": revenue_series, **money_axis, **CHART_THEME},
+                    ),
+                    GridViewChart(
+                        id="orders_by_status",
+                        type="donut",
+                        title="Orders by status",
+                        data=by_status,
+                        # pie and donut read their keys from options, not from x / y
+                        options={"height": 280, "label_key": "status", "value_key": "orders", **CHART_THEME},
+                    ),
+                    GridViewChart(
+                        id="orders_by_region",
+                        type="bar",
+                        title="Orders by region",
+                        x="region",
+                        y=("orders",),
+                        data=by_region,
+                        options={
+                            "height": 280,
+                            "orientation": "horizontal",
+                            "series": ({"key": "orders", "label": "Orders"},),
+                            **CHART_THEME,
+                        },
+                    ),
+                ),
+            ),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("sales_charts",))),
+    )
+    return _checked(spec), ()
+
+
+# ── Layout ─────────────────────────────────────────────────────────────────
+
+
+def build_layout(request: HttpRequest) -> Built:
+    orders = get_orders()
+    rows = sample_orders()[::2]
+    by_region = tuple(sum_by(orders, "region"))
+    spec = GridViewSpec(
+        id="catalog_layout",
+        blocks=(
+            GridViewKpi(
+                id="totals",
+                presentation="strip",
+                items=(
+                    KpiSpec(label="Revenue", value=USD_WHOLE.format(sum(row["amount"] for row in orders))),
+                    KpiSpec(label="Orders", value=f"{len(orders):,}"),
+                    KpiSpec(label="Regions", value=len(by_region), format="number"),
+                ),
+            ),
+            GridViewTabs(
+                id="views",
+                tabs=(
+                    GridViewTab(id="overview", label="Split", area="overview_area", active=True),
+                    GridViewTab(id="chart", label="Chart", area="chart_area"),
+                ),
+            ),
+            GridViewTable(
+                id="orders",
+                title="Latest orders",
+                backend="simple",
+                striped=True,
+                columns=(
+                    GridViewColumn(id="number", label="Order", field="number"),
+                    GridViewColumn(id="customer", label="Customer", field="customer"),
+                    GridViewColumn(
+                        id="amount", label="Amount", field="amount", type="currency", align="right",
+                        currency_formatter=USD,
+                    ),
+                ),
+            ),
+            GridViewCards(
+                id="regions",
+                title="Regions",
+                presentation="list",
+                cards=tuple(
+                    GridViewCard(id=f"region_{index}", title=row["region"], value=USD_WHOLE.format(row["revenue"]))
+                    for index, row in enumerate(by_region)
+                ),
+            ),
+            GridViewCharts(
+                id="region_chart",
+                charts=(
+                    GridViewChart(
+                        id="amount_by_region",
+                        type="bar",
+                        title="Listed orders by region",
+                        # No data: a chart next to a simple table is computed from that table's rows.
+                        options={
+                            "height": 280,
+                            "group_by": "region",
+                            "value_key": "amount",
+                            "aggregate": "sum",
+                            **CHART_THEME,
+                        },
+                    ),
+                ),
+            ),
+        ),
+        # Blocks are declared once above; the area tree only places them.
+        layout=GridViewLayout(
+            root=GridViewArea(
+                id="root",
+                type="stack",
+                blocks=("totals", "views"),
+                areas=(
+                    GridViewArea(
+                        id="overview_area",
+                        type="split",
+                        areas=(
+                            GridViewArea(id="main", blocks=("orders",), style=GridViewStyle(width="full")),
+                            GridViewArea(
+                                id="side", blocks=("regions",), style=GridViewStyle(width="content", surface="panel")
+                            ),
+                        ),
+                    ),
+                    GridViewArea(id="chart_area", blocks=("region_chart",)),
+                ),
+            )
+        ),
+    )
+    return _checked(spec), rows
+
+
+# ── Editing ────────────────────────────────────────────────────────────────
+
+
+def build_inline_edit(request: HttpRequest) -> Built:
+    # The same spec as the "Inline editing" showcase, including its commit endpoint.
+    return load_workflow_page()
+
+
+# ── Registry ───────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True, slots=True)
+class Element:
+    slug: str
+    group: Promise | str
+    label: Promise | str
+    description: Promise | str
+    build: Callable[[HttpRequest], Built]
+    host_owns: Promise | str
+    spec_owns: Promise | str
+    try_it: tuple[Promise | str, ...] = ()
+    # Functions whose source is shown in the "Python spec" tab; defaults to ``build``.
+    source: tuple[Callable[..., object], ...] = ()
+    # (url name, link label) of the full-page showcase for this block, if one exists.
+    showcase: tuple[str, Promise | str] | None = None
+    reference_title: Promise | str = ""
+    reference: tuple[tuple[str, Promise | str], ...] = ()
+    # Variant chips shown above the preview: (slug, label).
+    variants: tuple[tuple[str, Promise | str], ...] = ()
+    nav_slug: str = ""  # catalog entry a variant page belongs to
+
+    def python_source(self) -> str:
+        sources = self.source or (self.build,)
+        return "\n\n".join(inspect.getsource(item).rstrip() for item in sources)
+
+
+_TABLES, _CONTENT, _TOOLBAR, _FILTERING, _ANALYTICS, _LAYOUT, _EDITING = (
+    _("Tables"),
+    _("Content"),
+    _("Toolbar & actions"),
+    _("Filtering"),
+    _("Analytics"),
+    _("Layout"),
+    _("Editing"),
 )
 
-# ---------------------------------------------------------------------------
-# Audit Log dataset for Pagination
-# ---------------------------------------------------------------------------
-AUDIT_LOGS: tuple[dict, ...] = (
-    {"event_id": "EVT-9041", "timestamp": "2026-08-30 18:15:22", "actor": "alex.rivera@corp.io", "action": "user.login", "ip": "192.168.1.42", "status": "success"},
-    {"event_id": "EVT-9042", "timestamp": "2026-08-30 18:18:05", "actor": "sarah.chen@corp.io", "action": "invoice.generated", "ip": "10.0.4.19", "status": "success"},
-    {"event_id": "EVT-9043", "timestamp": "2026-08-30 18:22:40", "actor": "system.cron", "action": "backup.snapshot", "ip": "127.0.0.1", "status": "success"},
-    {"event_id": "EVT-9044", "timestamp": "2026-08-30 18:25:11", "actor": "lucas.meyer@corp.io", "action": "api_key.rotated", "ip": "172.16.8.99", "status": "warning"},
-    {"event_id": "EVT-9045", "timestamp": "2026-08-30 18:29:58", "actor": "kenji.sato@corp.io", "action": "role.permissions_updated", "ip": "192.168.2.15", "status": "success"},
+_TOOLBAR_COMMON = {
+    "group": _TOOLBAR,
+    "label": _("Toolbar & smart search"),
+    "host_owns": _(
+        "The rows; the export route (the PDF and XLSX links call a builder the host registered, which "
+        "receives the current search text); and the preferences route that stores saved searches."
+    ),
+    "spec_owns": _(
+        "Which controls exist and which table they act on. The runtime runs the search in the browser, "
+        "posts saved searches to the preferences route, and opens the column settings dialog."
+    ),
+    "try_it": (
+        _("Type status:shipped, then add amount:>500, then -online: each term narrows the rows as you type."),
+        _("Type a search, click the bookmark next to the search box, then Save: the search is listed there and one click applies it again."),
+        _("PDF and XLSX download the same 20 orders, filtered by the search text."),
+        _("The gear opens column settings: hide, reorder, or pin columns."),
+    ),
+    "reference_title": _("Smart search syntax"),
+    "reference": (
+        ("granite", _("Rows containing the text in any searchable column.")),
+        ("europe+retail", _("AND: both terms must match.")),
+        ("europe,retail", _("OR: either term may match.")),
+        ("-online", _("Exclude rows containing the term.")),
+        ('"Tatra Wspinaczka"', _("An exact phrase.")),
+        ("status:shipped", _("Limit the term to the column whose label matches.")),
+        ("amount:>500", _("Numeric comparison in one column; <, >=, <= work the same way.")),
+        ("amount:100..300", _("Inclusive numeric range in one column.")),
+    ),
+}
+
+ELEMENTS: tuple[Element, ...] = (
+    Element(
+        slug="tables",
+        group=_TABLES,
+        label=_("Simple table"),
+        description=_("A server-rendered HTML table: typed cells, badges, and click-to-sort headers, with no grid library."),
+        build=build_simple_table,
+        host_owns=_("The rows: which products, in which order, and what the current user may see."),
+        spec_owns=_("Columns, cell types and formatting, the empty message, and sorting in the browser."),
+        try_it=(
+            _("Click a column header to sort; click again to reverse."),
+            _("Price is a number in the row; the column's formatter renders the dollar amount."),
+        ),
+        showcase=("demo_simple_table", _("Product table showcase")),
+    ),
+    Element(
+        slug="ag-grid",
+        group=_TABLES,
+        label=_("AG Grid"),
+        description=_("The same table contract rendered by AG Grid, loading rows from a JSON endpoint as you scroll."),
+        build=build_ag_grid,
+        source=(build_ag_grid_spec,),
+        host_owns=_("The JSON rows endpoint: it filters, sorts, and pages every request on the server."),
+        spec_owns=_("Grid configuration, the datasource wiring, column settings, and loading the AG Grid assets."),
+        try_it=(
+            _("Scroll the grid: rows load in blocks from the server."),
+            _("Sort a column or use the search box; the request goes back to the host endpoint."),
+        ),
+        showcase=("demo_ag_grid", _("Orders grid showcase")),
+    ),
+    Element(
+        slug="columns",
+        group=_TABLES,
+        label=_("Columns & formats"),
+        description=_("One column per row field: type, formatter, alignment, width, wrapping, badges, and visibility."),
+        build=build_columns,
+        host_owns=_("The row dictionaries. Values stay raw (numbers, ISO dates, status codes)."),
+        spec_owns=_("How each field is presented, and whether it can be sorted, searched, exported, or hidden."),
+        try_it=(
+            _("Dates are ISO strings in the rows; the Date column formats them."),
+            _("Sales rep cannot be sorted; every other header can."),
+            _("Open the gear and enable the hidden SKU column."),
+        ),
+        reference_title=_("Column types"),
+        reference=(
+            ('type="text"', _("The default. Rendered as is.")),
+            ('type="number"', _("Numeric sort; usually right-aligned.")),
+            ('type="currency"', _("Formatted by currency_formatter (currency, locale, precision).")),
+            ('type="date" / "datetime"', _("Formatted by date_time_formatter.")),
+            ('renderer="badge"', _("A status chip; extra maps values to colours and labels.")),
+        ),
+    ),
+    Element(
+        slug="currency-formatting",
+        group=_TABLES,
+        label=_("Currency formatting"),
+        description=_("One amount per row shown under different currency and locale rules. Formatting only: no exchange rates are applied."),
+        build=build_currency_formatting,
+        host_owns=_("The numeric amount, and any currency conversion before it reaches the row."),
+        spec_owns=_("Symbol, grouping, decimal separator, precision, and the text shown for a missing value."),
+        try_it=(
+            _("Compare the separators: 1,234.50 in en-US, 1.234,50 in de-DE."),
+            _("The JPY column uses precision 0; the last column has no value and shows its empty text."),
+        ),
+        showcase=("demo_formatters", _("Dates & currencies showcase")),
+    ),
+    Element(
+        slug="column-filters",
+        group=_TABLES,
+        label=_("Column filters"),
+        description=_("Filters that live in the column headers: a checklist of values for some columns, a text expression for the rest."),
+        build=build_column_filters,
+        host_owns=_("The rows. With a client scope nothing else is needed; a server scope sends the filter model to the host."),
+        spec_owns=_("Which columns get a filter and of which kind; the runtime builds the value list and filters the rows."),
+        try_it=(
+            _("Open the filter icon in the Region header and untick a region: its rows disappear."),
+            _("In the Amount header filter type >500."),
+            _("Combine a Region and a Status filter: conditions across columns are joined with AND."),
+        ),
+    ),
+    Element(
+        slug="pagination",
+        group=_TABLES,
+        label=_("Pagination"),
+        description=_("Server-side paging over all 2,400 orders: the host returns one page, the footer links to the rest."),
+        build=build_pagination,
+        host_owns=_("Reading page and page_size from the request, validating them, and slicing the rows."),
+        spec_owns=_("The footer: row range, page links, and page-size options built from the pagination numbers."),
+        try_it=(
+            _("Go to the next page or jump to the last one; the URL carries ?page=."),
+            _("Switch the page size to 25 or 50."),
+        ),
+        showcase=("demo_simple_table", _("Product table showcase")),
+    ),
+    Element(
+        slug="column-settings",
+        group=_TABLES,
+        label=_("Column settings"),
+        description=_("A per-user dialog to hide, reorder, and pin columns. Choices are kept in this browser."),
+        build=build_column_settings,
+        host_owns=_("Nothing by default. A host can persist the preferences through the package's preferences route."),
+        spec_owns=_("The initial column order, pinning, and hidden columns, plus the dialog and its localStorage state."),
+        try_it=(
+            _("Open the ⋮ menu at the right of the toolbar and choose Column settings."),
+            _("Enable the hidden Updated column, or drag a column to a new position."),
+            _("Reload the page: your layout is restored. Reset it from the same dialog."),
+        ),
+    ),
+    Element(
+        slug="info-blocks",
+        group=_CONTENT,
+        label=_("Callouts & banners"),
+        description=_("Short messages in four tones, a full-width banner, and plain text. The numbers come from the sample data."),
+        build=build_info_blocks,
+        host_owns=_("The message text, here computed from product stock and order statuses."),
+        spec_owns=_("Role, tone, and whether the reader can dismiss the message."),
+        try_it=(_("Dismiss the Success callout with its close button."),),
+    ),
+    Element(
+        slug="cards",
+        group=_CONTENT,
+        label=_("Cards"),
+        description=_("Summary cards with a title, a value, and a subtitle, as a grid or a list. A card with a link is clickable."),
+        build=build_cards,
+        host_owns=_("The totals and their formatting; the link target of each card."),
+        spec_owns=_("Presentation (grid, list, tiles, panel), tone, and the responsive card layout."),
+        try_it=(_("Click a category card: it opens the orders grid with that category selected in its filter."),),
+    ),
+    Element(
+        slug="gallery",
+        group=_CONTENT,
+        label=_("Gallery & lightbox"),
+        description=_("A thumbnail grid that opens a full-size viewer. The images are local files, one per product category."),
+        build=build_gallery,
+        host_owns=_("Image URLs and alt text. The package never fetches or resizes images."),
+        spec_owns=_("Grid columns and aspect ratio, and the lightbox with keyboard navigation."),
+        try_it=(
+            _("Click a thumbnail to open the lightbox."),
+            _("Use the arrow keys to move between images and Escape to close."),
+        ),
+    ),
+    Element(
+        slug="tree",
+        group=_CONTENT,
+        label=_("Tree navigation"),
+        description=_("The product catalogue as a searchable category tree with a detail card."),
+        build=build_tree,
+        source=(build_product_tree_spec, build_product_tree_nav),
+        host_owns=_("Turning products into tree nodes, and what happens when a node is selected or moved."),
+        spec_owns=_("Rendering the tree, expand and collapse, search, and the active node."),
+        try_it=(
+            _("Click a category or a product: its card opens next to the tree."),
+            _("Type part of a product name in the search box."),
+        ),
+        showcase=("demo_product_tree", _("Tree navigation showcase with drag and drop")),
+    ),
+    Element(slug="toolbar", build=build_toolbar, description=_("One bar above a table: smart search, saved searches, a row counter, exports, and column settings."), **_TOOLBAR_COMMON),
+    Element(
+        slug="actions",
+        group=_TOOLBAR,
+        label=_("Actions"),
+        description=_("Buttons, links, exports, and menus declared as data. Button actions call handlers the page registers."),
+        build=build_actions,
+        host_owns=_("The JavaScript handler behind each button action, the link targets, and the export route."),
+        spec_owns=_("Labels, variants, tones, disabled state with a reason, confirmation dialogs, and menus."),
+        try_it=(
+            _("Show a toast runs a registered handler that calls GridView.notify."),
+            _("Archive delivered asks for confirmation first; the handler runs only if you confirm."),
+            _("XLSX downloads the order list; Refund is disabled and explains why on hover."),
+        ),
+        reference_title=_("Action types"),
+        reference=(
+            ("GridViewExportAction", _("Download link to the host's PDF, XLSX, or CSV export.")),
+            ("GridViewLinkAction", _("Plain navigation to href.")),
+            ("GridViewButtonAction", _("Calls the handler registered under its action name.")),
+            ("GridViewSelectAction", _("A value picker with a submit button, for batch operations.")),
+            ("GridViewOverlayAction", _("Opens a GridViewOverlay block (modal, drawer, or popover).")),
+        ),
+    ),
+    Element(
+        slug="filters",
+        group=_FILTERING,
+        label=_("Filters"),
+        description=_("Select and multiselect filters in the toolbar, applied in the browser to the 20 loaded orders."),
+        build=build_filters,
+        host_owns=_("The option lists. For server-scoped filters, also parsing the parameters and returning the filtered rows."),
+        spec_owns=_("The filter controls, their state, and client-side filtering of the target table."),
+        try_it=(
+            _("Pick two regions in the Region filter: the table narrows immediately."),
+            _("Add a Status filter, then use the clear button to reset everything."),
+        ),
+        showcase=("demo_filters", _("Faceted filters showcase with server-side counts")),
+    ),
+    Element(
+        slug="kpi-cards",
+        group=_ANALYTICS,
+        label=_("KPI cards"),
+        description=_("Headline numbers, either computed by the host or aggregated from the rows on the page."),
+        build=build_kpi_cards,
+        host_owns=_("Explicit values and their formatting, for totals that cover more than the loaded rows."),
+        spec_owns=_("Labels, tones, presentation (cards, strip, compact), and count, sum, average, min, and max over the rows."),
+        try_it=(
+            _("The first row covers the whole year and is computed on the server."),
+            _("The second row is aggregated from the 20 orders in the table underneath."),
+        ),
+        showcase=("demo_example_dashboard", _("Sales dashboard showcase")),
+    ),
+    Element(
+        slug="charts",
+        group=_ANALYTICS,
+        label=_("Charts"),
+        description=_("Line, bar, donut, and horizontal bar charts drawn from totals of all 2,400 orders."),
+        build=build_charts,
+        host_owns=_("Aggregating the data: each chart receives the exact points it draws."),
+        spec_owns=_("Chart type, axes, title, height, axis formatting, and a palette that follows the page theme."),
+        try_it=(
+            _("Hover a point, bar, or slice to see its value."),
+            _("Switch the theme with the button in the top bar: the charts redraw in the new palette."),
+        ),
+        showcase=("demo_example_dashboard", _("Sales dashboard showcase")),
+    ),
+    Element(
+        slug="layout",
+        group=_LAYOUT,
+        label=_("Layout areas"),
+        description=_("Blocks are declared once and placed by a tree of areas: here a stack, two tabs, and a split with a side panel."),
+        build=build_layout,
+        host_owns=_("The data behind each block. No page-specific CSS or template is written for this arrangement."),
+        spec_owns=_("The area tree, tab switching, surfaces, and collapsing the split into one column on narrow screens."),
+        try_it=(
+            _("Switch to the Chart tab: its area is shown and the chart sums the ten listed orders by region."),
+            _("Narrow the window: the side panel moves below the table."),
+        ),
+        showcase=("demo_composition", _("Tabs & split layouts showcase")),
+        reference_title=_("Area types"),
+        reference=(
+            ('type="stack"', _("Blocks and child areas one below another. The default.")),
+            ('type="split"', _("Child areas side by side; one column on narrow screens.")),
+            ('type="grid"', _("Child areas in a responsive grid.")),
+            ('type="sidebar"', _("A narrow column beside the main area, used with split.")),
+            ('type="table-card"', _("A framed surface that fuses a toolbar with its table.")),
+            ('type="tabs" / "modal"', _("Containers used by tab and overlay blocks.")),
+        ),
+    ),
+    Element(
+        slug="inline-edit",
+        group=_EDITING,
+        label=_("Inline editing"),
+        description=_("Click Edit to turn the Status column into selects; each change is posted to a host endpoint that accepts or rejects it."),
+        build=build_inline_edit,
+        source=(build_workflow_spec,),
+        host_owns=_("The commit endpoint: validation, permissions, and saving the change."),
+        spec_owns=_("Which columns are editable, the editor and its options, and the commit request."),
+        try_it=(
+            _("Click Edit above the table, change a Pending order to Processing, then click Done: the new status is saved."),
+            _("Change a Pending order straight to Delivered: the host rejects it and the cell goes back."),
+        ),
+        showcase=("demo_workflows", _("Inline editing showcase")),
+    ),
 )
 
+# Older links to individual toolbar features land on the toolbar page.
+ELEMENT_ALIASES: dict[str, str] = {
+    "smart-search": "toolbar",
+    "saved-searches": "toolbar",
+    "exports": "toolbar",
+    "toolbar-icons": "toolbar",
+    "toolbar-inline": "toolbar",
+    "toolbar-panel": "toolbar",
+}
 
-def get_element_entry(request: HttpRequest, slug: str) -> dict[str, object] | None:
-    """Build a distinct, validated spec and domain dataset for each element slug."""
-    
-    # 1. Simple Tables
-    if slug == "tables":
-        simple = load_simple_table_page(request)
-        return {
-            "group": _("Tables"),
-            "title": _("Simple table"),
-            "description": _("The baseline server-rendered table: typed cells, sorting, renderers, empty state, pagination, and browser-local columns."),
-            "how_it_works": _("The host supplies the current page of rows. The runtime adds sort, search, filter, and settings interaction without changing the structural spec."),
-            "python_contract": "GridViewTable(id=\"products_table\", backend=\"simple\", columns=(...), pagination=GridViewTablePagination(...))",
-            "spec": simple.spec,
-            "rows": simple.rows,
-        }
-
-    # 2. AG Grid
-    if slug == "ag-grid":
-        ag_spec, ag_rows = load_ag_grid_page(request)
-        return {
-            "group": _("Tables"),
-            "title": _("AG Grid"),
-            "description": _("AG Grid uses a Django JSON datasource with infinite scrolling. Region uses a selectable set filter, not a free-text column search."),
-            "how_it_works": _("The host filters, sorts, and pages JSON blocks. The package provides config, assets, browser-local settings, and datasource lifecycle."),
-            "python_contract": "GridViewTable(id=\"sales_grid_table\", backend=\"ag_grid\", datasource=GridViewDataSource(endpoint=\"/data-grid/rows/\"))",
-            "spec": ag_spec,
-            "rows": ag_rows,
-        }
-
-    # 3. Columns: SaaS Customer Subscriptions
-    if slug == "columns":
-        rows = get_saas_accounts()[:6]
-        spec = GridViewSpec(
-            id="saas_columns_demo",
-            blocks=(
-                GridViewTable(
-                    id="saas_accounts_table",
-                    title="SaaS Subscriptions & Formatted Columns",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="company", label="Customer Account", field="company"),
-                        GridViewColumn(id="plan", label="Plan Tier", field="plan", renderer="badge"),
-                        GridViewColumn(id="mrr", label="MRR", field="mrr", type="currency", align="right"),
-                        GridViewColumn(id="arr", label="ARR", field="arr", type="currency", align="right"),
-                        GridViewColumn(id="seats", label="Active Seats", field="seats", type="number", align="right"),
-                        GridViewColumn(id="health", label="Health Status", field="health", renderer="badge"),
-                        GridViewColumn(id="renewal", label="Renewal Date", field="renewal"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("saas_accounts_table",))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Tables"),
-            "title": _("Columns & Formats"),
-            "description": _("A column maps a row field to a heading, formatter, alignment, width, sort behavior, and badge renderer. This showcase presents SaaS financial metrics, currency formatting, seat counts, and status badges."),
-            "how_it_works": _("Rows stay host-owned. GridViewColumn declares how the renderer exposes each field (currency, number, date, badge); the host chooses the query and the serialized row shape."),
-            "python_contract": "GridViewColumn(id=\"mrr\", label=\"MRR\", field=\"mrr\", type=\"currency\", align=\"right\")\nGridViewColumn(id=\"health\", label=\"Health\", field=\"health\", renderer=\"badge\")",
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 3a. Currency formatting: explicit locale and input contracts
-    if slug == "currency-formatting":
-        rows = (
-            {
-                "id": "fractional",
-                "amount": 1234.5,
-                "imported_amount": "1 234,50 ₴",
-                "strict_text_amount": "1234.50",
-                "missing_amount": None,
-            },
-        )
-        spec = GridViewSpec(
-            id="currency_formatter_demo",
-            blocks=(
-                GridViewTable(
-                    id="currency_formatter_table",
-                    title=_("One amount, explicit display contracts"),
-                    backend="simple",
-                    striped=True,
-                    columns=(
-                        GridViewColumn(
-                            id="uah",
-                            label=_("uk-UA"),
-                            field="amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(currency="UAH", locale="uk-UA"),
-                        ),
-                        GridViewColumn(
-                            id="usd",
-                            label=_("en-US"),
-                            field="amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(currency="USD", locale="en-US"),
-                        ),
-                        GridViewColumn(
-                            id="eur",
-                            label=_("de-DE"),
-                            field="amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(currency="EUR", locale="de-DE"),
-                        ),
-                        GridViewColumn(
-                            id="jpy",
-                            label=_("ja-JP"),
-                            field="amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(
-                                currency="JPY", locale="ja-JP", precision=0
-                            ),
-                        ),
-                        GridViewColumn(
-                            id="without_symbol",
-                            label=_("No symbol"),
-                            field="amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(show_symbol=False),
-                        ),
-                        GridViewColumn(
-                            id="imported_amount",
-                            label=_("Localized"),
-                            field="imported_amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(),
-                        ),
-                        GridViewColumn(
-                            id="strict_text_amount",
-                            label=_("Strict"),
-                            field="strict_text_amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(
-                                currency="USD",
-                                locale="en-US",
-                                strict=True,
-                                empty_value=_("Rejected text"),
-                            ),
-                        ),
-                        GridViewColumn(
-                            id="missing_amount",
-                            label=_("Missing"),
-                            field="missing_amount",
-                            type="currency",
-                            align="right",
-                            currency_formatter=CurrencyFormatter(empty_value=_("Not supplied")),
-                        ),
-                    ),
-                ),
-            ),
-            layout=GridViewLayout(
-                root=GridViewArea(id="root", blocks=("currency_formatter_table",))
-            ),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Tables"),
-            "title": _("Currency formatting"),
-            "description": _(
-                "The same numeric sample is formatted with explicit currency and locale rules. This is display formatting only; it does not convert exchange rates."
-            ),
-            "how_it_works": _(
-                "CurrencyFormatter defines currency, locale, precision, symbol visibility, empty-value text, and strict input handling for each currency column."
-            ),
-            "python_contract": (
-                "GridViewColumn(\n"
-                "    type=\"currency\",\n"
-                "    currency_formatter=CurrencyFormatter(\n"
-                "        currency=\"USD\", locale=\"en-US\", precision=2\n"
-                "    ),\n"
-                ")"
-            ),
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 4. Column Filters: Set & Text Filters in AG Grid
-    if slug == "column-filters":
-        ag_spec, ag_rows = load_ag_grid_page(request)
-        return {
-            "group": _("Tables"),
-            "title": _("Column search & Set filters"),
-            "description": _("Column headers can expose a normal text search or a selectable set of values. The AG Grid Region header demonstrates the set variant; a normal filter accepts a text expression."),
-            "how_it_works": _("The spec selects the filter kind per column. The host receives the resulting model and translates it to SQL, an API query, or an in-memory predicate."),
-            "python_contract": "GridViewColumn(id=\"region\", filter=GridViewFilter(type=\"set\", ...))\nGridViewColumn(id=\"product\", filter=GridViewFilter(type=\"text\", ...))",
-            "spec": ag_spec,
-            "rows": ag_rows,
-        }
-
-    # 5. Pagination: Server-Side Audit Logs
-    if slug == "pagination":
-        spec = GridViewSpec(
-            id="audit_pagination_demo",
-            blocks=(
-                GridViewTable(
-                    id="audit_logs_table",
-                    title="Security Audit Trail",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="event_id", label="Event ID", field="event_id"),
-                        GridViewColumn(id="timestamp", label="Timestamp", field="timestamp"),
-                        GridViewColumn(id="actor", label="User / Actor", field="actor"),
-                        GridViewColumn(id="action", label="Action Executed", field="action"),
-                        GridViewColumn(id="ip", label="IP Address", field="ip"),
-                        GridViewColumn(id="status", label="Result", field="status", renderer="badge"),
-                    ),
-                    pagination=GridViewTablePagination(
-                        page=2,
-                        page_size=5,
-                        total=25,
-                        page_size_options=(5, 10, 25),
-                        mode="fragment",
-                        fragment_endpoint="/simple/fragment/",
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("audit_logs_table",))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Tables"),
-            "title": _("Pagination"),
-            "description": _("The footer exposes page sizes and page navigation. This example demonstrates server-side slicing for an enterprise audit trail."),
-            "how_it_works": _("The host reads page and page_size, slices rows, then returns the same validated spec with fresh pagination metadata."),
-            "python_contract": "GridViewTablePagination(page=2, page_size=5, total=25, page_size_options=(5, 10, 25), mode=\"fragment\", fragment_endpoint=\"/simple/fragment/\")",
-            "spec": spec,
-            "rows": AUDIT_LOGS,
-        }
-
-    # 6. Column Settings: Clinical Registry with Pinning & Ordering
-    if slug == "column-settings":
-        rows = get_patient_registry()[:7]
-        spec = GridViewSpec(
-            id="patient_settings_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="patient_toolbar",
-                    target="patient_registry_table",
-                    presentation="default",
-                    search=GridViewSearch(bind="patient_registry_table", mode="smart", placeholder=_("Search patient cohort...")),
-                ),
-                GridViewFilters(
-                    id="patient_filters",
-                    title=_("Clinical filters"),
-                    presentation="drawer",
-                    target="patient_registry_table",
-                    schema=(
-                        GridViewFilter(
-                            id="status",
-                            label=_("Trial Status"),
-                            param="status",
-                            type="select",
-                            scope="client",
-                            options=(
-                                GridViewFilterOption(value="Active", label=_("Active")),
-                                GridViewFilterOption(value="Withdrawn", label=_("Withdrawn")),
-                                GridViewFilterOption(value="Completed", label=_("Completed")),
-                            ),
-                        ),
-                    ),
-                ),
-                GridViewTable(
-                    id="patient_registry_table",
-                    title=_("Clinical Trials Cohort - open Filters for column settings"),
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="patient_id", label=_("Patient ID"), field="patient_id", pinned="left"),
-                        GridViewColumn(id="site", label=_("Hospital Site"), field="site"),
-                        GridViewColumn(id="arm", label=_("Trial Arm"), field="arm"),
-                        GridViewColumn(id="age", label=_("Age"), field="age", type="number", align="right"),
-                        GridViewColumn(id="gender", label=_("Gender"), field="gender"),
-                        GridViewColumn(id="biomarker_level", label=_("Biomarker (ng/mL)"), field="biomarker_level", type="number", align="right"),
-                        GridViewColumn(id="status", label=_("Trial Status"), field="status", renderer="badge"),
-                        GridViewColumn(id="adverse_event", label=_("Adverse Events"), field="adverse_event"),
-                    ),
-                    settings=("drawer",),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(
-                root=GridViewArea(
-                    id="root",
-                    blocks=("patient_toolbar",),
-                    areas=(
-                        GridViewArea(
-                            id="column_settings_workspace",
-                            type="split",
-                            areas=(
-                                GridViewArea(
-                                    id="patient_filters_area",
-                                    type="sidebar",
-                                    blocks=("patient_filters",),
-                                    style=GridViewStyle(width="content"),
-                                ),
-                                GridViewArea(
-                                    id="patient_table_area",
-                                    type="table-card",
-                                    blocks=("patient_registry_table",),
-                                ),
-                            ),
-                        ),
-                    ),
-                )
-            ),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Tables"),
-            "title": _("Column settings"),
-            "description": _("The Filters drawer sits beside the table and includes a Settings tab for column visibility, pinning, ordering, and presets."),
-            "how_it_works": _("GridViewFilters(presentation=\"drawer\") hosts the table's column controls in its Settings tab. Session layout state lives in localStorage."),
-            "python_contract": "GridViewFilters(presentation=\"drawer\", target=\"patient_registry_table\") + GridViewTable(settings=(\"drawer\",))",
-            "spec": spec,
-            "rows": rows,
-        }
-
-    # 7. Toolbar & Actions: Cloud Infrastructure Fleet (Consolidated)
-    if slug in ("toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons"):
-        rows = get_server_fleet()
-        spec = GridViewSpec(
-            id="fleet_toolbar_demo",
-            blocks=(
-                GridViewToolbar(
-                    id="fleet_toolbar",
-                    presentation="default",
-                    search=GridViewSearch(bind="fleet_table", mode="smart", saved=True, backend="client"),
-                    actions="fleet_actions",
-                    target="fleet_table",
-                ),
-                GridViewActions(
-                    id="fleet_actions",
-                    items=(
-                        GridViewExportAction(id="pdf", format="pdf", target="fleet_table", label="PDF Fleet Report"),
-                        GridViewExportAction(id="xlsx", format="xlsx", target="fleet_table", label="Excel Export"),
-                    ),
-                ),
-                GridViewTable(
-                    id="fleet_table",
-                    title="Cloud Infrastructure Nodes — All Toolbar Controls Active",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="hostname", label="Node Hostname", field="hostname"),
-                        GridViewColumn(id="env", label="Environment", field="env", renderer="badge"),
-                        GridViewColumn(id="role", label="Role", field="role"),
-                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
-                        GridViewColumn(id="cpu", label="CPU (%)", field="cpu", type="number", align="right"),
-                        GridViewColumn(id="ram", label="RAM (%)", field="ram", type="number", align="right"),
-                        GridViewColumn(id="latency_ms", label="Latency (ms)", field="latency_ms", type="number", align="right"),
-                    ),
-                    settings=("modal",),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("fleet_toolbar", "fleet_table"))),
-        )
-        assert validate_spec(spec).ok
-
-        controls_reference = (
-            {
-                "id": "search_input",
-                "title": _("Smart Search Input & Evaluator"),
-                "tag": 'GridViewSearch(mode="smart")',
-                "element_html": '<div class="cm-toolbar-search cm-toolbar-search--compact" style="pointer-events: none; max-width: 20rem;"><div class="cm-toolbar-search-field"><svg class="cm-toolbar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><input type="search" class="cm-toolbar-search-input" value="cpu:>40 env:Production" readonly><button type="button" class="cm-search-help-btn" tabindex="-1"><svg class="cm-search-help-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.35" fill="currentColor"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></div></div>',
-                "description": _("Unified query field supporting plain text terms, column-scoped filters, numeric comparisons, and logical expressions across all table columns."),
-                "action": _("Live-filters visible rows in real time without page reload (or triggers debounced server requests)."),
-                "spec_snippet": 'GridViewSearch(bind="fleet_table", mode="smart", backend="client", saved=True)',
-                "rules": (
-                    (_("Free text"), "term", _("Case-insensitive substring search across all searchable columns"), "worker"),
-                    (_("Field scoping"), "field:value", _("Restricts match to a specific column key or header identifier"), "env:Production"),
-                    (_("Numeric comparisons"), "field:>N, field:<N, >=", _("Evaluates numeric cell values mathematically"), "cpu:>80, latency_ms:<20"),
-                    (_("Negation / NOT"), "-term, -field:value", _("Excludes rows matching the term or column value"), "-status:degraded"),
-                    (_("Exact phrase"), '"exact text"', _("Matches multi-word strings in exact sequential order"), '"Cluster Node 01"'),
-                    (_("OR branching"), "val1, val2 / val1", _("Matches records satisfying any of the specified values"), "West, East"),
-                ),
-            },
-            {
-                "id": "search_help",
-                "title": _("Search Syntax Guide (ℹ️)"),
-                "tag": 'Automatic in mode="smart"',
-                "element_html": '<button type="button" class="cm-search-help-btn" style="pointer-events: none;"><svg class="cm-search-help-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="8" r="1.35" fill="currentColor"/><path d="M12 11v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>',
-                "description": _("Information trigger embedded inside the search field providing quick access to supported query syntax and available column identifiers."),
-                "action": _("Shows a floating tooltip explaining active column keys, comparison operators, and query examples."),
-                "spec_snippet": 'Emitted automatically whenever mode="smart" is declared on GridViewSearch',
-            },
-            {
-                "id": "bookmark_search",
-                "title": _("Bookmark Query (🔖)"),
-                "tag": 'GridViewSearch(saved=True)',
-                "element_html": '<button type="button" class="cm-toolbar-search-action cm-toolbar-search-action--save" style="pointer-events: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>',
-                "description": _("Bookmark icon allowing users to save the current search string and active filter criteria as a reusable named preset."),
-                "action": _("Prompts for a preset title and persists the query to browser localStorage (or host user preferences)."),
-                "spec_snippet": 'GridViewSearch(saved=True)',
-            },
-            {
-                "id": "saved_searches",
-                "title": _("Saved Searches Menu (📁)"),
-                "tag": 'GridViewSearch(saved=True)',
-                "element_html": '<button type="button" class="cm-toolbar-search-action cm-toolbar-search-action--load" style="pointer-events: none;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>',
-                "description": _("Menu listing previously saved searches, allowing operators to quickly toggle between common operational views."),
-                "action": _("Opens the saved-search menu to select or manage stored query presets."),
-                "spec_snippet": 'GridViewSearch(saved=True)',
-            },
-            {
-                "id": "pdf_export",
-                "title": _("PDF Document Export Action (📄)"),
-                "tag": 'GridViewExportAction(format="pdf")',
-                "element_html": '<div class="cm-export-group cm-export-group--paired"><a href="#" class="cm-export-btn cm-export-btn--pdf" style="pointer-events: none;"><svg class="cm-export-btn-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9h4m-4 4h6m-6 4h4"/></svg><span class="cm-export-btn-label">PDF</span></a></div>',
-                "description": _("Declared export button triggering formatted PDF document generation reflecting active filters, visible columns, and sorting."),
-                "action": _("Calls the server-side export route with current request parameters and streams a printable PDF document."),
-                "spec_snippet": 'GridViewExportAction(id="pdf", format="pdf", target="fleet_table", label="PDF Fleet Report")',
-            },
-            {
-                "id": "xlsx_export",
-                "title": _("Excel Spreadsheet (.xlsx) Export Action (📊)"),
-                "tag": 'GridViewExportAction(format="xlsx")',
-                "element_html": '<div class="cm-export-group cm-export-group--paired"><a href="#" class="cm-export-btn cm-export-btn--xlsx" style="pointer-events: none;"><svg class="cm-export-btn-icon" width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg><span class="cm-export-btn-label">XLSX</span></a></div>',
-                "description": _("Declared export button generating a clean Microsoft Excel workbook with typed cell formats (numbers, currencies, dates)."),
-                "action": _("Generates and downloads an .xlsx spreadsheet adhering to active column order and visibility settings."),
-                "spec_snippet": 'GridViewExportAction(id="xlsx", format="xlsx", target="fleet_table", label="Excel Export")',
-            },
-            {
-                "id": "column_settings",
-                "title": _("Column Settings Gear Modal (⚙️)"),
-                "tag": 'settings=("modal",)',
-                "element_html": '<button type="button" class="cm-toolbar-btn" style="pointer-events: none;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button>',
-                "description": _("Interactive settings trigger placed in the toolbar and table header. Enables user-level column management (drag & drop reordering via SortableJS, toggle column visibility, pin columns left/right)."),
-                "action": _("Opens the portaled column customizer modal dialog and saves preferences into browser localStorage."),
-                "spec_snippet": 'settings=("modal",)',
-            },
-        )
-
-        return {
-            "group": _("Toolbar & Actions"),
-            "title": _("Toolbar & Actions"),
-            "description": _("Unified operational bar: Smart Search, bookmarking, syntax guide, saved presets, PDF/Excel exports, and column settings."),
-            "how_it_works": _("GridViewToolbar binds every control to its target table by ID. All buttons, search fields, and modals are declared declaratively in the spec."),
-            "python_contract": "GridViewToolbar(\n    id=\"fleet_toolbar\",\n    search=GridViewSearch(bind=\"fleet_table\", mode=\"smart\", saved=True),\n    actions=\"fleet_actions\",\n    target=\"fleet_table\",\n)\nGridViewActions(\n    id=\"fleet_actions\",\n    items=(\n        GridViewExportAction(id=\"pdf\", format=\"pdf\", target=\"fleet_table\"),\n        GridViewExportAction(id=\"xlsx\", format=\"xlsx\", target=\"fleet_table\"),\n    ),\n)",
-            "spec": spec,
-            "rows": rows,
-            "controls_reference": controls_reference,
-        }
-
-    # 8. Action Bars & Modals
-    if slug == "actions":
-        spec = GridViewSpec(
-            id="actions_showcase_demo",
-            blocks=(
-                GridViewActions(
-                    id="operations_action_bar",
-                    items=(
-                        GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label=_("Export PDF Report"), icon="download"),
-                        GridViewExportAction(id="export_xlsx", format="xlsx", target="services_table", label=_("Export Excel (.xlsx)"), icon="download"),
-                        GridViewButtonAction(id="test_alert", action="demo-alert-interceptor", target="services_table", label=_("Test alert interceptor")),
-                        GridViewButtonAction(id="push_toast", action="demo-push-toast", target="services_table", label=_("Push toast")),
-                    ),
-                ),
-                GridViewTable(
-                    id="services_table",
-                    title="Active Cloud Microservices & Action Triggers",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="service", label="Service Name", field="service"),
-                        GridViewColumn(id="endpoint", label="Health Endpoint", field="endpoint"),
-                        GridViewColumn(id="status", label="Status", field="status", renderer="badge"),
-                        GridViewColumn(id="latency", label="Latency (ms)", field="latency", type="number", align="right"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("operations_action_bar", "services_table"))),
-        )
-        assert validate_spec(spec).ok
-        actions_reference = (
-            {
-                "type": "GridViewExportAction",
-                "tag": 'format="pdf" | "xlsx"',
-                "title": _("Export Action Trigger"),
-                "desc": _("Icon-only export links retain accessible labels and titles while downloading PDF reports or Excel workbooks."),
-                "code": 'GridViewExportAction(id="export_pdf", format="pdf", target="services_table", label="Export PDF", icon="download")',
-            },
-            {
-                "type": "GridViewButtonAction",
-                "tag": 'target="..."',
-                "title": _("Custom Button Action"),
-                "desc": _("Registered action handlers can exercise system alert interception and toast notifications from the live preview."),
-                "code": 'GridViewButtonAction(id="test_alert", action="demo-alert-interceptor", label="Test alert")\nwindow.GridView.registerAction("demo-alert-interceptor", () => window.alert("Test"))\nwindow.GridView.notify({ message: "Saved", tone: "success" })',
-            },
-            {
-                "type": "GridViewMenuAction",
-                "tag": 'items=(...)',
-                "title": _("Dropdown Menu Action"),
-                "desc": _("Groups secondary and destructive actions inside an accessible dropdown menu button."),
-                "code": 'GridViewMenuAction(id="more_ops", label="More Actions", items=(...))',
-            },
-            {
-                "type": "GridViewOverlayAction",
-                "tag": 'overlay="modal"',
-                "title": _("Modal Dialog Trigger"),
-                "desc": _("Opens a portaled overlay dialog for complex operational workflows without leaving the grid view context."),
-                "code": 'GridViewOverlayAction(id="details_modal", label="Inspect Node", overlay="node_inspector")',
-            },
-        )
-        return {
-            "group": _("Toolbar & Actions"),
-            "title": _("Action bars & Modals"),
-            "description": _("Top-level action bars and table-bound triggers for PDF/Excel exports, operational workflows, and modal dialogs."),
-            "how_it_works": _("GridViewActions renders compact export icons and registered test actions. The alert button exercises the global window.alert interceptor; the toast button calls GridView.notify."),
-            "python_contract": "GridViewActions(items=(GridViewExportAction(icon=\"download\"), GridViewButtonAction(action=\"demo-alert-interceptor\"), GridViewButtonAction(action=\"demo-push-toast\")))",
-            "spec": spec,
-            "rows": (
-                {"service": "auth-service", "endpoint": "/api/v1/auth/health", "status": "active", "latency": 12},
-                {"service": "billing-api", "endpoint": "/api/v1/billing/health", "status": "active", "latency": 24},
-                {"service": "search-indexer", "endpoint": "/api/v1/indexer/health", "status": "active", "latency": 8},
-                {"service": "notification-gw", "endpoint": "/api/v1/notifications/health", "status": "active", "latency": 19},
-            ),
-            "actions_reference": actions_reference,
-        }
-
-    # 8a. Product tree navigation
-    if slug == "tree":
-        tree = build_product_tree_nav("taxonomy_tree", interactive=False)
-        spec = GridViewSpec(
-            id="taxonomy_tree_demo",
-            blocks=(tree,),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=(tree.id,))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Content & Info"),
-            "title": _("Product tree"),
-            "description": _(
-                "GridViewNav renders the shared sample products as a searchable category tree."
-            ),
-            "how_it_works": _(
-                "The host creates GridViewNavItem nodes from its products. GridViewSpec renders the tree and handles expand, collapse, search, and selection."
-            ),
-            "python_contract": (
-                "GridViewNav(\n"
-                "    id=\"taxonomy_tree\",\n"
-                "    presentation=\"tree\",\n"
-                "    items=load_product_tree(interactive=False),\n"
-                ")"
-            ),
-            "spec": spec,
-            "rows": (),
-        }
-
-    # 9. Info Blocks & Callouts
-    if slug == "info-blocks":
-        spec = GridViewSpec(
-            id="info_blocks_demo",
-            blocks=(
-                GridViewContent(
-                    id="callout_info",
-                    role="callout",
-                    tone="info",
-                    title="Scheduled Maintenance Window (Info)",
-                    body="Database index optimization is scheduled for Sunday 02:00–04:00 UTC. Live reads and order processing will continue without downtime.",
-                    dismissible=True,
-                ),
-                GridViewContent(
-                    id="callout_warning",
-                    role="callout",
-                    tone="warning",
-                    title="Webhook Delivery Quota (Warning)",
-                    body="Your workspace has reached 88% of its allocated monthly webhook deliveries. Consider upgrading your plan or filtering events.",
-                ),
-                GridViewContent(
-                    id="callout_danger",
-                    role="callout",
-                    tone="danger",
-                    title="Primary Cluster Failover (Danger)",
-                    body="Automated failover was initiated at 14:22 UTC for database shard #3. Read/write operations have successfully switched to replica-01.",
-                ),
-                GridViewContent(
-                    id="callout_success",
-                    role="callout",
-                    tone="success",
-                    title="Production Rollout Completed (Success)",
-                    body="Release v3.8.0 successfully completed automated canary verification and is now serving 100% of production traffic.",
-                    dismissible=True,
-                ),
-                GridViewContent(
-                    id="banner_neutral",
-                    role="banner",
-                    tone="neutral",
-                    title="Declarative UI Architecture (Neutral Banner)",
-                    body="Notice blocks are declared directly in pure Python. The package takes care of semantic tone styling, accessible ARIA roles, and dismiss states.",
-                ),
-            ),
-            layout=GridViewLayout(
-                root=GridViewArea(
-                    id="root",
-                    blocks=("callout_info", "callout_warning", "callout_danger", "callout_success", "banner_neutral"),
-                )
-            ),
-        )
-        assert validate_spec(spec).ok
-
-        callout_reference = (
-            {
-                "tone": "info",
-                "name": _("Information Notice (info)"),
-                "badge": "🔵 Info",
-                "role": 'role="callout" | "banner"',
-                "aria": 'role="status", aria-live="polite"',
-                "usage": _("General system announcements, scheduled maintenance windows, feature highlights, and tips."),
-                "code": 'GridViewContent(id="info_1", role="callout", tone="info", title="Notice", body="...", dismissible=True)',
-            },
-            {
-                "tone": "warning",
-                "name": _("Warning Advisory (warning)"),
-                "badge": "🟡 Warning",
-                "role": 'role="callout" | "banner"',
-                "aria": 'role="status", aria-live="polite"',
-                "usage": _("Approaching resource limits, deprecation notices, uncommitted draft changes, or transient degradation."),
-                "code": 'GridViewContent(id="warn_1", role="callout", tone="warning", title="Quota Limit", body="...")',
-            },
-            {
-                "tone": "danger",
-                "name": _("Critical Alert (danger)"),
-                "badge": "🔴 Danger",
-                "role": 'role="callout" | "banner"',
-                "aria": 'role="alert", aria-live="assertive"',
-                "usage": _("Service outages, validation errors, security alerts, and blocked transactional operations."),
-                "code": 'GridViewContent(id="err_1", role="callout", tone="danger", title="Failover", body="...")',
-            },
-            {
-                "tone": "success",
-                "name": _("Success Confirmation (success)"),
-                "badge": "🟢 Success",
-                "role": 'role="callout" | "banner"',
-                "aria": 'role="status", aria-live="polite"',
-                "usage": _("Successful batch commits, deployment completions, backup verifications, and resolved tasks."),
-                "code": 'GridViewContent(id="ok_1", role="callout", tone="success", title="Completed", body="...", dismissible=True)',
-            },
-            {
-                "tone": "neutral",
-                "name": _("Neutral Banner (neutral / default)"),
-                "badge": "⚪ Neutral",
-                "role": 'role="banner" | "note" | "markdown"',
-                "aria": 'role="region"',
-                "usage": _("Standard documentation text, contextual hints, and instructional callouts."),
-                "code": 'GridViewContent(id="note_1", role="banner", tone="neutral", title="Documentation", body="...")',
-            },
-        )
-
-        return {
-            "group": _("Content & Info"),
-            "title": _("Info blocks & Callouts"),
-            "description": _("Contextual message banners, dismissible alerts, and status callouts with semantic tone tokens (info, warning, danger, success, neutral)."),
-            "how_it_works": _("Callout blocks are declared directly in Python with semantic tones and optional dismiss state. GridViewSpec compiles them into accessible alert/status HTML elements."),
-            "python_contract": "GridViewContent(\n    id=\"notice_warning\",\n    role=\"callout\",\n    tone=\"warning\",\n    title=\"Webhook Quota\",\n    body=\"Your workspace has reached 88% of its monthly quota.\",\n    dismissible=True,\n)",
-            "spec": spec,
-            "rows": (),
-            "callout_reference": callout_reference,
-        }
-
-    # 10. Cards & Status Panels
-    if slug == "cards":
-        spec = GridViewSpec(
-            id="cards_showcase_demo",
-            blocks=(
-                GridViewCards(
-                    id="cluster_overview_cards",
-                    presentation="grid",
-                    cards=(
-                        GridViewCard(id="c1", title="Kubernetes Cluster", subtitle="us-east-1 (Primary)", value="99.98% SLA", icon="🌐", tone="positive"),
-                        GridViewCard(id="c2", title="Active Microservices", subtitle="32 / 32 Healthy", value="100%", icon="⚡", tone="positive"),
-                        GridViewCard(id="c3", title="Pending Migrations", subtitle="Schema V4 rollout", value="2 Queued", icon="🚀", tone="info"),
-                        GridViewCard(id="c4", title="Memory Pressure", subtitle="eu-west-01 worker pool", value="84.2%", icon="⚠️", tone="warning"),
-                    ),
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("cluster_overview_cards",))),
-        )
-        assert validate_spec(spec).ok
-        cards_reference = (
-            {
-                "presentation": "grid",
-                "title": _("Responsive Card Grid (presentation='grid')"),
-                "desc": _("Auto-fit multi-column grid displaying key entity metrics and operational status snapshots."),
-                "code": 'GridViewCards(id="kpi_grid", presentation="grid", cards=(...))',
-            },
-            {
-                "presentation": "stack",
-                "title": _("Vertical Stack Cards (presentation='stack')"),
-                "desc": _("Vertical list of detailed summary cards ideal for narrow sidebars and modal drawers."),
-                "code": 'GridViewCards(id="detail_stack", presentation="stack", cards=(...))',
-            },
-            {
-                "presentation": "carousel",
-                "title": _("Horizontal Scrollable Carousel"),
-                "desc": _("Horizontal carousel of cards for compact mobile screens or extensive entity catalogs."),
-                "code": 'GridViewCards(id="card_carousel", presentation="carousel", cards=(...))',
-            },
-        )
-        return {
-            "group": _("Content & Info"),
-            "title": _("Cards & Status"),
-            "description": _("Structured cards, metric panels, and status chips for displaying high-level entity overviews, cluster health, and workflow status."),
-            "how_it_works": _("GridViewCards maps structured items (icon, title, subtitle, value, tone) into clean CSS grid panels with automatic light/dark theme adaptation."),
-            "python_contract": "GridViewCards(\n    id=\"cluster_overview_cards\",\n    presentation=\"grid\",\n    cards=(\n        GridViewCard(id=\"c1\", title=\"Cluster\", value=\"99.98% SLA\", icon=\"🌐\", tone=\"positive\"),\n        GridViewCard(id=\"c2\", title=\"Services\", value=\"100%\", icon=\"⚡\", tone=\"positive\"),\n    ),\n)",
-            "spec": spec,
-            "rows": (),
-            "cards_reference": cards_reference,
-        }
+_BY_SLUG: dict[str, Element] = {element.slug: element for element in ELEMENTS}
 
 
-    # 10b. Gallery + package lightbox
-    if slug == "gallery":
-        spec = GridViewSpec(
-            id="gallery_showcase_demo",
-            blocks=(
-                GridViewGallery(
-                    id="fleet_photos",
-                    presentation="grid",
-                    columns=4,
-                    lightbox=True,
-                    images=(
-                        GridViewImageSource(id="g1", url="https://picsum.photos/id/1015/1200/800", thumb="https://picsum.photos/id/1015/400/300", alt="Ridge road"),
-                        GridViewImageSource(id="g2", url="https://picsum.photos/id/1018/1200/800", thumb="https://picsum.photos/id/1018/400/300", alt="Forest valley"),
-                        GridViewImageSource(id="g3", url="https://picsum.photos/id/1025/1200/800", thumb="https://picsum.photos/id/1025/400/300", alt="Labrador"),
-                        GridViewImageSource(id="g4", url="https://picsum.photos/id/1039/1200/800", thumb="https://picsum.photos/id/1039/400/300", alt="Waterfall"),
-                        GridViewImageSource(id="g5", url="https://picsum.photos/id/1043/1200/800", thumb="https://picsum.photos/id/1043/400/300", alt="Mountain path"),
-                        GridViewImageSource(id="g6", url="https://picsum.photos/id/1069/1200/800", thumb="https://picsum.photos/id/1069/400/300", alt="Night city"),
-                    ),
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("fleet_photos",))),
-        )
-        assert validate_spec(spec).ok
-        cards_reference = (
-            {
-                "presentation": "grid",
-                "title": _("Grid (presentation='grid')"),
-                "desc": _("Default thumbnail grid. Click opens the package lightbox."),
-                "code": 'GridViewGallery(id="photos", presentation="grid", lightbox=True, images=(...))',
-            },
-            {
-                "presentation": "filmstrip",
-                "title": _("Filmstrip"),
-                "desc": _("Horizontal strip of thumbs; same lightbox runtime."),
-                "code": 'GridViewGallery(id="photos", presentation="filmstrip", lightbox=True, images=(...))',
-            },
-            {
-                "presentation": "lightbox",
-                "title": _("Package lightbox"),
-                "desc": _("No extra JS library. Overlay is created on first open; Escape and arrows navigate."),
-                "code": "lightbox=True  # default; ships in gridviewspec.min.js",
-            },
-        )
-        return {
-            "group": _("Content & Info"),
-            "title": _("Gallery & Lightbox"),
-            "description": _("Resolved image URLs in GridViewGallery. The package runtime opens a lightbox; the host only supplies URLs."),
-            "how_it_works": _("Declare GridViewGallery with lightbox=True. gridviewspec.min.js binds thumbs, fetches optional datasource JSON, and opens one document overlay."),
-            "python_contract": "GridViewGallery(\n    id=\"fleet_photos\",\n    presentation=\"grid\",\n    lightbox=True,\n    images=(\n        GridViewImageSource(id=\"g1\", url=\"...\", alt=\"Ridge road\"),\n    ),\n)",
-            "spec": spec,
-            "rows": (),
-            "cards_reference": cards_reference,
-        }
+def get_element(slug: str) -> Element | None:
+    """Return the catalog entry for ``slug``."""
+    return _BY_SLUG.get(slug)
 
-    # 11. Filters: Faceted Filtering Lab
-    if slug == "filters":
-        filters_page = load_filter_lab_page(request)
-        return {
-            "group": _("Filtering"),
-            "title": _("Filters"),
-            "description": _("Single select closes immediately. Multiselect batches quick checkbox choices for 350 ms, then updates the server/faceted result and reopens the menu after an HTMX swap."),
-            "how_it_works": _("The host owns filter parsing and facets; the spec describes options, scope, target, and current selection."),
-            "python_contract": "GridViewFilters(id=\"sales_filters\", schema=(GridViewFilter(type=\"multiselect\", ...),), target=\"sales_table\")",
-            "spec": filters_page.spec,
-            "rows": filters_page.rows,
-        }
 
-    # 12. KPI Cards: Executive Financial Metrics
-    if slug == "kpi-cards":
-        spec = GridViewSpec(
-            id="kpi_showcase_demo",
-            blocks=(
-                GridViewKpi(
-                    id="saas_kpi_cards",
-                    presentation="cards",
-                    items=(
-                        KpiSpec(label="Total ARR", column_key="arr", aggregate="sum", format="currency", tone="primary"),
-                        KpiSpec(label="Net MRR", column_key="mrr", aggregate="sum", format="currency", tone="positive"),
-                        KpiSpec(label="Active Accounts", column_key="account_id", aggregate="count", format="number", tone="info"),
-                        KpiSpec(label="Avg Seats / Account", column_key="seats", aggregate="avg", format="number", tone="default"),
-                        KpiSpec(label="Forecasted ARR", value=12300000, format="currency", tone="info"),
-                    ),
-                ),
-                GridViewTable(
-                    id="kpi_underlying_table",
-                    title="Account Ledger (KPI aggregated source)",
-                    backend="simple",
-                    columns=(
-                        GridViewColumn(id="company", label="Company", field="company"),
-                        GridViewColumn(id="plan", label="Plan", field="plan", renderer="badge"),
-                        GridViewColumn(id="mrr", label="MRR", field="mrr", type="currency", align="right"),
-                        GridViewColumn(id="arr", label="ARR", field="arr", type="currency", align="right"),
-                        GridViewColumn(id="seats", label="Seats", field="seats", type="number", align="right"),
-                    ),
-                    striped=True,
-                ),
-            ),
-            layout=GridViewLayout(root=GridViewArea(id="root", blocks=("saas_kpi_cards", "kpi_underlying_table"))),
-        )
-        assert validate_spec(spec).ok
-        return {
-            "group": _("Analytics"),
-            "title": _("KPI & Metrics"),
-            "description": _("KPI values dynamically aggregate the current host row slice, or render explicit precalculated server metrics (e.g. from SQL stats)."),
-            "how_it_works": _("The host supplies rows for dynamic aggregation or explicit values in KpiSpec. The spec declares label, format, tone, and placement."),
-            "python_contract": "KpiSpec(label=\"Forecasted ARR\", value=12300000, format=\"currency\")",
-            "spec": spec,
-            "rows": get_saas_accounts()[:6],
-        }
+# ── Export builder for the toolbar and actions previews ────────────────────
 
-    # 13. Charts: ECharts Visualization
-    if slug == "charts":
-        dashboard = load_dashboard_page(request)
-        return {
-            "group": _("Analytics"),
-            "title": _("ECharts Visualization"),
-            "description": _("Charts receive host-computed datasets and render after their scope exists. The example includes bar, line, and donut variants in the dashboard."),
-            "how_it_works": _("The host shapes chart points; the spec declares type, axes, series, and layout."),
-            "python_contract": "GridViewCharts(charts=(GridViewChart(id=\"trend\", type=\"line\", x=\"date\", y=(\"amount\",), data=points),))",
-            "spec": dashboard.spec,
-            "rows": dashboard.rows,
-        }
 
-    # 14. Layout: Complete Layout Engine & Assembly Guide
-    if slug == "layout":
-        composition_spec = build_composition_spec()
-        layout_guide = {
-            "principles": (
-                {
-                    "icon": "🌳",
-                    "title": _("Hierarchical Area Tree"),
-                    "tag": "GridViewLayout",
-                    "desc_html": _("Layout is defined as a tree of GridViewArea nodes rooted at GridViewLayout. Each node hosts assigned data/UI blocks, child sub-areas, or nested panes."),
-                },
-                {
-                    "icon": "🔀",
-                    "title": _("Asymmetric Split Panes"),
-                    "tag": "type='split'",
-                    "desc_html": _("Side-by-side columns (such as a 70% primary table and a 30% trend chart) with automatic responsive collapsing to a single column on mobile screens."),
-                },
-                {
-                    "icon": "🎨",
-                    "title": _("Surface Styling & Sizing"),
-                    "tag": "GridViewStyle",
-                    "desc_html": _("Configure container surfaces (card, panel, flat, tint), sizing rules (full, content), responsive gaps, inner padding, and sticky toolbar anchoring."),
-                },
-                {
-                    "icon": "⚡",
-                    "title": _("Declarative Target Wiring"),
-                    "tag": "target | bind | area",
-                    "desc_html": _("Directly bind interactive components by ID: Toolbars and Filters point to target tables, Search queries bind to data tables, and Tabs toggle area visibility."),
-                },
-            ),
-            "area_matrix": (
-                {
-                    "kind": "type='stack'",
-                    "name": _("Vertical Stack"),
-                    "flow": "⬇️ " + _("Vertical 1-column sequence"),
-                    "responsive": _("Standard full-width flow; maintains vertical spacing on all screen sizes."),
-                    "use_case": _("Sequential page flow, headers, KPI rows, footers."),
-                    "code": "GridViewArea(id='a_stack', type='stack', blocks=('kpis', 'main_table'))",
-                },
-                {
-                    "kind": "type='split'",
-                    "name": _("Asymmetric Split"),
-                    "flow": "➡️ " + _("Multi-column horizontal split"),
-                    "responsive": _("Desktop 70%/30% or 50%/50%; automatically collapses into a 1-column vertical stack on mobile."),
-                    "use_case": _("Primary table + side trend chart, master table + detail panel."),
-                    "code": "GridViewArea(id='a_split', type='split', areas=(\n    GridViewArea(id='left', blocks=('orders_table',), style=GridViewStyle(width='full')),\n    GridViewArea(id='right', blocks=('trend_chart',), style=GridViewStyle(width='content')),\n))",
-                },
-                {
-                    "kind": "type='tabs'",
-                    "name": _("Tabbed Panes"),
-                    "flow": "🗂️ " + _("Tab-switched pane visibility"),
-                    "responsive": _("Horizontal tab buttons with client-side area swapping without full-page navigation."),
-                    "use_case": _("Multi-view workspaces (Overview / Orders / Analytics / History)."),
-                    "code": "GridViewTabs(id='tabs', tabs=(\n    GridViewTab(id='t1', label='Overview', area='area_overview', active=True),\n    GridViewTab(id='t2', label='Analytics', area='area_analytics'),\n))",
-                },
-                {
-                    "kind": "type='grid'",
-                    "name": _("CSS Grid Matrix"),
-                    "flow": "🔲 " + _("Multi-column responsive grid"),
-                    "responsive": _("Auto-fit columns adapting to available viewport width with configurable gap."),
-                    "use_case": _("Card galleries, status metric clusters, health boards."),
-                    "code": "GridViewArea(id='a_grid', type='grid', blocks=('c1', 'c2', 'c3', 'c4'))",
-                },
-                {
-                    "kind": "type='table-card'",
-                    "name": _("Table Card Wrapper"),
-                    "flow": "🃏 " + _("Framed surface container"),
-                    "responsive": _("Elevated container with border, subtle shadow, and attached toolbar header."),
-                    "use_case": _("Framing tables in complex SaaS admin portals."),
-                    "code": "GridViewArea(id='a_card', type='table-card', blocks=('orders_tb', 'orders_table'))",
-                },
-            ),
-            "wiring_rules": (
-                {
-                    "attribute": "target='table_id'",
-                    "owner": "GridViewToolbar, GridViewFilters, GridViewExportAction",
-                    "effect": _("Directs toolbar actions, filter reloads, and export downloads to the specific table instance."),
-                },
-                {
-                    "attribute": "bind='table_id'",
-                    "owner": "GridViewSearch",
-                    "effect": _("Evaluates search query expressions (syntax, column scoping) directly against the bound table."),
-                },
-                {
-                    "attribute": "area='area_id'",
-                    "owner": "GridViewTab",
-                    "effect": _("Activates and reveals the specified child GridViewArea when the tab is clicked by the user."),
-                },
-                {
-                    "attribute": "style=GridViewStyle(surface='...')",
-                    "owner": "GridViewArea",
-                    "effect": _("Applies visual container styling ('card', 'panel', 'flat', 'tint') and responsive width rules."),
-                },
-            ),
-            "recipes": (
-                {
-                    "title": _("Executive Dashboard (KPI + Split Table/Chart)"),
-                    "badge": _("Executive Pattern"),
-                    "desc": _("Full multi-area layout combining KPI cards at the top and a 2-column split (table + trend chart) below."),
-                    "python_code": (
-                        "spec = GridViewSpec(\n"
-                        "    id=\"exec_dashboard\",\n"
-                        "    blocks=(\n"
-                        "        GridViewKpi(id=\"kpis\", presentation=\"cards\", items=(...)),\n"
-                        "        GridViewToolbar(id=\"toolbar\", target=\"orders_table\", search=GridViewSearch(mode=\"smart\")),\n"
-                        "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
-                        "        GridViewCharts(id=\"charts\", charts=(GridViewChart(type=\"donut\", ...),)),\n"
-                        "    ),\n"
-                        "    layout=GridViewLayout(\n"
-                        "        root=GridViewArea(\n"
-                        "            id=\"root\",\n"
-                        "            type=\"stack\",\n"
-                        "            blocks=(\"kpis\",),\n"
-                        "            areas=(\n"
-                        "                GridViewArea(\n"
-                        "                    id=\"main_split\",\n"
-                        "                    type=\"split\",\n"
-                        "                    areas=(\n"
-                        "                        GridViewArea(id=\"table_area\", blocks=(\"toolbar\", \"orders_table\")),\n"
-                        "                        GridViewArea(id=\"chart_area\", blocks=(\"charts\",), style=GridViewStyle(surface=\"card\")),\n"
-                        "                    ),\n"
-                        "                ),\n"
-                        "            ),\n"
-                        "        )\n"
-                        "    ),\n"
-                        ")"
-                    ),
-                },
-                {
-                    "title": _("Multi-View Tabbed Workspace"),
-                    "badge": _("Workspace Pattern"),
-                    "desc": _("Single-page workspace switching between KPI Overview, Orders Table, and Analytics Charts without page reload."),
-                    "python_code": (
-                        "spec = GridViewSpec(\n"
-                        "    id=\"tabbed_workspace\",\n"
-                        "    blocks=(\n"
-                        "        GridViewTabs(\n"
-                        "            id=\"nav_tabs\",\n"
-                        "            tabs=(\n"
-                        "                GridViewTab(id=\"tab_kpi\", label=\"KPI Overview\", area=\"kpi_area\", active=True),\n"
-                        "                GridViewTab(id=\"tab_table\", label=\"Orders Table\", area=\"table_area\"),\n"
-                        "                GridViewTab(id=\"tab_charts\", label=\"Trend Charts\", area=\"chart_area\"),\n"
-                        "            ),\n"
-                        "        ),\n"
-                        "        GridViewKpi(id=\"kpi_cards\", items=(...)),\n"
-                        "        GridViewTable(id=\"orders_table\", backend=\"simple\", columns=(...)),\n"
-                        "        GridViewCharts(id=\"charts\", charts=(...)),\n"
-                        "    ),\n"
-                        "    layout=GridViewLayout(\n"
-                        "        root=GridViewArea(\n"
-                        "            id=\"root\",\n"
-                        "            blocks=(\"nav_tabs\",),\n"
-                        "            areas=(\n"
-                        "                GridViewArea(id=\"kpi_area\", blocks=(\"kpi_cards\",)),\n"
-                        "                GridViewArea(id=\"table_area\", blocks=(\"orders_table\",)),\n"
-                        "                GridViewArea(id=\"chart_area\", blocks=(\"charts\",)),\n"
-                        "            ),\n"
-                        "        )\n"
-                        "    ),\n"
-                        ")"
-                    ),
-                },
-            ),
-        }
-        return {
-            "group": _("Layout & Composition"),
-            "title": _("Layout engine & Area tree"),
-            "description": _("Declarative layout system: Area tree hierarchy, asymmetric split panes, tabbed views, surface styles, and cross-block target wiring."),
-            "how_it_works": _("Layout is declared as a hierarchical tree of GridViewArea nodes. Pure Python spec controls columns, surfaces, tabs, and responsive collapsing without manual CSS or custom templates."),
-            "python_contract": "GridViewLayout(\n    root=GridViewArea(\n        id=\"root\",\n        blocks=(\"notice_callout\", \"tabs_block\"),\n        areas=(\n            GridViewArea(id=\"kpi_area\", blocks=(\"kpis\",)),\n            GridViewArea(id=\"split_area\", type=\"split\", areas=(...)),\n        ),\n    )\n)",
-            "spec": composition_spec,
-            "rows": get_sales(),
-            "layout_guide": layout_guide,
-        }
+def _catalog_orders_job(host: object, ctx: object) -> GridViewExportJob:
+    # The export pipeline replays the request's search (q) and column filters on these rows.
+    spec, rows = build_toolbar(ctx.request)  # ctx: DjangoExportContext
+    return GridViewExportJob(spec=spec, rows=tuple(rows), table_id="orders")
 
-    # 15. Inline Edit: Workflows
-    if slug == "inline-edit":
-        workflow_spec, workflow_rows = load_workflow_page()
-        return {
-            "group": _("Workflows"),
-            "title": _("Inline editing"),
-            "description": _("Edit status exposes a real POST JSON boundary and returns an explicit success/error result. Sample data resets on refresh."),
-            "how_it_works": _("The host validates the edit endpoint and permissions. The spec declares editable fields, editor options, and commit endpoint."),
-            "python_contract": "GridViewTableEdit(mode=\"row\", commit_endpoint=\"/workflows/edit/{id}/\", confirm=True)",
-            "spec": workflow_spec,
-            "rows": workflow_rows,
-        }
 
-    return None
+# Registered on import (demo.views imports this module at start-up).
+register_pdf_export(EXPORT_BUILDER, _catalog_orders_job)
+register_xlsx_export(EXPORT_BUILDER, _catalog_orders_job)

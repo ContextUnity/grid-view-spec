@@ -1,11 +1,21 @@
 {% load i18n %}
-<p class="catalog-details__eyebrow">{{ detail.kind }}</p>
-<h3>{{ detail.name }}</h3>
-<dl class="catalog-details">
-  {% if detail.sku %}<div><dt>{% trans "SKU" %}</dt><dd>{{ detail.sku }}</dd></div>{% endif %}
-  {% if detail.category %}<div><dt>{% trans "Category" %}</dt><dd>{{ detail.category }}</dd></div>{% endif %}
-  {% if detail.count is not None %}<div><dt>{% trans "Products" %}</dt><dd>{{ detail.count }}</dd></div>{% endif %}
-  {% if detail.stock is not None %}<div><dt>{% trans "Units in stock" %}</dt><dd>{{ detail.stock }}</dd></div>{% endif %}
-  {% if detail.price is not None %}<div><dt>{% trans "Price" %}</dt><dd>{{ detail.price }}</dd></div>{% endif %}
-  {% if detail.updated %}<div><dt>{% trans "Updated" %}</dt><dd>{{ detail.updated }}</dd></div>{% endif %}
+<div class="detail-panel__intro">
+  <img class="detail-panel__image" src="{{ detail.image }}" alt="{{ detail.image_alt }}" width="1200" height="800">
+  <div>
+<p class="eyebrow">{{ detail.kind }}</p>
+<h3 class="detail-panel__title">{{ detail.title }}</h3>
+<p class="detail-panel__sub">
+  <span>{{ detail.subtitle }}</span>
+  {% if detail.badge %}<span class="badge {{ detail.badge_class }}">{{ detail.badge }}</span>{% endif %}
+</p>
+<p class="detail-panel__summary">{{ detail.summary }}</p>
+<ul class="detail-panel__features">{% for feature in detail.features %}<li>{{ feature }}</li>{% endfor %}</ul>
+  </div>
+</div>
+<dl class="detail-panel__facts">
+  {% for fact in detail.facts %}<div><dt>{{ fact.label }}</dt><dd>{{ fact.value }}</dd></div>{% endfor %}
 </dl>
+{% if detail.members %}
+<p class="detail-panel__label">{% trans "In this category" %}</p>
+<ul class="detail-panel__items">{% for item in detail.members %}<li>{{ item }}</li>{% endfor %}</ul>
+{% endif %}

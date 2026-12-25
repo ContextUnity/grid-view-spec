@@ -1,0 +1,132 @@
+/* Reference pages: component catalog, wire JSON playground, MCP server, install guide. */
+
+/* ── Shared by the reference pages ──────────────────────────────────────── */
+.ref-head-links { display: flex; flex-wrap: wrap; gap: .5rem; }
+.code-wrap > [data-copy] { font-size: .72rem; min-height: 1.75rem; padding: .15rem .55rem; }
+.code-wrap > .code-block { padding-right: 4.5rem; }
+.ref-panel > * + * { margin-top: 1rem; }
+.ref-panel__note { font-size: .8125rem; }
+
+.ref-table-wrap { overflow-x: auto; }
+.ref-table { border-collapse: collapse; font-size: .875rem; width: 100%; }
+.ref-table th, .ref-table td { border-top: 1px solid var(--cm-border); padding: .5rem .75rem .5rem 0; text-align: left; vertical-align: top; }
+.ref-table tr:first-child th, .ref-table tr:first-child td { border-top: 0; }
+.ref-table thead th { color: var(--cm-muted); font-size: .6875rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.ref-table tbody th { font-weight: 400; white-space: nowrap; width: 1%; }
+.ref-table td { color: var(--cm-muted); }
+.ref-table td:last-child { padding-right: 0; }
+
+/* ── Component catalog ──────────────────────────────────────────────────── */
+.catalog-nav__chips { display: grid; gap: .75rem; }
+/* Level 1: a segmented switch between component groups. */
+.catalog-nav__groups { background: var(--cm-surface-2); border-radius: 10px; display: inline-flex; flex-wrap: wrap; gap: 2px; justify-self: start; padding: 3px; }
+.catalog-nav__groups a { align-items: center; border-radius: 8px; color: var(--cm-muted); display: inline-flex; font-size: .8125rem; font-weight: 600; gap: .4rem; padding: .35rem .75rem; text-decoration: none; }
+.catalog-nav__groups a:hover { color: var(--cm-text); }
+.catalog-nav__groups a.is-active { background: var(--cm-surface); box-shadow: var(--demo-shadow); color: var(--cm-text); }
+.catalog-nav__count { color: var(--cm-muted); font-size: .6875rem; font-variant-numeric: tabular-nums; font-weight: 500; }
+/* Level 2: the components of the active group. */
+.catalog-nav__items { align-items: center; }
+.catalog-nav__jump { display: none; }
+.catalog-nav__jump span { color: var(--cm-muted); font-size: .6875rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
+.catalog-nav__jump select {
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-border);
+  border-radius: 8px;
+  color: var(--cm-text);
+  font: 500 .9rem var(--demo-font);
+  min-height: 2.5rem;
+  padding: 0 .6rem;
+  width: 100%;
+}
+@media (max-width: 960px) {
+  .catalog-nav__chips { display: none; }
+  .catalog-nav__jump { display: grid; gap: .3rem; }
+}
+
+.ref-variants { align-items: center; }
+.ref-try { align-items: baseline; display: grid; gap: .25rem 1rem; grid-template-columns: auto minmax(0, 1fr); }
+.ref-try__title { color: var(--cm-muted); font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.ref-try ul { color: var(--cm-muted); display: grid; font-size: .875rem; gap: .15rem; margin: 0; padding-left: 1.1rem; }
+@media (max-width: 640px) { .ref-try { grid-template-columns: minmax(0, 1fr); } }
+
+.ref-stage { overflow-x: auto; }
+.ref-stage--ag-grid { overflow: visible; }
+.ref-reference > h2 { font-size: .95rem; }
+
+/* ── Wire JSON playground ───────────────────────────────────────────────── */
+.wire-flow { align-items: center; color: var(--cm-muted); display: flex; flex-wrap: wrap; font-size: .8125rem; gap: .4rem .5rem; list-style: none; margin: 0; padding: 0; }
+.wire-flow li { align-items: center; display: flex; gap: .5rem; }
+.wire-flow li + li::before { content: "→"; }
+.wire-flow code { white-space: nowrap; }
+
+.wire-lab { align-items: start; display: grid; gap: 1rem; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+@media (max-width: 1100px) { .wire-lab { grid-template-columns: minmax(0, 1fr); } }
+.wire-lab__label { color: var(--cm-muted); font-size: .72rem; font-weight: 600; letter-spacing: .07em; margin-bottom: .4rem; text-transform: uppercase; }
+.wire-editor { display: grid; gap: .6rem; margin: 0; }
+.wire-editor textarea {
+  background: var(--demo-code-bg);
+  border: 1px solid var(--cm-border);
+  border-radius: 10px;
+  color: var(--cm-text);
+  font: .78rem/1.5 var(--demo-mono);
+  min-height: 34rem;
+  padding: .85rem 1rem;
+  resize: vertical;
+  tab-size: 2;
+  white-space: pre;
+  width: 100%;
+}
+.wire-editor textarea:focus-visible { outline-offset: 0; }
+.wire-editor__actions { align-items: center; display: flex; flex-wrap: wrap; gap: .5rem; }
+.wire-editor__actions .muted { font-size: .8125rem; }
+.wire-samples { align-items: center; display: flex; flex-wrap: wrap; gap: .35rem; }
+.wire-samples button { background: none; border: 1px solid var(--cm-border); border-radius: 999px; color: var(--cm-text); cursor: pointer; font: .8125rem var(--demo-font); padding: .25rem .7rem; }
+.wire-samples button:hover { background: var(--cm-hover); }
+
+.wire-result { display: grid; gap: .75rem; min-width: 0; }
+.wire-status { align-items: center; border-radius: 10px; display: flex; flex-wrap: wrap; font-size: .875rem; gap: .35rem .75rem; padding: .6rem .9rem; }
+.wire-status strong { font-weight: 600; }
+.wire-status--ok { background: var(--cm-status-success-bg); color: var(--cm-status-success-fg); }
+.wire-status--error { background: var(--cm-status-warning-bg); color: var(--cm-status-warning); }
+.wire-diagnostics { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+.wire-diagnostics li { border-left: 3px solid var(--cm-status-warning); display: grid; font-size: .875rem; gap: .15rem; padding: .1rem 0 .1rem .75rem; }
+.wire-diagnostics li[data-severity="info"] { border-left-color: var(--cm-border); }
+.wire-diagnostics__meta { color: var(--cm-muted); font-size: .75rem; }
+.wire-result .stage { overflow-x: auto; }
+.wire-result.htmx-request { opacity: .55; transition: opacity .15s ease; }
+
+/* ── MCP server and install guide ───────────────────────────────────────── */
+.guide { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); max-width: 62rem; }
+.guide .panel, .guide .code-wrap { min-width: 0; }
+.guide .steps { grid-template-columns: minmax(0, 1fr); }
+.guide p code { overflow-wrap: anywhere; }
+.guide .panel > h2 { align-items: baseline; display: flex; flex-wrap: wrap; font-size: 1.05rem; gap: .6rem; }
+.guide .panel > p, .guide .steps > li > p { color: var(--cm-muted); font-size: .875rem; }
+.guide .panel > * + * { margin-top: .75rem; }
+.guide .steps { gap: 1.5rem; }
+.guide .steps > li { gap: .6rem; min-width: 0; }
+.guide .steps > li > h3 { font-size: .95rem; padding-top: .15rem; }
+.guide__file { color: var(--cm-muted); font: .72rem var(--demo-mono); margin-bottom: -.35rem; }
+.guide__badge { background: var(--demo-accent-soft); border-radius: 999px; color: var(--cm-primary); font-size: .6875rem; font-weight: 600; padding: .1rem .55rem; }
+.guide .code-block { max-height: none; }
+.guide .ref-table tbody th code { white-space: nowrap; }
+.guide__next { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* Package blocks inside catalog previews (host-side link reset). */
+.ref-stage a.cm-card, .wire-result a.cm-card { color: inherit; text-decoration: none; }
+.ref-stage .cm-cards + .cm-cards { margin-top: .75rem; }
+
+/* long identifiers must wrap on narrow screens */
+.guide code, .ref-table code { overflow-wrap: anywhere; }
+.guide .ref-table { table-layout: auto; max-width: 100%; }
+.guide .steps > li { min-width: 0; }
+@media (max-width: 640px) {
+  /* reference tables become stacked label/description pairs */
+  .guide .ref-table thead { display: none; }
+  .guide .ref-table, .guide .ref-table tbody, .guide .ref-table tr, .guide .ref-table th, .guide .ref-table td { display: block; width: auto; }
+  .guide .ref-table tbody th, .guide .ref-table tbody th code { white-space: normal; }
+  .guide .ref-table tr { border-top: 1px solid var(--cm-border); padding: .5rem 0; }
+  .guide .ref-table tr:first-child { border-top: 0; }
+  .guide .ref-table th, .guide .ref-table td { border-top: 0; padding: .125rem 0; }
+}
+.guide__next .btn { max-width: 100%; white-space: normal; }

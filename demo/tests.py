@@ -1,596 +1,1065 @@
-"""Route and rendered-contract regressions for the standalone Django demo."""
+"""Route, host-endpoint, and rendered-contract tests for the Django demo (no browser)."""
 
 from __future__ import annotations
 
+import io
+import json
+import re
+import zipfile
+from collections import Counter
+from datetime import datetime
+from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
+
 from django.test import Client, SimpleTestCase
+from grid_view_spec import GridViewSpec, validate_spec
 
-from demo.showcases.ag_grid import build_ag_grid_spec
-from demo.showcases.catalog import build_composition_spec
-from demo.showcases.dashboard import build_dashboard_spec
-from demo.showcases.example_dashboard import load_example_dashboard
-from demo.showcases.formatters import build_formatter_showcase
-from demo.showcases.simple_table import build_simple_table_spec
-from demo.showcases.workflows import build_workflow_spec
+from demo.data import (
+    CATEGORIES,
+    CHANNELS,
+    ORDER_STATUSES,
+    REGIONS,
+    get_customers,
+    get_orders,
+    get_products,
+    get_recent_orders,
+    revenue_by_month,
+    sum_by,
+)
+from demo.showcases.element_specs import ELEMENT_ALIASES, ELEMENTS
+
+# Every page linked from the sidebar, in sidebar order.
+NAV_PATHS = (
+    "/",
+    "/install/",
+    "/example/",
+    "/data-grid/",
+    "/simple/",
+    "/filters/",
+    "/workflows/",
+    "/editing/",
+    "/products/",
+    "/product-tree/",
+    "/collections/",
+    "/composition/",
+    "/formatters/",
+    "/elements/tables/",
+    "/schema/",
+    "/mcp/",
+)
+PROSE_PATHS = frozenset({"/install/", "/mcp/"})  # documentation pages without a rendered spec
+ELEMENT_PATHS = tuple(f"/elements/{element.slug}/" for element in ELEMENTS)
+ALL_PATHS = tuple(dict.fromkeys(NAV_PATHS + ELEMENT_PATHS))
+EXPORT_BUILDERS = ("example_dashboard", "products_simple", "sales_grid", "catalog_orders")
+EXPORT_FORMATS = {
+    "pdf": ("application/pdf", b"%PDF"),
+    "xlsx": ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b"PK"),
+}
+STATUS_NAMES = {status: status.capitalize() for status in ORDER_STATUSES}
+
+_VOID_TAGS = frozenset(
+    {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+)
+_EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
 
 
-class DemoRoutesTests(SimpleTestCase):
-    def setUp(self) -> None:
-        self.client = Client()
+class Node:
+    """One parsed HTML element; just enough tree to query rendered pages."""
 
-    def test_every_showcase_renders_a_validated_spec_and_runtime_markers(self) -> None:
-        for builder in (
-            build_simple_table_spec,
-            build_ag_grid_spec,
-            build_composition_spec,
-            build_workflow_spec,
-        ):
-            self.assertTrue(builder().id)
-        self.assertTrue(build_dashboard_spec().id)
-        self.assertTrue(build_formatter_showcase()[0].id)
-        for path in (
-            "/",
-            "/example/",
-            "/simple/",
-            "/formatters/",
-            "/data-grid/",
-            "/filters/",
-            "/collections/",
-            "/workflows/",
-            "/composition/",
-            "/products/",
-            "/product-tree/",
-            "/schema/",
-            "/mcp/",
-            "/install/",
-        ):
-            response = self.client.get(path)
-            self.assertEqual(response.status_code, 200, path)
-        html = self.client.get("/simple/").content.decode()
-        self.assertIn("data-cm-grid-view-spec", html)
-        self.assertIn("gridviewspec", html)
+    def __init__(self, tag: str, attrs: dict[str, str | None], parent: Node | None) -> None:
+        self.tag = tag
+        self.attrs = attrs
+        self.parent = parent
+        self.children: list[Node | str] = []
 
-    def test_formatter_showcase_renders_locale_time_and_timezone_values(self) -> None:
-        response = self.client.get("/formatters/")
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("13.10.2026 15:25:06", html)
-        self.assertIn("10/13/2026 08:25:06", html)
-        self.assertIn("14:05:06", html)
-        self.assertIn("2026-10-13T12:25:06Z", html)
-        self.assertIn("America/New_York", html)
+    def __iter__(self):
+        yield self
+        for child in self.children:
+            if isinstance(child, Node):
+                yield from child
 
-    def test_ag_grid_date_column_emits_the_formatter_runtime_config(self) -> None:
-        html = self.client.get("/data-grid/").content.decode()
-        self.assertIn('"dateTimeFormatter"', html)
-        self.assertIn('"locale": "en-US"', html)
-        self.assertIn(r'"emptyValue": "\u003cinvalid date\u003e"', html)
+    @property
+    def text(self) -> str:
+        parts = [child if isinstance(child, str) else child.text for child in self.children]
+        return " ".join("".join(parts).split())
 
-    def test_ag_grid_page_registers_named_preset_hooks_for_host_layout(self) -> None:
-        html = self.client.get("/data-grid/").content.decode()
-        self.assertIn("setPageStateHooks", html)
-        self.assertIn("getPageState: () => ({ inspector:", html)
-        self.assertIn("applyPageState: (pageState)", html)
-        self.assertIn("sales_grid_table", html)
+    def has_class(self, name: str) -> bool:
+        return name in (self.attrs.get("class") or "").split()
 
-    def test_every_demo_page_exposes_the_exact_spec_that_renders_its_body(self) -> None:
-        for path in (
-            "/example/",
-            "/simple/",
-            "/formatters/",
-            "/data-grid/",
-            "/filters/",
-            "/collections/",
-            "/workflows/",
-            "/composition/",
-            "/schema/",
-            "/install/",
-        ):
-            html = self.client.get(path).content.decode()
-            self.assertTrue(
-                "rendered spec (exact wire contract)" in html.lower() or "Full spec JSON" in html,
-                path,
-            )
+    def select(self, tag: str = "", cls: str = "", **attrs: object) -> list[Node]:
+        """Descendants matching a tag, a class, and attributes (``True`` = present)."""
+        wanted = {key.replace("_", "-"): value for key, value in attrs.items()}
+        return [
+            node
+            for node in self
+            if (not tag or node.tag == tag)
+            and (not cls or node.has_class(cls))
+            and all(key in node.attrs and (value is True or node.attrs[key] == value) for key, value in wanted.items())
+        ]
 
-    def test_product_examples_use_shared_shell_and_dataset(self) -> None:
-        catalog = self.client.get("/products/").content.decode()
-        tree = self.client.get("/product-tree/").content.decode()
-        for html, path in ((catalog, "/products/"), (tree, "/product-tree/")):
-            self.assertIn('data-cm-grid-view-spec', html)
-            self.assertIn('class="contract"', html)
-            self.assertIn('class="element-nav"', html)
-            self.assertIn(f'href="{path}" class="element-nav-link is-active"', html)
-            self.assertIn('class="showcase-highlights-block"', html)
-            self.assertIn('class="showcase-boundary-grid"', html)
-        self.assertIn('data-cm-search-mode="smart"', catalog)
-        self.assertIn('data-catalog-details', catalog)
-        self.assertNotIn('data-cm-tab-id=', catalog)
-        self.assertIn('data-cm-nav-tree="product_tree"', tree)
-        self.assertIn('data-cm-nav-draggable="1"', tree)
-        self.assertIn('id="product-tree-details"', tree)
-        self.assertNotIn('<dialog', tree)
-        self.assertIn('Wireless Mouse 1', catalog)
-        self.assertIn('Wireless Mouse 1', tree)
-        self.assertEqual(self.client.get("/all-in/").status_code, 404)
+    def one(self, tag: str = "", cls: str = "", **attrs: object) -> Node:
+        found = self.select(tag, cls, **attrs)
+        assert len(found) == 1, f"expected one {tag or '*'}.{cls} {attrs}, found {len(found)}"
+        return found[0]
 
-    def test_product_tree_details_use_the_shared_dataset(self) -> None:
-        product = self.client.get("/product-tree/details/A-100-1/")
-        self.assertEqual(product.status_code, 200)
-        self.assertContains(product, "Wireless Mouse 1")
-        self.assertContains(product, "A-100-1")
-        self.assertContains(self.client.get("/product-tree/details/C-301-1/"), "<dd>0</dd>", html=True)
-        category = self.client.get("/product-tree/details/category:Accessories/")
-        self.assertEqual(category.status_code, 200)
-        self.assertContains(category, "Accessories")
-        self.assertContains(category, "9")
-        self.assertEqual(self.client.get("/product-tree/details/missing/").status_code, 404)
 
-    def test_product_tree_move_updates_category_counts_and_details(self) -> None:
-        response = self.client.post(
-            "/product-tree/move/",
-            {"source_id": "A-100-1", "target_id": "category:Displays", "position": "inside"},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertIn("demo_product_tree", response.cookies)
-        self.assertContains(self.client.get("/product-tree/details/A-100-1/"), "Displays")
-        self.assertContains(self.client.get("/product-tree/details/category:Accessories/"), "<dd>8</dd>", html=True)
-        self.assertContains(self.client.get("/product-tree/details/category:Displays/"), "<dd>4</dd>", html=True)
-        self.assertIn('data-parent-id="category:Displays"', self.client.get("/product-tree/").content.decode())
-        after_product = self.client.post(
-            "/product-tree/move/",
-            {"source_id": "B-220-1", "target_id": "D-410-1", "position": "after"},
-        )
-        self.assertEqual(after_product.status_code, 200)
-        self.assertEqual(after_product.json()["products"]["Displays"][:3], ["D-410-1", "B-220-1", "D-410-2"])
-        category_move = self.client.post(
-            "/product-tree/move/",
-            {"source_id": "category:Accessories", "target_id": "category:Peripherals", "position": "after"},
-        )
-        self.assertEqual(category_move.status_code, 200)
-        self.assertEqual(category_move.json()["categories"][-1], "Accessories")
-        invalid = self.client.post(
-            "/product-tree/move/",
-            {"source_id": "category:Accessories", "target_id": "A-100-1", "position": "after"},
-        )
-        self.assertEqual(invalid.status_code, 400)
+class _TreeBuilder(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.root = Node("#document", {}, None)
+        self._open = self.root
 
-    def test_home_page_contains_developer_resources_hub(self) -> None:
-        html = self.client.get("/").content.decode()
-        for text in (
-            "Developer Resources",
-            "Documentation",
-            "Model Context Protocol (MCP)",
-            "Installation",
-            "Guide",
-            "Schema Renderer",
-            "Elements Catalog",
-            'href="/mcp/"',
-            'href="/install/"',
-            'href="/schema/"',
-            'href="/elements/tables/"',
-            'href="/collections/"',
-        ):
-            self.assertIn(text, html)
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        node = Node(tag, dict(attrs), self._open)
+        self._open.children.append(node)
+        if tag not in _VOID_TAGS:
+            self._open = node
 
-    def test_home_mission_headings_follow_the_document_outline(self) -> None:
-        response = self.client.get("/")
-        for title in (
-            "Clean Architectural Boundary",
-            "Zero UI Boilerplate",
-            "Universal Wire Contract",
-        ):
-            self.assertContains(response, f"<h3>{title}</h3>", html=True)
-            self.assertNotContains(response, f"<h4>{title}</h4>", html=True)
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._open.children.append(Node(tag, dict(attrs), self._open))
 
-    def test_mcp_page_renders_tools_and_agent_workflows(self) -> None:
-        html = self.client.get("/mcp/").content.decode()
-        for text in (
-            "Model Context Protocol (MCP) Server",
-            "gridviewspec-mcp",
-            'pip install "grid-view-spec[mcp]"',
-            "gridview_catalog",
-            "gridview_schema",
-            "gridview_validate",
-            "gridview_normalize",
-            "gridview_examples",
-            "gridview_apply_patch",
-        ):
-            self.assertIn(text, html)
+    def handle_endtag(self, tag: str) -> None:
+        node: Node | None = self._open
+        while node is not None and node.tag != tag:
+            node = node.parent
+        if node is not None and node.parent is not None:
+            self._open = node.parent
 
-    def test_install_page_contains_the_complete_django_path(self) -> None:
-        html = self.client.get("/install/").content.decode()
-        for text in (
-            "grid-view-spec[django]",
-            "grid_view_spec.backends.django",
-            "def orders_list",
-            "render_grid_view_spec spec rows",
-        ):
-            self.assertIn(text, html)
+    def handle_data(self, data: str) -> None:
+        self._open.children.append(data)
 
-    def test_ag_grid_host_api_filters_sorts_and_paginates(self) -> None:
-        response = self.client.get(
-            "/data-grid/rows/?startRow=0&endRow=2&q=west&sort=[%7B%22colId%22:%22amount%22,%22sort%22:%22desc%22%7D]"
-        )
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["lastRow"], 300)
-        self.assertEqual(len(payload["data"]), 2)
-        self.assertGreaterEqual(
-            payload["data"][0]["amount"], payload["data"][1]["amount"]
-        )
 
-    def test_ag_grid_host_api_applies_set_and_text_column_filters(self) -> None:
-        response = self.client.get(
-            "/data-grid/rows/?startRow=0&endRow=100&filters=%7B%22region%22%3A%7B%22values%22%3A%5B%22West%22%5D%7D%2C%22product%22%3A%7B%22filter%22%3A%22Mouse%22%7D%7D"
-        )
-        self.assertEqual(response.status_code, 200)
-        payload = response.json()
-        self.assertEqual(payload["lastRow"], 100)
-        self.assertTrue(all(row["region"] == "West" and "Mouse" in row["product"] for row in payload["data"]))
+def parse(html: str | bytes) -> Node:
+    builder = _TreeBuilder()
+    builder.feed(html.decode() if isinstance(html, bytes) else html)
+    return builder.root
 
-    def test_example_dashboard_global_search_rebuilds_the_analytics_section(self) -> None:
-        response = self.client.get("/example/?q=mouse")
-        html = response.content.decode()
-        page = load_example_dashboard(response.wsgi_request)
-        self.assertIn('value="mouse"', html)
-        self.assertIn("Mouse", html)
-        self.assertTrue(all(row["product"] == "Mouse" for row in page.analytics_rows))
-        self.assertIn('&quot;title&quot;: &quot;Order value by date&quot;', html)
-        tail = self.client.get("/data-grid/rows/?startRow=900&endRow=1000").json()
-        self.assertEqual(tail["lastRow"], 1000)
-        self.assertEqual(len(tail["data"]), 100)
 
-    def test_example_dashboard_has_separate_local_and_global_data_surfaces(self) -> None:
-        html = self.client.get("/example/").content.decode()
-        self.assertIn('id="cm-spec-example_orders_section"', html)
-        self.assertIn('id="cm-spec-example_analytics_section"', html)
-        self.assertIn('data-cm-search-backend="client"', html)
-        self.assertIn('data-cm-search-backend="server"', html)
-        orders_markup = html.split('id="cm-spec-example_orders_section"', 1)[1].split(
-            'id="cm-spec-example_analytics_section"', 1
-        )[0]
-        self.assertNotIn("cm-export-btn", orders_markup)
-        for contract_id in (
-            '&quot;id&quot;: &quot;example_orders_section&quot;',
-            '&quot;id&quot;: &quot;example_analytics_section&quot;',
-            '&quot;id&quot;: &quot;orders_overview_row&quot;',
-            '&quot;id&quot;: &quot;analytics_summary_row&quot;',
-        ):
-            self.assertIn(contract_id, html)
-
-    def test_ag_grid_toolbar_has_region_filter_and_current_slice_exports(self) -> None:
-        html = self.client.get("/data-grid/?region=West").content.decode()
-        self.assertIn('data-filter-id="region"', html)
-        self.assertIn('data-filter-type="multiselect"', html)
-        self.assertIn('"agFilter": "smart"', html)
-        self.assertIn('href="/grid/export/pdf/?builder=sales_grid', html)
-        self.assertIn('href="/grid/export/xlsx/?builder=sales_grid', html)
-        payload = self.client.get("/data-grid/rows/?startRow=0&endRow=100&region=West").json()
-        self.assertEqual(payload["lastRow"], 300)
-        self.assertTrue(all(row["region"] == "West" for row in payload["data"]))
-
-    def test_ag_grid_page_exposes_scoped_browser_local_page_state_demo(self) -> None:
-        html = self.client.get("/data-grid/").content.decode()
-        self.assertIn('data-cm-page-state-scope="ag-grid-showcase"', html)
-        self.assertIn('data-page-state-demo', html)
-        self.assertIn('data-page-state-toggle', html)
-        self.assertIn('GridView.PageState.forRoot', html)
-
-    def test_simple_table_server_contract_has_smart_search_filter_page_size_and_exports(
-        self,
-    ) -> None:
-        response = self.client.get("/simple/?q=mouse+1&category=Accessories&page_size=10")
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Wireless Mouse 1", html)
-        self.assertNotIn("USB-C Hub 1", html)
-        self.assertIn('page_size=10', html)
-        self.assertIn('Per page', html)
-        self.assertIn('href="/grid/export/pdf/?builder=products_simple', html)
-        self.assertIn('href="/grid/export/xlsx/?builder=products_simple', html)
-        self.assertIn('data-filter-param="category"', html)
-
-    def test_theme_toggle_is_available(
-        self,
-    ) -> None:
-        html = self.client.get("/example/").content.decode()
-        self.assertIn('id="theme-toggle"', html)
-
-    def test_install_combines_django_integration_and_legacy_route_redirects(self) -> None:
-        response = self.client.get("/integration/")
-        self.assertRedirects(response, "/install/", fetch_redirect_response=False)
-        html = self.client.get("/install/").content.decode()
-        for text in (
-            "Register the backend and load its assets once",
-            "Build the data in the host, declare the interface in the spec",
-            "Reuse one request-aware loader",
-        ):
-            self.assertIn(text, html)
-
-    def test_install_page_and_footer_expose_distribution_and_host_setup(self) -> None:
-        html = self.client.get("/install/").content.decode()
-        for text in (
-            "https://pypi.org/project/grid-view-spec/",
-            "https://github.com/alpiua/grid-view-spec",
-            "grid_view_spec.backends.django",
-            "Starlette",
-            "grid-view-spec[django]",
-            "grid-view-spec[starlette]",
-            "page_route(spec, rows)",
-            "not optimized for mobile devices",
-        ):
-            self.assertIn(text, html)
-
-    def test_showcase_pages_only_display_concrete_implementation_contracts(self) -> None:
-        expected_contract_lines = {
-            "/simple/": "page = load_simple_table_page(request)",
-            "/data-grid/": "spec, rows = load_ag_grid_page(request)",
-            "/filters/": "page = load_filter_lab_page(request)",
-            "/workflows/": "spec, rows = load_workflow_page()",
-            "/composition/": "spec = build_composition_spec()",
-            "/products/": "spec, rows = build_product_catalog_spec(request)",
-            "/product-tree/": "spec, records = build_product_tree_spec()",
-            "/example/": "&quot;id&quot;: &quot;example_orders_section&quot;",
+def table_rows(dom: Node, block_id: str = "") -> list[dict[str, str]]:
+    """Body rows of a rendered simple table as ``{column key: cell text}``."""
+    scope = dom.one(id=f"block-{block_id}") if block_id else dom
+    return [
+        {
+            # An editable cell also holds its hidden editor; the visible part is the view span.
+            cell.attrs["data-cm-col-key"]: (cell.select(cls="cm-cell-edit-view") or [cell])[0].text
+            for cell in row.select("td", data_cm_col_key=True)
         }
-        for path, line in expected_contract_lines.items():
-            html = self.client.get(path).content.decode()
-            self.assertIn("rendered spec (exact wire contract)", html.lower(), path)
-            self.assertIn(line if path == "/example/" else "&quot;layout&quot;", html, path)
-            contract_markup = html.split('<details class="contract"', maxsplit=1)[1].split(
-                "</details>", maxsplit=1
-            )[0]
-            self.assertNotIn("…", contract_markup, path)
-            self.assertNotIn("...", contract_markup, path)
+        for row in scope.select("tr", data_cm_row_id=True)
+    ]
 
-    def test_composition_contract_contains_its_actual_layout_and_blocks(self) -> None:
-        html = self.client.get("/composition/").content.decode()
-        contract_markup = html.split('<details class="contract"', maxsplit=1)[1].split(
-            "</details>", maxsplit=1
-        )[0]
-        for value in (
-            '&quot;id&quot;: &quot;composition&quot;',
-            '&quot;id&quot;: &quot;root&quot;',
-            '&quot;composition_kpi_area&quot;',
-            '&quot;composition_charts_area&quot;',
-            '&quot;composition_tables_area&quot;',
-            '&quot;composition_mixed_area&quot;',
-            '&quot;composition_tabs&quot;',
-            '&quot;composition_orders&quot;',
+
+def export_links(dom: Node) -> dict[str, set[str]]:
+    """Export format -> distinct hrefs (the toolbar repeats its actions for narrow screens)."""
+    links: dict[str, set[str]] = {}
+    for link in dom.select("a"):
+        match = re.match(r"/grid/export/(\w+)/", str(link.attrs.get("href") or ""))
+        if match:
+            links.setdefault(match.group(1), set()).add(str(link.attrs["href"]))
+    return links
+
+
+def facet_counts(dom: Node, param: str) -> dict[str, int]:
+    """Option value -> count shown in one multiselect filter."""
+    control = dom.one(data_filter_param=param)
+    return {
+        str(option.attrs["value"]): int(str(option.attrs["data-cm-facet-count"]))
+        for option in control.select("input", data_cm_facet_count=True)
+    }
+
+
+def kpi_values(dom: Node) -> dict[str, str]:
+    """Label -> value of every KPI card or summary card on the page."""
+    values = {}
+    for card in dom.select(cls="cm-kpi-body"):
+        values[card.select(cls="cm-kpi-label")[0].text] = card.select(cls="cm-kpi-value")[0].text
+    return values
+
+
+def usd(amount: float, digits: int = 0) -> str:
+    return f"${amount:,.{digits}f}"
+
+
+def specs_rendered_by(response) -> list[GridViewSpec]:
+    """Every GridViewSpec a view handed to its templates."""
+    found: dict[int, GridViewSpec] = {}
+    for context in response.context or ():
+        for layer in context.dicts:
+            for value in layer.values():
+                candidates = (value, getattr(value, "spec", None))
+                for item in candidates:
+                    if isinstance(item, GridViewSpec):
+                        found[id(item)] = item
+    return list(found.values())
+
+
+class SitePagesTests(SimpleTestCase):
+    """Read-only matrix over every page: fetched once, asserted per concern."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        client = Client()
+        cls.responses = {path: client.get(path) for path in ALL_PATHS}
+        cls.pages = {
+            path: parse(response.content) for path, response in cls.responses.items() if response.status_code == 200
+        }
+
+    def test_every_page_renders_inside_the_shell_with_its_nav_entry_current(self) -> None:
+        for path in ALL_PATHS:
+            with self.subTest(path=path):
+                self.assertEqual(self.responses[path].status_code, 200)
+                dom = self.pages[path]
+                self.assertEqual(dom.one("html").attrs["lang"], "en")
+                self.assertTrue(dom.one("h1").text)
+                current = dom.one("nav", id="site-nav").select("a", aria_current="page")
+                expected = "/elements/tables/" if path.startswith("/elements/") else path
+                self.assertEqual([link.attrs["href"] for link in current], [expected])
+
+    def test_sidebar_links_to_every_page_exactly_once(self) -> None:
+        nav = self.pages["/"].one("nav", id="site-nav")
+        internal = [link.attrs["href"] for link in nav.select("a") if str(link.attrs["href"]).startswith("/")]
+        self.assertEqual(tuple(internal), NAV_PATHS)
+
+    def test_showcase_pages_render_a_spec_root_and_prose_pages_do_not(self) -> None:
+        for path in ALL_PATHS:
+            with self.subTest(path=path):
+                roots = self.pages[path].one("main").select(data_cm_grid_view_spec=True)
+                if path in PROSE_PATHS:
+                    self.assertEqual(roots, [])
+                else:
+                    self.assertTrue(roots)
+                    self.assertTrue(all(root.attrs.get("data-spec-id") for root in roots))
+
+    def test_every_spec_a_page_renders_passes_validation(self) -> None:
+        for path in ALL_PATHS:
+            if path in PROSE_PATHS:
+                continue
+            with self.subTest(path=path):
+                specs = specs_rendered_by(self.responses[path])
+                self.assertTrue(specs)
+                for spec in specs:
+                    result = validate_spec(spec)
+                    self.assertTrue(result.ok, [(item.code, item.message) for item in result.diagnostics])
+                rendered_ids = {
+                    root.attrs["data-spec-id"] for root in self.pages[path].select(data_cm_grid_view_spec=True)
+                }
+                self.assertLessEqual(rendered_ids, {spec.id for spec in specs})
+
+    def test_every_chart_follows_the_page_theme(self) -> None:
+        charts_seen = 0
+        for path in ALL_PATHS:
+            for chart in self.pages[path].select(data_cm_chart_config=True):
+                with self.subTest(path=path, chart=chart.attrs.get("data-cm-chart-id")):
+                    config = json.loads(str(chart.attrs["data-cm-chart-config"]))
+                    self.assertEqual(config.get("echartsTheme"), "auto")
+                    charts_seen += 1
+        # Home, dashboard (4), composition (3), playground, catalog charts (4) and layout.
+        self.assertGreaterEqual(charts_seen, 14)
+
+    def test_no_page_loads_media_from_another_host(self) -> None:
+        for path in ALL_PATHS:
+            with self.subTest(path=path):
+                dom = self.pages[path]
+                media = [
+                    str(node.attrs.get(attr) or "")
+                    for node in dom
+                    if node.tag in ("img", "source", "video", "picture", "image", "object", "embed")
+                    for attr in ("src", "srcset", "poster", "href", "data", "data-src")
+                ]
+                media += [str(node.attrs["href"]) for node in dom.select("link", rel="icon")]
+                self.assertEqual([url for url in media if re.match(r"(https?:)?//", url)], [])
+                inline_css = " ".join(str(node.attrs.get("style") or "") for node in dom)
+                inline_css += " ".join(node.text for node in dom.select("style"))
+                self.assertNotRegex(inline_css, r"url\(\s*['\"]?(https?:)?//")
+        gallery = self.pages["/elements/gallery/"].one("main").select("img")
+        self.assertTrue(gallery)
+        self.assertTrue(all(str(image.attrs["src"]).startswith("/static/") for image in gallery))
+
+    def test_navigation_and_headings_contain_no_emoji(self) -> None:
+        for path in ALL_PATHS:
+            with self.subTest(path=path):
+                dom = self.pages[path]
+                texts = [dom.one("nav", id="site-nav").text, dom.one("header", cls="app-bar").text]
+                texts += [node.text for node in dom if node.tag in ("h1", "h2", "h3", "h4", "h5", "h6", "title")]
+                self.assertEqual([text for text in texts if _EMOJI.search(text)], [])
+
+    def test_money_columns_of_server_rendered_tables_show_dollars(self) -> None:
+        tables = {
+            "/simple/": ("products_table", "price", 10),
+            "/products/": ("catalog_table", "price", 36),
+            "/example/": ("example_worklist", "amount", 10),
+            "/filters/": ("filter_lab_orders", "amount", 12),
+            "/workflows/": ("workflow_orders", "amount", 15),
+            "/elements/tables/": ("", "price", 1),
+        }
+        for path, (block_id, column, minimum) in tables.items():
+            with self.subTest(path=path):
+                cells = [row[column] for row in table_rows(self.pages[path], block_id)]
+                self.assertGreaterEqual(len(cells), minimum)
+                for cell in cells:
+                    self.assertRegex(cell, r"^\$\d{1,3}(,\d{3})*\.\d{2}$")
+
+    def test_catalog_pages_show_live_preview_python_and_wire_json(self) -> None:
+        for element in ELEMENTS:
+            with self.subTest(slug=element.slug):
+                dom = self.pages[f"/elements/{element.slug}/"]
+                self.assertEqual(dom.one("h1").text, str(element.label))
+                live, python, wire = (dom.one(id=f"panel-{name}") for name in ("live", "python", "wire"))
+                for name in ("live", "python", "wire", "owns"):
+                    self.assertEqual(dom.one(role="tab", aria_controls=f"panel-{name}").tag, "button")
+                self.assertNotIn("hidden", live.attrs)
+                preview = live.one(data_cm_grid_view_spec=True)
+                self.assertIn("hidden", python.attrs)
+                self.assertRegex(python.one("code").text, r"^def build_\w+\(")
+                document = json.loads(wire.one("pre").text)
+                self.assertEqual(document["id"], preview.attrs["data-spec-id"])
+                self.assertTrue(document["blocks"])
+
+    def test_export_links_cover_exactly_the_builders_under_test(self) -> None:
+        linked = {
+            parse_qs(urlsplit(href).query)["builder"][0]
+            for dom in self.pages.values()
+            for hrefs in export_links(dom).values()
+            for href in hrefs
+        }
+        self.assertEqual(linked, set(EXPORT_BUILDERS))
+
+    def test_formatter_page_converts_one_instant_into_each_declared_timezone(self) -> None:
+        rows = table_rows(self.pages["/formatters/"], "formatter_dates")
+        self.assertGreaterEqual(len(rows), 4)
+        for row in rows:
+            with self.subTest(order=row["number"]):
+                instant = datetime.fromisoformat(row["iso"])
+                self.assertEqual(
+                    row["new_york"], instant.astimezone(ZoneInfo("America/New_York")).strftime("%m/%d/%Y %H:%M:%S")
+                )
+                self.assertEqual(row["kyiv"], instant.astimezone(ZoneInfo("Europe/Kyiv")).strftime("%d.%m.%Y %H:%M:%S"))
+                self.assertEqual(row["tokyo_time"], instant.astimezone(ZoneInfo("Asia/Tokyo")).strftime("%H:%M:%S"))
+
+    def test_mcp_page_shows_a_real_validation_envelope_and_install_page_the_django_path(self) -> None:
+        mcp = self.pages["/mcp/"].one("main").text
+        for expected in ("gridview_validate", "gridview_apply_patch", "missing_block"):
+            self.assertIn(expected, mcp)
+        install = self.pages["/install/"].one("main").text
+        for expected in ("grid-view-spec[django]", "grid_view_spec.backends.django", "render_grid_view_spec"):
+            self.assertIn(expected, install)
+
+
+class RoutingAndLanguageTests(SimpleTestCase):
+    def test_unknown_routes_and_legacy_redirects(self) -> None:
+        self.assertEqual(self.client.get("/elements/no-such-component/").status_code, 404)
+        self.assertEqual(self.client.get("/all-in/").status_code, 404)
+        self.assertRedirects(self.client.get("/integration/"), "/install/", fetch_redirect_response=False)
+        for slug, target in ELEMENT_ALIASES.items():
+            with self.subTest(slug=slug):
+                self.assertRedirects(
+                    self.client.get(f"/elements/{slug}/"), f"/elements/{target}/", fetch_redirect_response=False
+                )
+
+    def test_language_switch_changes_the_document_language_and_back(self) -> None:
+        for language in ("uk", "en"):
+            with self.subTest(language=language):
+                switched = self.client.post("/i18n/setlang/", {"language": language, "next": "/simple/"})
+                self.assertRedirects(switched, "/simple/", fetch_redirect_response=False)
+                for path in ("/simple/", "/example/", "/elements/charts/"):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    dom = parse(response.content)
+                    self.assertEqual(dom.one("html").attrs["lang"], language)
+                    self.assertTrue(dom.one("main").select(data_cm_grid_view_spec=True))
+
+    def test_reset_links_clear_per_visitor_state(self) -> None:
+        for path, cookie in (
+            ("/workflows/", "demo_workflow"),
+            ("/editing/", "demo_editing"),
+            ("/product-tree/", "demo_product_tree"),
+            ("/collections/", "demo_collections"),
         ):
-            self.assertIn(value, contract_markup)
+            with self.subTest(path=path):
+                response = self.client.get(f"{path}?reset=1")
+                self.assertRedirects(response, path, fetch_redirect_response=False)
+                self.assertEqual(response.cookies[cookie].value, "")
 
-    def test_schema_renderer_decodes_wire_json_into_tabs_chart_table_and_filters(self) -> None:
-        html = self.client.get("/schema/").content.decode()
-        for text in (
-            'data-cm-tab-id="visual"',
-            'data-cm-tab-id="table"',
-            'data-block-id="schema_chart"',
-            'data-block-id="schema_table"',
-            "Wire JSON sent to",
-            "Full spec JSON",
-            "All defaults resolved",
-            "&quot;id&quot;: &quot;schema_renderer&quot;",
-            "Typed spec",
-            "Where each tab gets its values",
-            "schema_table.rows + schema_table.columns",
-            "schema_table.rows + schema_table.columns",
-            'data-block-id="schema_header"',
-            'data-block-id="schema_toolbar"',
-            'class="cm-export-btn cm-export-btn--pdf"',
-            'class="cm-export-btn cm-export-btn--xlsx"',
-            'id="col-selector-btn-schema_table"',
-            'data-filter-id="schema_state_filter"',
-            'class="schema-json-expand"',
-            "AI analytics assistant",
-            "MCP or external producer",
-        ):
-            self.assertIn(text, html)
 
-    def test_fragment_lazy_form_and_export_routes(self) -> None:
-        fragment = self.client.get("/filters/fragment/?status=shipped")
-        self.assertEqual(fragment.status_code, 200)
-        self.assertIn('data-filter-param="region"', fragment.content.decode())
-        lazy = self.client.get(
-            "/grid/lazy/?page=demo-composition&block_id=composition_kpi"
-        )
-        self.assertEqual(lazy.status_code, 200)
-        self.assertIn("composition_kpi", lazy.content.decode())
+class DatasetTests(SimpleTestCase):
+    def test_orders_are_deterministic_and_internally_consistent(self) -> None:
+        orders = get_orders()
+        self.assertEqual(len(orders), 2400)
+        self.assertEqual(get_orders.__wrapped__(), orders)
+        products = {product["sku"]: product for product in get_products()}
+        customers = {customer["name"]: customer for customer in get_customers()}
+        self.assertEqual((len(products), len(customers)), (36, 22))
+        self.assertEqual([order["id"] for order in orders], list(range(1, 2401)))
+        self.assertEqual([order["date"] for order in orders], sorted(order["date"] for order in orders))
+        for order in orders:
+            product, customer = products[order["sku"]], customers[order["customer"]]
+            self.assertEqual(order["amount"], round(order["qty"] * order["unit_price"], 2))
+            self.assertGreater(order["qty"], 0)
+            self.assertEqual(
+                (order["product"], order["category"], order["unit_price"]),
+                (product["name"], product["category"], product["price"]),
+            )
+            self.assertEqual(
+                (order["region"], order["country"], order["channel"]),
+                (customer["region"], customer["country"], customer["channel"]),
+            )
+        self.assertEqual({order["status"] for order in orders}, set(ORDER_STATUSES))
+        self.assertEqual({order["region"] for order in orders}, set(REGIONS))
+        self.assertEqual({order["channel"] for order in orders}, set(CHANNELS))
+        self.assertEqual({product["category"] for product in products.values()}, set(CATEGORIES))
+
+    def test_aggregates_add_up_to_the_order_book(self) -> None:
+        orders = get_orders()
+        total = sum(order["amount"] for order in orders)
+        months = revenue_by_month(orders)
+        self.assertEqual(len(months), 12)
+        self.assertAlmostEqual(sum(month["revenue"] for month in months), total, places=2)
+        self.assertEqual(sum(month["orders"] for month in months), len(orders))
+        self.assertEqual(sum(month["units"] for month in months), sum(order["qty"] for order in orders))
+        for key, values in (("region", REGIONS), ("category", CATEGORIES), ("channel", CHANNELS)):
+            with self.subTest(key=key):
+                groups = sum_by(orders, key)
+                self.assertEqual({group[key] for group in groups}, set(values))
+                self.assertAlmostEqual(sum(group["revenue"] for group in groups), total, places=2)
+                self.assertEqual(sum(group["orders"] for group in groups), len(orders))
+                self.assertEqual(groups, sorted(groups, key=lambda group: -group["revenue"]))
+        self.assertEqual([order["id"] for order in get_recent_orders(3)], [2400, 2399, 2398])
+
+
+class OrdersGridEndpointTests(SimpleTestCase):
+    """``/data-grid/rows/``: the host side of the AG Grid infinite row model."""
+
+    def rows(self, **params: object) -> dict:
+        query = {key: value if isinstance(value, str) else json.dumps(value) for key, value in params.items()}
+        response = self.client.get("/data-grid/rows/", query)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_blocks_are_sliced_by_start_and_end_row(self) -> None:
+        orders = get_orders()
+        cases = {(0, 100): 100, (100, 150): 50, (2350, 2450): 50, (2400, 2500): 0}
+        for (start, end), size in cases.items():
+            with self.subTest(start=start, end=end):
+                payload = self.rows(startRow=str(start), endRow=str(end))
+                self.assertEqual(payload["lastRow"], 2400)
+                self.assertEqual([row["id"] for row in payload["data"]], [o["id"] for o in orders[start:end]])
+                self.assertEqual(len(payload["data"]), size)
+        first = self.rows(startRow="0", endRow="1")["data"][0]
+        self.assertEqual(first["status"], STATUS_NAMES[orders[0]["status"]])
+        self.assertEqual(first["amount"], orders[0]["amount"])
+
+    def test_sort_model_orders_the_whole_result_before_slicing(self) -> None:
+        orders = get_orders()
+        for column, direction in (("amount", "desc"), ("amount", "asc"), ("customer", "asc"), ("date", "desc")):
+            with self.subTest(column=column, direction=direction):
+                payload = self.rows(startRow="0", endRow="40", sort=[{"colId": column, "sort": direction}])
+                values = [row[column] for row in payload["data"]]
+                expected = sorted((order[column] for order in orders), reverse=direction == "desc")[:40]
+                self.assertEqual(values, expected)
+                self.assertEqual(payload["lastRow"], 2400)
+
+    def test_filters_and_search_narrow_rows_and_the_reported_total(self) -> None:
+        orders = get_orders()
+        europe = [o for o in orders if o["region"] == "Europe"]
+        europe_shipped = [o for o in europe if o["status"] == "shipped"]
+        tents = [o for o in orders if o["category"] == "Tents"]
+        big = [o for o in orders if o["amount"] > 2000]
+        cases = {
+            "set filter": ({"filters": {"region": {"values": ["Europe"]}}}, europe),
+            "two set filters": (
+                {"filters": {"region": {"values": ["Europe"]}, "status": {"values": ["Shipped"]}}},
+                europe_shipped,
+            ),
+            "toolbar category": ({"category": "Tents"}, tents),
+            "numeric expression": ({"filters": {"amount": {"filterType": "cm-expr", "expr": ">2000"}}}, big),
+            "scoped search": ({"q": "region:Europe"}, europe),
+            "unknown column filter is ignored": ({"filters": {"nope": {"values": ["x"]}}}, list(orders)),
+            "malformed filter json is ignored": ({"filters": "{not json"}, list(orders)),
+        }
+        for name, (params, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertTrue(0 < len(expected))
+                payload = self.rows(startRow="0", endRow="3000", **params)
+                self.assertEqual(payload["lastRow"], len(expected))
+                self.assertEqual([row["id"] for row in payload["data"]], [order["id"] for order in expected])
+
+    def test_free_text_search_matches_any_searchable_column(self) -> None:
+        payload = self.rows(startRow="0", endRow="3000", q="ridgeline")
+        expected = [order["id"] for order in get_orders() if "ridgeline" in order["product"].lower()]
+        self.assertEqual([row["id"] for row in payload["data"]], expected)
+        self.assertEqual(payload["lastRow"], len(expected))
+        self.assertEqual(self.rows(q="no-such-term-anywhere"), {"data": [], "lastRow": 0})
+
+    def test_set_filter_dictionary_counts_follow_the_other_filters_but_not_its_own(self) -> None:
+        orders = get_orders()
+        everything = self.rows(action="dictionary", field="region")["values"]
+        self.assertEqual([item["value"] for item in everything], list(REGIONS))
+        self.assertEqual({i["value"]: i["count"] for i in everything}, Counter(o["region"] for o in orders))
+        narrowed = self.rows(
+            action="dictionary",
+            field="region",
+            filters={"region": {"values": ["Europe"]}, "channel": {"values": ["Online"]}},
+        )["values"]
         self.assertEqual(
-            self.client.post(
-                "/workflows/edit/1/",
-                data='{"status": "shipped"}',
-                content_type="application/json",
-            ).json()["status"],
-            "ok",
+            {item["value"]: item["count"] for item in narrowed},
+            Counter(o["region"] for o in orders if o["channel"] == "Online"),
+        )
+        statuses = self.rows(action="dictionary", field="status")["values"]
+        self.assertEqual([item["value"] for item in statuses], [STATUS_NAMES[s] for s in ORDER_STATUSES])
+        rejected = self.client.get("/data-grid/rows/", {"action": "dictionary", "field": "customer"})
+        self.assertEqual(rejected.status_code, 400)
+
+    def test_page_declares_the_datasource_and_exports_for_the_selected_category(self) -> None:
+        dom = parse(self.client.get("/data-grid/?category=Tents,Packs").content)
+        checked = [
+            option.attrs["value"]
+            for option in dom.one(data_filter_param="category").select("input", checked=True)
+        ]
+        self.assertEqual(checked, ["Tents", "Packs"])
+        exports = export_links(dom)
+        self.assertEqual(set(exports), {"pdf", "xlsx"})
+        for hrefs in exports.values():
+            self.assertTrue(all("builder=sales_grid" in href for href in hrefs))
+
+
+class ProductTableTests(SimpleTestCase):
+    """``/simple/``: search, filters, and paging are query parameters handled by the host."""
+
+    def test_query_parameters_select_the_rendered_rows(self) -> None:
+        products = get_products()
+        skus = [product["sku"] for product in products]
+        climbing = [p["sku"] for p in products if p["category"] == "Climbing"]
+        out_of_stock = [p["sku"] for p in products if p["stock"] == 0]
+        cases = {
+            "default page": ("", skus[:10], 36),
+            "second page": ("?page=2", skus[10:20], 36),
+            "page size": ("?page_size=20&page=2", skus[20:36], 36),
+            "page past the end clamps": ("?page=99", skus[30:36], 36),
+            "unsupported page size falls back": ("?page_size=7", skus[:10], 36),
+            "non-numeric page falls back": ("?page=abc", skus[:10], 36),
+            "category filter": ("?category=Climbing", climbing, len(climbing)),
+            "availability filter": ("?availability=Out+of+stock&page_size=50", out_of_stock, len(out_of_stock)),
+            "scoped search": ("?q=category:Climbing", climbing, len(climbing)),
+            "numeric search": (
+                "?q=price:>500",
+                [p["sku"] for p in products if p["price"] > 500],
+                sum(p["price"] > 500 for p in products),
+            ),
+            "search and filter combine": (
+                "?q=harness&category=Climbing",
+                [p["sku"] for p in products if "Harness" in p["name"]],
+                2,
+            ),
+            "no match": ("?q=zzzz", [], 0),
+        }
+        for name, (query, expected, total) in cases.items():
+            for endpoint in ("/simple/", "/simple/fragment/"):
+                with self.subTest(case=name, endpoint=endpoint):
+                    response = self.client.get(endpoint + query)
+                    self.assertEqual(response.status_code, 200)
+                    dom = parse(response.content)
+                    self.assertEqual([row["sku"] for row in table_rows(dom, "products_table")], expected)
+                    self.assertEqual(
+                        int(dom.one(data_cm_pagination_total=True).attrs["data-cm-pagination-total"]), total
+                    )
+                    self.assertEqual(bool(dom.select("nav", id="site-nav")), endpoint == "/simple/")
+
+    def test_filter_state_is_echoed_in_controls_and_export_links(self) -> None:
+        dom = parse(self.client.get("/simple/?q=tent&category=Tents").content)
+        search = dom.one(id="block-products_toolbar").select("input", type="search")
+        self.assertEqual([box.attrs["value"] for box in search], ["tent"])
+        selected = dom.one(data_filter_param="category").select("input", checked=True)
+        self.assertEqual([option.attrs["value"] for option in selected], ["Tents"])
+        exports = export_links(dom)
+        self.assertEqual(set(exports), {"pdf", "xlsx"})
+        for hrefs in exports.values():
+            for href in hrefs:
+                for state in ("builder=products_simple", "q=tent", "category=Tents"):
+                    self.assertIn(state, href)
+
+
+class DashboardAndFacetTests(SimpleTestCase):
+    """``/example/`` and ``/filters/``: every number comes from one filtered slice."""
+
+    def test_dashboard_kpis_and_order_list_follow_the_filters(self) -> None:
+        orders = tuple(reversed(get_orders()))
+        cases = {
+            "": orders,
+            "?region=Europe": [o for o in orders if o["region"] == "Europe"],
+            "?region=Europe&region=Asia-Pacific&status=returned": [
+                o for o in orders if o["region"] in ("Europe", "Asia-Pacific") and o["status"] == "returned"
+            ],
+            "?category=Tents,Packs&channel=Online": [
+                o for o in orders if o["category"] in ("Tents", "Packs") and o["channel"] == "Online"
+            ],
+            "?q=tent%2Beurope": [o for o in orders if "tent" in o["product"].lower() and o["region"] == "Europe"],
+            "?region=Europe&page=2&page_size=25": [o for o in orders if o["region"] == "Europe"],
+        }
+        for query, expected in cases.items():
+            with self.subTest(query=query):
+                dom = parse(self.client.get("/example/" + query).content)
+                revenue = sum(order["amount"] for order in expected)
+                kpis = kpi_values(dom.one(id="dashboard-summary"))
+                self.assertEqual(kpis["Revenue"], usd(revenue))
+                self.assertEqual(kpis["Orders"], f"{len(expected):,}")
+                self.assertEqual(kpis["Average order value"], usd(revenue / len(expected), 2))
+                page, size = (2, 25) if "page=2" in query else (1, 10)
+                listed = [row["number"] for row in table_rows(dom.one(id="dashboard-orders"))]
+                self.assertEqual(listed, [o["number"] for o in expected[(page - 1) * size : page * size]])
+                total = dom.one(id="dashboard-orders").one(data_cm_pagination_total=True)
+                self.assertEqual(int(total.attrs["data-cm-pagination-total"]), len(expected))
+
+    def test_dashboard_with_no_matching_orders_renders_placeholders(self) -> None:
+        response = self.client.get("/example/?q=zzzz")
+        self.assertEqual(response.status_code, 200)
+        dom = parse(response.content)
+        kpis = kpi_values(dom.one(id="dashboard-summary"))
+        self.assertEqual((kpis["Revenue"], kpis["Orders"], kpis["Average order value"]), ("$0", "0", "—"))
+        self.assertEqual(table_rows(dom.one(id="dashboard-orders")), [])
+
+    def test_dashboard_htmx_requests_return_only_the_parts_that_change(self) -> None:
+        filtered = parse(self.client.get("/example/?region=Europe", headers={"HX-Request": "true"}).content)
+        self.assertEqual(filtered.select("nav", id="site-nav"), [])
+        self.assertEqual(
+            {root.attrs["data-spec-id"] for root in filtered.select(data_cm_grid_view_spec=True)},
+            {"example_dashboard", "example_orders"},
+        )
+        self.assertTrue(filtered.one(id="dashboard-orders").attrs.get("hx-swap-oob"))
+        paged = parse(
+            self.client.get(
+                "/example/?region=Europe&page=2", headers={"HX-Request": "true", "HX-Target": "dashboard-orders"}
+            ).content
         )
         self.assertEqual(
-            self.client.get("/grid/export/pdf/?builder=sales_dashboard").status_code,
-            200,
+            [root.attrs["data-spec-id"] for root in paged.select(data_cm_grid_view_spec=True)], ["example_orders"]
         )
+        europe = [o["number"] for o in reversed(get_orders()) if o["region"] == "Europe"]
+        self.assertEqual([row["number"] for row in table_rows(paged)], europe[10:20])
+        restored = parse(
+            self.client.get(
+                "/example/", headers={"HX-Request": "true", "HX-History-Restore-Request": "true"}
+            ).content
+        )
+        self.assertTrue(restored.select("nav", id="site-nav"))
+
+    def test_facet_counts_apply_every_other_filter_but_not_their_own(self) -> None:
+        samples = {"/example/": tuple(get_orders()), "/filters/": get_recent_orders(400)}
+        selections = (
+            {},
+            {"region": ["Europe"]},
+            {"region": ["Europe", "Latin America"], "status": ["shipped"]},
+            {"category": ["Lighting"], "channel": ["Retail"]},
+        )
+        for path, sample in samples.items():
+            for selection in selections:
+                with self.subTest(path=path, selection=selection):
+                    dom = parse(self.client.get(path, selection).content)
+                    for param in ("region", "status", "category", "channel"):
+                        others = {key: values for key, values in selection.items() if key != param}
+                        reachable = [o for o in sample if all(o[key] in values for key, values in others.items())]
+                        expected = Counter(order[param] for order in reachable)
+                        shown = facet_counts(dom, param)
+                        self.assertEqual({value: count for value, count in shown.items() if count}, dict(expected))
+                        checked = dom.one(data_filter_param=param).select("input", checked=True)
+                        self.assertEqual([box.attrs["value"] for box in checked], selection.get(param, []))
+
+    def test_selected_option_without_matches_stays_checked(self) -> None:
+        dom = parse(self.client.get("/filters/?category=Lighting&channel=Retail&status=returned").content)
+        self.assertEqual(facet_counts(dom, "status")["returned"], 0, "precondition: selected option has no matches")
+        option = dom.one(data_filter_param="status").one("input", value="returned")
+        self.assertIn("checked", option.attrs)
+
+    def test_filter_lab_summary_and_rows_follow_the_selection(self) -> None:
+        sample = get_recent_orders(400)
+        cases = {
+            "": sample,
+            "?region=Europe": [o for o in sample if o["region"] == "Europe"],
+            "?region=Europe&status=shipped&page=2": [
+                o for o in sample if o["region"] == "Europe" and o["status"] == "shipped"
+            ],
+        }
+        for query, expected in cases.items():
+            for endpoint, headers in (
+                ("/filters/", {}),
+                ("/filters/", {"HX-Request": "true"}),
+                ("/filters/fragment/", {}),
+            ):
+                with self.subTest(query=query, endpoint=endpoint, htmx=bool(headers)):
+                    dom = parse(self.client.get(endpoint + query, headers=headers).content)
+                    cards = kpi_values(dom)
+                    self.assertEqual(cards["Matching orders"], f"{len(expected):,}")
+                    self.assertEqual(cards["Matching revenue"], usd(sum(o["amount"] for o in expected)))
+                    page = 2 if "page=2" in query else 1
+                    self.assertEqual(
+                        [row["number"] for row in table_rows(dom, "filter_lab_orders")],
+                        [o["number"] for o in expected[(page - 1) * 12 : page * 12]],
+                    )
+                    self.assertEqual(bool(dom.select("nav", id="site-nav")), endpoint == "/filters/" and not headers)
+
+    def test_filter_lab_selection_without_orders_disables_dead_options(self) -> None:
+        sample = get_recent_orders(400)
+        dom = parse(self.client.get("/filters/?status=returned").content)
+        alive = {o["region"] for o in sample if o["status"] == "returned"}
+        for option in dom.one(data_filter_param="region").select("input", data_cm_facet_count=True):
+            with self.subTest(region=option.attrs["value"]):
+                self.assertEqual("disabled" in option.attrs, option.attrs["value"] not in alive)
+
+
+class WorkflowEditTests(SimpleTestCase):
+    """``/workflows/edit/<id>/``: the host accepts or rejects each status change."""
+
+    def page_rows(self) -> dict[int, dict]:
+        return {row["id"]: row for row in self.client.get("/workflows/").context["rows"]}
+
+    def post(self, order_id: int, body: object):
+        data = body if isinstance(body, str) else json.dumps(body)
+        return self.client.post(f"/workflows/edit/{order_id}/", data=data, content_type="application/json")
+
+    def order_with(self, status: str) -> int:
+        return next(order_id for order_id, row in self.page_rows().items() if row["status"] == status)
+
+    def test_page_lists_orders_of_every_status(self) -> None:
+        rows = self.page_rows()
+        self.assertEqual(Counter(row["status"] for row in rows.values()), dict.fromkeys(ORDER_STATUSES, 3))
+        dom = parse(self.client.get("/workflows/").content)
+        shown = table_rows(dom, "workflow_orders")
+        self.assertEqual([row["number"] for row in shown], [row["number"] for row in rows.values()])
+        self.assertEqual([row["status"] for row in shown], [STATUS_NAMES[row["status"]] for row in rows.values()])
+
+    def test_allowed_transitions_are_saved_for_this_visitor_only(self) -> None:
+        order_id = self.order_with("pending")
+        for status in ("processing", "shipped", "delivered", "returned"):
+            with self.subTest(status=status):
+                response = self.post(order_id, {"status": status})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json(), {"status": "ok", "id": order_id, "status_value": status})
+                self.assertEqual(self.page_rows()[order_id]["status"], status)
+        self.assertEqual({row["id"]: row for row in Client().get("/workflows/").context["rows"]}[order_id]["status"], "pending")
+
+    def test_rejected_changes_answer_400_and_leave_the_order_unchanged(self) -> None:
+        pending, delivered, returned = (self.order_with(s) for s in ("pending", "delivered", "returned"))
+        unknown = max(order["id"] for order in get_orders()) + 1
+        before = self.page_rows()
+        cases = {
+            "skips a step": (pending, {"status": "delivered"}),
+            "moves backwards": (delivered, {"status": "pending"}),
+            "same status": (pending, {"status": "pending"}),
+            "terminal status": (returned, {"status": "delivered"}),
+            "unknown status": (pending, {"status": "lost"}),
+            "missing status": (pending, {}),
+            "non-string status": (pending, {"status": 3}),
+            "array body": (pending, ["processing"]),
+            "not json": (pending, "status=processing"),
+            "order outside the sample": (unknown, {"status": "processing"}),
+            "order not on this page": (1, {"status": "returned"}),
+        }
+        for name, (order_id, body) in cases.items():
+            with self.subTest(case=name):
+                response = self.post(order_id, body)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["status"], "error")
+                self.assertTrue(response.json()["detail"])
+                self.assertNotIn("demo_workflow", response.cookies)
+        self.assertEqual(self.page_rows(), before)
+        self.assertEqual(self.client.get(f"/workflows/edit/{pending}/").status_code, 405)
+
+
+class ProductTreeTests(SimpleTestCase):
+    """``/product-tree/move/`` and ``/product-tree/details/<id>/``."""
+
+    def move(self, source: str, target: str, position: str):
+        return self.client.post(
+            "/product-tree/move/", {"source_id": source, "target_id": target, "position": position}
+        )
+
+    def detail(self, item_id: str) -> str:
+        response = self.client.get(f"/product-tree/details/{item_id}/")
+        self.assertEqual(response.status_code, 200)
+        return parse(response.content).text
+
+    def test_details_for_products_categories_and_unknown_items(self) -> None:
+        product = next(p for p in get_products() if p["sku"] == "CLB-420")
+        sold = [o for o in get_orders() if o["sku"] == "CLB-420"]
+        text = self.detail("CLB-420")
+        for expected in (product["name"], "CLB-420", "Climbing", usd(product["price"], 2), f"{len(sold):,}",
+                         usd(sum(o["amount"] for o in sold))):
+            self.assertIn(expected, text)
+        category = self.detail("category:Climbing")
+        members = [p for p in get_products() if p["category"] == "Climbing"]
+        self.assertIn("7 products", category)
+        for member in members:
+            self.assertIn(member["name"], category)
+        self.assertIn(usd(sum(o["amount"] for o in get_orders() if o["category"] == "Climbing")), category)
+        for missing in ("NOPE-1", "category:Nope"):
+            with self.subTest(item=missing):
+                self.assertEqual(self.client.get(f"/product-tree/details/{missing}/").status_code, 404)
+
+    def test_accepted_moves_rearrange_the_tree_for_this_visitor(self) -> None:
+        moved = self.move("TNT-140", "category:Climbing", "inside")
+        self.assertEqual(moved.status_code, 200)
+        self.assertEqual(moved.json()["products"]["Climbing"][-1], "TNT-140")
+        self.assertNotIn("TNT-140", moved.json()["products"]["Tents"])
+        self.assertIn("8 products", self.detail("category:Climbing"))
+        self.assertIn("5 products", self.detail("category:Tents"))
+        after = self.move("TNT-101", "TNT-121", "after")
+        self.assertEqual(after.json()["products"]["Tents"][:3], ["TNT-102", "TNT-110", "TNT-121"])
+        self.assertEqual(after.json()["products"]["Tents"][3], "TNT-101")
+        reordered = self.move("category:Tents", "category:Camp kitchen", "after")
+        self.assertEqual(reordered.json()["categories"][-1], "Tents")
+        self.assertEqual(reordered.json()["categories"][0], "Sleep systems")
+        tree = parse(self.client.get("/product-tree/").content).one(data_cm_nav_tree="product_tree")
+        self.assertEqual(tree.one(data_node_id="TNT-140").attrs["data-parent-id"], "category:Climbing")
+        untouched = parse(Client().get("/product-tree/").content).one(data_cm_nav_tree="product_tree")
+        self.assertEqual(untouched.one(data_node_id="TNT-140").attrs["data-parent-id"], "category:Tents")
+
+    def test_rejected_moves_answer_400_and_change_nothing(self) -> None:
+        self.assertEqual(self.move("TNT-140", "category:Climbing", "inside").status_code, 200)  # Climbing is now full
+        before = self.move("TNT-101", "TNT-102", "after").json()
+        cases = {
+            "category is full": ("PCK-301", "category:Climbing", "inside"),
+            "full category via a sibling": ("PCK-301", "CLB-401", "after"),
+            "onto itself": ("TNT-101", "TNT-101", "after"),
+            "category into a product": ("category:Tents", "TNT-101", "after"),
+            "category inside a category": ("category:Tents", "category:Packs", "inside"),
+            "product before a category": ("TNT-101", "category:Packs", "after"),
+            "product inside a product": ("TNT-101", "PCK-301", "inside"),
+            "unknown product": ("NOPE-1", "category:Packs", "inside"),
+            "unknown category": ("TNT-101", "category:Nope", "inside"),
+            "unknown target product": ("TNT-101", "NOPE-1", "after"),
+            "missing fields": ("", "", ""),
+        }
+        for name, (source, target, position) in cases.items():
+            with self.subTest(case=name):
+                response = self.move(source, target, position)
+                self.assertEqual(response.status_code, 400)
+                self.assertTrue(response.json()["error"])
+                self.assertNotIn("demo_product_tree", response.cookies)
+        self.assertEqual(self.move("TNT-102", "TNT-101", "after").json()["categories"], before["categories"])
+        self.assertIn("6 products", self.detail("category:Packs"))
+        self.assertEqual(self.client.get("/product-tree/move/").status_code, 405)
+
+    def test_tampered_state_cookie_falls_back_to_the_default_tree(self) -> None:
+        self.client.cookies["demo_product_tree"] = '{"categories":["Tents"],"products":{}}:forged'
+        self.assertIn("6 products", self.detail("category:Tents"))
+        self.assertEqual(self.client.get("/product-tree/").status_code, 200)
+
+
+class CollectionsTests(SimpleTestCase):
+    """``/collections/products/rows/`` and ``/collections/products/assign/``."""
+
+    def rows(self, **params: str) -> dict:
+        response = self.client.get("/collections/products/rows/", params)
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def assign(self, body: object):
+        data = body if isinstance(body, str) else json.dumps(body)
+        return self.client.post("/collections/products/assign/", data=data, content_type="application/json")
+
+    def assignment(self) -> dict[str, str]:
+        return {row["id"]: row["collection_id"] for row in self.rows(endRow="100")["data"]}
+
+    def test_rows_endpoint_pages_sorts_filters_and_searches(self) -> None:
+        products = get_products()
+        everything = self.rows(endRow="100")
+        self.assertEqual(everything["lastRow"], 36)
+        self.assertEqual([row["sku"] for row in everything["data"]], [p["sku"] for p in products])
+        self.assertEqual({row["collection_id"] for row in everything["data"]}, {"spring", "summer", "alpine", "none"})
+        block = self.rows(startRow="10", endRow="15")
+        self.assertEqual([row["sku"] for row in block["data"]], [p["sku"] for p in products[10:15]])
+        self.assertEqual(len(self.rows()["data"]), 36)
+        by_price = self.rows(sort=json.dumps([{"colId": "price", "sort": "desc"}]), endRow="5")
         self.assertEqual(
-            self.client.get("/grid/export/xlsx/?builder=sales_dashboard").status_code,
-            200,
+            [row["price"] for row in by_price["data"]], sorted((p["price"] for p in products), reverse=True)[:5]
         )
+        alpine = self.rows(collection="alpine")
+        self.assertEqual(alpine["lastRow"], len(alpine["data"]))
+        self.assertEqual({row["collection"] for row in alpine["data"]}, {"Alpine & climbing"})
         self.assertEqual(
-            self.client.get("/grid/export/pdf/?builder=sales_grid&region=West").status_code,
-            200,
+            {row["sku"] for row in alpine["data"]},
+            {p["sku"] for p in products if p["category"] == "Climbing"} | {"TNT-130", "PCK-320"},
         )
-        self.assertEqual(
-            self.client.get("/grid/export/xlsx/?builder=schema_renderer&state=Ready").status_code,
-            200,
-        )
-        self.assertEqual(
-            self.client.get("/grid/export/pdf/?builder=example_dashboard").status_code,
-            200,
-        )
+        found = self.rows(q="harness")
+        self.assertEqual([row["sku"] for row in found["data"]], ["CLB-401", "CLB-402"])
 
-    def test_components_catalogue_and_example_dashboard_render_distinct_live_surfaces(self) -> None:
-        components = self.client.get("/").content.decode()
-        for slug in (
-            "tables", "ag-grid", "columns", "currency-formatting", "column-filters", "pagination", "column-settings", "tree",
-            "toolbar", "toolbar-inline", "toolbar-panel", "smart-search", "saved-searches", "exports", "toolbar-icons",
-            "filters", "kpi-cards", "charts", "layout", "inline-edit", "gallery",
-        ):
-            page = self.client.get(f"/elements/{slug}/")
-            self.assertEqual(page.status_code, 200, slug)
-            self.assertIn("How it works", page.content.decode())
-            self.assertIn("Minimal Python contract", page.content.decode())
+    def test_page_shows_drop_targets_with_current_counts(self) -> None:
+        counts = Counter(self.assignment().values())
+        dom = parse(self.client.get("/collections/").content)
+        targets = {t.attrs["data-collection-id"]: t for t in dom.select(data_collection_id=True)}
+        self.assertEqual(set(targets), {"spring", "summer", "alpine", "none"})
+        for key, target in targets.items():
+            with self.subTest(collection=key):
+                self.assertIn(str(counts[key]), target.text.split())
 
-        currency = self.client.get("/elements/currency-formatting/").content.decode()
-        for value in (
-            "1 234,50 ₴",
-            "$1,234.50",
-            "1.234,50 €",
-            "¥1,235",
-            "1 234,50",
-            "Rejected text",
-            "Not supplied",
-        ):
-            self.assertIn(value, currency)
-        self.assertIn("de-DE", currency)
+    def test_valid_assignment_updates_rows_and_counts_for_this_visitor(self) -> None:
+        before = self.assignment()
+        self.assertEqual((before["TNT-101"], before["SLP-201"]), ("none", "none"))
+        response = self.assign({"product_ids": ["TNT-101", "SLP-201"], "collection_id": "summer"})
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual((payload["ok"], payload["updated"]), (True, 2))
+        after = self.assignment()
+        self.assertEqual({sku for sku in after if after[sku] != before[sku]}, {"TNT-101", "SLP-201"})
+        self.assertEqual(payload["counts"], dict(Counter(after.values())))
+        self.assertEqual(self.rows(collection="summer")["lastRow"], Counter(before.values())["summer"] + 2)
+        back = self.assign({"product_ids": ["TNT-101"], "collection_id": "none"})
+        self.assertEqual(back.status_code, 200)
+        self.assertEqual(self.assignment()["TNT-101"], "none")
+        fresh = Client().get("/collections/products/rows/", {"endRow": "100"}).json()["data"]
+        self.assertEqual({row["id"]: row["collection_id"] for row in fresh}, before)
 
-        localized_currency = self.client.get(
-            "/elements/currency-formatting/", HTTP_ACCEPT_LANGUAGE="uk"
-        ).content.decode()
-        self.assertIn("Форматування валют", localized_currency)
-        self.assertIn("de-DE", localized_currency)
-        self.assertIn("Прокрутіть горизонтально, щоб побачити всі вісім прикладів валют.", localized_currency)
+    def test_rejected_assignments_answer_400_and_change_nothing(self) -> None:
+        before = self.assignment()
+        cases = {
+            "unknown collection": {"product_ids": ["TNT-101"], "collection_id": "winter"},
+            "missing collection": {"product_ids": ["TNT-101"]},
+            "empty selection": {"product_ids": [], "collection_id": "alpine"},
+            "missing selection": {"collection_id": "alpine"},
+            "selection is not a list": {"product_ids": "TNT-101", "collection_id": "alpine"},
+            "unknown product": {"product_ids": ["TNT-101", "NOPE-1"], "collection_id": "alpine"},
+            "non-string product": {"product_ids": [101], "collection_id": "alpine"},
+            "array body": ["TNT-101"],
+            "not json": "product_ids=TNT-101",
+        }
+        for name, body in cases.items():
+            with self.subTest(case=name):
+                response = self.assign(body)
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(response.json()["ok"])
+                self.assertTrue(response.json()["error"])
+                self.assertNotIn("demo_collections", response.cookies)
+        self.assertEqual(self.assignment(), before)
+        self.assertEqual(self.client.get("/collections/products/assign/").status_code, 405)
 
-        tree = self.client.get("/elements/tree/").content.decode()
-        self.assertIn('data-cm-nav-tree="taxonomy_tree"', tree)
-        self.assertIn("Wireless Mouse 1", tree)
-        self.assertIn("GridViewNav renders", tree)
 
-        catalog = self.client.get("/products/").content.decode()
-        self.assertIn('data-area-id="catalog_filters_area"', catalog)
-        self.assertIn('data-area-id="catalog_details_area"', catalog)
-        localized_catalog = self.client.get("/products/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
-        self.assertIn("Каталог товарів", localized_catalog)
-        self.assertIn("Wireless Mouse 1", localized_catalog)
-        localized_product_tree = self.client.get("/product-tree/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
-        self.assertIn("Дерево товарів", localized_product_tree)
+class WirePlaygroundTests(SimpleTestCase):
+    """``/schema/render/``: visitor-supplied wire JSON never produces an error page."""
 
-        localized_tree = self.client.get("/elements/tree/", HTTP_ACCEPT_LANGUAGE="uk").content.decode()
-        self.assertIn("Дерево товарів", localized_tree)
-        
-        toolbar_page = self.client.get("/elements/toolbar/").content.decode()
-        self.assertIn("controls-reference-section", toolbar_page)
-        self.assertIn("controls-reference-list", toolbar_page)
-        self.assertIn("Smart Search Input &amp; Evaluator", toolbar_page)
-        self.assertIn("Bookmark Query (🔖)", toolbar_page)
-        self.assertIn("PDF Document Export Action (📄)", toolbar_page)
-        self.assertIn("Excel Spreadsheet (.xlsx) Export Action (📊)", toolbar_page)
-        self.assertIn("Column Settings Gear Modal (⚙️)", toolbar_page)
-        self.assertIn("search-rules-table", toolbar_page)
-        self.assertIn("Numeric comparisons", toolbar_page)
+    def render(self, wire: str, client: Client | None = None):
+        return (client or self.client).post("/schema/render/", {"wire": wire})
 
-        self.assertIn('/elements/tables/', components)
-        self.assertIn('/example/', components)
-        self.assertIn('/schema/', components)
-        self.assertIn('/install/', components)
-        self.assertIn('/products/', components)
-        self.assertIn('/product-tree/', components)
-        example = self.client.get("/example/?region=West&status=shipped").content.decode()
-        for block_id in (
-            "orders_kpi",
-            "orders_toolbar",
-            "example_orders",
-            "orders_status_chart",
-            "analytics_toolbar",
-            "example_worklist",
-            "analytics_trend_chart",
-            "analytics_kpi",
-            "stock_by_category",
-        ):
-            self.assertIn(f'data-block-id="{block_id}"', example)
-        self.assertTrue(load_example_dashboard(self.client.get("/example/").wsgi_request).spec.id)
+    def samples(self) -> dict[str, str]:
+        return self.client.get("/schema/").context["samples"]
 
-    def test_simple_and_ag_grid_settings_use_the_portaled_runtime_contract(
-        self,
-    ) -> None:
-        for path, table_id in (
-            ("/simple/", "products_table"),
-            ("/data-grid/", "sales_grid_table"),
-        ):
-            html = self.client.get(path).content.decode()
-            self.assertIn(f'id="col-selector-btn-{table_id}"', html)
-            self.assertIn(f'id="col-selector-panel-{table_id}"', html)
-            self.assertIn("cm-col-selector-backdrop", html)
+    def test_valid_document_renders_its_blocks(self) -> None:
+        response = self.render(self.samples()["valid"])
+        self.assertEqual(response.status_code, 200)
+        dom = parse(response.content)
+        self.assertEqual(dom.one(data_cm_grid_view_spec=True).attrs["data-spec-id"], "wire_sample")
+        self.assertEqual(len(table_rows(dom)), 10)
+        self.assertEqual(len(dom.select(data_cm_chart_config=True)), 1)
+        self.assertEqual(kpi_values(dom)["Orders"], "2,400")
 
-    def test_i18n_language_switching_renders_ukrainian(self) -> None:
-        # Default English
-        res_en = self.client.get("/")
-        self.assertIn("Home", res_en.content.decode())
-        self.assertIn("Examples", res_en.content.decode())
-        self.assertIn("Elements", res_en.content.decode())
-        self.assertIn("Declarative, typed UI for data-heavy applications", res_en.content.decode())
+    def test_a_small_handwritten_document_renders(self) -> None:
+        document = {
+            "id": "tiny",
+            "blocks": [
+                {
+                    "id": "t",
+                    "type": "table",
+                    "backend": "simple",
+                    "columns": [{"id": "name", "label": "Name", "field": "name"}],
+                    "rows": [{"name": "Ada"}, {"name": "Grace"}],
+                }
+            ],
+            "layout": {"root": {"id": "root", "blocks": ["t"]}},
+        }
+        dom = parse(self.render(json.dumps(document)).content)
+        self.assertEqual(dom.one(data_cm_grid_view_spec=True).attrs["data-spec-id"], "tiny")
+        self.assertEqual([row["name"] for row in table_rows(dom)], ["Ada", "Grace"])
 
-        # Switch to Ukrainian via django_language cookie
-        self.client.cookies["django_language"] = "uk"
-        
-        # 1. Homepage in Ukrainian
-        res_uk = self.client.get("/")
-        content_uk = res_uk.content.decode()
-        self.assertIn("Головна", content_uk)
-        self.assertIn("Приклади", content_uk)
-        self.assertIn("Елементи", content_uk)
-        self.assertIn("Декларативний, типізований UI для додатків із великими обсягами даних", content_uk)
-        self.assertIn("Чисті архітектурні межі", content_uk)
-        self.assertIn("Жодного шаблонного UI-коду", content_uk)
-        self.assertIn("Табличні бекенди", content_uk)
+    def test_bad_documents_answer_200_with_diagnostics_and_no_render(self) -> None:
+        samples = self.samples()
+        valid = json.loads(samples["valid"])
+        template = {**valid, "blocks": [*valid["blocks"], {"id": "tpl", "type": "template", "template": "x.html"}]}
+        ag_grid = json.loads(samples["valid"])
+        next(block for block in ag_grid["blocks"] if block["type"] == "table")["backend"] = "ag_grid"
+        cases = {
+            "malformed sample": (samples["malformed"], "INVALID_JSON"),
+            "empty body": ("", "INVALID_JSON"),
+            "json array": ("[1, 2]", "INVALID_JSON"),
+            "json scalar": ("42", "INVALID_JSON"),
+            "broken reference sample": (samples["broken"], "missing_block"),
+            "blocks of the wrong type": ('{"id": "x", "blocks": 5, "layout": {}}', ""),
+            "unknown block type": ('{"id": "x", "blocks": [{"id": "b", "type": "nope"}], "layout": {"root": {"id": "r", "blocks": ["b"]}}}', ""),
+            "template block": (json.dumps(template), ""),
+            "ag grid backend": (json.dumps(ag_grid), "PLAYGROUND_BACKEND"),
+            "oversized": (" " * 200_001 + "{}", "DOCUMENT_TOO_LARGE"),
+        }
+        for name, (wire, expected) in cases.items():
+            with self.subTest(case=name):
+                response = self.render(wire)
+                self.assertEqual(response.status_code, 200)
+                dom = parse(response.content)
+                self.assertEqual(dom.select(data_cm_grid_view_spec=True), [])
+                self.assertTrue(dom.text)
+                self.assertIn(expected, dom.text)
 
-        # 2. Elements page in Ukrainian
-        elem_uk = self.client.get("/elements/toolbar/").content.decode()
-        self.assertIn("Каталог елементів", elem_uk)
-        self.assertIn("Будівельні блоки", elem_uk)
-        self.assertIn("Живий попередній перегляд", elem_uk)
-        self.assertIn("Як це працює", elem_uk)
-        self.assertIn("Мінімальний контракт Python", elem_uk)
-        self.assertIn("Поле розумного пошуку та обчислення", elem_uk)
-        self.assertIn("Довідник контролів та дій панелі інструментів", elem_uk)
-        self.assertIn("Зона відповідальності хост-додатку", elem_uk)
-        self.assertIn("Зона відповідальності GridViewSpec", elem_uk)
+    def test_endpoint_requires_post_and_a_csrf_token(self) -> None:
+        self.assertEqual(self.client.get("/schema/render/").status_code, 405)
+        strict = Client(enforce_csrf_checks=True)
+        self.assertEqual(self.render("{}", strict).status_code, 403)
+        page = strict.get("/schema/")
+        token = parse(page.content).one("main").select("input", name="csrfmiddlewaretoken")
+        self.assertTrue(token)
+        accepted = strict.post("/schema/render/", {"wire": "{}", "csrfmiddlewaretoken": token[0].attrs["value"]})
+        self.assertEqual(accepted.status_code, 200)
 
-        # 3. Schema Renderer in Ukrainian
-        schema_uk = self.client.get("/schema/").content.decode()
-        self.assertIn("Рендерер схем та компілятор A2UI", schema_uk)
-        self.assertIn("4-етапний конвеєр виконання", schema_uk)
-        self.assertIn("Вхідний JSON", schema_uk)
-        self.assertIn("Повний JSON специфікації", schema_uk)
+    def test_page_starts_with_the_rendered_sample_and_offers_three_samples(self) -> None:
+        response = self.client.get("/schema/")
+        samples = response.context["samples"]
+        self.assertEqual(set(samples), {"valid", "broken", "malformed"})
+        self.assertEqual(json.loads(samples["valid"])["id"], "wire_sample")
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(samples["malformed"])
+        dom = parse(response.content)
+        self.assertEqual(dom.one("main").one(data_cm_grid_view_spec=True).attrs["data-spec-id"], "wire_sample")
+        self.assertEqual(json.loads(dom.one("textarea").text)["id"], "wire_sample")
 
-        # 4. MCP page in Ukrainian
-        mcp_uk = self.client.get("/mcp/").content.decode()
-        self.assertIn("Сервер Model Context Protocol (MCP)", mcp_uk)
-        self.assertIn("Доступні інструменти MCP", mcp_uk)
-        self.assertIn("Каталог компонентів", mcp_uk)
 
-        # 5. Example dashboard & simple table in Ukrainian
-        example_uk = self.client.get("/example/").content.decode()
-        self.assertIn("Фінансовий SaaS дашборд", example_uk)
-        self.assertIn("Візуальні тренди ECharts", example_uk)
-        self.assertIn("Хост-додаток (Ваш бекенд Django)", example_uk)
-        self.assertIn("GridViewSpec (Декларативний шар UI)", example_uk)
+class ExportTests(SimpleTestCase):
+    def test_every_registered_builder_exports_both_formats(self) -> None:
+        # Narrow slices keep the PDFs small; the default slice is covered by products_simple.
+        queries = {"example_dashboard": "&status=returned&region=Latin+America", "sales_grid": "&q=bivy"}
+        for builder in EXPORT_BUILDERS:
+            for fmt, (content_type, magic) in EXPORT_FORMATS.items():
+                with self.subTest(builder=builder, format=fmt):
+                    response = self.client.get(f"/grid/export/{fmt}/?builder={builder}{queries.get(builder, '')}")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response["Content-Type"].split(";")[0], content_type)
+                    self.assertRegex(response["Content-Disposition"], rf'filename="{builder}\w*\.{fmt}"')
+                    self.assertTrue(response.content.startswith(magic))
 
-        simple_uk = self.client.get("/simple/").content.decode()
-        self.assertIn("Проста таблиця та розумний пошук", simple_uk)
-        self.assertIn("Розумний пошуковий запит", simple_uk)
-        self.assertIn("Модальне вікно налаштування колонок", simple_uk)
+    def test_exports_contain_the_filtered_slice_not_the_visible_page(self) -> None:
+        products = get_products()
+        cases = {
+            "products_simple": ([p["name"] for p in products], []),
+            "products_simple&category=Climbing": (
+                [p["name"] for p in products if p["category"] == "Climbing"],
+                [p["name"] for p in products if p["category"] != "Climbing"],
+            ),
+            "sales_grid&q=bivy": (["Featherlite 1P Bivy"], ["Ridgeline 2P Tent", "Camp Lantern 600"]),
+            "example_dashboard&status=returned&region=Latin+America": (
+                sorted({o["number"] for o in get_orders() if o["status"] == "returned" and o["region"] == "Latin America"}),
+                [get_orders()[-1]["number"]],
+            ),
+        }
+        for query, (present, absent) in cases.items():
+            with self.subTest(query=query):
+                response = self.client.get(f"/grid/export/xlsx/?builder={query}")
+                self.assertEqual(response.status_code, 200)
+                with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+                    text = " ".join(
+                        archive.read(name).decode() for name in archive.namelist() if name.endswith(".xml")
+                    )
+                self.assertTrue(present)
+                for value in present:
+                    self.assertIn(value.replace("&", "&amp;"), text)
+                for value in absent:
+                    self.assertNotIn(value.replace("&", "&amp;"), text)
 
-        # 6. Info Blocks, Cards, Actions, and Layout guide in Ukrainian
-        info_uk = self.client.get("/elements/info-blocks/").content.decode()
-        self.assertIn("Інфо-плашки та сповіщення", info_uk)
-        self.assertIn("Семантичні плашки сповіщень та банери", info_uk)
-
-        cards_uk = self.client.get("/elements/cards/").content.decode()
-        self.assertIn("Картки та статус", cards_uk)
-        self.assertIn("Стилі представлення карток", cards_uk)
-
-        actions_uk = self.client.get("/elements/actions/").content.decode()
-        self.assertIn("Панелі дій та модальні вікна", actions_uk)
-        self.assertIn("Типи дій та тригери", actions_uk)
-
-        layout_uk = self.client.get("/elements/layout/").content.decode()
-        self.assertIn("Двигун розмітки та дерево областей", layout_uk)
-        self.assertIn("Як збирається розмітка в GridViewSpec", layout_uk)
-        self.assertIn("Візуальна діаграма ієрархії", layout_uk)
-        self.assertIn("Порівняння 5 типів областей", layout_uk)
-        self.assertIn("Готові продакшн-рецепти розмітки на Python", layout_uk)
+    def test_unknown_builder_is_not_found(self) -> None:
+        for fmt in EXPORT_FORMATS:
+            with self.subTest(format=fmt):
+                self.assertEqual(self.client.get(f"/grid/export/{fmt}/?builder=nope").status_code, 404)

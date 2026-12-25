@@ -1,0 +1,36 @@
+/* Product tree split and the detail card shared by the tree, the catalogue page,
+   and the master-detail table. */
+
+[data-area-id="root"]:has(> [data-area-id="product_tree_nav_area"]) {
+  align-items: start;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+}
+[data-area-id^="product_tree_"] { min-width: 0; }
+.cm-nav-tree { max-height: 36rem; }
+
+.detail-panel {
+  background: var(--cm-bg);
+  border: 1px solid var(--cm-border);
+  border-radius: 10px;
+  padding: 1rem 1.1rem;
+}
+.detail-panel__intro { align-items: start; display: grid; gap: .9rem 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.detail-panel__image { aspect-ratio: 3 / 2; border-radius: 8px; display: block; height: auto; object-fit: cover; width: 100%; }
+.detail-panel__title { font-size: 1.1rem; overflow-wrap: anywhere; }
+.detail-panel__sub { align-items: center; color: var(--cm-muted); display: flex; flex-wrap: wrap; font-size: .8125rem; gap: .5rem; margin-top: .3rem; }
+.detail-panel__summary { font-size: .875rem; line-height: 1.55; margin-top: .7rem; }
+.detail-panel__features { color: var(--cm-muted); display: grid; font-size: .8125rem; gap: .25rem; margin: .6rem 0 0; padding-left: 1.1rem; }
+.detail-panel__facts { display: grid; margin: .9rem 0 0; }
+.detail-panel__facts > div { align-items: baseline; border-top: 1px solid var(--cm-border); display: flex; gap: 1rem; justify-content: space-between; padding: .45rem 0; }
+.detail-panel__facts dt { color: var(--cm-muted); font-size: .8125rem; }
+.detail-panel__facts dd { font-size: .875rem; font-variant-numeric: tabular-nums; font-weight: 500; margin: 0; text-align: right; }
+.detail-panel__label { color: var(--cm-muted); font-size: .6875rem; font-weight: 600; letter-spacing: .07em; margin-top: .9rem; text-transform: uppercase; }
+.detail-panel__items { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; margin: .45rem 0 0; padding: 0; }
+.detail-panel__items li { background: var(--cm-surface); border: 1px solid var(--cm-border); border-radius: 999px; font-size: .8125rem; padding: .12rem .6rem; }
+
+@media (max-width: 900px) {
+  [data-area-id="root"]:has(> [data-area-id="product_tree_nav_area"]) { grid-template-columns: minmax(0, 1fr); }
+  .cm-nav-tree { max-height: 20rem; } /* keeps the card in view below the tree */
+}

@@ -1,160 +1,87 @@
 {% extends "demo/base.html" %}
-{% load i18n grid_view_spec %}
-{% block title %}{% trans "Schema renderer" %} · {% trans "GridViewSpec demo" %}{% endblock %}
-{% block heading %}{% trans "Schema Renderer & A2UI Compiler" %}{% endblock %}
-{% block subtitle %}{% trans "Headless compilation of declarative JSON contracts into interactive, validated interfaces." %}{% endblock %}
-{% block content %}
-<section class="responsibility">
-  <div class="element-header-row" style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+{% load i18n static %}
+{% block title %}{% trans "Wire JSON renderer" %} · {% trans "GridViewSpec demo" %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{% static 'demo/pages/reference.css' %}?v=3">{% endblock %}
+{% block page_header %}
+<header class="page-head">
+  <div class="page-head__row">
     <div>
-      <span class="badge-tag badge-tag--accent">{% trans "Headless Architecture & Generative UI" %}</span>
-      <h2 style="margin: 0.35rem 0 0.2rem; font-size: 1.25rem;">{% trans "Declarative JSON Contracts to Interactive DOM" %}</h2>
+      <p class="eyebrow">{% trans "Reference" %}</p>
+      <h1>{% trans "Wire JSON renderer" %}</h1>
     </div>
-    <a href="https://alpiua.github.io/grid-view-spec/spec/validation/" target="_blank" rel="noreferrer" class="btn-subtle" style="border: 1px solid var(--cm-primary); background: var(--cm-surface);">
-      📖 {% trans "Validation & Schema Docs" %} ↗
-    </a>
+    <a class="btn btn--ghost" href="{{ docs_url_root }}spec/validation/" target="_blank" rel="noreferrer">{% trans "Read the docs" %} ↗</a>
   </div>
-  <p style="margin: 0; font-size: 0.95rem; line-height: 1.55; color: var(--cm-text);">
-    {% trans "The Schema Renderer serves as a headless UI compiler. It receives a pure JSON dictionary / wire spec produced by a backend service, database configuration, or an autonomous AI agent. The host deserializes it via spec_from_wire(), enforces structural and security policies with validate_spec(), and compiles it into accessible HTML and reactive client scopes without writing handwritten HTML or fragile JavaScript." %}
-  </p>
-</section>
+  <p class="page-head__lede">{% trans "A spec does not have to be written in Python. Edit the JSON document on the left; the server decodes it, validates it, and renders the result on the right." %}</p>
+</header>
+{% endblock %}
+{% block content %}
+<ol class="wire-flow" aria-label="{% trans 'Processing steps' %}">
+  <li>{% trans "JSON text" %}</li>
+  <li><code>json.loads</code></li>
+  <li><code>spec_from_wire(raw)</code> <span>{% trans "decode" %}</span></li>
+  <li><code>validate_spec(spec, policy=…)</code> <span>{% trans "validate" %}</span></li>
+  <li><code>{% templatetag openblock %} render_grid_view_spec spec {% templatetag closeblock %}</code> <span>{% trans "render" %}</span></li>
+</ol>
 
-<!-- Live Rendered UI -->
-<section class="demo-render-wrapper schema-render-wrapper">
-  <div style="padding: 0.75rem 1rem 0; font-size: 0.85rem; color: var(--cm-muted);">
-    ⬇️ <strong>{% trans "Live Interactive Screen" %}</strong> {% trans "compiled directly from the JSON wire spec below:" %}
+<div class="wire-lab">
+  <section aria-labelledby="wire-editor-title">
+    <p class="wire-lab__label" id="wire-editor-title">{% trans "Wire JSON document" %}</p>
+    <form class="wire-editor" method="post" action="{% url 'demo_schema_render' %}" hx-post="{% url 'demo_schema_render' %}" hx-target="#wire-result" hx-swap="innerHTML" hx-indicator="#wire-result">
+      {% csrf_token %}
+      <textarea name="wire" id="wire-input" spellcheck="false" autocomplete="off" aria-labelledby="wire-editor-title">{{ wire_json }}</textarea>
+      <div class="wire-editor__actions">
+        <button type="submit" class="btn">{% trans "Validate & render" %}</button>
+        <button type="button" class="btn btn--ghost" data-copy="#wire-input-copy" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
+      </div>
+      <div class="wire-samples" aria-label="{% trans 'Sample documents' %}">
+        <span class="wire-lab__label">{% trans "Load a sample" %}</span>
+        <button type="button" data-wire-sample="valid">{% trans "Valid document" %}</button>
+        <button type="button" data-wire-sample="broken">{% trans "Layout names a missing block" %}</button>
+        <button type="button" data-wire-sample="malformed">{% trans "Truncated JSON" %}</button>
+      </div>
+      <p class="muted">{% trans "Try it: change a column label or an amount in the rows and render again; remove a block id from the layout; or type Europe into the search box of the rendered output and watch the chart follow the table." %}</p>
+    </form>
+  </section>
+  <section aria-labelledby="wire-result-title">
+    <p class="wire-lab__label" id="wire-result-title">{% trans "Validation result and rendered output" %}</p>
+    <div class="wire-result" id="wire-result" aria-live="polite">{{ result_html|safe }}</div>
+  </section>
+</div>
+
+<div class="panel boundary">
+  <div class="boundary__side boundary__side--host">
+    <h3>{% trans "Your application" %}</h3>
+    <p>{% trans "Decides where documents come from and which policy they are checked against. This page forbids template blocks, because the document is typed by a visitor." %}</p>
   </div>
-  {% render_grid_view_spec spec %}
-</section>
-
-<!-- 4-Stage Compilation Pipeline (Deep Technical Breakdown) -->
-<section class="schema-pipeline" aria-labelledby="schema-pipeline-title">
-  <p class="eyebrow">{% trans "Compiler Architecture" %}</p>
-  <h2 id="schema-pipeline-title">{% trans "The 4-Stage Execution Pipeline" %}</h2>
-  <ol>
-    <li>
-      <strong>{% trans "1. Django response & Deserialization" %}</strong>
-      <span>{% trans "The host receives the raw JSON dictionary payload. spec_from_wire(schema) parses the root area tree and resolves polymorphic block unions (tables, charts, toolbars, tabs)." %}</span>
-    </li>
-    <li>
-      <strong>{% trans "2. Typed spec & Policy Validation" %}</strong>
-      <span>{% trans "validate_spec(spec) verifies structural integrity: block ID uniqueness, target bindings, and area tree references. Any structural discrepancy generates actionable diagnostics." %}</span>
-    </li>
-    <li>
-      <strong>{% trans "3. HTML blocks & Template Compilation" %}</strong>
-      <span>{% trans "The render_grid_view_spec tag renders semantic HTML with BEM-style classes, embedding compact JSON metadata into data-cm-* attributes." %}</span>
-    </li>
-    <li>
-      <strong>{% trans "4. Interactive scope & Runtime Hydration" %}</strong>
-      <span>{% trans "Client runtime activates ECharts visual canvases, attaches SortableJS column settings modal, initializes 350ms debounced filter events, and listens for HTMX partial swaps." %}</span>
-    </li>
-  </ol>
-</section>
-
-<!-- Data Routes & Hydration Trace -->
-<section class="schema-data-map" aria-labelledby="schema-data-map-title">
-  <p class="eyebrow">{% trans "Contract Hydration" %}</p>
-  <h2 id="schema-data-map-title">{% trans "Where each tab gets its values" %}</h2>
-  <p style="color: var(--cm-muted); font-size: 0.9rem; margin: 0.25rem 0 0.75rem;">
-    {% trans "Every block in the interface is strictly bound to a designated branch of the JSON wire payload:" %}
-  </p>
-  <div class="schema-source-grid">
-    {% for item in data_sources %}
-    <article class="schema-source-card">
-      <h3>{{ item.tab }}</h3>
-      <code>{{ item.source }}</code>
-      <span>{{ item.result }}</span>
-    </article>
-    {% endfor %}
+  <div class="boundary__side boundary__side--spec">
+    <h3>GridViewSpec</h3>
+    <p>{% trans "Decodes the document into typed blocks, reports every problem as a diagnostic with a code and a path, and renders a valid spec with the same renderer as a spec written in Python." %}</p>
   </div>
-</section>
-
-<!-- Real-world AI Agent & Producer Integration -->
-<section class="schema-use-cases" aria-labelledby="schema-use-cases-title">
-  <p class="eyebrow">{% trans "Multi-Backend & Agent Workflows" %}</p>
-  <h2 id="schema-use-cases-title">{% trans "Practical use cases & Generative UI (A2UI)" %}</h2>
-  <ol>
-    <li>
-      <strong>{% trans "AI analytics assistant" %}</strong>
-      <span>{% trans "When a user asks for ad-hoc insights (e.g. 'Show me revenue breakdown by sales channel'), the AI agent outputs a structured GridViewSpec JSON contract. Django validates the schema, applies row-level tenancy, and hydrates the UI. The LLM never touches raw SQL or writes executable JavaScript." %}</span>
-    </li>
-    <li>
-      <strong>{% trans "Saved dashboard definition" %}</strong>
-      <span>{% trans "Hosts store validated JSON payloads in PostgreSQL / SQLite as dynamic report definitions. At request time, fresh queryset rows hydrate the structure, ensuring zero drift between stored layouts and runtime rendering." %}</span>
-    </li>
-    <li>
-      <strong>{% trans "MCP or external producer" %}</strong>
-      <span>{% trans "Microservices or autonomous agent workflows push wire payloads over Model Context Protocol (MCP). The host executes spec_from_wire() and validate_spec(); only verified payloads enter the DOM pipeline." %}</span>
-    </li>
-  </ol>
-
-  <div class="code-panel" style="margin-top: 1rem;">
-    <div class="code-panel-header">
-      <span>{% trans "Compilation Flow Architecture" %}</span>
-      <button class="copy-btn" type="button" onclick="navigator.clipboard.writeText(this.closest('.code-panel').querySelector('pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-    </div>
-    <pre class="code-block" style="margin: 0; padding: 0.85rem 1.1rem; font-size: 0.82rem; line-height: 1.45; overflow-x: auto;">User Prompt / AI Agent / API Payload → Wire JSON Dictionary
-                                            ↓
-                                 spec_from_wire(payload)
-                                            ↓
-                                    validate_spec(spec)
-                                            ↓
-                     Django Server-Render ({% templatetag openblock %} render_grid_view_spec {% templatetag closeblock %})
-                                            ↓
-                         Browser Client Hydration &amp; HTMX Swaps</pre>
-  </div>
-</section>
-
-<!-- JSON Contract Stack (Inspectors) -->
-<section class="schema-json-stack" aria-label="{% trans 'Schema JSON contracts' %}">
-  <details class="schema-wire" open>
-    <summary>
-      <span>
-        <p class="eyebrow">{% trans "Input JSON" %}</p>
-        <strong>{% trans "Wire JSON sent to spec_from_wire()" %}</strong>
-      </span>
-      <span class="schema-json-actions">
-        <span class="schema-json-hint">{% trans "Minimal Wire Payload" %}</span>
-        <button class="copy-btn" type="button" onclick="event.preventDefault(); event.stopPropagation(); navigator.clipboard.writeText(this.closest('.schema-wire').querySelector('code, pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-        <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand input JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
-        </button>
-      </span>
-    </summary>
-    <pre class="code-block"><code class="language-json schema-json-code">{{ wire_json }}</code></pre>
-  </details>
-
-  <details class="schema-wire">
-    <summary>
-      <span>
-        <p class="eyebrow">{% trans "Full spec JSON" %}</p>
-        <strong>{% trans "Normalized result from spec_to_wire(spec)" %}</strong>
-      </span>
-      <span class="schema-json-actions">
-        <span class="schema-json-hint">{% trans "All defaults resolved" %}</span>
-        <button class="copy-btn" type="button" onclick="event.preventDefault(); event.stopPropagation(); navigator.clipboard.writeText(this.closest('.schema-wire').querySelector('code, pre').innerText); this.textContent='{% trans "Copied!" %}'; setTimeout(()=>this.textContent='{% trans "Copy" %}', 1500);">{% trans "Copy" %}</button>
-        <button class="schema-json-expand" type="button" aria-label="{% trans 'Expand full spec JSON to full screen' %}" title="{% trans 'Expand JSON' %}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
-        </button>
-      </span>
-    </summary>
-    <pre class="code-block"><code class="language-json schema-json-code">{{ full_spec_json }}</code></pre>
-  </details>
-</section>
-
+</div>
+<pre id="wire-input-copy" hidden></pre>
+{{ samples|json_script:"wire-samples" }}
+{% endblock %}
+{% block scripts %}
 <script>
   (() => {
-    const exit = () => document.querySelectorAll(".schema-wire.is-expanded").forEach((panel) => panel.classList.remove("is-expanded"));
-    document.querySelectorAll(".schema-json-expand").forEach((button) => {
-      button.addEventListener("click", (event) => {
-        event.preventDefault(); event.stopPropagation();
-        const panel = button.closest(".schema-wire");
-        if (!panel) return;
-        if (panel.requestFullscreen) panel.requestFullscreen().catch(() => panel.classList.toggle("is-expanded"));
-        else panel.classList.toggle("is-expanded");
+    const input = document.getElementById("wire-input");
+    const form = input.form;
+    const mirror = document.getElementById("wire-input-copy");
+    const samples = JSON.parse(document.getElementById("wire-samples").textContent);
+    const sync = () => { mirror.textContent = input.value; };
+    input.addEventListener("input", sync);
+    sync();
+    document.querySelectorAll("[data-wire-sample]").forEach((button) => {
+      button.addEventListener("click", () => {
+        input.value = samples[button.dataset.wireSample];
+        sync();
+        form.requestSubmit();
       });
     });
-    document.addEventListener("keydown", (event) => { if (event.key === "Escape") exit(); });
+    // Ctrl/Cmd+Enter submits.
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) { event.preventDefault(); form.requestSubmit(); }
+    });
   })();
 </script>
 {% endblock %}

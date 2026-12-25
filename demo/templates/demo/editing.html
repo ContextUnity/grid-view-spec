@@ -1,0 +1,24 @@
+{% extends "demo/tables_showcase.html" %}
+{% load i18n %}
+{% block showcase_after %}
+<div class="tree-status">
+  <p class="muted">{% trans "Accepted changes are stored in a signed cookie for this browser." %}</p>
+  <a class="btn btn--ghost" href="?reset=1">{% trans "Reset edits" %}</a>
+</div>
+{% endblock %}
+{% block page_css %}{{ block.super }}
+<style>.stage #cm-table-editing_grid { height: 16.5rem; min-height: 0; }</style>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+<script>
+  // Host side: the HTML table refreshes its editable cells from the saved row;
+  // read-only cells are the host's, so recalculate Stock value on cm:row-saved.
+  document.addEventListener('cm:row-saved', (event) => {
+    const { rowId, row } = event.detail || {};
+    if (!row || !(event.target instanceof Element)) return;
+    const cell = event.target.querySelector(`tr[data-cm-row-id="${CSS.escape(rowId)}"] td[data-cm-col-key="stock_value"] .cm-currency`);
+    if (cell) cell.textContent = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(row.stock_value);
+  });
+</script>
+{% endblock %}

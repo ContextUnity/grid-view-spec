@@ -4,91 +4,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}GridViewSpec Django demo{% endblock %}</title>
-  <script>try { document.documentElement.dataset.theme = localStorage.getItem("grid-view-spec-demo-theme") || "light"; } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
+  <title>{% block title %}{% trans "GridViewSpec demo" %}{% endblock %}</title>
+  <link rel="icon" href="{% static 'demo/favicon.svg' %}" type="image/svg+xml">
+  <script>try { document.documentElement.dataset.theme = localStorage.getItem("grid-view-spec-demo-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); } catch (_) { document.documentElement.dataset.theme = "light"; }</script>
   {% grid_view_spec_assets part='css' %}
-  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=4.12">
+  <link rel="stylesheet" href="{% static 'demo/demo.css' %}?v=6.1">
   <script defer src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{% sortable_cdn_url %}"></script>
+  {% block page_css %}{% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to content</a>
-  <div class="demo-shell">
-    <header class="site-header">
-      <a class="brand" href="{% url 'demo_index' %}">GridViewSpec <span>Django demo</span></a>
-      <nav id="site-nav" class="site-nav" aria-label="{% trans 'Primary navigation' %}">
-        <a href="{% url 'demo_index' %}">{% trans "Home" %}</a>
-        <a href="{% url 'demo_example_dashboard' %}">{% trans "Examples" %}</a>
-        <a href="{% url 'demo_elements' 'tables' %}">{% trans "Elements" %}</a>
-        <a href="{% url 'demo_schema_renderer' %}">{% trans "Schema" %}</a>
-        <a href="{% url 'demo_mcp' %}">{% trans "MCP" %}</a>
-        <a href="{% url 'demo_install' %}">{% trans "Install & Guide" %}</a>
-        <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" class="nav-docs-link" title="{% trans 'Official Documentation Website' %}">📖 {% trans "Docs" %} ↗</a>
-        <div class="mobile-nav-footer">
-          <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer">📖 {% trans "Docs" %} ↗</a>
-          <a href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer">🐙 GitHub</a>
-          <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer">📦 PyPI</a>
-        </div>
-      </nav>
-      <div class="header-actions">
-        <form action="{% url 'set_language' %}" method="post" class="lang-switch-form" style="display:inline-block; margin:0;">
-          {% csrf_token %}
-          <input name="next" type="hidden" value="{{ request.get_full_path }}">
-          <div class="lang-switch" role="group" aria-label="Language selection">
-            <button type="submit" name="language" value="en" class="lang-btn{% if request.LANGUAGE_CODE == 'en' or not request.LANGUAGE_CODE %} is-active{% endif %}" title="English">EN</button>
-            <span class="lang-sep">/</span>
-            <button type="submit" name="language" value="uk" class="lang-btn{% if request.LANGUAGE_CODE == 'uk' %} is-active{% endif %}" title="Українська">UK</button>
-          </div>
-        </form>
-        <a class="github-link docs-link" href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" aria-label="{% trans 'Open Documentation' %}" title="Documentation: alpiua.github.io/grid-view-spec">
-          <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 1.15rem; height: 1.15rem;"><path fill="currentColor" d="M19 2H6c-1.2 0-2 .8-2 2v16c0 1.2.8 2 2 2h13c.6 0 1-.4 1-1s-.4-1-1-1H6c-.2 0-.4-.1-.5-.2-.1-.2-.1-.4 0-.6.1-.1.3-.2.5-.2h13c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6V4h13v12z"/><path fill="currentColor" d="M8 6h9v2H8zm0 3h9v2H8zm0 3h6v2H8z"/></svg>
-          <span class="sr-only">{% trans "Open Documentation" %}</span>
+  <a class="skip-link" href="#main-content">{% trans "Skip to content" %}</a>
+  <header class="app-bar">
+    <button id="mobile-nav-toggle" class="icon-btn app-bar__menu" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="{% trans 'Toggle navigation menu' %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <a class="brand" href="{% url 'demo_index' %}">
+      <svg class="brand__mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9h18M9 9v12"/></svg>
+      <span class="brand__name">GridViewSpec</span>
+      <span class="brand__tag">{% trans "live demo" %}</span>
+    </a>
+    <div class="app-bar__actions">
+      <form action="{% url 'set_language' %}" method="post" class="lang-switch" role="group" aria-label="{% trans 'Language' %}">
+        {% csrf_token %}
+        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+        <button type="submit" name="language" value="en" class="lang-btn{% if request.LANGUAGE_CODE != 'uk' %} is-active{% endif %}" title="English">EN</button>
+        <button type="submit" name="language" value="uk" class="lang-btn{% if request.LANGUAGE_CODE == 'uk' %} is-active{% endif %}" title="Українська">UK</button>
+      </form>
+      <a class="app-bar__link" href="{{ docs_url_root }}" target="_blank" rel="noreferrer">{% trans "Docs" %}</a>
+      <a class="icon-btn" href="{{ github_url }}" target="_blank" rel="noreferrer" aria-label="{% trans 'GridViewSpec on GitHub' %}" title="GitHub">
+        <svg class="is-filled" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.67.35-1.11.64-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.3 9.3 0 0 1 12 6.9c.85 0 1.7.12 2.5.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.35 4.8-4.58 5.06.36.33.68.96.68 1.94 0 1.4-.01 2.53-.01 2.87 0 .27.18.6.69.49A10.23 10.23 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>
+      </a>
+      <button id="theme-toggle" class="icon-btn theme-toggle" type="button" aria-pressed="false" aria-label="{% trans 'Switch to dark theme' %}" data-label-dark="{% trans 'Switch to dark theme' %}" data-label-light="{% trans 'Switch to light theme' %}">
+        <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+        <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="app-body">
+    <nav id="site-nav" class="app-nav" aria-label="{% trans 'Primary navigation' %}">
+      {% for group in site_nav %}
+      <div class="app-nav__group">
+        <p class="app-nav__title">{{ group.label }}</p>
+        {% for item in group.items %}
+        <a class="app-nav__link{% if item.active %} is-active{% endif %}" href="{{ item.url }}"{% if item.active %} aria-current="page"{% endif %}>
+          <span>{{ item.label }}</span>{% if item.hint %}<small>{{ item.hint }}</small>{% endif %}
         </a>
-        <a class="github-link pypi-link" href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" aria-label="Open GridViewSpec on PyPI" title="PyPI: grid-view-spec">
-          <svg viewBox="0 0 24 24" aria-hidden="true" style="width: 1.15rem; height: 1.15rem;"><path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 14.5h-2.5V8.5H13a2.75 2.75 0 0 1 0 5.5h-1.25V16.5H13zm-1.25-5.5H13a1.25 1.25 0 0 0 0-2.5h-1.25z"/></svg>
-          <span class="sr-only">Open GridViewSpec on PyPI</span>
-        </a>
-        <a class="github-link" href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer" aria-label="Open GridViewSpec on GitHub" title="GridViewSpec on GitHub">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.1.68-.22.68-.49 0-.24-.01-1.05-.01-1.9-2.78.62-3.37-1.21-3.37-1.21-.45-1.19-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.67.35-1.11.64-1.36-2.22-.26-4.56-1.14-4.56-5.07 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.31.1-2.73 0 0 .84-.27 2.75 1.05A9.3 9.3 0 0 1 12 6.9c.85 0 1.7.12 2.5.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.63 1.03 2.75 0 3.94-2.35 4.8-4.58 5.06.36.33.68.96.68 1.94 0 1.4-.01 2.53-.01 2.87 0 .27.18.6.69.49A10.23 10.23 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>
-          <span class="sr-only">Open GridViewSpec on GitHub</span>
-        </a>
-        <button id="theme-toggle" class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark theme" title="Switch to dark theme">
-          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 14.2A8.5 8.5 0 0 1 9.8 3.6 8.5 8.5 0 1 0 20.4 14.2Z"/></svg>
-          <span class="sr-only">Toggle colour theme</span>
-        </button>
-        <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="{% trans 'Toggle navigation menu' %}" title="{% trans 'Toggle menu' %}">
-          <svg class="hamburger-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line class="line-top" x1="4" y1="6" x2="20" y2="6"/>
-            <line class="line-mid" x1="4" y1="12" x2="20" y2="12"/>
-            <line class="line-bot" x1="4" y1="18" x2="20" y2="18"/>
-          </svg>
-        </button>
+        {% endfor %}
       </div>
-    </header>
-    <main id="main-content">
-      <header class="page-header">
+      {% endfor %}
+      <div class="app-nav__group app-nav__group--links">
+        <a class="app-nav__link" href="{{ docs_url_root }}" target="_blank" rel="noreferrer"><span>{% trans "Documentation" %} ↗</span></a>
+        <a class="app-nav__link" href="{{ github_url }}" target="_blank" rel="noreferrer"><span>GitHub ↗</span></a>
+        <a class="app-nav__link" href="{{ pypi_url }}" target="_blank" rel="noreferrer"><span>PyPI ↗</span></a>
+      </div>
+    </nav>
+    <main id="main-content" class="app-main">
+      {% block page_header %}
+      <header class="page-head">
         {% block eyebrow %}{% endblock %}
         <h1>{% block heading %}{% trans "GridViewSpec demo" %}{% endblock %}</h1>
-        {% block subtitle_block %}
-        <p class="subtitle">{% block subtitle %}{% trans "The host owns data; the spec owns structure." %}{% endblock %}</p>
-        {% endblock %}
+        {% block subtitle_block %}<p class="page-head__lede">{% block subtitle %}{% endblock %}</p>{% endblock %}
       </header>
+      {% endblock %}
       {% block content %}{% endblock %}
+      <footer class="app-footer">
+        <span>{% trans "Sample data is generated in memory and resets when the server restarts. Column preferences stay in this browser." %}</span>
+      </footer>
     </main>
-    <footer class="site-footer">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <span>{% trans "Sample data resets on refresh. Browser-only column preferences stay in localStorage. This demo is not optimized for mobile devices." %}</span>
-        <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; flex-wrap: wrap;">
-          <a href="https://alpiua.github.io/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">📖 {% trans "Documentation" %} (alpiua.github.io)</a>
-          <span>·</span>
-          <a href="https://github.com/alpiua/grid-view-spec" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">🐙 GitHub</a>
-          <span>·</span>
-          <a href="https://pypi.org/project/grid-view-spec/" target="_blank" rel="noreferrer" style="color: var(--cm-primary); font-weight: 600; text-decoration: none;">📦 PyPI</a>
-        </div>
-      </div>
-    </footer>
   </div>
   {% grid_view_spec_assets part='js' force_core=True %}
   <script>
@@ -98,105 +82,114 @@
       const apply = (theme) => {
         document.documentElement.dataset.theme = theme;
         button.setAttribute("aria-pressed", String(theme === "dark"));
-        const label = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+        const label = theme === "dark" ? button.dataset.labelLight : button.dataset.labelDark;
         button.setAttribute("aria-label", label);
         button.setAttribute("title", label);
       };
-      apply(localStorage.getItem(key) || "light");
+      apply(document.documentElement.dataset.theme || "light");
       button.addEventListener("click", () => {
         const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        localStorage.setItem(key, theme);
+        try { localStorage.setItem(key, theme); } catch (_) { /* private mode */ }
         apply(theme);
       });
-    })();
 
-    (() => {
       const toggle = document.getElementById("mobile-nav-toggle");
       const nav = document.getElementById("site-nav");
-      if (!toggle || !nav) return;
-      toggle.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const isOpen = nav.classList.toggle("is-open");
-        toggle.setAttribute("aria-expanded", String(isOpen));
-        toggle.classList.toggle("is-active", isOpen);
+      const setOpen = (open) => {
+        nav.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+      };
+      toggle.addEventListener("click", () => setOpen(!nav.classList.contains("is-open")));
+      document.addEventListener("click", (event) => {
+        if (nav.classList.contains("is-open") && !nav.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
       });
-      document.addEventListener("click", (e) => {
-        if (nav.classList.contains("is-open") && !nav.contains(e.target) && !toggle.contains(e.target)) {
-          nav.classList.remove("is-open");
-          toggle.setAttribute("aria-expanded", "false");
-          toggle.classList.remove("is-active");
+      document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+
+      // Tabs: [data-tabs] wraps [role=tab] buttons (aria-controls) and their panels.
+      document.querySelectorAll("[data-tabs]").forEach((root) => {
+        // Tabs rendered by a previewed spec belong to the package runtime, not to this helper.
+        const tabs = Array.from(root.querySelectorAll('[role="tab"]')).filter((tab) => !tab.closest("[data-cm-grid-view-spec]"));
+        const select = (tab) => tabs.forEach((candidate) => {
+          const on = candidate === tab;
+          candidate.setAttribute("aria-selected", String(on));
+          candidate.tabIndex = on ? 0 : -1;
+          const panel = document.getElementById(candidate.getAttribute("aria-controls"));
+          if (panel) panel.hidden = !on;
+        });
+        tabs.forEach((tab, index) => {
+          tab.addEventListener("click", () => select(tab));
+          tab.addEventListener("keydown", (event) => {
+            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+            const next = tabs[(index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+            select(next); next.focus();
+          });
+        });
+      });
+
+      // Browsers offer navigator.clipboard only on HTTPS and localhost; plain HTTP needs a selection.
+      const copyText = async (text) => {
+        if (navigator.clipboard) {
+          try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* denied: use the selection */ }
         }
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.cssText = "position:fixed;top:0;opacity:0";
+        document.body.append(area);
+        area.select();
+        const copied = document.execCommand("copy");
+        area.remove();
+        return copied;
+      };
+
+      // Copy buttons: <button data-copy="#selector"> copies that element's text.
+      document.addEventListener("click", async (event) => {
+        const button = event.target instanceof Element ? event.target.closest("[data-copy]") : null;
+        if (!button) return;
+        const source = document.querySelector(button.dataset.copy);
+        if (!source) return;
+        if (!(await copyText((source.value ?? source.textContent).trim()))) return;
+        const original = button.dataset.label || (button.dataset.label = button.textContent);
+        button.textContent = button.dataset.copied || "Copied";
+        setTimeout(() => { button.textContent = original; }, 1400);
       });
     })();
-
-    document.addEventListener("click", (event) => {
-      if (!(event.target instanceof Element)) return;
-      const trigger = event.target.closest(".element-nav-mobile-bar");
-      const nav = trigger?.closest(".element-nav");
-      if (!trigger || !nav) return;
-      const isOpen = nav.classList.toggle("is-open");
-      trigger.setAttribute("aria-expanded", String(isOpen));
-    });
   </script>
   <script>
     (() => {
       const escapeHtml = (value) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const highlightJson = (source) => {
-        const pattern = /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+      const highlight = (source, pattern, classify) => {
         let html = "", cursor = 0, match;
         while ((match = pattern.exec(source))) {
           html += escapeHtml(source.slice(cursor, match.index));
-          const kind = match[2] ? "key" : match[1] ? "string" : match[3] ? "literal" : "number";
-          html += `<span class="json-${kind}">${escapeHtml(match[0])}</span>`;
+          html += `<span class="${classify(match)}">${escapeHtml(match[0])}</span>`;
           cursor = match.index + match[0].length;
         }
         return html + escapeHtml(source.slice(cursor));
       };
-
-      const highlightPython = (source) => {
-        const pattern = /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:def|return|class|import|from|if|elif|else|for|while|in|as|assert|with|try|except|finally|lambda|yield|raise|pass|None|True|False)\b)|(\b[A-Z][a-zA-Z0-9_]*\b)|(\b[a-z_][a-zA-Z0-9_]*(?=\s*\())|(\b[a-z_][a-zA-Z0-9_]*(?=\s*=))|(\b\d+(?:\.\d+)?\b)/g;
-        let html = "", cursor = 0, match;
-        while ((match = pattern.exec(source))) {
-          html += escapeHtml(source.slice(cursor, match.index));
-          let cls = "";
-          if (match[1]) cls = "py-comment";
-          else if (match[2]) cls = "py-string";
-          else if (match[3]) cls = "py-keyword";
-          else if (match[4]) cls = "py-class";
-          else if (match[5]) cls = "py-func";
-          else if (match[6]) cls = "py-param";
-          else if (match[7]) cls = "py-number";
-          html += `<span class="${cls}">${escapeHtml(match[0])}</span>`;
-          cursor = match.index + match[0].length;
-        }
-        return html + escapeHtml(source.slice(cursor));
-      };
-
+      const highlightJson = (source) => highlight(
+        source,
+        /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+        (m) => "json-" + (m[2] ? "key" : m[1] ? "string" : m[3] ? "literal" : "number"),
+      );
+      const highlightPython = (source) => highlight(
+        source,
+        /(#[^\n]*)|("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(\b(?:def|return|class|import|from|if|elif|else|for|while|in|as|assert|with|try|except|finally|lambda|yield|raise|pass|None|True|False)\b)|(\b[A-Z][a-zA-Z0-9_]*\b)|(\b[a-z_][a-zA-Z0-9_]*(?=\s*\())|(\b[a-z_][a-zA-Z0-9_]*(?=\s*=))|(\b\d+(?:\.\d+)?\b)/g,
+        (m) => "py-" + (m[1] ? "comment" : m[2] ? "string" : m[3] ? "keyword" : m[4] ? "class" : m[5] ? "func" : m[6] ? "param" : "number"),
+      );
       window.highlightAllCode = () => {
-        document.querySelectorAll(".contract .code-block, .schema-json-code, code.language-json").forEach((el) => {
-          if (el.dataset.highlighted) return;
+        document.querySelectorAll("pre.code-block, pre.code-block code, .schema-json-code, code.language-json, code.language-python, .python-code").forEach((el) => {
+          if (el.dataset.highlighted || el.querySelector("code")) return;
           const text = el.textContent || "";
-          if (text.trim().startsWith("{") || text.trim().startsWith("[")) {
-            el.innerHTML = highlightJson(text.trim());
-            el.dataset.highlighted = "true";
-          }
-        });
-
-        document.querySelectorAll("code.language-python, pre.code-block code:not(.language-json):not(.schema-json-code), .python-code").forEach((el) => {
-          if (el.dataset.highlighted) return;
-          const text = el.textContent || "";
-          if (text.trim() && !text.trim().startsWith("{") && !text.trim().startsWith("[")) {
-            el.innerHTML = highlightPython(text);
-            el.dataset.highlighted = "true";
-          }
+          const trimmed = text.trim();
+          if (!trimmed) return;
+          const isJson = trimmed.startsWith("{") || trimmed.startsWith("[");
+          if (el.classList.contains("language-shell")) return;
+          el.innerHTML = isJson ? highlightJson(trimmed) : highlightPython(text);
+          el.dataset.highlighted = "true";
         });
       };
-
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", window.highlightAllCode);
-      } else {
-        window.highlightAllCode();
-      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", window.highlightAllCode);
+      else window.highlightAllCode();
     })();
   </script>
   {% block scripts %}{% endblock %}

@@ -1,0 +1,19 @@
+{% load i18n grid_view_spec %}
+{% if result.ok %}
+<p class="wire-status wire-status--ok" role="status"><strong>{% trans "Valid" %}</strong><span>{% trans "Parsed, decoded, and validated. The output below is rendered from this document." %}</span></p>
+{% else %}
+<p class="wire-status wire-status--error" role="status"><strong>{% if result.stage == "parse" %}{% trans "Not valid JSON" %}{% elif result.stage == "decode" %}{% trans "Cannot be decoded" %}{% elif result.stage == "render" %}{% trans "Cannot be rendered" %}{% else %}{% trans "Validation failed" %}{% endif %}</strong><span>{% trans "Nothing is rendered until every error is fixed." %}</span></p>
+{% endif %}
+{% if diagnostics %}
+<ul class="wire-diagnostics" aria-label="{% trans 'Diagnostics' %}">
+  {% for item in diagnostics %}
+  <li data-severity="{{ item.severity }}">
+    <span>{{ item.message|default:item.code }}</span>
+    <span class="wire-diagnostics__meta">{{ item.severity }} · <code>{{ item.code }}</code>{% if item.path %} · <code>{{ item.path }}</code>{% endif %}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if result.ok %}
+<div class="stage">{% render_grid_view_spec result.spec %}</div>
+{% endif %}

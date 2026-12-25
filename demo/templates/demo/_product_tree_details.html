@@ -1,5 +1,4 @@
 {% load i18n %}
-<section class="product-tree-details" id="product-tree-details" aria-live="polite" aria-label="{% trans 'Selected item details' %}">
-  <p class="catalog-details__eyebrow">{% trans "Product tree details" %}</p>
-  <p class="product-tree-details__empty">{% trans "Select a category or product to see its details here." %}</p>
+<section class="detail-panel" id="product-tree-details" aria-live="polite" aria-label="{% trans 'Selected item details' %}">
+  {% include "demo/_product_tree_details_content.html" %}
 </section>

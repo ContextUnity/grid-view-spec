@@ -1,138 +1,297 @@
-"""Pure sample data for GridViewSpec demo showcases.
+"""One coherent, deterministic sample dataset for every showcase.
 
-All data is static and in-memory to keep the demo self-contained and minimal.
-In a real host you would query ORM / services here (inside the loader).
+The demo models a fictional outdoor-gear wholesaler. Every page reads the same
+products, customers, and orders, so numbers agree across tables, KPIs, and charts.
+Rows are generated once from a fixed seed; a real host queries its ORM or
+services inside the loader instead.
 """
 
 from __future__ import annotations
 
+import random
 from collections import defaultdict
-from typing import Any
+from collections.abc import Mapping, Sequence
+from datetime import date, timedelta
+from functools import lru_cache
+from typing import Any, TypedDict
 
-# ---------------------------------------------------------------------------
-# 1. Baseline Products & Sales (Maintained for backwards-compat & minimal tests)
-# ---------------------------------------------------------------------------
+REGIONS: tuple[str, ...] = ("North America", "Europe", "Asia-Pacific", "Latin America")
+CHANNELS: tuple[str, ...] = ("Wholesale", "Online", "Retail")
+ORDER_STATUSES: tuple[str, ...] = ("pending", "processing", "shipped", "delivered", "returned")
+CATEGORIES: tuple[str, ...] = ("Tents", "Sleep systems", "Packs", "Climbing", "Lighting", "Camp kitchen")
+PERIOD_START = date(2026, 1, 5)
+PERIOD_END = date(2026, 12, 20)
+ORDER_COUNT = 2400
 
-SAMPLE_PRODUCTS: tuple[dict[str, Any], ...] = (
-    {"sku": "A-100", "name": "Wireless Mouse", "category": "Accessories", "stock": 45, "price": 29.99, "updated": "2026-06-20"},
-    {"sku": "B-220", "name": "USB-C Hub", "category": "Accessories", "stock": 12, "price": 49.50, "updated": "2026-06-18"},
-    {"sku": "C-301", "name": "Mechanical Keyboard", "category": "Peripherals", "stock": 0, "price": 89.00, "updated": "2026-06-10"},
-    {"sku": "D-410", "name": "27\" Monitor", "category": "Displays", "stock": 7, "price": 299.99, "updated": "2026-06-22"},
-    {"sku": "E-550", "name": "Laptop Stand", "category": "Accessories", "stock": 33, "price": 34.95, "updated": "2026-06-15"},
-    {"sku": "F-660", "name": "Webcam 1080p", "category": "Peripherals", "stock": 19, "price": 59.00, "updated": "2026-06-21"},
+
+class Product(TypedDict):
+    sku: str
+    name: str
+    category: str
+    price: float
+    stock: int
+    reorder_level: int
+    rating: float
+    updated: str
+    availability: str
+
+
+class Customer(TypedDict):
+    id: str
+    name: str
+    region: str
+    country: str
+    channel: str
+
+
+class Order(TypedDict):
+    id: int
+    number: str
+    date: str
+    customer: str
+    region: str
+    country: str
+    channel: str
+    sku: str
+    product: str
+    category: str
+    qty: int
+    unit_price: float
+    amount: float
+    status: str
+    rep: str
+
+
+_PRODUCT_SEED: tuple[tuple[str, str, str, float], ...] = (
+    ("TNT-101", "Ridgeline 2P Tent", "Tents", 389.0),
+    ("TNT-102", "Ridgeline 3P Tent", "Tents", 469.0),
+    ("TNT-110", "Basecamp 4P Dome", "Tents", 599.0),
+    ("TNT-121", "Featherlite 1P Bivy", "Tents", 279.0),
+    ("TNT-130", "Summit 2P Four-Season", "Tents", 749.0),
+    ("TNT-140", "Trail Tarp 3x3", "Tents", 119.0),
+    ("SLP-201", "Northwind -9°C Down Bag", "Sleep systems", 329.0),
+    ("SLP-202", "Northwind 0°C Down Bag", "Sleep systems", 259.0),
+    ("SLP-210", "Meadow +5°C Synthetic Bag", "Sleep systems", 129.0),
+    ("SLP-220", "AirCore Insulated Pad", "Sleep systems", 159.0),
+    ("SLP-221", "FoamLite Closed-Cell Pad", "Sleep systems", 49.0),
+    ("SLP-230", "Packable Camp Pillow", "Sleep systems", 34.0),
+    ("PCK-301", "Traverse 65L Pack", "Packs", 289.0),
+    ("PCK-302", "Traverse 45L Pack", "Packs", 239.0),
+    ("PCK-310", "Dayhike 24L Pack", "Packs", 119.0),
+    ("PCK-320", "Alpine 35L Climbing Pack", "Packs", 199.0),
+    ("PCK-330", "Dry Bag Set (3)", "Packs", 45.0),
+    ("PCK-340", "Trail Running Vest 8L", "Packs", 139.0),
+    ("CLB-401", "Granite Sport Harness", "Climbing", 89.0),
+    ("CLB-402", "Granite Alpine Harness", "Climbing", 109.0),
+    ("CLB-410", "Locking Carabiner (HMS)", "Climbing", 16.0),
+    ("CLB-411", "Wiregate Quickdraw 12cm", "Climbing", 22.0),
+    ("CLB-420", "Dynamic Rope 9.5mm 60m", "Climbing", 219.0),
+    ("CLB-430", "Assisted-Braking Belay Device", "Climbing", 99.0),
+    ("CLB-440", "Lightweight Climbing Helmet", "Climbing", 79.0),
+    ("LGT-501", "Beacon 450 Headlamp", "Lighting", 49.0),
+    ("LGT-502", "Beacon 900 Rechargeable Headlamp", "Lighting", 89.0),
+    ("LGT-510", "Camp Lantern 600", "Lighting", 59.0),
+    ("LGT-520", "Clip Light Mini", "Lighting", 19.0),
+    ("LGT-530", "Solar Power Bank 10K", "Lighting", 69.0),
+    ("KTC-601", "Canister Stove Ultralight", "Camp kitchen", 64.0),
+    ("KTC-602", "Two-Burner Camp Stove", "Camp kitchen", 149.0),
+    ("KTC-610", "Titanium Pot 900ml", "Camp kitchen", 58.0),
+    ("KTC-620", "Insulated Bottle 1L", "Camp kitchen", 38.0),
+    ("KTC-630", "Water Filter Squeeze", "Camp kitchen", 44.0),
+    ("KTC-640", "Folding Cutlery Set", "Camp kitchen", 15.0),
 )
 
-SAMPLE_SALES: tuple[dict[str, Any], ...] = (
-    {"id": 1, "date": "2026-06-01", "region": "West", "product": "Mouse", "qty": 12, "amount": 359.88, "status": "shipped"},
-    {"id": 2, "date": "2026-06-02", "region": "East", "product": "Hub", "qty": 5, "amount": 247.50, "status": "shipped"},
-    {"id": 3, "date": "2026-06-03", "region": "West", "product": "Keyboard", "qty": 3, "amount": 267.00, "status": "pending"},
-    {"id": 4, "date": "2026-06-04", "region": "South", "product": "Monitor", "qty": 2, "amount": 599.98, "status": "shipped"},
-    {"id": 5, "date": "2026-06-05", "region": "East", "product": "Stand", "qty": 8, "amount": 279.60, "status": "shipped"},
-    {"id": 6, "date": "2026-06-06", "region": "West", "product": "Webcam", "qty": 15, "amount": 885.00, "status": "pending"},
-    {"id": 7, "date": "2026-06-07", "region": "North", "product": "Mouse", "qty": 20, "amount": 599.80, "status": "shipped"},
-    {"id": 8, "date": "2026-06-08", "region": "South", "product": "Hub", "qty": 4, "amount": 198.00, "status": "shipped"},
-    {"id": 9, "date": "2026-06-09", "region": "East", "product": "Keyboard", "qty": 7, "amount": 623.00, "status": "shipped"},
-    {"id": 10, "date": "2026-06-10", "region": "North", "product": "Monitor", "qty": 1, "amount": 299.99, "status": "pending"},
+_CUSTOMER_SEED: tuple[tuple[str, str, str, str], ...] = (
+    ("Cascade Supply Co.", "North America", "United States", "Wholesale"),
+    ("Timberline Outfitters", "North America", "United States", "Retail"),
+    ("Granite Peak Sports", "North America", "Canada", "Retail"),
+    ("Blue Heron Trading", "North America", "United States", "Online"),
+    ("Yukon Trail Goods", "North America", "Canada", "Wholesale"),
+    ("Sierra Basecamp", "North America", "United States", "Online"),
+    ("Alpenhof Bergsport", "Europe", "Germany", "Retail"),
+    ("Fjordline Friluft", "Europe", "Norway", "Wholesale"),
+    ("Karpaty Outdoor", "Europe", "Ukraine", "Retail"),
+    ("Dolomiti Montagna", "Europe", "Italy", "Retail"),
+    ("Highland Gear Exchange", "Europe", "United Kingdom", "Online"),
+    ("Pyrenees Aventure", "Europe", "France", "Wholesale"),
+    ("Tatra Wspinaczka", "Europe", "Poland", "Online"),
+    ("Southern Cross Outdoors", "Asia-Pacific", "Australia", "Wholesale"),
+    ("Kiwi Tramping Co.", "Asia-Pacific", "New Zealand", "Retail"),
+    ("Hokkaido Yama Shop", "Asia-Pacific", "Japan", "Retail"),
+    ("Annapurna Expedition Supply", "Asia-Pacific", "Nepal", "Wholesale"),
+    ("Seoul Summit Store", "Asia-Pacific", "South Korea", "Online"),
+    ("Patagonia Sur Equipos", "Latin America", "Argentina", "Wholesale"),
+    ("Andes Trek Outfitters", "Latin America", "Peru", "Retail"),
+    ("Sierra Madre Deportes", "Latin America", "Mexico", "Online"),
+    ("Atacama Aventura", "Latin America", "Chile", "Retail"),
 )
 
-def get_products() -> tuple[dict[str, Any], ...]:
-    """Return enough resettable rows to exercise server pagination."""
+_REPS: dict[str, tuple[str, ...]] = {
+    "North America": ("Maya Thompson", "Daniel Ortiz"),
+    "Europe": ("Olena Kovalenko", "Jonas Lindqvist"),
+    "Asia-Pacific": ("Aiko Tanaka", "Liam Walker"),
+    "Latin America": ("Camila Reyes",),
+}
+
+# Region weights make the charts non-uniform; category seasonality gives the
+# monthly trend a believable shape (camping peaks in summer, lighting in autumn).
+_REGION_WEIGHTS = {"North America": 40, "Europe": 32, "Asia-Pacific": 18, "Latin America": 10}
+_SEASON = {
+    "Tents": (0.5, 0.6, 0.9, 1.3, 1.7, 2.0, 2.0, 1.6, 1.1, 0.7, 0.5, 0.5),
+    "Sleep systems": (0.8, 0.8, 0.9, 1.1, 1.4, 1.6, 1.5, 1.3, 1.1, 1.0, 0.9, 1.0),
+    "Packs": (0.7, 0.8, 1.0, 1.3, 1.5, 1.5, 1.4, 1.3, 1.1, 0.9, 0.8, 1.0),
+    "Climbing": (0.8, 0.9, 1.1, 1.3, 1.4, 1.3, 1.2, 1.2, 1.3, 1.1, 0.8, 0.7),
+    "Lighting": (1.1, 0.9, 0.8, 0.8, 0.8, 0.8, 0.9, 1.0, 1.3, 1.6, 1.7, 1.8),
+    "Camp kitchen": (0.7, 0.7, 0.9, 1.2, 1.5, 1.7, 1.7, 1.5, 1.1, 0.8, 0.7, 0.9),
+}
+
+
+def _availability(stock: int, reorder_level: int) -> str:
+    if stock == 0:
+        return "out_of_stock"
+    return "low_stock" if stock <= reorder_level else "in_stock"
+
+
+@lru_cache(maxsize=1)
+def get_products() -> tuple[Product, ...]:
+    """Return the product catalogue shared by tables, trees, and the dashboard."""
+    rng = random.Random(7)
+    products: list[Product] = []
+    for sku, name, category, price in _PRODUCT_SEED:
+        reorder_level = rng.choice((10, 15, 20, 25))
+        stock = rng.choice((0, 4, 8, 12, 18, 26, 34, 48, 60, 85, 120, 160))
+        products.append(
+            {
+                "sku": sku,
+                "name": name,
+                "category": category,
+                "price": price,
+                "stock": stock,
+                "reorder_level": reorder_level,
+                "rating": round(rng.uniform(3.6, 4.9), 1),
+                "updated": (PERIOD_END - timedelta(days=rng.randrange(0, 45))).isoformat(),
+                "availability": _availability(stock, reorder_level),
+            }
+        )
+    return tuple(products)
+
+
+@lru_cache(maxsize=1)
+def get_customers() -> tuple[Customer, ...]:
     return tuple(
-        {**row, "sku": f"{row['sku']}-{batch}", "name": f"{row['name']} {batch}"}
-        for batch in range(1, 4)
-        for row in SAMPLE_PRODUCTS
+        {"id": f"C-{index:03d}", "name": name, "region": region, "country": country, "channel": channel}
+        for index, (name, region, country, channel) in enumerate(_CUSTOMER_SEED, start=1)
     )
 
-def get_sales() -> tuple[dict[str, Any], ...]:
-    """Return sales rows for dashboard demo."""
-    return SAMPLE_SALES
 
-def get_grid_sales() -> tuple[dict[str, Any], ...]:
-    """Return 1,000 deterministic rows for AG Grid's infinite datasource."""
-    return tuple(
+def _status_for(order_date: date, rng: random.Random) -> str:
+    age = (PERIOD_END - order_date).days
+    if age <= 3:
+        return "pending"
+    if age <= 8:
+        return rng.choice(("pending", "processing", "processing", "shipped"))
+    if age <= 18:
+        return rng.choice(("processing", "shipped", "shipped", "delivered"))
+    return "returned" if rng.random() < 0.04 else "delivered"
+
+
+@lru_cache(maxsize=1)
+def get_orders() -> tuple[Order, ...]:
+    """Return every order of the sample year, oldest first."""
+    rng = random.Random(42)
+    products = get_products()
+    by_region: dict[str, list[Customer]] = defaultdict(list)
+    for customer in get_customers():
+        by_region[customer["region"]].append(customer)
+    regions = tuple(_REGION_WEIGHTS)
+    region_weights = tuple(_REGION_WEIGHTS.values())
+    span = (PERIOD_END - PERIOD_START).days
+
+    drafts: list[tuple[date, Customer, Product, int]] = []
+    while len(drafts) < ORDER_COUNT:
+        order_date = PERIOD_START + timedelta(days=rng.randrange(span + 1))
+        product = rng.choice(products)
+        # Rejection sampling against the category's monthly seasonality (max 2.0).
+        if rng.random() * 2.0 > _SEASON[product["category"]][order_date.month - 1]:
+            continue
+        customer = rng.choice(by_region[rng.choices(regions, region_weights)[0]])
+        bulk = 4 if customer["channel"] == "Wholesale" else 1
+        ceiling = max(2, int(900 / product["price"]))
+        drafts.append((order_date, customer, product, bulk * rng.randint(1, min(ceiling, 12))))
+    drafts.sort(key=lambda draft: draft[0])
+
+    orders: list[Order] = []
+    for index, (order_date, customer, product, qty) in enumerate(drafts, start=1):
+        orders.append(
+            {
+                "id": index,
+                "number": f"SO-{10000 + index}",
+                "date": order_date.isoformat(),
+                "customer": customer["name"],
+                "region": customer["region"],
+                "country": customer["country"],
+                "channel": customer["channel"],
+                "sku": product["sku"],
+                "product": product["name"],
+                "category": product["category"],
+                "qty": qty,
+                "unit_price": product["price"],
+                "amount": round(qty * product["price"], 2),
+                "status": _status_for(order_date, rng),
+                "rep": rng.choice(_REPS[customer["region"]]),
+            }
+        )
+    return tuple(orders)
+
+
+def get_recent_orders(limit: int = 60) -> tuple[Order, ...]:
+    """Return the newest orders first; small enough for a server-rendered table."""
+    return tuple(reversed(get_orders()[-limit:]))
+
+
+def get_sales() -> tuple[Order, ...]:
+    """Newest 60 orders, used by the compact client-side examples."""
+    return get_recent_orders(60)
+
+
+def get_grid_sales() -> tuple[Order, ...]:
+    """Every order, for the AG Grid infinite datasource."""
+    return get_orders()
+
+
+def sum_by(rows: Sequence[Mapping[str, Any]], key: str, *, value: str = "amount") -> list[dict[str, Any]]:
+    """Group rows by ``key`` and total ``value``; largest group first."""
+    totals: dict[str, float] = defaultdict(float)
+    counts: dict[str, int] = defaultdict(int)
+    for row in rows:
+        group = str(row[key])
+        totals[group] += float(row[value])
+        counts[group] += 1
+    return [
+        {key: group, "revenue": round(total, 2), "orders": counts[group]}
+        for group, total in sorted(totals.items(), key=lambda item: -item[1])
+    ]
+
+
+def group_sales_by_region(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Revenue and order count per region, for charts."""
+    return sum_by(rows, "region")
+
+
+def revenue_by_month(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Revenue, order count, and units per calendar month, in date order."""
+    months: dict[str, dict[str, float]] = {}
+    for row in rows:
+        bucket = months.setdefault(str(row["date"])[:7], {"revenue": 0.0, "orders": 0, "units": 0})
+        bucket["revenue"] += float(row["amount"])
+        bucket["orders"] += 1
+        bucket["units"] += int(row["qty"])
+    return [
         {
-            **SAMPLE_SALES[index % len(SAMPLE_SALES)],
-            "id": index + 1,
-            "date": f"2026-06-{(index % 28) + 1:02d}",
-            "product": f"{SAMPLE_SALES[index % len(SAMPLE_SALES)]['product']} {index + 1}",
-            "qty": SAMPLE_SALES[index % len(SAMPLE_SALES)]["qty"] + (index % 7),
-            "amount": round(SAMPLE_SALES[index % len(SAMPLE_SALES)]["amount"] + index * 1.25, 2),
+            "month": date.fromisoformat(f"{month}-01").strftime("%b %Y"),
+            "revenue": round(values["revenue"], 2),
+            "orders": int(values["orders"]),
+            "units": int(values["units"]),
         }
-        for index in range(1000)
-    )
-
-def group_sales_by_region(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Group for chart data (computed in loader)."""
-    by_region: dict[str, float] = defaultdict(float)
-    for r in rows:
-        by_region[r["region"]] += r["amount"]
-    return [{"region": k, "revenue": round(v, 2)} for k, v in sorted(by_region.items())]
-
-
-# ---------------------------------------------------------------------------
-# 2. SaaS & Financial Operations Dataset
-# ---------------------------------------------------------------------------
-
-SAAS_ACCOUNTS: tuple[dict[str, Any], ...] = (
-    {"account_id": "ACC-901", "company": "Stripe Technologies", "plan": "Enterprise", "mrr": 8500.0, "arr": 102000.0, "billing": "Annual", "health": "Healthy", "seats": 420, "region": "North America", "owner": "Alex Rivera", "renewal": "2027-01-15", "churn_risk": "Low"},
-    {"account_id": "ACC-902", "company": "Vercel Cloud", "plan": "Enterprise", "mrr": 12400.0, "arr": 148800.0, "billing": "Annual", "health": "Healthy", "seats": 650, "region": "North America", "owner": "Sarah Chen", "renewal": "2026-11-30", "churn_risk": "Low"},
-    {"account_id": "ACC-903", "company": "Supabase Labs", "plan": "Pro", "mrr": 2400.0, "arr": 28800.0, "billing": "Monthly", "health": "Healthy", "seats": 85, "region": "Europe", "owner": "Lucas Meyer", "renewal": "2026-09-01", "churn_risk": "Low"},
-    {"account_id": "ACC-904", "company": "Fintech Alpha", "plan": "Enterprise", "mrr": 9200.0, "arr": 110400.0, "billing": "Annual", "health": "Warning", "seats": 310, "region": "Europe", "owner": "Sarah Chen", "renewal": "2026-10-15", "churn_risk": "Medium"},
-    {"account_id": "ACC-905", "company": "PostHog Analytics", "plan": "Pro", "mrr": 3100.0, "arr": 37200.0, "billing": "Annual", "health": "Healthy", "seats": 120, "region": "Europe", "owner": "Lucas Meyer", "renewal": "2027-03-01", "churn_risk": "Low"},
-    {"account_id": "ACC-906", "company": "Retool Studio", "plan": "Enterprise", "mrr": 7800.0, "arr": 93600.0, "billing": "Annual", "health": "Healthy", "seats": 290, "region": "North America", "owner": "Alex Rivera", "renewal": "2026-12-01", "churn_risk": "Low"},
-    {"account_id": "ACC-907", "company": "Linear Sync", "plan": "Pro", "mrr": 1850.0, "arr": 22200.0, "billing": "Monthly", "health": "Healthy", "seats": 64, "region": "Europe", "owner": "Emma Watson", "renewal": "2026-09-15", "churn_risk": "Low"},
-    {"account_id": "ACC-908", "company": "Figma Systems", "plan": "Enterprise", "mrr": 15600.0, "arr": 187200.0, "billing": "Annual", "health": "Healthy", "seats": 820, "region": "North America", "owner": "Alex Rivera", "renewal": "2027-04-10", "churn_risk": "Low"},
-    {"account_id": "ACC-909", "company": "Raycast Hub", "plan": "Starter", "mrr": 490.0, "arr": 5880.0, "billing": "Monthly", "health": "At Risk", "seats": 18, "region": "Europe", "owner": "Emma Watson", "renewal": "2026-09-05", "churn_risk": "High"},
-    {"account_id": "ACC-910", "company": "Canva Global", "plan": "Enterprise", "mrr": 11200.0, "arr": 134400.0, "billing": "Annual", "health": "Healthy", "seats": 580, "region": "Asia-Pacific", "owner": "Kenji Sato", "renewal": "2027-02-20", "churn_risk": "Low"},
-    {"account_id": "ACC-911", "company": "Notion Workspace", "plan": "Enterprise", "mrr": 13900.0, "arr": 166800.0, "billing": "Annual", "health": "Warning", "seats": 710, "region": "North America", "owner": "Sarah Chen", "renewal": "2026-10-01", "churn_risk": "Medium"},
-    {"account_id": "ACC-912", "company": "Zapier Automate", "plan": "Pro", "mrr": 2950.0, "arr": 35400.0, "billing": "Annual", "health": "Healthy", "seats": 140, "region": "North America", "owner": "Lucas Meyer", "renewal": "2026-11-15", "churn_risk": "Low"},
-    {"account_id": "ACC-913", "company": "Miro Whiteboard", "plan": "Pro", "mrr": 3400.0, "arr": 40800.0, "billing": "Monthly", "health": "Healthy", "seats": 165, "region": "Europe", "owner": "Emma Watson", "renewal": "2026-09-20", "churn_risk": "Low"},
-    {"account_id": "ACC-914", "company": "Grammarly AI", "plan": "Enterprise", "mrr": 8900.0, "arr": 106800.0, "billing": "Annual", "health": "Healthy", "seats": 440, "region": "North America", "owner": "Sarah Chen", "renewal": "2027-05-01", "churn_risk": "Low"},
-    {"account_id": "ACC-915", "company": "Loom Video", "plan": "Starter", "mrr": 650.0, "arr": 7800.0, "billing": "Monthly", "health": "At Risk", "seats": 25, "region": "North America", "owner": "Emma Watson", "renewal": "2026-09-10", "churn_risk": "High"},
-)
-
-def get_saas_accounts() -> tuple[dict[str, Any], ...]:
-    return SAAS_ACCOUNTS
-
-
-# ---------------------------------------------------------------------------
-# 3. Cloud Infrastructure & Fleet Dataset
-# ---------------------------------------------------------------------------
-
-SERVER_FLEET: tuple[dict[str, Any], ...] = (
-    {"node_id": "srv-us-east-01", "hostname": "edge-gw-01.us-east", "env": "Production", "role": "API Gateway", "status": "healthy", "cpu": 42.5, "ram": 58.2, "disk": 34.0, "latency_ms": 12, "region": "us-east-1", "uptime_days": 184},
-    {"node_id": "srv-us-east-02", "hostname": "edge-gw-02.us-east", "env": "Production", "role": "API Gateway", "status": "healthy", "cpu": 38.1, "ram": 55.4, "disk": 34.2, "latency_ms": 14, "region": "us-east-1", "uptime_days": 184},
-    {"node_id": "srv-us-east-03", "hostname": "pg-primary-01.us-east", "env": "Production", "role": "PostgreSQL Leader", "status": "degraded", "cpu": 89.4, "ram": 91.8, "disk": 78.4, "latency_ms": 48, "region": "us-east-1", "uptime_days": 92},
-    {"node_id": "srv-us-east-04", "hostname": "pg-replica-01.us-east", "env": "Production", "role": "PostgreSQL Follower", "status": "healthy", "cpu": 32.0, "ram": 64.0, "disk": 78.1, "latency_ms": 15, "region": "us-east-1", "uptime_days": 92},
-    {"node_id": "srv-eu-west-01", "hostname": "edge-gw-01.eu-west", "env": "Production", "role": "API Gateway", "status": "healthy", "cpu": 45.2, "ram": 61.0, "disk": 28.5, "latency_ms": 18, "region": "eu-central-1", "uptime_days": 210},
-    {"node_id": "srv-eu-west-02", "hostname": "redis-cluster-01.eu", "env": "Production", "role": "Redis Cache", "status": "healthy", "cpu": 22.8, "ram": 74.5, "disk": 19.0, "latency_ms": 6, "region": "eu-central-1", "uptime_days": 340},
-    {"node_id": "srv-eu-west-03", "hostname": "worker-ml-01.eu", "env": "Production", "role": "ML Inference", "status": "critical", "cpu": 98.6, "ram": 96.2, "disk": 88.0, "latency_ms": 230, "region": "eu-central-1", "uptime_days": 14},
-    {"node_id": "srv-ap-east-01", "hostname": "edge-gw-01.ap-east", "env": "Production", "role": "API Gateway", "status": "healthy", "cpu": 29.4, "ram": 48.0, "disk": 22.0, "latency_ms": 22, "region": "ap-northeast-1", "uptime_days": 115},
-    {"node_id": "srv-stg-01", "hostname": "api-stage-01.global", "env": "Staging", "role": "App Server", "status": "healthy", "cpu": 18.2, "ram": 42.0, "disk": 45.0, "latency_ms": 35, "region": "us-east-1", "uptime_days": 42},
-    {"node_id": "srv-stg-02", "hostname": "db-stage-01.global", "env": "Staging", "role": "PostgreSQL Leader", "status": "maintenance", "cpu": 5.0, "ram": 30.0, "disk": 52.0, "latency_ms": 0, "region": "us-east-1", "uptime_days": 3},
-)
-
-def get_server_fleet() -> tuple[dict[str, Any], ...]:
-    return SERVER_FLEET
-
-
-# ---------------------------------------------------------------------------
-# 4. Clinical Registry & Healthcare Dataset
-# ---------------------------------------------------------------------------
-
-PATIENT_REGISTRY: tuple[dict[str, Any], ...] = (
-    {"patient_id": "PT-1001", "site": "Johns Hopkins Medicine", "arm": "Arm A (Targeted Therapy)", "age": 58, "gender": "Female", "biomarker_level": 4.82, "status": "Active", "visit_phase": "Week 12", "adverse_event": "None"},
-    {"patient_id": "PT-1002", "site": "Johns Hopkins Medicine", "arm": "Arm A (Targeted Therapy)", "age": 64, "gender": "Male", "biomarker_level": 3.15, "status": "Active", "visit_phase": "Week 12", "adverse_event": "Mild (Nausea)"},
-    {"patient_id": "PT-1003", "site": "Johns Hopkins Medicine", "arm": "Arm B (Standard Care)", "age": 71, "gender": "Male", "biomarker_level": 5.90, "status": "Active", "visit_phase": "Week 8", "adverse_event": "None"},
-    {"patient_id": "PT-1004", "site": "Mayo Clinic Rochester", "arm": "Arm A (Targeted Therapy)", "age": 52, "gender": "Female", "biomarker_level": 2.40, "status": "Active", "visit_phase": "Week 16", "adverse_event": "None"},
-    {"patient_id": "PT-1005", "site": "Mayo Clinic Rochester", "arm": "Arm C (Placebo Control)", "age": 67, "gender": "Male", "biomarker_level": 6.80, "status": "Active", "visit_phase": "Week 8", "adverse_event": "None"},
-    {"patient_id": "PT-1006", "site": "Mayo Clinic Rochester", "arm": "Arm B (Standard Care)", "age": 49, "gender": "Female", "biomarker_level": 4.10, "status": "Withdrawn", "visit_phase": "Week 4", "adverse_event": "Moderate (Rash)"},
-    {"patient_id": "PT-1007", "site": "Charité Universitätsmedizin Berlin", "arm": "Arm A (Targeted Therapy)", "age": 61, "gender": "Male", "biomarker_level": 3.60, "status": "Active", "visit_phase": "Week 20", "adverse_event": "None"},
-    {"patient_id": "PT-1008", "site": "Charité Universitätsmedizin Berlin", "arm": "Arm C (Placebo Control)", "age": 73, "gender": "Female", "biomarker_level": 7.20, "status": "Active", "visit_phase": "Week 12", "adverse_event": "None"},
-    {"patient_id": "PT-1009", "site": "Karolinska Institutet Stockholm", "arm": "Arm A (Targeted Therapy)", "age": 45, "gender": "Female", "biomarker_level": 1.95, "status": "Completed", "visit_phase": "Week 24", "adverse_event": "None"},
-    {"patient_id": "PT-1010", "site": "Karolinska Institutet Stockholm", "arm": "Arm B (Standard Care)", "age": 56, "gender": "Male", "biomarker_level": 4.45, "status": "Active", "visit_phase": "Week 16", "adverse_event": "None"},
-)
-
-def get_patient_registry() -> tuple[dict[str, Any], ...]:
-    return PATIENT_REGISTRY
-
+        for month, values in sorted(months.items())
+    ]

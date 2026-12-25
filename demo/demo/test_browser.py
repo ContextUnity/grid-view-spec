@@ -132,6 +132,10 @@ class DemoBrowserTests(StaticLiveServerTestCase):
             for path in ALL_PATHS:
                 with self.subTest(path=path):
                     self.open(path)
+                    # Fonts differ between devices, so leave room for wider glyphs.
+                    self.js(
+                        "document.body.insertAdjacentHTML('beforeend', '<style>*{letter-spacing:.06em!important}</style>')"
+                    )
                     width, scroll_width = self.js("return [window.innerWidth, document.documentElement.scrollWidth]")
                     self.assertEqual(width, 390)
                     self.assertLessEqual(scroll_width, 390)

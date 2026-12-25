@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, TypedDict
+from typing import Literal
 
 from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
 from grid_view_spec.wire_decode import WireDepthError
+
+if sys.version_info >= (3, 12):
+    from typing import TypedDict
+else:
+    # The MCP SDK reads these types at runtime and needs the backport before 3.12.
+    from typing_extensions import TypedDict
 
 McpDiagnosticSeverity = Literal["error", "warning", "info"]
 

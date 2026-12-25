@@ -87,6 +87,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- `gridviewspec-mcp` starts on Python 3.11.
 - Toolbar search, in the browser and in Python: a lone `label:10..20` or `label:suffix$` reads only its
   column; `^prefix+suffix$` matches; `-^prefix`, `-suffix$`, and `!suffix$` test each cell; a quoted
   `">100"` or `"label:term"` is plain text.

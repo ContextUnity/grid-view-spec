@@ -291,7 +291,12 @@ def test_a_save_is_one_statement_without_a_read(
         host.save_grid_prefs(str(user.pk), "records")
 
 
-_DEEP: object = json.loads('{"a":' + "[" * 5000 + "]" * 5000 + "}")
+def _deep(levels: int) -> dict[str, object]:
+    """Nested lists, built without ``json.loads``: Python 3.11 refuses to read them."""
+    value: list[object] = []
+    for _ in range(levels):
+        value = [value]
+    return {"a": value}
 
 
 @pytest.mark.parametrize(
@@ -299,7 +304,7 @@ _DEEP: object = json.loads('{"a":' + "[" * 5000 + "]" * 5000 + "}")
     [
         ({"\ud800": []}, ["\ud800", "ok"], ('{"?":[]}', '["?","ok"]')),
         (["wrong"], None, ("{}", "[]")),
-        (_DEEP, ["ok"], ("{}", '["ok"]')),
+        (_deep(5000), ["ok"], ("{}", '["ok"]')),
     ],
     ids=["surrogate", "types", "nesting"],
 )

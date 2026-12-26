@@ -1,4 +1,7 @@
 [
+  {"id": "percent_inside", "haystack": "now 50% off", "query": "50% off", "expect": true},
+  {"id": "percent_inside_word", "haystack": "a%b", "query": "a%b", "expect": true},
+  {"id": "percent_inside_miss", "haystack": "ab", "query": "a%b", "expect": false},
   {"id": "empty_query", "haystack": "north region", "query": "", "expect": true},
   {"id": "simple_substring", "haystack": "north region priority", "query": "priority", "expect": true},
   {"id": "simple_miss", "haystack": "north region", "query": "south", "expect": false},

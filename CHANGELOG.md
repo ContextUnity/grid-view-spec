@@ -26,7 +26,7 @@ All notable changes to this project are documented here.
 - `backends.django.i18n` → `grid_view_spec.i18n.get_js_i18n_catalog(host)`.
 - `backends.django.wire_templates` is gone: Django finds the tags and templates of the app itself, so `TEMPLATES` needs `APP_DIRS` or the `app_directories` loader.
 - `throttle.export_throttle` and `ExportThrottleMixin` are gone: the package views count exports for each visitor, builder, and format. `GRID_VIEW_SPEC_EXPORT_LIMIT_KEY` names the visitor.
-- `parse_infinite_params` raises `BadRequest` for more than 1000 rows, a wrong range, or invalid JSON. `max_page_size` changes the limit; an export must read its rows without this parser.
+- `parse_infinite_params` raises `BadRequest` for more than 1000 rows, a wrong range, or invalid JSON. `max_page_size` changes the limit; an export must not send a row range through this parser.
 - A `post` form of a spec contains the CSRF field itself; do not cache its HTML for several users.
 
 ### Breaking: Starlette and FastAPI
@@ -86,6 +86,7 @@ All notable changes to this project are documented here.
 
 ### Breaking: installation and MCP
 
+- MCP `gridview_normalize` follows the `--policy-*` flags of the server; its `policy` argument can only refuse more.
 - The `mcp` extra is gone → `pip install grid-view-spec` contains the server.
 - The `pdf` extra needs WeasyPrint 68.
 - `mcp.GridViewMcpPolicy` → `types.result.GridViewPolicy`.
@@ -101,6 +102,8 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- Search in the browser and in Python gives the same rows: an unfinished query or one that does not fit the column hides nothing, `50% off` finds this text, `-word` excludes rows in AG Grid, and zero counts as empty in every number column.
+- A sort in Python puts all numbers before texts, as the browser does.
 - A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.

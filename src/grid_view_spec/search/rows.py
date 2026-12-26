@@ -58,13 +58,13 @@ def _sorted(rows: Sequence[RowDict], sort: Sort, locale: str) -> list[RowDict]:
     A cell of a number column with one number, such as ``900 грн``, is this number.
     """
     column, locale = sort.column, column_locale(sort.column, locale)
-    keyed: list[tuple[TextKey, RowDict]] = []
+    keyed: list[tuple[tuple[bool, TextKey], RowDict]] = []
     blank: list[RowDict] = []
     for row in rows:
         value = order_value(row, column)
-        number = None if isinstance(value, str) else read_number(value)
+        number = None if isinstance(value, (str, bool)) else read_number(value)
         if number is not None:
-            keyed.append((((False, number, ()),), row))
+            keyed.append(((False, ((False, number, ()),)), row))
             continue
         texts = value_texts(value, column)
         if is_empty_cell_value(texts):
@@ -72,7 +72,8 @@ def _sorted(rows: Sequence[RowDict], sort: Sort, locale: str) -> list[RowDict]:
             continue
         text = ", ".join(texts)
         numbers = numbers_in_text(text, locale) if is_number_column(column) else []
-        key = ((False, numbers[0], ()),) if len(numbers) == 1 else text_key(text)
+        is_one = len(numbers) == 1
+        key = (not is_one, ((False, numbers[0], ()),) if is_one else text_key(text))
         keyed.append((key, row))
     keyed.sort(key=lambda pair: pair[0], reverse=sort.descending)
     return [*(row for _, row in keyed), *blank]

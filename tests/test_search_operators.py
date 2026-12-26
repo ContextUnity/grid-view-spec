@@ -145,12 +145,14 @@ def _text_filter(condition: str, text: str) -> dict[str, JsonValue]:
         # Blanks last in both directions, equal cells as they were, digits as numbers.
         ({"sort": _sort("name")}, "dbeac", "ready"),
         ({"sort": _sort("-name")}, "abedc", "ready"),
-        ({"sort": _sort("price")}, "cedab", "ready"),
-        ({"sort": _sort("-price")}, "adecb", "ready"),
+        ({"sort": _sort("price")}, "cdaeb", "ready"),
+        ({"sort": _sort("-price")}, "eadcb", "ready"),
         ({"sort": _sort("name", "-price")}, "debac", "ready"),
         ({"sort": _sort("-name", "name")}, "abedc", "ready"),
         ({"sort": _sort("fixed")}, "abcde", "ready"),
-        ({"sort": _sort("unknown", "price")}, "cedab", "ready"),
+        # ``True`` of a row is no number.
+        ({"q": "=1"}, "", "ready"),
+        ({"sort": _sort("unknown", "price")}, "cdaeb", "ready"),
         ({"sort": "-price"}, "abcde", "ready"),
     ],
 )
@@ -208,6 +210,11 @@ def test_texts_sort_by_the_unicode_order_of_letters(names: list[str]) -> None:
     # Case decides nothing, so both spellings of a name keep their order.
     expected = [f"{text};" for name in names for text in (name, name.lower())]
     assert _select({"sort": _sort("name")}, rows)[0] == "".join(expected)
+    # Numbers stand before every text, also before one that starts with a digit.
+    mixed: tuple[RowDict, ...] = tuple(
+        {"id": key, "name": value} for key, value in zip("abc", ("20px", True, 100), strict=True)
+    )
+    assert _select({"sort": _sort("name")}, mixed)[0] == "cab"
     # Only the beginning of a very long text is compared.
     long: tuple[RowDict, ...] = tuple({"id": key, "name": "а" * 100_000 + key} for key in "ba")
     assert _select({"sort": _sort("name")}, long)[0] == "ba"

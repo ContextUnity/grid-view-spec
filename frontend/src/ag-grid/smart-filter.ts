@@ -158,7 +158,11 @@ export class AgGridSmartFilter
             .map((token) => token.trim())
             .filter((token) => !isEmptyCellValue(token))
         : undefined;
-    return matchSetFilter(trimmed, model, { tokens, match: this.filterMatch });
+    return matchSetFilter(trimmed, model, {
+      tokens,
+      match: this.filterMatch,
+      numeric: this.params.colDef.columnFilter === "numeric",
+    });
   }
 
   _activeSetModel(): SetFilterModel | null {

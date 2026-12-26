@@ -74,7 +74,7 @@ def order_value(row: RowDict, column: GridViewColumn) -> object:
 def cell_numbers(row: RowDict, column: GridViewColumn, locale: str) -> list[float]:
     """Every number of a cell that a comparison can meet."""
     value = order_value(row, column)
-    if isinstance(value, (int, float, Decimal)):
+    if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool):
         number = read_float(value)
         return [] if number is None else [number]
     named = column_locale(column, locale)

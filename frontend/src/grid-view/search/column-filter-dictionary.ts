@@ -36,9 +36,8 @@ export function scanTableColumnValues(
       filled.forEach((t) => values.add(t));
       return;
     }
-    const sortVal = (el.dataset.cmSortVal || "").trim();
     const exportRaw = (el.dataset.cmExportRaw || "").trim();
-    const text = (sortVal || exportRaw || el.textContent || "").trim();
+    const text = (exportRaw || el.textContent || "").trim();
     if (isEmptyCellValue(text)) {
       hasEmpty = true;
       emptyCount += 1;

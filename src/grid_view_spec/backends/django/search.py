@@ -89,9 +89,15 @@ class ColumnSource:
     path: str
     labels: Mapping[str, object] = field(default_factory=dict[str, object])
 
-    def words(self) -> dict[object, str]:
-        """The shown word of each stored value."""
-        return {value: word for word, held in self.labels.items() for value in _stored(held)}
+    def shown(self) -> Case | F:
+        """What a cell shows: the word of the stored value, else the value itself."""
+        if not self.labels:
+            return F(self.path)
+        words = (
+            When(**{f"{self.path}__in": _stored(held)}, then=Value(word))
+            for word, held in self.labels.items()
+        )
+        return Case(*words, output_field=TextField())
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,6 +285,8 @@ class _Cells:
         for word in words:
             if word in self.labels:
                 stored.extend(_stored(self.labels[word]))
+            elif self.labels and self.labels is not _BOOLEAN_LABELS:
+                continue  # no cell shows this word
             elif self.is_text:
                 texts.append(word)
             else:

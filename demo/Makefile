@@ -8,6 +8,7 @@ DEPLOY_PATH = /var/www/gridviewspec
 .PHONY: live build test static sync deploy check-host
 
 live: build
+	$(DJANGO) migrate --noinput
 	DEMO_DEBUG=1 $(DJANGO) runserver 0.0.0.0:8383
 
 build:

@@ -4,9 +4,10 @@ import { isRecord } from "../dom-guards";
  * Python mirror: grid_view_spec.search.engine
  */
 
-import { readNumber } from "../format";
+import { singleNumber } from "../format";
 import { bindSearchProfileForToolbar } from "./contract";
 import {
+  hasSmartSyntax,
   matchColumnFilter,
   matchSmartHaystackClient,
   type SmartHaystackOptions,
@@ -75,7 +76,7 @@ export function parseCellFilterTokens(td: HTMLElement | null, match: FilterMatch
   if (td.dataset.cmFilterEmpty === "1") return [];
   const tokens = match === "any_token" ? readDatasetTokens(td) : null;
   if (tokens) return tokens.filter((t) => !isEmptyCellValue(t));
-  const text = (td.dataset.cmSortVal || td.dataset.cmExportRaw || td.textContent || "").trim();
+  const text = (td.dataset.cmExportRaw || td.textContent || "").trim();
   return cellTokensFromText(text, match);
 }
 
@@ -103,7 +104,7 @@ export function matchSetFilter(
   if ("mode" in model) {
     // Numeric columns treat 0 as empty.
     const isEmpty =
-      tokens.length === 0 || (options?.numeric === true && readNumber(cellText) === 0);
+      tokens.length === 0 || (options?.numeric === true && singleNumber(cellText) === 0);
     if (model.mode === "empty") return isEmpty;
     if (model.mode === "non_empty") return !isEmpty;
   }
@@ -163,7 +164,7 @@ export function serializeColumnFilterEntry(entry: ColumnFilterEntry | null | und
 export function matchColumnFilterEntry(
   cellText: unknown,
   entry: ColumnFilterEntry,
-  options?: { tokens?: readonly string[]; match?: FilterMatch; profile?: SearchProfile }
+  options?: { tokens?: readonly string[]; match?: FilterMatch; profile?: SearchProfile; numeric?: boolean }
 ): boolean {
   if (typeof entry === "string") {
     return matchColumnFilter(cellText, entry, { profile: options?.profile });
@@ -171,7 +172,7 @@ export function matchColumnFilterEntry(
   return matchSetFilter(cellText, entry, {
     tokens: options?.tokens,
     match: options?.match,
-    numeric: options?.profile === SearchProfile.Numeric,
+    numeric: options?.numeric ?? options?.profile === SearchProfile.Numeric,
   });
 }
 
@@ -210,7 +211,7 @@ export function matchToolbarQuery(
 export function matchAgGridQuickFilter(haystack: unknown, query: unknown): boolean {
   if (matchToolbarQuery(haystack, query)) return true;
   const raw = String(query ?? "").trim().toLowerCase();
-  if (!raw.includes("-")) return false;
+  if (!raw.includes("-") || hasSmartSyntax(raw)) return false;
   const hay = String(haystack ?? "").toLowerCase();
   return hay.replace(/ /g, "").includes(raw.replace(/-/g, ""));
 }

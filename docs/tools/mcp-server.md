@@ -130,7 +130,9 @@ the matching flag allows the content:
 |---|---|
 | `mode="raw"` template block | `--policy-allow-raw-html` |
 | `config.assets` or block `assets` | `--policy-allow-template-assets` |
-| Form `endpoint` or `commit_endpoint` with a scheme or a host | `--policy-allow-external-endpoints` |
+| Any endpoint for data, options, forms, or saving with a scheme or a host | `--policy-allow-external-endpoints` |
+
+The `policy` argument of `gridview_normalize` can only refuse more than these flags allow.
 
 Full request/response shapes: [grid-view-spec.mcp](../grid-view-spec.mcp) in the repository.
 

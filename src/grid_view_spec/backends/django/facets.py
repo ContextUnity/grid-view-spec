@@ -13,7 +13,7 @@ from collections import Counter
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, TypeGuard
 
-from django.db.models import Count, F, Model, QuerySet
+from django.db.models import Count, Model, QuerySet
 from grid_view_spec.backends.django.search import BadQueryError, ColumnSource, repeats_rows
 from grid_view_spec.search.facets import (
     FacetQuerySet,
@@ -43,12 +43,11 @@ def queryset_value_counts(qs: FacetQuerySet, field: str | ColumnSource) -> dict[
     computed = qs.query.annotations.get(source.path)
     if computed is not None and (computed.contains_aggregate or computed.contains_over_clause):
         raise BadQueryError(f"{source.path}: a computed total has no value list")
-    words = source.words()
-    groups = qs.order_by().values(_facet=F(source.path))  # an order would be a part of each group
+    groups = qs.order_by().values(_facet=source.shown())  # an order would be a part of each group
     counted = groups.annotate(_facet_n=Count("pk", distinct=repeats_rows(groups.query)))
     counts: Counter[str] = Counter()
     for value, found in counted.values_list("_facet", "_facet_n"):
-        for text in facet_values(words.get(value, value) if words else value):
+        for text in facet_values(value):
             counts[text] += found
     return dict(counts)
 

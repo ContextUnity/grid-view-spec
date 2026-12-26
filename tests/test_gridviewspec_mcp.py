@@ -847,9 +847,14 @@ def test_each_policy_option_changes_its_own_check_and_no_other() -> None:
             "--policy-disallow-template-file",
         ),
     ]
+    normalize = {"spec": {"id": "p", "blocks": [raw]}, "policy": {"allow_raw_html": True}}
+    # A client cannot allow what the server refuses.
+    for arguments in (normalize, {"spec": normalize["spec"]}):
+        call = _request("tools/call", {"name": "gridview_normalize", "arguments": arguments})
+        table.append((call, False, "--policy-allow-raw-html"))
     lines = [line for line, _, _ in table]
     module = (sys.executable, "-m", "grid_view_spec.mcp")
-    for flags in ([], *([flag] for _, _, flag in table)):
+    for flags in ([], *([flag] for flag in dict.fromkeys(flag for _, _, flag in table))):
         answers = [
             _obj(_obj(answer["result"])["structuredContent"])
             for answer in _exchange(lines, *flags, command=module)

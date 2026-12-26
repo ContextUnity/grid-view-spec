@@ -11,14 +11,12 @@ import { SearchProfile } from "./search/contract";
 import { isSafeLinkUrl } from "./link-url";
 import { isToolbarQueryCommitReady } from "./search/query-commit";
 import { headerSearchProfile } from "./search/column-filter-state";
-import { tokenizeSmartQuery } from "./search/smart-query";
 import {
   cellValue,
   collectRowCellValuesFromDom,
   collectRowCellsByKeyFromDom,
   collectSearchColumnsFromTable,
 } from "./search/row-haystack";
-import { termIsExpression } from "./search/term-match";
 import {
   collectColumnFiltersFromTable,
   syncColumnFilterChrome,
@@ -467,17 +465,6 @@ export class SimpleTable {
       ""
     );
   }
-  _queryUsesNumericCellText(query: string) {
-    const q = String(query || "").trim();
-    if (!q) return false;
-    if (termIsExpression(q)) return true;
-    for (const group of tokenizeSmartQuery(q)) {
-      for (const item of group) {
-        if (termIsExpression(item.term)) return true;
-      }
-    }
-    return false;
-  }
   _resolveToolbarQuery(
     toolbarSearch: Element | null,
     localSearch: Element | null,
@@ -506,18 +493,13 @@ export class SimpleTable {
   _cellTextForFilter(
     row: HTMLTableRowElement,
     colKey: string,
-    query: string,
   ): CellValue {
     var esc =
       cssEscape(colKey);
     var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
     const cellEl = asHTMLElement(cell);
     if (!cellEl) return "";
-    const { cmExportRaw, cmSortVal } = cellEl.dataset;
-    const text = this._queryUsesNumericCellText(query)
-      ? cmExportRaw || cmSortVal || cellEl.textContent
-      : cmSortVal || cellEl.textContent || cmExportRaw;
-    return cellValue(cellEl, (text || "").trim());
+    return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim());
   }
   _syncTableEmptyState(shownRows: number, filtered: boolean): void {
     const emptyRow = asHTMLElement(
@@ -629,12 +611,12 @@ export class SimpleTable {
           const cellText = this._cellTextForFilter(
             row,
             key,
-            typeof entry === "string" ? entry : "",
           );
           return matchColumnFilterEntry(cellText, entry, {
             tokens,
             match: colMatch,
             profile,
+            numeric: profile === SearchProfile.Numeric || th?.getAttribute("data-cm-sort-type") === "numeric",
           });
         });
       }

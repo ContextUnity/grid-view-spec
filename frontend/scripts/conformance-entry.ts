@@ -1,10 +1,12 @@
 export {
   matchColumnFilter,
+  matchColumnFilterEntry,
   matchSetFilter,
   matchSmartHaystackClient as matchSmartHaystack,
   matchToolbarQuery,
   matchAgGridQuickFilter,
 } from "../src/grid-view/search/filter-engine";
+export { isToolbarQueryCommitReady } from "../src/grid-view/search/query-commit";
 export { resolveKpis } from "../src/grid-view/kpi";
 export { numbersInText, readNumber } from "../src/grid-view/format";
 export { verifyPageStateContract } from "./page-state-conformance";

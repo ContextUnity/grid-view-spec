@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import {
   isOwnOriginUrl,
   isSafeLinkUrl,
+  isToolbarQueryCommitReady,
+  matchAgGridQuickFilter,
   matchColumnFilter,
+  matchColumnFilterEntry,
   matchSetFilter,
   matchSmartHaystack,
   matchToolbarQuery,
@@ -70,6 +73,30 @@ for (const case_ of load("smart_search_conformance.json")) {
     console.error(
       `smart ${case_.id}: haystack=${JSON.stringify(haystack)} query=${JSON.stringify(case_.query)} expected ${case_.expect} got ${got}`
     );
+    failures += 1;
+  }
+}
+
+// [what, got, expected]
+const columns = [{ key: "price", label: "Price" }];
+const answers = [
+  ["quick filter excludes a word", matchAgGridQuickFilter("foo", "-foo"), false],
+  ["quick filter ignores hyphens", matchAgGridQuickFilter("20240503", "2024-05-03"), true],
+  ["zero is empty in a number column", matchColumnFilterEntry("0 kg", { mode: "empty" }, { numeric: true }), true],
+  ["zero is text elsewhere", matchColumnFilterEntry("0", { mode: "empty" }, { profile: "text" }), false],
+  ["a filter that does not fit hides nothing", matchColumnFilterEntry("Alpha", ">10", { profile: "text" }), true],
+  ["the default profile compares", matchColumnFilterEntry("5", ">10", { profile: "default" }), false],
+  ...['"15', "..20", "10..", ">", "Price:", "Price:>", "a+Price:"].flatMap((query) => [
+    [`${query} is unfinished`, isToolbarQueryCommitReady(query, { columns }), false],
+    [`${query} hides nothing`, matchToolbarQuery("7", query, { columns }), true],
+  ]),
+  ...['"15"', "Price:>5", "10..20", "50% off", "a..b", "Prices:", '"a:"'].map((query) => [
+    `${query} is finished`, isToolbarQueryCommitReady(query, { columns }), true,
+  ]),
+];
+for (const [what, got, expected] of answers) {
+  if (got !== expected) {
+    console.error(`${what}: expected ${expected} got ${got}`);
     failures += 1;
   }
 }

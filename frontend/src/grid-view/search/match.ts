@@ -3,7 +3,7 @@
 import { NumberCell, numbersInText } from "../format";
 import type { CellValue, ColumnSearchMeta } from "./column-scope";
 import { cellsForScope, parseScopedTerm } from "./column-scope";
-import { SearchProfile, defaultSearchProfile, guardQueryForProfile } from "./contract";
+import { SearchProfile, defaultSearchProfile, isCommitReadyForProfile } from "./contract";
 import { tokenizeSmartQuery } from "./smart-query";
 import {
   isNumericExpression,
@@ -115,13 +115,8 @@ export function matchColumnFilter(
   const q = String(query ?? "").trim();
   if (!q) return true;
   const profile = options?.profile ?? defaultSearchProfile();
-  if (
-    !guardQueryForProfile(q, profile, {
-      columns: options?.columns,
-    })
-  ) {
-    return false;
-  }
+  // An unfinished query, or one that does not fit the column, hides no row.
+  if (!isCommitReadyForProfile(q, profile, { columns: options?.columns })) return true;
   const cell = isNumber(cellText) ? cellText : String(cellText ?? "").trim();
   return matchSmartHaystackClient(cell, q, options);
 }

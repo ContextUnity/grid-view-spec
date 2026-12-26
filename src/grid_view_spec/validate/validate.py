@@ -67,8 +67,8 @@ def _serializable_leaves(value: object, path: str) -> list[GridViewDiagnostic]:
 def wire_policy_diagnostics(spec: GridViewSpec, policy: GridViewPolicy) -> list[GridViewDiagnostic]:
     """Deny what only the host may put in a spec, unless ``policy`` allows it.
 
-    ``mode="raw"`` template blocks, script and style ``assets``, and form or table-edit
-    endpoints on another site, nested overlay specs included. For specs that arrive as wire
+    ``mode="raw"`` template blocks, script and style ``assets``, and endpoints
+    on another site, nested overlay specs included. For specs that arrive as wire
     JSON. A spec built in Python is host code, so ``validate_spec`` does not apply this.
     """
     return RULES.run("wire_policy", spec, policy)

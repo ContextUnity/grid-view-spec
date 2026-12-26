@@ -51,7 +51,7 @@ def build_server(policy: GridViewPolicy = DEFAULT_POLICY) -> McpServer:
         given = arguments["policy"]
         if given is not None:
             given = _read(arguments, "policy", is_wire_mapping, "an object or null")
-        return run_normalize(_spec(arguments), policy=given)
+        return run_normalize(_spec(arguments), policy=given, server_policy=policy)
 
     def apply_patch(arguments: _Arguments) -> McpEnvelope:
         patch = _read(arguments, "patch", is_object_list, "an array")

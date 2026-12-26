@@ -488,6 +488,7 @@ def test_spec_xlsx_pipeline_replays_filter_meta_lines() -> None:
     [
         (("cost", "name"), ("cost", "name"), ("name",)),  # the user made ``cost`` visible
         (("secret", "cost"), ("cost",), ("name",)),
+        (("name", "cost", "name"), ("name", "cost"), ("name",)),
         (("other",), ("name",), ("name",)),
         ((), ("name",), ("name",)),
     ],

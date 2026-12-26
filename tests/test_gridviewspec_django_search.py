@@ -204,6 +204,7 @@ def _sort(*columns: str) -> dict[str, object]:
         (_expression(status="!новий"), ("ridgeline", "packable", "bivy", "dash")),
         ({"filters": {"status": {"values": ["Старий"]}}}, ("ridgeline", "packable", "dash")),
         ({"filters": {"status": {"mode": "empty"}}}, ("bivy",)),
+        ({"filters": {"status": {"values": ["old"]}}}, _NOTHING),  # no cell shows the code
         ({"filters": {"active": {"values": ["False"]}}}, ("packable", "bivy")),
         ({"filters": {"active": {"values": ["false"]}}}, ("packable", "bivy")),
         # column filters
@@ -389,6 +390,9 @@ def test_a_value_of_a_list_finds_the_rows_that_it_counts(products: QuerySet[User
     }
     for name, counts in expected.items():
         assert queryset_value_counts(joined, sources[name]) == counts
+    # a record with two values of one word counts once
+    one_word = ColumnSource("groups__name", {"Season": ("sale", "warm")})
+    assert queryset_value_counts(joined, one_word) == {"Season": joined.distinct().count()}
     hidden = products.alias(code=F("email"))
     assert queryset_value_counts(hidden, ColumnSource("code", _LABELS)) == {"Новий": 2, "Старий": 3}
     with pytest.raises(BadRequest, match="n: a computed total"):

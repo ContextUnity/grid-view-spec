@@ -3,9 +3,9 @@
 import { NumberCell } from "../format";
 import type { CellValue, ColumnSearchMeta } from "./column-scope";
 
-/** ``text`` of ``td`` as a number when Python wrote it as one: its point is no separator of a locale. */
+/** ``text`` of ``td`` with the number that Python wrote for it: its point is no separator of a locale. */
 export function cellValue(td: HTMLElement | null, text: string): CellValue {
-  const number = td?.dataset.cmSortNum === "1" && text ? Number(text) : NaN;
+  const number = td?.dataset.cmSortNum === "1" && td.dataset.cmSortVal ? Number(td.dataset.cmSortVal) : NaN;
   return Number.isFinite(number) ? new NumberCell(number, text) : text;
 }
 

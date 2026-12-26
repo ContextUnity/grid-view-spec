@@ -3,7 +3,8 @@
 import type { ColumnSearchMeta } from "./column-scope";
 import { parseScopedTerm } from "./column-scope";
 import { tokenizeSmartQuery } from "./smart-query";
-import { hasSmartSyntax, parseRangeBounds, termIsExpression } from "./term-match";
+import { singleNumber } from "../format";
+import { hasSmartSyntax, parseRangeBounds } from "./term-match";
 
 export enum SearchToken {
   OrSep = "or_sep",
@@ -209,20 +210,25 @@ export function guardQueryForProfile(
   return true;
 }
 
-function termIsComplete(term: string): boolean {
-  const t = term.trim();
+function termIsComplete(term: string, columns?: readonly ColumnSearchMeta[]): boolean {
+  let t = term.trim();
   if (!t) return false;
-  if (t.includes("..")) return parseRangeBounds(t) !== null;
+  if (columns?.length) {
+    if (parseScopedTerm(`${t}.`, columns).inner === ".") return false;
+    t = parseScopedTerm(t, columns).inner;
+  }
+  const [low, high] = t.split("..");
+  if (high !== undefined && (!low || !high) && singleNumber(low || high) !== null) return false;
   for (const op of EXPR_OPS) {
     if (t.startsWith(op) && !t.slice(op.length).trim()) return false;
   }
   return true;
 }
 
-function syntaxCommitReady(query: unknown): boolean {
+function syntaxCommitReady(query: unknown, columns?: readonly ColumnSearchMeta[]): boolean {
   const q = String(query ?? "").trim();
   if (!q) return true;
-  if (TRAILING_MOD.test(q)) return false;
+  if (TRAILING_MOD.test(q) || q.split('"').length % 2 === 0) return false;
   if (/^(>=|<=|>|<|=)\s*$/.test(q)) return false;
   if (/\.\.\s*$/.test(q) || /\.\.$/.test(q)) return false;
   if (/^[\d.,]+\.\.\s*$/.test(q)) return false;
@@ -232,18 +238,12 @@ function syntaxCommitReady(query: unknown): boolean {
     for (const andTerms of groups) {
       if (!andTerms.length) return false;
       for (const item of andTerms) {
-        if (!termIsComplete(item.term)) return false;
+        if (!item.quoted && !termIsComplete(item.term, columns)) return false;
       }
     }
     return true;
   }
-  if (termIsExpression(q)) {
-    if (parseRangeBounds(q) !== null) return true;
-    for (const op of EXPR_OPS) {
-      if (q.startsWith(op)) return q.slice(op.length).trim().length > 0;
-    }
-  }
-  return true;
+  return termIsComplete(q, columns);
 }
 
 export function isCommitReadyForProfile(
@@ -254,7 +254,7 @@ export function isCommitReadyForProfile(
   if (profile === SearchProfile.Nosearch) {
     return !String(query ?? "").trim();
   }
-  if (!syntaxCommitReady(query)) return false;
+  if (!syntaxCommitReady(query, options?.columns)) return false;
   return guardQueryForProfile(query, profile, options);
 }
 

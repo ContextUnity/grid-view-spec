@@ -735,7 +735,7 @@
     }
     if (t2.length > 1 && t2.charAt(0) === "^") return true;
     if (t2.length > 1 && t2.charAt(t2.length - 1) === "$") return true;
-    return t2.indexOf("%") >= 0;
+    return t2.startsWith("%") || t2.endsWith("%");
   }
   function isNumericExpression(term) {
     const t2 = String(term != null ? term : "").trim();
@@ -786,7 +786,7 @@
         return numbers.some((val) => numericExprMatchesValue(val, q));
       }
     }
-    if (q.indexOf("%") >= 0) {
+    if (q.startsWith("%") || q.endsWith("%")) {
       const pattern = q.toLowerCase();
       if (pattern.charAt(0) === "%" && pattern.charAt(pattern.length - 1) === "%" && pattern.length >= 2) {
         const mid = pattern.slice(1, -1);
@@ -967,19 +967,24 @@
     }
     return true;
   }
-  function termIsComplete(term) {
-    const t2 = term.trim();
+  function termIsComplete(term, columns) {
+    let t2 = term.trim();
     if (!t2) return false;
-    if (t2.includes("..")) return parseRangeBounds(t2) !== null;
+    if (columns == null ? void 0 : columns.length) {
+      if (parseScopedTerm(`${t2}.`, columns).inner === ".") return false;
+      t2 = parseScopedTerm(t2, columns).inner;
+    }
+    const [low, high] = t2.split("..");
+    if (high !== void 0 && (!low || !high) && singleNumber(low || high) !== null) return false;
     for (const op of EXPR_OPS) {
       if (t2.startsWith(op) && !t2.slice(op.length).trim()) return false;
     }
     return true;
   }
-  function syntaxCommitReady(query) {
+  function syntaxCommitReady(query, columns) {
     const q = String(query != null ? query : "").trim();
     if (!q) return true;
-    if (TRAILING_MOD.test(q)) return false;
+    if (TRAILING_MOD.test(q) || q.split('"').length % 2 === 0) return false;
     if (/^(>=|<=|>|<|=)\s*$/.test(q)) return false;
     if (/\.\.\s*$/.test(q) || /\.\.$/.test(q)) return false;
     if (/^[\d.,]+\.\.\s*$/.test(q)) return false;
@@ -989,24 +994,18 @@
       for (const andTerms of groups) {
         if (!andTerms.length) return false;
         for (const item of andTerms) {
-          if (!termIsComplete(item.term)) return false;
+          if (!item.quoted && !termIsComplete(item.term, columns)) return false;
         }
       }
       return true;
     }
-    if (termIsExpression(q)) {
-      if (parseRangeBounds(q) !== null) return true;
-      for (const op of EXPR_OPS) {
-        if (q.startsWith(op)) return q.slice(op.length).trim().length > 0;
-      }
-    }
-    return true;
+    return termIsComplete(q, columns);
   }
   function isCommitReadyForProfile(query, profile, options) {
     if (profile === "nosearch" /* Nosearch */) {
       return !String(query != null ? query : "").trim();
     }
-    if (!syntaxCommitReady(query)) return false;
+    if (!syntaxCommitReady(query, options == null ? void 0 : options.columns)) return false;
     return guardQueryForProfile(query, profile, options);
   }
   function columnFilterPlaceholderKey(profile) {
@@ -1072,11 +1071,7 @@
     const q = String(query != null ? query : "").trim();
     if (!q) return true;
     const profile = (_a2 = options == null ? void 0 : options.profile) != null ? _a2 : defaultSearchProfile();
-    if (!guardQueryForProfile(q, profile, {
-      columns: options == null ? void 0 : options.columns
-    })) {
-      return false;
-    }
+    if (!isCommitReadyForProfile(q, profile, { columns: options == null ? void 0 : options.columns })) return true;
     const cell = isNumber(cellText) ? cellText : String(cellText != null ? cellText : "").trim();
     return matchSmartHaystackClient(cell, q, options);
   }
@@ -1123,7 +1118,7 @@
     if (td.dataset.cmFilterEmpty === "1") return [];
     const tokens = match === "any_token" ? readDatasetTokens(td) : null;
     if (tokens) return tokens.filter((t2) => !isEmptyCellValue(t2));
-    const text = (td.dataset.cmSortVal || td.dataset.cmExportRaw || td.textContent || "").trim();
+    const text = (td.dataset.cmExportRaw || td.textContent || "").trim();
     return cellTokensFromText(text, match);
   }
   function resolveSetFilterTokens(cellText, match, options) {
@@ -1138,7 +1133,7 @@
     const match = normalizeFilterMatch((_a2 = options == null ? void 0 : options.match) != null ? _a2 : "match" in model ? model.match : void 0);
     const tokens = resolveSetFilterTokens(cellText, match, options);
     if ("mode" in model) {
-      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && readNumber(cellText) === 0;
+      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && singleNumber(cellText) === 0;
       if (model.mode === "empty") return isEmpty;
       if (model.mode === "non_empty") return !isEmpty;
     }
@@ -1189,13 +1184,14 @@
     return JSON.stringify(entry);
   }
   function matchColumnFilterEntry(cellText, entry, options) {
+    var _a2;
     if (typeof entry === "string") {
       return matchColumnFilter(cellText, entry, { profile: options == null ? void 0 : options.profile });
     }
     return matchSetFilter(cellText, entry, {
       tokens: options == null ? void 0 : options.tokens,
       match: options == null ? void 0 : options.match,
-      numeric: (options == null ? void 0 : options.profile) === "numeric" /* Numeric */
+      numeric: (_a2 = options == null ? void 0 : options.numeric) != null ? _a2 : (options == null ? void 0 : options.profile) === "numeric" /* Numeric */
     });
   }
   function isExprFilterCommitReady(query, th) {
@@ -1210,7 +1206,7 @@
   function matchAgGridQuickFilter(haystack, query) {
     if (matchToolbarQuery(haystack, query)) return true;
     const raw = String(query != null ? query : "").trim().toLowerCase();
-    if (!raw.includes("-")) return false;
+    if (!raw.includes("-") || hasSmartSyntax(raw)) return false;
     const hay = String(haystack != null ? haystack : "").toLowerCase();
     return hay.replace(/ /g, "").includes(raw.replace(/-/g, ""));
   }
@@ -1428,7 +1424,7 @@
 
   // src/grid-view/search/row-haystack.ts
   function cellValue(td, text) {
-    const number = (td == null ? void 0 : td.dataset.cmSortNum) === "1" && text ? Number(text) : NaN;
+    const number = (td == null ? void 0 : td.dataset.cmSortNum) === "1" && td.dataset.cmSortVal ? Number(td.dataset.cmSortVal) : NaN;
     return Number.isFinite(number) ? new NumberCell(number, text) : text;
   }
   function cellValueFromTd(td) {
@@ -2093,17 +2089,6 @@
       var _a2;
       return this.w.dataset.gridId || ((_a2 = this.table.closest("[data-grid-id]")) == null ? void 0 : _a2.dataset.gridId) || "";
     }
-    _queryUsesNumericCellText(query) {
-      const q = String(query || "").trim();
-      if (!q) return false;
-      if (termIsExpression(q)) return true;
-      for (const group of tokenizeSmartQuery(q)) {
-        for (const item of group) {
-          if (termIsExpression(item.term)) return true;
-        }
-      }
-      return false;
-    }
     _resolveToolbarQuery(toolbarSearch, localSearch) {
       const toolbarInput = toolbarSearch instanceof HTMLInputElement ? toolbarSearch : null;
       const localInput = localSearch instanceof HTMLInputElement ? localSearch : null;
@@ -2120,14 +2105,12 @@
       }
       return raw || searchInUrl(this._gridId());
     }
-    _cellTextForFilter(row, colKey, query) {
+    _cellTextForFilter(row, colKey) {
       var esc = cssEscape(colKey);
       var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
       const cellEl = asHTMLElement(cell);
       if (!cellEl) return "";
-      const { cmExportRaw, cmSortVal } = cellEl.dataset;
-      const text = this._queryUsesNumericCellText(query) ? cmExportRaw || cmSortVal || cellEl.textContent : cmSortVal || cellEl.textContent || cmExportRaw;
-      return cellValue(cellEl, (text || "").trim());
+      return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim());
     }
     _syncTableEmptyState(shownRows, filtered) {
       const emptyRow = asHTMLElement(
@@ -2223,13 +2206,13 @@
             const tokens = parseCellFilterTokens(td, colMatch);
             const cellText = this._cellTextForFilter(
               row,
-              key,
-              typeof entry === "string" ? entry : ""
+              key
             );
             return matchColumnFilterEntry(cellText, entry, {
               tokens,
               match: colMatch,
-              profile
+              profile,
+              numeric: profile === "numeric" /* Numeric */ || (th == null ? void 0 : th.getAttribute("data-cm-sort-type")) === "numeric"
             });
           });
         }
@@ -2845,9 +2828,8 @@
         filled.forEach((t2) => values.add(t2));
         return;
       }
-      const sortVal = (el.dataset.cmSortVal || "").trim();
       const exportRaw = (el.dataset.cmExportRaw || "").trim();
-      const text = (sortVal || exportRaw || el.textContent || "").trim();
+      const text = (exportRaw || el.textContent || "").trim();
       if (isEmptyCellValue(text)) {
         hasEmpty = true;
         emptyCount += 1;
@@ -9188,7 +9170,7 @@
       enableCellTextSelection: true,
       tooltipValueGetter: columnTooltip(col)
     };
-    if (agFilter === "customExprFilter") def.columnFilter = exprColumnFilterKind(col);
+    if (agFilter !== false) def.columnFilter = exprColumnFilterKind(col);
     applyColumnBehaviour(def, col);
     applyColumnSizing(def, col);
     const rendererId = resolveRendererId(col);

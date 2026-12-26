@@ -104,7 +104,7 @@ The preferences view stays open, because it only touches the values of the signe
 > public.
 
 The guard does not cover your own views, also when they call `render_lazy_block_response`. Error
-answers of the package are plain text, and its answers have `Cache-Control: private, no-store`.
+answers of the package are plain text, but JSON when preferences are saved. Its answers have `Cache-Control: private, no-store`.
 
 Register PDF/XLSX builders in `AppConfig.ready()` — [Export page pattern](../export/page-pattern.md).
 

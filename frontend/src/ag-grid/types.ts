@@ -140,6 +140,7 @@ export interface SmartFilterInitParams {
     field: string;
     filterMatch?: FilterMatch;
     filterLabels?: Record<string, string>;
+    columnFilter?: string;
   };
   filterChangedCallback: () => void;
   api: SmartFilterGridApi;

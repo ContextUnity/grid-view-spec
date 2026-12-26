@@ -19,16 +19,25 @@ from grid_view_spec.wire_decode import decode_spec
 TOOL_NAME = "gridview_normalize"
 
 
-def _policy_from_wire(policy: Mapping[str, object] | None) -> GridViewPolicy:
+def _policy_from_wire(
+    policy: Mapping[str, object] | None, server: GridViewPolicy
+) -> GridViewPolicy:
+    """The policy of the server; a client can only refuse more than it."""
     if policy is None:
-        return GridViewPolicy()
+        return server
     return GridViewPolicy(
-        allow_template_file=_wire_bool(policy.get("allow_template_file"), default=True),
-        allow_raw_html=_wire_bool(policy.get("allow_raw_html"), default=False),
-        allow_trusted_css_vars=_wire_bool(policy.get("allow_trusted_css_vars"), default=False),
-        strict_unknown_config=_wire_bool(policy.get("strict_unknown_config"), default=False),
-        allow_template_assets=_wire_bool(policy.get("allow_template_assets"), default=False),
-        allow_external_endpoints=_wire_bool(policy.get("allow_external_endpoints"), default=False),
+        allow_template_file=server.allow_template_file
+        and _wire_bool(policy.get("allow_template_file"), default=True),
+        allow_raw_html=server.allow_raw_html
+        and _wire_bool(policy.get("allow_raw_html"), default=True),
+        allow_trusted_css_vars=server.allow_trusted_css_vars
+        and _wire_bool(policy.get("allow_trusted_css_vars"), default=True),
+        strict_unknown_config=server.strict_unknown_config
+        or _wire_bool(policy.get("strict_unknown_config"), default=False),
+        allow_template_assets=server.allow_template_assets
+        and _wire_bool(policy.get("allow_template_assets"), default=True),
+        allow_external_endpoints=server.allow_external_endpoints
+        and _wire_bool(policy.get("allow_external_endpoints"), default=True),
     )
 
 
@@ -40,8 +49,9 @@ def run_normalize(
     spec: Mapping[str, object],
     *,
     policy: Mapping[str, object] | None = None,
+    server_policy: GridViewPolicy | None = None,
 ) -> McpEnvelope:
-    grid_policy = _policy_from_wire(policy)
+    grid_policy = _policy_from_wire(policy, server_policy or GridViewPolicy())
     try:
         decoded = decode_spec(spec)
     except WireError as exc:

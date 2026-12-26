@@ -522,7 +522,7 @@ function columnDefFromSpec(col: AgGridSpecColumn): Record<string, unknown> {
     tooltipValueGetter: columnTooltip(col),
   };
   // flag numeric columns server-side (so empty = 0/null, not blank/dash).
-  if (agFilter === "customExprFilter") def.columnFilter = exprColumnFilterKind(col);
+  if (agFilter !== false) def.columnFilter = exprColumnFilterKind(col);
   applyColumnBehaviour(def, col);
   applyColumnSizing(def, col);
   const rendererId = resolveRendererId(col);

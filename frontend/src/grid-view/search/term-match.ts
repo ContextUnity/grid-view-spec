@@ -43,7 +43,7 @@ export function termIsExpression(term: unknown): boolean {
   // Text operators: ^prefix, suffix$ (intuitive aliases for prefix%/%suffix).
   if (t.length > 1 && t.charAt(0) === "^") return true;
   if (t.length > 1 && t.charAt(t.length - 1) === "$") return true;
-  return t.indexOf("%") >= 0;
+  return t.startsWith("%") || t.endsWith("%");
 }
 
 /** True for a comparison or a range, not for a text operator around one. */
@@ -106,7 +106,7 @@ export function matchColumnExpression(cellText: unknown, query: unknown): boolea
     }
   }
 
-  if (q.indexOf("%") >= 0) {
+  if (q.startsWith("%") || q.endsWith("%")) {
     const pattern = q.toLowerCase();
     if (
       pattern.charAt(0) === "%" &&

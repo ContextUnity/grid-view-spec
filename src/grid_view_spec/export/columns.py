@@ -37,7 +37,7 @@ def resolve_export_column_ids(
     """
     exportable = [col for col in table.columns if col.exportable]
     allowed = {col.id for col in exportable if table.settings or not col.hidden}
-    seen = tuple(col_id for col_id in active_col_ids or () if col_id in allowed)
+    seen = tuple(dict.fromkeys(col_id for col_id in active_col_ids or () if col_id in allowed))
     return seen or tuple(col.id for col in exportable if not col.hidden)
 
 

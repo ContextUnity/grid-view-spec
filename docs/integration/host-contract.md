@@ -248,7 +248,7 @@ lazy-block, and filter-dictionary routes answer `403` and the log says why. The 
 stays open, because it only reads and writes the values of the current user.
 
 An unknown builder, page, or grid answers `404`; an unknown `block_id` or a field that the facet
-source does not declare answers `400`. Error answers of the package are plain text. Its answers
+source does not declare answers `400`. Error answers of the package are plain text, but JSON when preferences are saved. Its answers
 have `Cache-Control: private, no-store`, also those of `grid.page` and `grid.fragment`, because they
 can hold the user's saved searches.
 

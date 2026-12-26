@@ -622,7 +622,7 @@
     }
     if (t2.length > 1 && t2.charAt(0) === "^") return true;
     if (t2.length > 1 && t2.charAt(t2.length - 1) === "$") return true;
-    return t2.indexOf("%") >= 0;
+    return t2.startsWith("%") || t2.endsWith("%");
   }
   function isNumericExpression(term) {
     const t2 = String(term != null ? term : "").trim();
@@ -673,7 +673,7 @@
         return numbers.some((val) => numericExprMatchesValue(val, q));
       }
     }
-    if (q.indexOf("%") >= 0) {
+    if (q.startsWith("%") || q.endsWith("%")) {
       const pattern = q.toLowerCase();
       if (pattern.charAt(0) === "%" && pattern.charAt(pattern.length - 1) === "%" && pattern.length >= 2) {
         const mid = pattern.slice(1, -1);
@@ -763,6 +763,7 @@
     ["nosearch" /* Nosearch */]: /* @__PURE__ */ new Set()
   };
   var EXPR_OPS = [">=", "<=", ">", "<", "="];
+  var TRAILING_MOD = /(?:[+,\/\\]|[\u2212\u2013\u2014-])$/;
   function defaultSearchProfile() {
     return "default" /* Default */;
   }
@@ -849,6 +850,47 @@
     }
     return true;
   }
+  function termIsComplete(term, columns) {
+    let t2 = term.trim();
+    if (!t2) return false;
+    if (columns == null ? void 0 : columns.length) {
+      if (parseScopedTerm(`${t2}.`, columns).inner === ".") return false;
+      t2 = parseScopedTerm(t2, columns).inner;
+    }
+    const [low, high] = t2.split("..");
+    if (high !== void 0 && (!low || !high) && singleNumber(low || high) !== null) return false;
+    for (const op of EXPR_OPS) {
+      if (t2.startsWith(op) && !t2.slice(op.length).trim()) return false;
+    }
+    return true;
+  }
+  function syntaxCommitReady(query, columns) {
+    const q = String(query != null ? query : "").trim();
+    if (!q) return true;
+    if (TRAILING_MOD.test(q) || q.split('"').length % 2 === 0) return false;
+    if (/^(>=|<=|>|<|=)\s*$/.test(q)) return false;
+    if (/\.\.\s*$/.test(q) || /\.\.$/.test(q)) return false;
+    if (/^[\d.,]+\.\.\s*$/.test(q)) return false;
+    if (hasSmartSyntax(q)) {
+      const groups = tokenizeSmartQuery(q);
+      if (!groups.length) return false;
+      for (const andTerms of groups) {
+        if (!andTerms.length) return false;
+        for (const item of andTerms) {
+          if (!item.quoted && !termIsComplete(item.term, columns)) return false;
+        }
+      }
+      return true;
+    }
+    return termIsComplete(q, columns);
+  }
+  function isCommitReadyForProfile(query, profile, options) {
+    if (profile === "nosearch" /* Nosearch */) {
+      return !String(query != null ? query : "").trim();
+    }
+    if (!syntaxCommitReady(query, options == null ? void 0 : options.columns)) return false;
+    return guardQueryForProfile(query, profile, options);
+  }
   function columnFilterPlaceholderKey(profile) {
     if (profile === "numeric" /* Numeric */) return "column_filter.placeholder_numeric";
     if (profile === "text" /* Text */) return "column_filter.placeholder_text";
@@ -912,11 +954,7 @@
     const q = String(query != null ? query : "").trim();
     if (!q) return true;
     const profile = (_a = options == null ? void 0 : options.profile) != null ? _a : defaultSearchProfile();
-    if (!guardQueryForProfile(q, profile, {
-      columns: options == null ? void 0 : options.columns
-    })) {
-      return false;
-    }
+    if (!isCommitReadyForProfile(q, profile, { columns: options == null ? void 0 : options.columns })) return true;
     const cell = isNumber(cellText) ? cellText : String(cellText != null ? cellText : "").trim();
     return matchSmartHaystackClient(cell, q, options);
   }
@@ -949,7 +987,7 @@
     const match = normalizeFilterMatch((_a = options == null ? void 0 : options.match) != null ? _a : "match" in model ? model.match : void 0);
     const tokens = resolveSetFilterTokens(cellText, match, options);
     if ("mode" in model) {
-      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && readNumber(cellText) === 0;
+      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && singleNumber(cellText) === 0;
       if (model.mode === "empty") return isEmpty;
       if (model.mode === "non_empty") return !isEmpty;
     }
@@ -966,13 +1004,14 @@
     return true;
   }
   function matchColumnFilterEntry(cellText, entry, options) {
+    var _a;
     if (typeof entry === "string") {
       return matchColumnFilter(cellText, entry, { profile: options == null ? void 0 : options.profile });
     }
     return matchSetFilter(cellText, entry, {
       tokens: options == null ? void 0 : options.tokens,
       match: options == null ? void 0 : options.match,
-      numeric: (options == null ? void 0 : options.profile) === "numeric" /* Numeric */
+      numeric: (_a = options == null ? void 0 : options.numeric) != null ? _a : (options == null ? void 0 : options.profile) === "numeric" /* Numeric */
     });
   }
   function matchToolbarQuery(haystack, query, options) {
@@ -984,7 +1023,7 @@
   function matchAgGridQuickFilter(haystack, query) {
     if (matchToolbarQuery(haystack, query)) return true;
     const raw = String(query != null ? query : "").trim().toLowerCase();
-    if (!raw.includes("-")) return false;
+    if (!raw.includes("-") || hasSmartSyntax(raw)) return false;
     const hay = String(haystack != null ? haystack : "").toLowerCase();
     return hay.replace(/ /g, "").includes(raw.replace(/-/g, ""));
   }
@@ -2319,7 +2358,11 @@
       const model = this._activeSetModel();
       const trimmed = this._cellValue(params);
       const tokens = this.filterMatch === "any_token" ? trimmed.split(/\s+/).map((token) => token.trim()).filter((token) => !isEmptyCellValue(token)) : void 0;
-      return matchSetFilter(trimmed, model, { tokens, match: this.filterMatch });
+      return matchSetFilter(trimmed, model, {
+        tokens,
+        match: this.filterMatch,
+        numeric: this.params.colDef.columnFilter === "numeric"
+      });
     }
     _activeSetModel() {
       return this.panel.getModel(this.filterMatch);
@@ -2522,17 +2565,16 @@
   }
   var AgGridExprFilter = class {
     constructor() {
-      this.numeric = false;
+      this.profile = "text" /* Text */;
     }
     init(params) {
       this.params = params;
       this.field = params.colDef.field;
       this.filterMatch = normalizeFilterMatch(params.colDef.filterMatch);
-      const profile = profileForColDef(params.colDef);
-      this.numeric = profile === "numeric" /* Numeric */;
+      this.profile = profileForColDef(params.colDef);
       this.panel = new ExprFilterPanel({
         fieldId: this.field,
-        profile,
+        profile: this.profile,
         match: this.filterMatch,
         onChange: () => this.params.filterChangedCallback()
       });
@@ -2557,7 +2599,7 @@
       if (!entry) return true;
       return matchColumnFilterEntry(this._cellValue(params), entry, {
         match: this.filterMatch,
-        profile: this.numeric ? "numeric" /* Numeric */ : "text" /* Text */
+        profile: this.profile
       });
     }
     isFilterActive() {
@@ -2567,10 +2609,10 @@
       const entry = this.panel.getModel();
       if (!entry) return null;
       if (typeof entry === "string") {
-        return { filterType: EXPR_FILTER_TYPE, expr: entry, numeric: this.numeric };
+        return { filterType: EXPR_FILTER_TYPE, expr: entry, numeric: this.profile === "numeric" /* Numeric */ };
       }
       if ("mode" in entry && (entry.mode === "empty" || entry.mode === "non_empty")) {
-        return { filterType: EXPR_FILTER_TYPE, mode: entry.mode, numeric: this.numeric };
+        return { filterType: EXPR_FILTER_TYPE, mode: entry.mode, numeric: this.profile === "numeric" /* Numeric */ };
       }
       return null;
     }

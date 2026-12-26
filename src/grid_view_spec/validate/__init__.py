@@ -17,7 +17,7 @@ def spec_from_wire(raw: object, *, policy: GridViewPolicy | None = None) -> Grid
     """Parse wire JSON into a normalized :class:`GridViewSpec` or return diagnostics.
 
     Unless ``policy`` allows them, ``mode="raw"`` template blocks (``allow_raw_html``),
-    ``assets`` (``allow_template_assets``) and form or commit endpoints on another site
+    ``assets`` (``allow_template_assets``) and endpoints on another site
     (``allow_external_endpoints``) are rejected.
     """
     from grid_view_spec.wire_decode import decode_spec

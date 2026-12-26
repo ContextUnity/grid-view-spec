@@ -22,7 +22,7 @@ export class AgGridExprFilter
   params!: ExprFilterInitParams;
   field!: string;
   filterMatch!: FilterMatch;
-  numeric = false;
+  profile = SearchProfile.Text;
   panel!: ExprFilterPanel;
   gui!: HTMLElement;
 
@@ -30,11 +30,10 @@ export class AgGridExprFilter
     this.params = params;
     this.field = params.colDef.field;
     this.filterMatch = normalizeFilterMatch(params.colDef.filterMatch);
-    const profile = profileForColDef(params.colDef);
-    this.numeric = profile === SearchProfile.Numeric;
+    this.profile = profileForColDef(params.colDef);
     this.panel = new ExprFilterPanel({
       fieldId: this.field,
-      profile,
+      profile: this.profile,
       match: this.filterMatch,
       onChange: () => this.params.filterChangedCallback(),
     });
@@ -63,7 +62,7 @@ export class AgGridExprFilter
     if (!entry) return true;
     return matchColumnFilterEntry(this._cellValue(params), entry, {
       match: this.filterMatch,
-      profile: this.numeric ? SearchProfile.Numeric : SearchProfile.Text,
+      profile: this.profile,
     });
   }
 
@@ -75,10 +74,10 @@ export class AgGridExprFilter
     const entry = this.panel.getModel();
     if (!entry) return null;
     if (typeof entry === "string") {
-      return { filterType: EXPR_FILTER_TYPE, expr: entry, numeric: this.numeric };
+      return { filterType: EXPR_FILTER_TYPE, expr: entry, numeric: this.profile === SearchProfile.Numeric };
     }
     if ("mode" in entry && (entry.mode === "empty" || entry.mode === "non_empty")) {
-      return { filterType: EXPR_FILTER_TYPE, mode: entry.mode, numeric: this.numeric };
+      return { filterType: EXPR_FILTER_TYPE, mode: entry.mode, numeric: this.profile === SearchProfile.Numeric };
     }
     return null;
   }

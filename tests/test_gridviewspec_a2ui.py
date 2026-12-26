@@ -249,7 +249,7 @@ def test_from_a2ui_intent_policy_denies_raw_html(
         assert any(item["code"] == "POLICY_DENIED" for item in envelope["diagnostics"])
     allowed = replace(GridViewPolicy(), **grant)
     assert run_validate(wire, policy=allowed)["ok"]
-    assert run_normalize(wire, policy=grant)["ok"]
+    assert run_normalize(wire, server_policy=allowed)["ok"]
     assert run_apply_patch(wire, patch, policy=allowed)["ok"]
 
     # Patch ops may not bring it in, whether they add a block or replace one.

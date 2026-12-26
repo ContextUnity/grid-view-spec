@@ -210,6 +210,7 @@ def test_actions_html_renders_typed_targets_for_top_level_and_menu_items() -> No
             endpoint="/export.csv",
             include_state=False,
         ),
+        GridViewExportAction(id="export_table", label="Table", target="records"),
     )
     menu_spec = GridViewSpec(
         id="menu_actions",
@@ -250,6 +251,9 @@ def test_actions_html_renders_typed_targets_for_top_level_and_menu_items() -> No
     assert 'target="report_window"' in html
     assert 'href="/export.csv?builder=page_export"' in html
     assert 'target="_blank" rel="noopener noreferrer"' in html
+    # The target of this export is a table, not a window.
+    assert 'data-cm-grid-id="records"' in html
+    assert 'target="records"' not in html
     assert 'href="/menu-blank"' in menu_html
     assert 'target="_blank" rel="noopener noreferrer"' in menu_html
     assert 'target="_self"' in menu_html

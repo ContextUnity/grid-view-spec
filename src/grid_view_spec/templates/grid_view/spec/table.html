@@ -139,7 +139,8 @@
           {% set val_css = tone_class(val, col, vc) %}
           {% set own_order = row.get(field ~ '__sort_val') %}
           {% set order = val if own_order is none or own_order == '' else own_order %}
-          {% set sort_val = cell_items(row, col) | join(', ') if own_order is none or own_order == '' else own_order %}
+          {% set shown = cell_items(row, col) | join(', ') %}
+          {% set sort_val = shown if own_order is none or own_order == '' else own_order %}
           <td
             data-cm-col="{{ loop.index0 }}"
             data-cm-col-key="{{ col.id | e }}"
@@ -147,7 +148,7 @@
             class="{{ css | e }}{% if col.hidden %} cm-col-hidden{% endif %}"
             data-cm-sort-val="{{ sort_val | e }}"
             {% if order is number and order is not boolean %}data-cm-sort-num="1"{% endif %}
-            data-cm-export-raw="{{ sort_val | e }}"
+            data-cm-export-raw="{{ shown | e }}"
             {% if cf == 'list' %}
             data-cm-filter-tokens="{{ cell_items(row, col) | list | tojson | forceescape }}"
             data-cm-filter-match="any_token"

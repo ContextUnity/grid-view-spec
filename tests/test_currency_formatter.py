@@ -19,7 +19,7 @@ from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.spec_meta import GridViewConfig
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableFooter
 from grid_view_spec.validate.validate import validate_spec
-from grid_view_spec.validate.wire import spec_to_wire
+from grid_view_spec.validate.wire import WireError, spec_to_wire
 from grid_view_spec.wire_decode import decode_column, decode_currency_formatter, decode_spec
 
 # --- 1. Contract & Instantiation ----------------------------------------------
@@ -234,7 +234,6 @@ def test_decode_currency_formatter_valid() -> None:
         "strict": True,
     }
     decoded = decode_currency_formatter(raw)
-    assert decoded is not None
     assert decoded.currency == "EUR"
     assert decoded.locale == "de-DE"
     assert decoded.precision == 3
@@ -243,19 +242,20 @@ def test_decode_currency_formatter_valid() -> None:
     assert decoded.strict is True
 
 
-def test_decode_currency_formatter_bounds_and_fallbacks() -> None:
-    assert decode_currency_formatter(None) is None
-    assert decode_currency_formatter("not a map") is None
+def test_decode_currency_formatter_bounds() -> None:
+    assert decode_currency_formatter({"precision": 99}).precision == 2
 
-    # precision out of bounds (allowed 0..6)
-    out_of_bounds = decode_currency_formatter({"precision": 99})
-    assert out_of_bounds is not None
-    assert out_of_bounds.precision == 2
 
-    # boolean precision ignored
-    bool_prec = decode_currency_formatter({"precision": True})
-    assert bool_prec is not None
-    assert bool_prec.precision == 2
+@pytest.mark.parametrize(
+    ("formatter", "path"),
+    (("not a map", "currency_formatter"), ({"precision": True}, "currency_formatter.precision")),
+)
+def test_decode_column_refuses_a_malformed_currency_formatter(formatter: object, path: str) -> None:
+    column: dict[str, object] = {"id": "price", "label": "Price"}
+    assert decode_column({**column, "currency_formatter": None}).currency_formatter is None
+    with pytest.raises(WireError) as refused:
+        decode_column({**column, "currency_formatter": formatter})
+    assert refused.value.path == path
 
 
 def test_decode_column_with_currency_formatter() -> None:

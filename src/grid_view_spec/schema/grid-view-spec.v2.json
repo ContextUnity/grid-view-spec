@@ -7,7 +7,7 @@
   "required": ["id"],
   "additionalProperties": false,
   "properties": {
-    "id": { "type": "string", "minLength": 1, "pattern": "^[a-z][a-z0-9_-]*$" },
+    "id": { "type": "string", "minLength": 1 },
     "title": { "type": "string", "default": "" },
     "meta": { "allOf": [{ "$ref": "#/$defs/GridViewMeta" }], "default": {} },
     "config": {
@@ -436,7 +436,10 @@
             },
             "nav": { "type": ["string", "null"], "default": null },
             "entity": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }],
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewEntity" }
+              ],
               "default": null
             },
             "content": { "type": ["string", "null"], "default": null },
@@ -555,9 +558,15 @@
         "select_all_label": { "type": "string", "default": "" },
         "select_all_value": { "type": "string", "default": "__all__" },
         "all_exclusive": { "type": "boolean", "default": false },
-        "presets": { "type": "object", "default": {} },
+        "presets": {
+          "allOf": [{ "$ref": "#/$defs/GridViewSetPresets" }],
+          "default": {}
+        },
         "default": {
-          "allOf": [{ "$ref": "#/$defs/JsonValue" }],
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/GridViewFilterValue" }
+          ],
           "default": null
         },
         "drawer_control": {
@@ -571,6 +580,7 @@
         {
           "type": "object",
           "required": ["mode", "match"],
+          "additionalProperties": false,
           "properties": {
             "mode": { "enum": ["empty", "non_empty"] },
             "match": { "enum": ["exact", "any_token"] }
@@ -579,11 +589,21 @@
         {
           "type": "object",
           "required": ["values", "match"],
+          "additionalProperties": false,
           "properties": {
             "values": { "type": "array", "items": { "type": "string" } },
             "match": { "enum": ["exact", "any_token"] }
           }
         }
+      ]
+    },
+    "GridViewFilterValue": {
+      "oneOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "array", "items": { "type": "string" } },
+        { "$ref": "#/$defs/SetFilterModel" }
       ]
     },
     "GridViewFilterOption": {
@@ -608,7 +628,7 @@
       "properties": {
         "values": {
           "type": "object",
-          "additionalProperties": { "$ref": "#/$defs/JsonValue" },
+          "additionalProperties": { "$ref": "#/$defs/GridViewFilterValue" },
           "default": {}
         }
       }
@@ -629,7 +649,10 @@
               "items": { "$ref": "#/$defs/GridViewFilter" },
               "default": []
             },
-            "state": { "type": "object", "default": {} },
+            "state": {
+              "allOf": [{ "$ref": "#/$defs/GridViewFilterState" }],
+              "default": {}
+            },
             "target": { "type": ["string", "null"], "default": null },
             "auto_apply": { "type": "boolean", "default": true },
             "navigate_on_change": { "type": "boolean", "default": true },
@@ -753,7 +776,14 @@
               ],
               "default": null
             },
-            "rows": { "type": "array", "default": [] },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/JsonValue" }
+              },
+              "default": []
+            },
             "datasource": {
               "oneOf": [
                 { "type": "null" },
@@ -923,7 +953,10 @@
           "required": ["cards"],
           "properties": {
             "type": { "const": "cards" },
-            "cards": { "type": "array" },
+            "cards": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewCard" }
+            },
             "presentation": {
               "enum": ["list", "grid", "tiles", "panel"],
               "default": "grid"
@@ -1016,7 +1049,10 @@
               "default": []
             },
             "datasource": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }],
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewDataSource" }
+              ],
               "default": null
             },
             "presentation": {
@@ -1066,7 +1102,10 @@
           "required": ["tabs"],
           "properties": {
             "type": { "const": "tabs" },
-            "tabs": { "type": "array" },
+            "tabs": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewTab" }
+            },
             "presentation": {
               "enum": ["tabs", "segmented", "pills"],
               "default": "tabs"
@@ -1137,7 +1176,11 @@
           "required": ["items"],
           "properties": {
             "type": { "const": "nav" },
-            "items": { "type": "array", "default": [] },
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewNavItem" },
+              "default": []
+            },
             "presentation": {
               "enum": [
                 "breadcrumbs",
@@ -1149,7 +1192,11 @@
               ],
               "default": "menu"
             },
-            "levels": { "type": "array", "default": [] },
+            "levels": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/GridViewNavLevel" },
+              "default": []
+            },
             "search_placeholder": { "type": "string", "default": "" },
             "allow_create": { "type": "boolean", "default": false },
             "saved_searches": { "type": "boolean", "default": false }
@@ -1338,7 +1385,10 @@
               "default": null
             },
             "submit": {
-              "oneOf": [{ "type": "null" }, { "type": "object" }],
+              "oneOf": [
+                { "type": "null" },
+                { "$ref": "#/$defs/GridViewAction" }
+              ],
               "default": null
             },
             "endpoint": { "type": "string", "default": "" },

@@ -35,7 +35,8 @@ from grid_view_spec.types.wire import (
     is_object_tuple,
     is_wire_mapping,
 )
-from grid_view_spec.validate import spec_from_wire, spec_to_wire
+from grid_view_spec.validate import spec_to_wire
+from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import decode_spec
 from tests.wire_helpers import put
 
@@ -200,19 +201,6 @@ def test_form_with_validators_and_fieldsets_conforms_to_v2_schema(
     assert _block_types(wire) == ["form"]
 
 
-# Fields whose schema accepts any object or list; the definition states what the decoder reads.
-_OPEN_FIELDS = {
-    "GridViewHeader.entity": "GridViewEntity",
-    "GridViewFilter.presets": "GridViewSetPresets",
-    "GridViewFilters.state": "GridViewFilterState",
-    "GridViewCards.cards": "GridViewCard",
-    "GridViewTabs.tabs": "GridViewTab",
-    "GridViewNav.items": "GridViewNavItem",
-    "GridViewNav.levels": "GridViewNavLevel",
-    "GridViewGallery.datasource": "GridViewDataSource",
-    "GridViewForm.submit": "GridViewButtonAction",
-}
-
 # Plain strings in the schema; the decoder replaces a value outside its list.
 _KNOWN_WORDS = {"variant": "primary", "tone": "danger", "badge_tone": "danger"}
 
@@ -290,11 +278,8 @@ class _Schema:
             return next(item for item in choices if item and item != default)
         kind = kind[0] if is_object_list(kind) else kind
         if kind in ("array", "object"):
-            opened: Node = {"$ref": f"#/$defs/{_OPEN_FIELDS[name]}"} if name in _OPEN_FIELDS else {}
-            item = _node(node.get("items", node.get("additionalProperties", opened)))
+            item = _node(node.get("items", node.get("additionalProperties", {})))
             if kind == "object":
-                if item is opened and opened:
-                    return self.sample(item, name, seen)
                 return {"x": self.sample(item, name, seen) if item else "x"}
             union = _nodes(self.resolve(item).get("oneOf"))
             if union:
@@ -307,6 +292,57 @@ class _Schema:
             return [self.sample(item, name, seen) if item else {"x": "x"}]
         word = _KNOWN_WORDS.get(name.rpartition(".")[2], "x")
         return {"string": word, "integer": 3, "boolean": default is not True}[str(kind)]
+
+    def types(self, node: Node) -> set[str]:
+        """Return the JSON types that a node allows; an open node allows all of them."""
+        node = self.resolve(node)
+        if options := _nodes(node.get("oneOf")):
+            return set[str]().union(*(self.types(option) for option in options))
+        if parts := _nodes(node.get("allOf")):
+            return set(_JSON_VALUES).intersection(*(self.types(part) for part in parts))
+        stated = node.get("type")
+        found = {str(item) for item in stated} if is_object_list(stated) else {str(stated)}
+        if stated is None:
+            words = node.get("enum", [node["const"]] if "const" in node else None)
+            if not is_object_list(words):
+                return set(_JSON_VALUES)
+            found = {"null" if word is None else "string" for word in words}
+        return found | ({"integer"} if "number" in found else set[str]())
+
+    @staticmethod
+    def kind(value: object) -> str:
+        return next(kind for kind, new in _JSON_VALUES.items() if type(new) is type(value))
+
+    def places(
+        self, node: Node, value: object, name: str, *place: str | int
+    ) -> Iterator[tuple[tuple[str | int, ...], str, set[str]]]:
+        """Yield the place, field name and allowed JSON types of everything in a sample."""
+        if place:
+            yield place, name, self.types(node)
+        ref = node.get("$ref")
+        name = ref.rpartition("/")[2] if isinstance(ref, str) else name
+        node = self.resolve(node)
+        if options := _nodes(node.get("oneOf", node.get("allOf"))):
+            for option in () if self.properties(node) else options:
+                fields_of = self.properties(option)
+                if self.kind(value) in self.types(option) and (
+                    not fields_of
+                    or not is_wire_mapping(value)
+                    or value.keys() <= fields_of.keys()
+                    and fields_of.get("type", {}).get("const") in (None, value.get("type"))
+                ):
+                    yield from list(self.places(option, value, name, *place))[1:]
+                    return
+        if is_object_list(value):
+            item = _node(node.get("items", {}))
+            for index, entry in enumerate(value):
+                yield from self.places(item, entry, name, *place, index)
+        elif is_wire_mapping(value):
+            properties = self.properties(node)
+            rest = _node(node.get("additionalProperties") or {})
+            for key, entry in value.items():
+                found = f"{name}.{key}" if key in properties else name
+                yield from self.places(properties.get(key, rest), entry, found, *place, key)
 
     def typed_values(self, node: Node, value: object) -> Iterator[tuple[object, dict[str, Node]]]:
         """Yield every dataclass value in the tree with the schema properties of its fields."""
@@ -377,29 +413,47 @@ def test_decoder_keeps_every_declared_field(grid_view_spec_v2_schema: dict[str, 
     assert list(_lost(wire, spec_to_wire(decode_spec(wire)), "GridViewSpec")) == []
 
 
-def _places(value: object, *place: str | int) -> Iterator[tuple[str | int, ...]]:
-    if is_wire_mapping(value) or is_object_list(value):
-        steps = value.items() if is_wire_mapping(value) else enumerate(value)
-        for step, item in steps:
-            yield (*place, step)
-            yield from _places(item, *place, step)
+_JSON_VALUES: dict[str, object] = {
+    "string": "zzz",
+    "integer": 5,
+    "number": 1.5,
+    "boolean": True,
+    "null": None,
+    "array": [],
+    "object": {},
+}
 
 
-def test_a_decode_error_names_its_place_everywhere(
+def test_decoder_refuses_exactly_the_types_that_the_schema_refuses(
     grid_view_spec_v2_schema: dict[str, object],
 ) -> None:
+    """Every property of the schema takes a value of each JSON type in turn."""
     schema = _Schema(grid_view_spec_v2_schema)
     wire = schema.sample(schema.root, "#")
-    refused: set[object] = set()
-    for place in _places(wire):
-        for new in ("zzz", 5, None):
-            found = spec_from_wire(put(wire, place, new)).diagnostics
-            if any(item.code == "INVALID_WIRE" for item in found):
-                # Without ``facets`` the dataclass refuses the other facet fields as a whole.
-                steps = place[:-1] if place[-1] == "facets" else place
-                assert [item.path for item in found] == [".".join(map(str, steps))], new
-                refused.add(place[-1])
-    assert {"type", "presentation", "columns", "items", "blocks", "areas", "style", 0} <= refused
+    problems: set[str] = set()
+    for place, name, types in schema.places(schema.root, wire, "#"):
+        for kind, new in _JSON_VALUES.items():
+            try:
+                decode_spec(put(wire, place, new))
+            except WireError as exc:
+                # The surfaces of table settings are judged together.
+                word = kind == "string" and name == "GridViewTableSettings"
+                here = exc.path == ".".join(map(str, place[:-1] if word else place))
+                if not here and (kind == "string" or kind not in types):
+                    problems.add(f"{name}: {kind} is reported at {exc.path}")
+                # Of an allowed type, only an unknown word, an object without its keys and
+                # empty table settings may be refused.
+                judged = (
+                    kind == "object"
+                    or (kind == "string" and not str(exc).startswith("expected"))
+                    or (kind == "array" and name == "GridViewTable.settings")
+                )
+                if kind in types and here and not judged:
+                    problems.add(f"{name}: {kind} is allowed by the schema only")
+            else:
+                if kind not in types:
+                    problems.add(f"{name}: {kind} is allowed by the decoder only")
+    assert sorted(problems) == []
 
 
 def test_schema_python_and_decoder_agree_on_defaults(

@@ -116,9 +116,11 @@ Schema: `schema/grid-view-spec.v2.json` in the repository.
 ## Wire decoding
 
 `grid_view_spec.wire_decode.decode_spec` rejects a wire object it cannot represent: an unknown block
-`type`, or an enum field (`search_mode`, `editor.type`, `presentation`, …) holding a value outside its
-list, raises `WireError`, a `ValueError` that names the field and the accepted values. An absent field
-takes its default.
+`type`, an enum field (`search_mode`, `editor.type`, `presentation`, …) holding a value outside its
+list, or a value of another JSON type than the schema states raises `WireError`, a `ValueError` that
+names the field and what it accepts: `"sortable": "yes"` is an error, not `false`. An absent field takes
+its default. So does `null` where the schema allows it; elsewhere `null` is a value of the wrong type.
+`3.0` is an integer.
 
 `spec_from_wire` and the MCP tools report the rejection as `INVALID_WIRE`. Its `path` is the place in
 the wire object, with list positions from 0, such as `blocks.0.columns.1.type`. The codes of
@@ -130,10 +132,13 @@ functions, including when an op would push the result past the limit. This error
 the spec. The MCP tools leave out of `data` an input that they refused for its depth. The MCP transport has its own JSON limit: a request far past 128 levels can be
 dropped before it reaches a tool.
 
-Three fields fall back instead: the semantic tones (`GridViewContent.tone`, action `tone`,
+Some values fall back instead: the semantic tones (`GridViewContent.tone`, action `tone`,
 `GridViewTab.badge_tone`) map `error` to `danger` and `warn` to `warning`, and any other unknown value to
-an empty tone; an unknown action `variant` becomes `default`; and an unknown `method`, `placeholder`, or
-`mode` of `GridViewLazyBlock` is dropped.
+an empty tone; an unknown action `variant` becomes `default`; a currency `precision` outside 0–6 becomes
+2; a pagination `page` below 1 becomes 1, a negative `total` of a counter or a pagination becomes 0, and
+sizes below 1 leave `page_size_options`. An empty string becomes the default in `currency` and `locale`
+of a currency formatter and in `page_param`, `page_size_param` and `fragment_swap`; an empty `field` of
+a counter and a blank `confirm` count as absent. Unknown keys are ignored.
 
 ## MCP tools
 

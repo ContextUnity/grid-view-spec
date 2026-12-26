@@ -26,7 +26,7 @@ export type GridViewHeader = GridViewBlockBase & {
   type?: "header";
   presentation?: "plain" | "entity" | "split" | "compact" | "hero" | "section";
   nav?: string | null;
-  entity?: null | {};
+  entity?: null | GridViewEntity;
   content?: string | null;
   subtitle?: string;
   icon?: string;
@@ -41,6 +41,11 @@ export type JsonValue =
       [k: string]: JsonValue;
     }
   | JsonValue[];
+export type GridViewLinkAction = GridViewActionBase & {
+  type?: "link";
+  href?: string;
+  method?: "get" | "post";
+};
 export type GridViewToolbar = GridViewBlockBase & {
   type?: "toolbar";
   presentation?: "default" | "compact" | "panel";
@@ -56,7 +61,7 @@ export type GridViewFilters = GridViewBlockBase & {
   type?: "filters";
   presentation?: "toolbar" | "inline" | "panel" | "drawer";
   schema?: GridViewFilter[];
-  state?: {};
+  state?: GridViewFilterState;
   target?: string | null;
   auto_apply?: boolean;
   navigate_on_change?: boolean;
@@ -73,6 +78,16 @@ export type GridViewFilters = GridViewBlockBase & {
 } & {
   [k: string]: unknown;
 };
+export type GridViewFilterValue = string | number | boolean | string[] | SetFilterModel;
+export type SetFilterModel =
+  | {
+      mode: "empty" | "non_empty";
+      match: "exact" | "any_token";
+    }
+  | {
+      values: string[];
+      match: "exact" | "any_token";
+    };
 export type GridViewActions = GridViewBlockBase & {
   type?: "actions";
   presentation?: "inline" | "menu" | "split" | "compact";
@@ -95,11 +110,6 @@ export type GridViewOverlayAction = GridViewActionBase & {
   type?: "overlay";
   overlay?: string;
 };
-export type GridViewLinkAction = GridViewActionBase & {
-  type?: "link";
-  href?: string;
-  method?: "get" | "post";
-};
 export type GridViewButtonAction = GridViewActionBase & {
   type?: "button";
   action?: string;
@@ -120,7 +130,9 @@ export type GridViewTable = GridViewBlockBase & {
   backend?: "simple" | "ag_grid";
   columns?: GridViewColumn[];
   column_source?: null | GridViewColumnSource;
-  rows?: unknown[];
+  rows?: {
+    [k: string]: JsonValue;
+  }[];
   datasource?: null | GridViewDataSource;
   header?: GridViewTableHeader;
   search_mode?: "global" | "toolbar" | "column" | "disabled";
@@ -153,7 +165,7 @@ export type GridViewKpi = GridViewBlockBase & {
 };
 export type GridViewCards = GridViewBlockBase & {
   type?: "cards";
-  cards: unknown[];
+  cards: GridViewCard[];
   presentation?: "list" | "grid" | "tiles" | "panel";
 };
 export type GridViewCardGroups = GridViewBlockBase & {
@@ -163,7 +175,7 @@ export type GridViewCardGroups = GridViewBlockBase & {
 export type GridViewGallery = GridViewBlockBase & {
   type?: "gallery";
   images?: GridViewImageSource[];
-  datasource?: null | {};
+  datasource?: null | GridViewDataSource;
   presentation?: "grid" | "carousel" | "masonry" | "filmstrip";
   columns?: number;
   aspect?: string;
@@ -177,14 +189,14 @@ export type GridViewImage = GridViewBlockBase & {
 };
 export type GridViewTabs = GridViewBlockBase & {
   type?: "tabs";
-  tabs: unknown[];
+  tabs: GridViewTab[];
   presentation?: "tabs" | "segmented" | "pills";
 };
 export type GridViewNav = GridViewBlockBase & {
   type?: "nav";
-  items: unknown[];
+  items: GridViewNavItem[];
   presentation?: "breadcrumbs" | "tabs" | "sidebar" | "menu" | "back" | "tree";
-  levels?: unknown[];
+  levels?: GridViewNavLevel[];
   search_placeholder?: string;
   allow_create?: boolean;
   saved_searches?: boolean;
@@ -208,7 +220,7 @@ export type GridViewForm = GridViewBlockBase & {
     [k: string]: string[];
   };
   translations?: null | GridViewTranslationEnvelope;
-  submit?: null | {};
+  submit?: null | GridViewAction;
   endpoint?: string;
   method?: "get" | "post";
 };
@@ -326,6 +338,43 @@ export interface GridViewLazyBlock {
   mode?: "replace" | "merge" | "append" | null;
   timeout_ms?: number | null;
 }
+export interface GridViewEntity {
+  type?: string;
+  id?: string;
+  title?: string;
+  subtitle?: string;
+  facts?: GridViewFact[];
+  links?: GridViewLinkAction[];
+}
+export interface GridViewFact {
+  label?: string;
+  value?: string;
+  icon?: string;
+  tone?: "" | "muted" | "success" | "warning" | "danger";
+}
+export interface GridViewActionBase {
+  id: string;
+  type: string;
+  label?: string;
+  icon?: string;
+  variant?: string;
+  tone?: string;
+  target?: string;
+  disabled?: boolean;
+  reason?: string;
+  params?: {
+    [k: string]: JsonValue;
+  };
+  confirm?: string | GridViewConfirmConfig | null;
+}
+export interface GridViewConfirmConfig {
+  title?: string;
+  message?: string;
+  tone?: "default" | "primary" | "warning" | "danger";
+  confirm_text?: string;
+  cancel_text?: string;
+  close_on_backdrop?: boolean;
+}
 export interface GridViewSearch {
   param?: string;
   value?: string;
@@ -368,8 +417,8 @@ export interface GridViewFilter {
   select_all_label?: string;
   select_all_value?: string;
   all_exclusive?: boolean;
-  presets?: {};
-  default?: JsonValue;
+  presets?: GridViewSetPresets;
+  default?: null | GridViewFilterValue;
   drawer_control?: "default" | "checklist" | "tree" | "range" | "toggle";
 }
 export interface GridViewFilterOption {
@@ -381,6 +430,17 @@ export interface GridViewFilterOption {
   count?: number | null;
   disabled?: boolean;
 }
+export interface GridViewSetPresets {
+  select_all?: boolean;
+  empty?: boolean;
+  non_empty?: boolean;
+  auto_empty?: boolean;
+}
+export interface GridViewFilterState {
+  values?: {
+    [k: string]: GridViewFilterValue;
+  };
+}
 export interface GridViewFilterDrawerSection {
   id: string;
   label: string;
@@ -388,29 +448,6 @@ export interface GridViewFilterDrawerSection {
   searchable?: boolean;
   list_size?: "sm" | "md" | "lg";
   panel?: "filters" | "settings";
-}
-export interface GridViewActionBase {
-  id: string;
-  type: string;
-  label?: string;
-  icon?: string;
-  variant?: string;
-  tone?: string;
-  target?: string;
-  disabled?: boolean;
-  reason?: string;
-  params?: {
-    [k: string]: JsonValue;
-  };
-  confirm?: string | GridViewConfirmConfig | null;
-}
-export interface GridViewConfirmConfig {
-  title?: string;
-  message?: string;
-  tone?: "default" | "primary" | "warning" | "danger";
-  confirm_text?: string;
-  cancel_text?: string;
-  close_on_backdrop?: boolean;
 }
 export interface GridViewSelectOption {
   value: string | number;
@@ -586,6 +623,18 @@ export interface KpiSpec {
   value?: string | number | null;
   currency_formatter?: CurrencyFormatter | null;
 }
+export interface GridViewCard {
+  id?: string;
+  title?: string;
+  subtitle?: string;
+  value?: string;
+  href?: string;
+  icon?: string;
+  tone?: "" | "default" | "muted" | "primary" | "success" | "warning" | "danger";
+  meta?: {
+    [k: string]: JsonValue;
+  };
+}
 export interface GridViewCardGroup {
   id: string;
   title?: string;
@@ -612,6 +661,48 @@ export interface GridViewImageVariant {
   width?: number;
   height?: number;
   media?: string;
+}
+export interface GridViewTab {
+  id?: string;
+  label?: string;
+  area?: string;
+  block?: string;
+  active?: boolean;
+  disabled?: boolean;
+  badge?: string;
+  badge_tone?: string;
+}
+export interface GridViewNavItem {
+  id?: string;
+  label?: string;
+  href?: string;
+  icon?: string;
+  active?: boolean;
+  disabled?: boolean;
+  count?: number | null;
+  type?: string;
+  parent_id?: string | null;
+  children?: GridViewNavItem[];
+  extra?: {
+    [k: string]: JsonValue;
+  };
+}
+export interface GridViewNavLevel {
+  level?: number;
+  type?: string;
+  label?: string;
+  show_count?: boolean;
+  count_label?: string;
+  can_have_children?: boolean;
+  child_type?: string | null;
+  selectable?: boolean;
+  draggable?: boolean;
+  droppable?: boolean;
+  accept_drop_types?: string[];
+  actions?: string[];
+  extra?: {
+    [k: string]: JsonValue;
+  };
 }
 export interface GridViewField {
   name: string;

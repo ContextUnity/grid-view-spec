@@ -1071,9 +1071,9 @@ export function navigateFilterState(
     if (specRoot?.id) {
       const wrapId = "cm-spec-wrap-" + specRoot.dataset.specId;
       htmx.ajax("GET", pageUrl, {
-        target: "#" + wrapId,
+        target: "#" + cssEscape(wrapId),
         swap: "innerHTML",
-        select: "#" + specRoot.id,
+        select: "#" + cssEscape(specRoot.id),
       });
       pushFilterHistory(pageUrl, ref);
       return true;
@@ -1172,9 +1172,9 @@ function restoreFilterHistorySpec(): void {
       const wrapId = "cm-spec-wrap-" + specRoot.dataset.specId;
       if (!document.getElementById(wrapId)) return;
       htmx.ajax("GET", filterNavigateHref(), {
-        target: "#" + wrapId,
+        target: "#" + cssEscape(wrapId),
         swap: "innerHTML",
-        select: "#" + specRoot.id,
+        select: "#" + cssEscape(specRoot.id),
       });
     }, 0);
   });

@@ -1899,9 +1899,12 @@ JsonValue = JsonScalar | Mapping[str, "JsonValue"] | list["JsonValue"] | tuple["
 - non-serializable behavior is expressed as a **registered name** (renderer/commit/action id) or an
   `endpoint`, never an inlined function; form custom-validator names remain server metadata;
 - rare options use documented `extra: Mapping[str, JsonValue]` keys;
-- an enum field outside its list fails wire decoding with a `WireError` naming the field and the
-  accepted values; `spec_from_wire` turns it into an `INVALID_WIRE` diagnostic. The decoder enters
-  each nested object and list through `_at` and `_each`, which build the path of the error;
+- an enum field outside its list, or a value of the wrong JSON type, fails wire decoding with a
+  `WireError` naming the field and what it accepts; `spec_from_wire` turns it into an `INVALID_WIRE`
+  diagnostic. The `wire_*` readers of `validate/wire.py` hold that one rule, so a field never replaces
+  a wrong value itself. The decoder enters each nested object and list through `_at` and `_each`,
+  which build the path of the error. `tests/test_gridviewspec_schema_drift.py` compares the types that
+  the decoder and the schema accept, for every property;
 - `types.json.json_attr` writes every `data-*` JSON payload and writes non-finite numbers as `null`;
 - the host owns ORM/querysets, `page_data`, export builders, and registry registration.
 

@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
+import jsonschema
 import pytest
 
-from grid_view_spec.hosts.memory import InMemoryHost
-from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.types.actions import (
     GridViewActions,
     GridViewButtonAction,
@@ -30,8 +30,12 @@ from grid_view_spec.types.spec_meta import GridViewConfig
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableSettings
 from grid_view_spec.types.wire import is_object_list, is_wire_mapping
 from grid_view_spec.validate import spec_from_wire, spec_to_wire
-from grid_view_spec.wire_decode import decode_confirm_config, decode_spec
+from grid_view_spec.validate.wire import WireError, wire_json_object
+from grid_view_spec.wire_decode import decode_confirm_config, decode_filter_state, decode_spec
 from tests.gridviewspec_fixtures import minimal_valid_spec, rich_spec
+from tests.wire_helpers import put
+
+SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "grid-view-spec.v2.json"
 
 
 def _roundtrip(spec: GridViewSpec) -> GridViewSpec:
@@ -80,56 +84,80 @@ def test_spec_from_wire_rejects_malformed_object_lists(wire: object) -> None:
     assert result.diagnostics[0].code == "INVALID_WIRE"
 
 
-def test_spec_from_wire_preserves_none_object_lists() -> None:
-    result = spec_from_wire({"id": "none_blocks", "blocks": None})
-
-    assert result.ok
-    assert result.spec is not None
-    assert result.spec.blocks == ()
-
-
 def test_rich_spec_roundtrips_all_fields() -> None:
     """Rich fixture covering every block type survives round-trip unchanged."""
     spec = rich_spec()
     assert _roundtrip(spec) == spec
 
 
-@pytest.mark.parametrize(
-    ("sent", "kept"),
-    (
-        pytest.param((False, True, "Report"), (False, True, "Report"), id="non-default"),
-        pytest.param(("no", 1, 5), (False, False, ""), id="wrong-type"),
-    ),
-)
-def test_toolbar_filter_table_counter_and_title_values_survive_decoding(
-    sent: tuple[object, object, object], kept: tuple[object, object, object]
-) -> None:
-    """A wrong type gives the same fallback as in the other fields of that type."""
+def _toolbar_filters_and_table(off: object, on: object, title: object) -> dict[str, object]:
+    counter = {"id": "c", "label": "C", "value": 1, "server_only": on}
+    return {
+        "id": "kept_fields",
+        "title": title,
+        "blocks": [
+            {"type": "toolbar", "clear_all": off, "reload": on, "counters": [counter]},
+            {"type": "filters", "drawer_search": off},
+            {"type": "table", "hide_sole_section_header": off},
+        ],
+    }
 
-    def wire(values: tuple[object, object, object]) -> dict[str, object]:
-        off, on, title = values
-        counter = {"id": "c", "label": "C", "value": 1, "server_only": on}
-        return {
-            "id": "kept_fields",
-            "title": title,
-            "blocks": [
-                {"type": "toolbar", "clear_all": off, "reload": on, "counters": [counter]},
-                {"type": "filters", "drawer_search": off},
-                {"type": "table", "hide_sole_section_header": off},
-            ],
-        }
 
-    assert decode_spec(wire(sent)) == decode_spec(wire(kept))
-    encoded = spec_to_wire(decode_spec(wire(sent)))
-    assert encoded["title"] == kept[2]
+def test_toolbar_filter_table_counter_and_title_values_survive_decoding() -> None:
+    encoded = spec_to_wire(decode_spec(_toolbar_filters_and_table(False, True, "Report")))
+    assert encoded["title"] == "Report"
     blocks = encoded["blocks"]
     assert is_object_list(blocks)
     toolbar, filters, table = (block for block in blocks if is_wire_mapping(block))
-    assert (toolbar["clear_all"], toolbar["reload"]) == kept[:2]
-    assert filters["drawer_search"] == table["hide_sole_section_header"] == kept[0]
+    assert (toolbar["clear_all"], toolbar["reload"]) == (False, True)
+    assert filters["drawer_search"] is table["hide_sole_section_header"] is False
     counters = toolbar["counters"]
     assert is_object_list(counters) and is_wire_mapping(counters[0])
-    assert counters[0]["server_only"] == kept[1]
+    assert counters[0]["server_only"] is True
+
+
+@pytest.mark.parametrize(
+    ("place", "value", "message"),
+    (
+        (("title",), 5, "expected a string"),
+        (("blocks",), None, "expected a list"),
+        (("blocks", 0, "clear_all"), "no", "expected a boolean"),
+        (("blocks", 0, "reload"), 1, "expected a boolean"),
+        (("blocks", 0, "counters", 0, "server_only"), 1, "expected a boolean"),
+        (("blocks", 1, "drawer_search"), "no", "expected a boolean"),
+        (("blocks", 2, "hide_sole_section_header"), "no", "expected a boolean"),
+    ),
+)
+def test_a_value_of_the_wrong_type_is_refused_at_its_place(
+    place: tuple[str | int, ...], value: object, message: str
+) -> None:
+    wire = put(_toolbar_filters_and_table(False, True, "Report"), place, value)
+    found = spec_from_wire(wire).diagnostics
+    assert [(item.code, item.path, item.message) for item in found] == [
+        ("INVALID_WIRE", ".".join(map(str, place)), message)
+    ]
+
+
+def test_a_whole_number_may_have_a_fraction_of_zero() -> None:
+    wire = {"id": "t", "blocks": [{"type": "table", "per_page": 3.0}]}
+    table = decode_spec(wire).blocks[0]
+    assert isinstance(table, GridViewTable)
+    assert table.per_page == 3 and type(table.per_page) is int
+    wire["blocks"] = [{"type": "table", "per_page": 3.5}]
+    assert spec_from_wire(wire).diagnostics[0].path == "blocks.0.per_page"
+
+
+def test_a_cyrillic_spec_id_is_valid() -> None:
+    spec = GridViewSpec(id="звіт-по-відділеннях")
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    jsonschema.validate(spec_to_wire(spec), schema)
+    assert _roundtrip(spec) == spec
+
+
+@pytest.mark.parametrize("value", [None, 5, "x", ["x"]])
+def test_a_json_object_reader_refuses_another_type(value: object) -> None:
+    with pytest.raises(WireError, match="expected an object"):
+        wire_json_object(value)
 
 
 def test_page_state_scope_survives_wire_roundtrip() -> None:
@@ -296,30 +324,10 @@ def test_table_settings_surfaces_roundtrip_without_reordering() -> None:
     "invalid_settings",
     ([], ["drawer", "drawer"], ["unknown"], "drawer", {"drawer": True}),
 )
-def test_invalid_wire_table_settings_decode_and_do_not_render(
-    invalid_settings: object,
-) -> None:
-    wire: dict[str, object] = {
-        "id": "invalid_table_settings",
-        "blocks": [
-            {
-                "id": "records",
-                "type": "table",
-                "columns": [],
-                "settings": invalid_settings,
-            }
-        ],
-        "layout": {"root": {"id": "root", "blocks": ["records"]}},
-    }
-
-    decoded = decode_spec(wire)
-    table = decoded.blocks[0]
-    assert isinstance(table, GridViewTable)
-    assert table.settings is None
-
-    html = render_grid_view_spec(decoded, (), host=InMemoryHost(), backend="html")
-    assert 'data-cm-column-settings="1"' not in html
-    assert "col-selector-panel-records" not in html
+def test_invalid_wire_table_settings_are_refused(invalid_settings: object) -> None:
+    table = {"id": "records", "type": "table", "settings": invalid_settings}
+    found = spec_from_wire({"id": "invalid_table_settings", "blocks": [table]}).diagnostics
+    assert [(item.code, item.path) for item in found] == [("INVALID_WIRE", "blocks.0.settings")]
 
 
 def test_confirmation_tone_decode_uses_the_canonical_domain() -> None:
@@ -478,14 +486,13 @@ def test_set_filter_model_match_contract_aligns_with_typescript() -> None:
     ``FilterMatch = "exact" | "any_token"``. Python ``types/filters_v2`` and
     ``schema/grid-view-spec.v2.json`` must accept exactly the same set so a
     set-filter model produced by the browser round-trips through the Python
-    wire decoder without being silently dropped to ``""``.
+    wire decoder.
     """
     from typing import get_args
 
     from grid_view_spec.types.filters_v2 import (
         FILTER_MATCH_VALUES,
         FilterMatch,
-        decode_filter_value,
         is_set_filter_model,
     )
 
@@ -502,12 +509,12 @@ def test_set_filter_model_match_contract_aligns_with_typescript() -> None:
     assert not is_set_filter_model({"values": ["a"], "match": "starts_with"})
     assert not is_set_filter_model({"values": ["a"], "match": "ends_with"})
 
-    # decode_filter_value preserves a valid TS-shaped model unchanged.
+    # The decoder keeps a valid TS-shaped model unchanged and refuses any other.
     model: dict[str, object] = {"mode": "empty", "match": "any_token"}
-    assert decode_filter_value(model) == model
-    # An invalid match value falls through to the scalar branch and never
-    # silently produces a half-decoded model.
-    assert decode_filter_value({"mode": "empty", "match": "contains"}) == ""
+    assert decode_filter_state({"values": {"a": model}}).values == {"a": model}
+    with pytest.raises(WireError) as refused:
+        decode_filter_state({"values": {"a": {"mode": "empty", "match": "contains"}}})
+    assert refused.value.path == "values.a.match"
 
 
 def test_tree_nav_roundtrips() -> None:

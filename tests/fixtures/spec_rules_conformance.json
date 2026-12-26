@@ -37,6 +37,56 @@
       "decode_error": ["blocks.0.schema.0.type", "type: 'bogus' is not one of: boolean, date, date_range, grouped_select, multiselect, number, number_range, select, set, text"]
     },
     {
+      "name": "a chart data source that is not text",
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "three", "options": {"data_source": 5}}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "decode_error": ["blocks.0.charts.0.options.data_source", "expected a string"]
+    },
+    {
+      "name": "an unknown chart orientation",
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"orientation": "sideways"}}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "decode_error": ["blocks.0.charts.0.options.orientation", "orientation: 'sideways' is not one of: horizontal, vertical"]
+    },
+    {
+      "name": "a validator value that is a boolean",
+      "input": {"id": "page", "blocks": [{"type": "form", "id": "f", "fields": [{"name": "t", "label": "t", "validators": [{"kind": "min_length", "value": true}]}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.fields.0.validators.0.value", "expected a string, a number, or null"]
+    },
+    {
+      "name": "a set filter model without a match",
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "c", "label": "c", "param": "c", "type": "set"}], "state": {"values": {"c": {"values": ["x"]}}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.state.values.c", "expected a set filter model: match, and either mode or values"]
+    },
+    {
+      "name": "a set filter model with a number",
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "d", "label": "d", "param": "d", "type": "set"}], "state": {"values": {"d": {"values": [1], "match": "exact"}}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.state.values.d.values.0", "expected a string"]
+    },
+    {
+      "name": "a set filter model with an unknown match",
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "e", "label": "e", "param": "e", "type": "set"}], "state": {"values": {"e": {"values": ["x"], "match": "contains"}}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.state.values.e.match", "match: 'contains' is not one of: any_token, exact"]
+    },
+    {
+      "name": "a set filter model with an unknown key",
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "f", "label": "f", "param": "f", "type": "set"}], "state": {"values": {"f": {"values": ["x"], "match": "exact", "extra": 1}}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.state.values.f", "expected a set filter model: match, and either mode or values"]
+    },
+    {
+      "name": "a set filter model with both a mode and values",
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "g", "label": "g", "param": "g", "type": "set"}], "state": {"values": {"g": {"mode": "empty", "values": [], "match": "exact"}}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "decode_error": ["blocks.0.state.values.g", "expected a set filter model: match, and either mode or values"]
+    },
+    {
+      "name": "table settings that repeat a surface",
+      "input": {"id": "page", "blocks": [{"type": "table", "id": "b", "settings": ["drawer", "drawer"], "columns": [{"id": "n", "label": "N", "field": "n"}]}], "layout": {"root": {"id": "root", "blocks": ["b"]}}},
+      "decode_error": ["blocks.0.settings", "must name one or more of drawer, modal, each once"]
+    },
+    {
+      "name": "table settings without a surface",
+      "input": {"id": "page", "blocks": [{"type": "table", "id": "c", "settings": [], "columns": [{"id": "n", "label": "N", "field": "n"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "decode_error": ["blocks.0.settings", "must name one or more of drawer, modal, each once"]
+    },
+    {
       "name": "empty spec",
       "input": {"id": "page"},
       "denied": [],
@@ -364,14 +414,9 @@
     },
     {
       "name": "set filter state: shapes",
-      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "a", "label": "a", "param": "a", "type": "set"}, {"id": "b", "label": "b", "param": "b", "type": "set"}, {"id": "c", "label": "c", "param": "c", "type": "set"}, {"id": "d", "label": "d", "param": "d", "type": "set"}, {"id": "e", "label": "e", "param": "e", "type": "set"}, {"id": "f", "label": "f", "param": "f", "type": "set"}, {"id": "g", "label": "g", "param": "g", "type": "set"}, {"id": "h", "label": "h", "param": "h", "type": "set"}], "state": {"values": {"a": {"values": ["x"], "match": "any_token"}, "b": {"mode": "non_empty", "match": "any_token"}, "c": {"values": ["x"]}, "d": {"values": [1], "match": "exact"}, "e": {"values": ["x"], "match": "contains"}, "f": {"values": ["x"], "match": "exact", "extra": 1}, "g": {"mode": "empty", "values": [], "match": "exact"}, "h": ["x"]}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "input": {"id": "page", "blocks": [{"type": "filters", "id": "f", "schema": [{"id": "a", "label": "a", "param": "a", "type": "set"}, {"id": "b", "label": "b", "param": "b", "type": "set"}, {"id": "c", "label": "c", "param": "c", "type": "set"}, {"id": "d", "label": "d", "param": "d", "type": "set"}, {"id": "e", "label": "e", "param": "e", "type": "set"}, {"id": "f", "label": "f", "param": "f", "type": "set"}, {"id": "g", "label": "g", "param": "g", "type": "set"}, {"id": "h", "label": "h", "param": "h", "type": "set"}], "state": {"values": {"a": {"values": ["x"], "match": "any_token"}, "b": {"mode": "non_empty", "match": "any_token"}, "h": ["x"]}}}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
       "denied": [],
       "diagnostics": [
-        ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.c", "set filter state must be SetFilterModel"],
-        ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.d", "set filter state must be SetFilterModel"],
-        ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.e", "set filter state must be SetFilterModel"],
-        ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.f", "set filter state must be SetFilterModel"],
-        ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.g", "set filter state must be SetFilterModel"],
         ["error", "INVALID_SET_FILTER_MODEL", "blocks.f.state.h", "set filter state must be SetFilterModel"]
       ]
     },
@@ -406,7 +451,7 @@
     },
     {
       "name": "chart options: unknown data source",
-      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"zz": 1, "data_source": "bogus", "height": 1, "it's": 2}}, {"id": "two", "options": {"data_source": ""}}, {"id": "three", "options": {"data_source": 5}}, {"id": "four", "options": {"data_source": "static"}}, {"id": "five"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"zz": 1, "data_source": "bogus", "height": 1, "it's": 2}}, {"id": "two", "options": {"data_source": ""}}, {"id": "four", "options": {"data_source": "static"}}, {"id": "five"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
       "denied": [],
       "diagnostics": [
         ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.one.options.data_source", "chart data_source 'bogus' must be one of ['grid_filtered', 'static']"]
@@ -414,7 +459,7 @@
     },
     {
       "name": "chart options: unknown keys under the strict policy",
-      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"zz": 1, "data_source": "bogus", "height": 1, "it's": 2}}, {"id": "two", "options": {"data_source": ""}}, {"id": "three", "options": {"data_source": 5}}, {"id": "four", "options": {"data_source": "static"}}, {"id": "five"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"zz": 1, "data_source": "bogus", "height": 1, "it's": 2}}, {"id": "two", "options": {"data_source": ""}}, {"id": "four", "options": {"data_source": "static"}}, {"id": "five"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
       "policy": {"strict_unknown_config": true},
       "denied": [],
       "diagnostics": [
@@ -478,11 +523,11 @@
       ]
     },
     {
-      "name": "table settings: the decoder keeps valid ones and drops the rest",
-      "input": {"id": "page", "blocks": [{"type": "table", "id": "a", "settings": ["drawer", "modal"], "columns": [{"id": "n", "label": "N", "field": "n"}]}, {"type": "table", "id": "b", "settings": ["drawer", "drawer"], "columns": [{"id": "n", "label": "N", "field": "n"}]}, {"type": "table", "id": "c", "settings": [], "columns": [{"id": "n", "label": "N", "field": "n"}]}], "layout": {"root": {"id": "root", "blocks": ["a", "b", "c"]}}},
+      "name": "table settings",
+      "input": {"id": "page", "blocks": [{"type": "table", "id": "a", "settings": ["drawer", "modal"], "columns": [{"id": "n", "label": "N", "field": "n"}]}], "layout": {"root": {"id": "root", "blocks": ["a"]}}},
       "denied": [],
       "diagnostics": [],
-      "normalized": {"id": "page", "title": "", "meta": {"title": "", "subtitle": "", "icon": "", "description": ""}, "config": {"htmx": true, "template": "", "assets": [], "lazy": {"enabled": false, "method": "get", "placeholder": "skeleton", "mode": "replace", "timeout_ms": 30000}, "page_state_scope": "", "currency_formatter": null}, "blocks": [{"id": "a", "type": "table", "title": "", "extra": {}, "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "trusted_style": null, "lazy": null, "backend": "simple", "columns": [{"id": "n", "label": "N", "field": "n", "type": "text", "renderer": "", "width": "", "min_width": "", "align": "", "sortable": true, "searchable": true, "exportable": true, "wrap": false, "menu_group": "", "editable": false, "filter": null, "hidden": false, "pinned": "", "extra": {}, "currency_formatter": null, "date_time_formatter": null, "editor": null}], "column_source": null, "rows": [], "datasource": null, "header": {"groups": [], "groups_order": []}, "search_mode": "global", "sort": {"by": []}, "settings": ["drawer", "modal"], "edit": null, "assets": [], "row_action": null, "footer": null, "empty_message": "", "per_page": 0, "pagination": null, "striped": false, "hide_sole_section_header": true}, {"id": "b", "type": "table", "title": "", "extra": {}, "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "trusted_style": null, "lazy": null, "backend": "simple", "columns": [{"id": "n", "label": "N", "field": "n", "type": "text", "renderer": "", "width": "", "min_width": "", "align": "", "sortable": true, "searchable": true, "exportable": true, "wrap": false, "menu_group": "", "editable": false, "filter": null, "hidden": false, "pinned": "", "extra": {}, "currency_formatter": null, "date_time_formatter": null, "editor": null}], "column_source": null, "rows": [], "datasource": null, "header": {"groups": [], "groups_order": []}, "search_mode": "global", "sort": {"by": []}, "settings": null, "edit": null, "assets": [], "row_action": null, "footer": null, "empty_message": "", "per_page": 0, "pagination": null, "striped": false, "hide_sole_section_header": true}, {"id": "c", "type": "table", "title": "", "extra": {}, "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "trusted_style": null, "lazy": null, "backend": "simple", "columns": [{"id": "n", "label": "N", "field": "n", "type": "text", "renderer": "", "width": "", "min_width": "", "align": "", "sortable": true, "searchable": true, "exportable": true, "wrap": false, "menu_group": "", "editable": false, "filter": null, "hidden": false, "pinned": "", "extra": {}, "currency_formatter": null, "date_time_formatter": null, "editor": null}], "column_source": null, "rows": [], "datasource": null, "header": {"groups": [], "groups_order": []}, "search_mode": "global", "sort": {"by": []}, "settings": null, "edit": null, "assets": [], "row_action": null, "footer": null, "empty_message": "", "per_page": 0, "pagination": null, "striped": false, "hide_sole_section_header": true}], "layout": {"root": {"id": "root", "type": "stack", "blocks": ["a", "b", "c"], "areas": [], "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "extra": {}}}}
+      "normalized": {"id": "page", "title": "", "meta": {"title": "", "subtitle": "", "icon": "", "description": ""}, "config": {"htmx": true, "template": "", "assets": [], "lazy": {"enabled": false, "method": "get", "placeholder": "skeleton", "mode": "replace", "timeout_ms": 30000}, "page_state_scope": "", "currency_formatter": null}, "blocks": [{"id": "a", "type": "table", "title": "", "extra": {}, "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "trusted_style": null, "lazy": null, "backend": "simple", "columns": [{"id": "n", "label": "N", "field": "n", "type": "text", "renderer": "", "width": "", "min_width": "", "align": "", "sortable": true, "searchable": true, "exportable": true, "wrap": false, "menu_group": "", "editable": false, "filter": null, "hidden": false, "pinned": "", "extra": {}, "currency_formatter": null, "date_time_formatter": null, "editor": null}], "column_source": null, "rows": [], "datasource": null, "header": {"groups": [], "groups_order": []}, "search_mode": "global", "sort": {"by": []}, "settings": ["drawer", "modal"], "edit": null, "assets": [], "row_action": null, "footer": null, "empty_message": "", "per_page": 0, "pagination": null, "striped": false, "hide_sole_section_header": true}], "layout": {"root": {"id": "root", "type": "stack", "blocks": ["a"], "areas": [], "style": {"width": "", "min_width": "", "height": "", "min_height": "", "overflow": "", "padding": "", "gap": "", "tone": "", "surface": "", "sticky": ""}, "extra": {}}}}
     },
     {
       "name": "gallery without a source is a warning",
@@ -893,7 +938,7 @@
     },
     {
       "name": "validator parameters",
-      "input": {"id": "page", "blocks": [{"type": "form", "id": "f", "fields": [{"name": "t", "label": "t", "validators": [{"kind": "required", "value": 1}, {"kind": "email", "value": ""}, {"kind": "url", "value": "x"}, {"kind": "pattern"}, {"kind": "pattern", "value": ""}, {"kind": "pattern", "value": 5}, {"kind": "pattern", "value": "a+"}, {"kind": "domain"}, {"kind": "domain", "value": ""}, {"kind": "domain", "value": 5}, {"kind": "domain", "value": "x.y"}, {"kind": "min_length", "value": -1}, {"kind": "min_length", "value": 1.0}, {"kind": "max_length"}, {"kind": "max_length", "value": 0}, {"kind": "custom", "value": 1}, {"kind": "custom", "name": "own", "value": 1}, {"kind": "min_length", "value": true}]}, {"name": "n", "label": "n", "type": "number", "validators": [{"kind": "min"}, {"kind": "max", "value": "5"}, {"kind": "min", "value": -1.5}, {"kind": "max", "value": true}, {"kind": "number", "value": 1}, {"kind": "integer", "value": 1}]}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
+      "input": {"id": "page", "blocks": [{"type": "form", "id": "f", "fields": [{"name": "t", "label": "t", "validators": [{"kind": "required", "value": 1}, {"kind": "email", "value": ""}, {"kind": "url", "value": "x"}, {"kind": "pattern"}, {"kind": "pattern", "value": ""}, {"kind": "pattern", "value": 5}, {"kind": "pattern", "value": "a+"}, {"kind": "domain"}, {"kind": "domain", "value": ""}, {"kind": "domain", "value": 5}, {"kind": "domain", "value": "x.y"}, {"kind": "min_length", "value": -1}, {"kind": "min_length", "value": 1.0}, {"kind": "max_length"}, {"kind": "max_length", "value": 0}, {"kind": "custom", "value": 1}, {"kind": "custom", "name": "own", "value": 1}, {"kind": "min_length"}]}, {"name": "n", "label": "n", "type": "number", "validators": [{"kind": "min"}, {"kind": "max", "value": "5"}, {"kind": "min", "value": -1.5}, {"kind": "max"}, {"kind": "number", "value": 1}, {"kind": "integer", "value": 1}]}]}], "layout": {"root": {"id": "root", "blocks": ["f"]}}},
       "denied": [],
       "diagnostics": [
         ["error", "FORM_VALIDATOR_PARAMETER_INVALID", "blocks.f.fields.t.validators[0]", "required validator does not accept value"],

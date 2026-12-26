@@ -1118,3 +1118,51 @@ window.addEventListener("load", async () => {
         "brandCheckedAfterClear": False,
         "displaySettingPreserved": True,
     }
+
+
+def test_filter_navigation_finds_the_spec_by_any_id(tmp_path: Path) -> None:
+    """A change and a step back in history address the spec by an id with a dot and a space."""
+    chromium = require_chromium()
+    kind = GridViewFilter(
+        id="kind",
+        label="Kind",
+        param="kind",
+        type="select",
+        options=(GridViewFilterOption(value="a", label="A"),),
+    )
+    spec = GridViewSpec(
+        id="звіт 2026.липень",
+        blocks=(GridViewFilters(id="filters", schema=(kind,)),),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("filters",))),
+    )
+    package_root = Path(__file__).resolve().parents[1]
+    bundle = package_root / "src/grid_view_spec/static/grid_view_spec/gridviewspec.min.js"
+    page = tmp_path / "ids.html"
+    page.write_text(
+        '<!doctype html><meta charset="utf-8">'
+        + render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
+        + """<pre id="result"></pre><script>
+const found = [];
+window.htmx = { process() {}, ajax(_method, _url, { target, select }) {
+  found.push([target, select].map(at => document.querySelector(at)?.id));
+} };
+window.addEventListener("load", () => {
+  window.GridView.bootScope(document);
+  document.querySelector('input[data-label="A"]').click();
+  setTimeout(() => {
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    setTimeout(() => {
+      document.getElementById("result").textContent = JSON.stringify(found);
+    }, 50);
+  }, 500);
+});
+</script>"""
+        + f'<script src="{bundle.as_uri()}"></script>',
+        encoding="utf-8",
+    )
+    completed = run_headless_chromium(chromium, page, tmp_path)
+    assert completed.returncode == 0, completed.stderr
+    result = re.search(r'<pre id="result">(.*?)</pre>', completed.stdout, re.DOTALL)
+    assert result is not None
+    ids = ["cm-spec-wrap-звіт 2026.липень", "cm-spec-звіт 2026.липень"]
+    assert json.loads(html.unescape(result.group(1))) == [ids, ids]

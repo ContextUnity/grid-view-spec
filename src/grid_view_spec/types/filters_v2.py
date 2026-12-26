@@ -1,4 +1,4 @@
-"""Filter block types, state models, and wire decoders for GridViewSpec v2 filters."""
+"""Filter block types and state models for GridViewSpec v2 filters."""
 
 from __future__ import annotations
 
@@ -98,25 +98,6 @@ def is_set_filter_model(value: object) -> TypeGuard[SetFilterModel]:
     if is_object_list(values) and all(isinstance(item, str) for item in values):
         return set(value.keys()) == {"values", "match"}
     return False
-
-
-def decode_filter_value(raw: object) -> GridViewFilterValue:
-    """Reconstruct a filter-state value from its wire shape.
-
-    Structural and context-free: the encoded JSON shape fully determines the
-    variant, so this is the faithful inverse of encoding (round-trip safe).
-    """
-    if is_set_filter_model(raw):
-        return raw
-    if isinstance(raw, bool):
-        return raw
-    if isinstance(raw, (int, float)):
-        return raw
-    if is_object_list(raw):
-        return tuple(item for item in raw if isinstance(item, str))
-    if isinstance(raw, str):
-        return raw
-    return ""
 
 
 @dataclass(frozen=True, slots=True)

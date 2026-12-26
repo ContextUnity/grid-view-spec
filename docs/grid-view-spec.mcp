@@ -97,8 +97,8 @@ An unknown target answers `unknown_schema_target` with
 Decodes the wire object, then runs `validate_spec` under the server policy.
 
 - A wire object that cannot be decoded answers one `INVALID_WIRE` error. This includes an
-  unknown block `type` and any enum field holding a value outside its list; the message names
-  the field and the accepted values, and `path` names the place with list positions from 0,
+  unknown block `type`, any enum field holding a value outside its list, and a value of the
+  wrong JSON type; the message names the field and what it accepts, and `path` names the place with list positions from 0,
   e.g. `blocks.0.columns.1.type`.
 - Structural and policy findings use the codes in catalog `diagnostic_codes.validate`,
   with `path` pointing at the block, e.g. `blocks.orders.columns.status.editor.options`.

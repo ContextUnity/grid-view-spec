@@ -169,6 +169,7 @@ Access, libraries, and engines:
 | Setting | Default | Purpose |
 |---------|---------|---------|
 | `GRID_VIEW_SPEC_GUARD` | none: data views closed | [Access](#access) to the package views |
+| `GRID_VIEW_SPEC_EXPORT_LIMIT_KEY` | user, session, or address | Function that names a visitor for the [export limit](../export/pdf.md#export-limit) |
 | `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | vendored file | AG Grid script URL |
 | `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | vendored files | AG Grid stylesheets; set both together |
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `"31.3.4"` | Version in the default stylesheet URLs when a CDN script URL is set; does not change the script |

@@ -36,7 +36,7 @@
   data-cm-column-settings="1"
   data-cm-columns="{{ col_meta_json | e }}"
   data-cm-groups-order="{{ col_groups_json | e }}"
-  data-cm-presets="[]"
+  data-cm-presets="{{ resolved.extra.get('presets_json', '{}') | e }}"
   data-cm-preferences-url="{{ prefs_url | e }}"
   {% endif %}
 >

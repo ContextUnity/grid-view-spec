@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from grid_view_spec.export.registry import ExportBuilderNotFoundError, ExportTableNotFoundError
-from grid_view_spec.hosts.export import ExportLibraryMissingError
+from grid_view_spec.hosts.export import ExportLibraryMissingError, ExportLimitReachedError
 from grid_view_spec.hosts.guard import RouteClosedError
 from grid_view_spec.hosts.lazy import LazyPageLoaderNotFoundError, LazyRequestError
 from grid_view_spec.search.facet_registry import (
@@ -22,6 +22,7 @@ _STATUS: dict[type[Exception], int] = {
     ExportTableNotFoundError: 400,
     LazyRequestError: 400,
     FacetFieldNotDeclaredError: 400,
+    ExportLimitReachedError: 429,
     ExportLibraryMissingError: 501,
 }
 PACKAGE_ERRORS = tuple(_STATUS)

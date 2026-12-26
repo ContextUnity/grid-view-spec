@@ -108,7 +108,7 @@ Accept only the addresses that you know. `data:` addresses do not reach the func
 
 Implemented in `grid_view_spec.backends.django.views.export_pdf`:
 
-- Allows 5 requests per 60 seconds for each user and path, then answers `429`
+- Answers `429` after 5 exports in 60 seconds; see [Export limit](#export-limit)
 - Answers `404` for an unknown builder
 - Answers `400` when `table_id` names no simple table, or when every column of the table is hidden or
   not exportable. Without a `table_id`, a page that has no simple table prints its charts and no rows
@@ -116,7 +116,38 @@ Implemented in `grid_view_spec.backends.django.views.export_pdf`:
 - Returns the PDF with an `inline` disposition through
   `grid_view_spec.backends.django.pdf_response.pdf_response_from_html`
 
-The view does not check authentication. Protect the route in the host.
+`GRID_VIEW_SPEC_GUARD` decides who can use the route; see [Access](../integration/django.md#access).
+
+## Export limit
+
+The Django export views allow 5 exports in 60 seconds for each visitor, format, and builder. A refused
+request and an unknown builder do not count. The visitor is the signed-in user, else the session if the
+server has it, else the client address (`REMOTE_ADDR`).
+
+Behind a proxy, `REMOTE_ADDR` can be the proxy, so all visitors without a session share one limit. The
+package trusts no forwarded header. Name your own function:
+
+```python
+# settings.py
+GRID_VIEW_SPEC_EXPORT_LIMIT_KEY = "myapp.access.visitor"
+
+# myapp/access.py
+def visitor(request):
+    return request.headers["X-Real-IP"]  # only if your proxy always sets it
+```
+
+The function replaces the whole choice above, returns a string, and is synchronous. If it fails, the
+export fails too.
+
+The counter is in Django's default cache, which decides how exact it is:
+
+| Cache | Limit |
+|-------|-------|
+| Memcached, Redis | At most 5 in 60 seconds |
+| Local memory | At most 5 for each server process |
+| Database | Parallel requests can take an expired slot more than once |
+| File | Not exact |
+| Dummy | No limit |
 
 ## Charts in PDF
 

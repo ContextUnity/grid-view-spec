@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
-from grid_view_spec.types.host import GridPrefs
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
@@ -16,7 +15,7 @@ def test_toolbar_renders_saved_searches_from_host_prefs() -> None:
     host.prefs.save(
         "test-subject",
         "records_table",
-        GridPrefs(searches=("alpha/beta", "needle")),
+        searches=("alpha/beta", "needle"),
     )
     spec = GridViewSpec(
         id="page",
@@ -56,10 +55,8 @@ def test_ag_grid_boot_config_includes_server_preferences() -> None:
     host.prefs.save(
         "test-subject",
         "t1",
-        GridPrefs(
-            col_presets={"compact": [{"colId": "name", "hide": False, "pinned": None}]},
-            searches=("saved q",),
-        ),
+        col_presets={"compact": [{"colId": "name", "hide": False, "pinned": None}]},
+        searches=("saved q",),
     )
     spec = GridViewSpec(
         id="page",

@@ -153,7 +153,8 @@ HOST_PROTOCOL: dict[str, object] = {
         {
             "name": "save_grid_prefs",
             "purpose": (
-                "Persist prefs for an authenticated subject; optional when host has no storage"
+                "Persist the given parts (col_presets=, searches=; None keeps the stored value) "
+                "for an authenticated subject; optional when host has no storage"
             ),
         },
         {
@@ -224,13 +225,13 @@ HTTP_ROUTES: dict[str, object] = {
                 "path": "grid/export/pdf/",
                 "name": "api_export_pdf",
                 "view": "export_pdf",
-                "auth": "guard; export_throttle",
+                "auth": "guard; 5 exports in 60 s for each visitor, then 429",
             },
             {
                 "path": "grid/export/xlsx/",
                 "name": "api_export_xlsx",
                 "view": "export_xlsx",
-                "auth": "guard; export_throttle",
+                "auth": "guard; 5 exports in 60 s for each visitor, then 429",
             },
             {
                 "path": "grid/lazy/",
@@ -293,6 +294,10 @@ HTTP_ROUTES: dict[str, object] = {
     },
     "settings": {
         "GRID_VIEW_SPEC_GUARD": "import path of the guard function (default: none)",
+        "GRID_VIEW_SPEC_EXPORT_LIMIT_KEY": (
+            "import path of a function from the request to the text that names a visitor for the "
+            "export limit (default: user, session, or client address)"
+        ),
         "GRID_VIEW_SPEC_EXPORT_PDF_URL": "URL name for export_pdf (default api_export_pdf)",
         "GRID_VIEW_SPEC_EXPORT_XLSX_URL": "URL name for export_xlsx (default api_export_xlsx)",
         "GRID_VIEW_SPEC_GRID_PREFERENCES_URL": (

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from grid_view_spec.types.host import GridPrefs
-from grid_view_spec.types.json import JsonObject
+from grid_view_spec.types.json import JsonObject, JsonScalar
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
@@ -37,17 +37,39 @@ class DjangoOrmPrefs:
             pref = GridPreference.objects.get(user=user, grid_id=grid_id)
         except GridPreference.DoesNotExist:
             return GridPrefs()
-        col_presets: JsonObject = json.loads(json.dumps(pref.col_presets))
-        searches = tuple(json.loads(json.dumps(pref.searches)))
-        return GridPrefs(col_presets=col_presets, searches=searches)
+        return GridPrefs(col_presets=pref.col_presets, searches=tuple(pref.searches or ()))
 
-    def save(self, subject_id: str, grid_id: str, prefs: GridPrefs) -> None:
+    def save(
+        self,
+        subject_id: str,
+        grid_id: str,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
+        """Write the given parts in one statement: a read before it could restore an old part."""
+        from django.db import connections, router
         from grid_view_spec.backends.django.models import GridPreference
 
         user = self._user_for_subject(subject_id)
         if user is None:
             return
-        pref, _ = GridPreference.objects.get_or_create(user=user, grid_id=grid_id)
-        pref.col_presets = json.loads(json.dumps(dict(prefs.col_presets)))
-        pref.searches = json.loads(json.dumps(list(prefs.searches)))
-        pref.save()
+        row = GridPreference(user=user, grid_id=grid_id)
+        parts: list[str] = []
+        if col_presets is not None:
+            row.col_presets = col_presets
+            parts.append("col_presets")
+        if searches is not None:
+            row.searches = list(searches)
+            parts.append("searches")
+        if not parts:
+            return
+        # MySQL finds the unique key itself and refuses to be told.
+        features = connections[router.db_for_write(GridPreference)].features
+        named = features.supports_update_conflicts_with_target
+        GridPreference.objects.bulk_create(
+            [row],
+            update_conflicts=True,
+            update_fields=parts,
+            unique_fields=["user", "grid_id"] if named else None,
+        )

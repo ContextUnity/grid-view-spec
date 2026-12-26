@@ -27,17 +27,21 @@ def _optional_str_setting(name: str) -> str | None:
     return None
 
 
-def project_guard() -> Callable[..., object] | None:
-    """The function that ``GRID_VIEW_SPEC_GUARD`` names, or ``None`` without this setting."""
-    name = _optional_str_setting("GRID_VIEW_SPEC_GUARD")
+GUARD = "GRID_VIEW_SPEC_GUARD"
+EXPORT_LIMIT_KEY = "GRID_VIEW_SPEC_EXPORT_LIMIT_KEY"
+
+
+def function_setting(setting: str) -> Callable[..., object] | None:
+    """The function that ``setting`` names by its import path, or ``None`` without the setting."""
+    name = _optional_str_setting(setting)
     if name is None:
         return None
-    guard: object = import_string(name)
-    if not callable(guard):
+    function: object = import_string(name)
+    if not callable(function):
         raise TypeError(f"{name} is not a function")
-    if iscoroutinefunction(guard):
-        raise TypeError(f"{name} is asynchronous; the guard must be synchronous")
-    return guard
+    if iscoroutinefunction(function):
+        raise TypeError(f"{name} is asynchronous; a synchronous function is required here")
+    return function
 
 
 def export_pdf_url_name() -> str:

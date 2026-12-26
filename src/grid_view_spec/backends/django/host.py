@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -13,7 +13,7 @@ from grid_view_spec.types.host import (
     GridViewHostConfig,
     append_query,
 )
-from grid_view_spec.types.json import JsonObject
+from grid_view_spec.types.json import JsonObject, JsonScalar
 from grid_view_spec.types.spec import GridViewSpec
 
 if TYPE_CHECKING:
@@ -74,10 +74,20 @@ class DjangoGridViewHost(GridViewHost):
 
         return DjangoOrmPrefs(self.request).get(subject_id, grid_id)
 
-    def save_grid_prefs(self, subject_id: str, grid_id: str, prefs: GridPrefs, /) -> None:
+    def save_grid_prefs(
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
         from grid_view_spec.backends.django.prefs import DjangoOrmPrefs
 
-        DjangoOrmPrefs(self.request).save(subject_id, grid_id, prefs)
+        DjangoOrmPrefs(self.request).save(
+            subject_id, grid_id, col_presets=col_presets, searches=searches
+        )
 
     def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]:
         if not isinstance(spec, GridViewSpec):

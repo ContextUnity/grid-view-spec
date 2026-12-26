@@ -8,11 +8,11 @@ from typing import Concatenate, ParamSpec, TypeVar
 
 from django.http import HttpRequest, HttpResponse, HttpResponseBase, JsonResponse
 from django.views.decorators.http import require_http_methods
-from grid_view_spec.backends.django.conf import project_guard
+from grid_view_spec.backends.django.conf import GUARD, function_setting
 from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import resolve_lazy_block
-from grid_view_spec.backends.django.throttle import export_throttle
+from grid_view_spec.backends.django.throttle import count_export
 from grid_view_spec.backends.fragment.html import render_block_fragment
 from grid_view_spec.hosts.base import (
     ROUTE_EXPORT_PDF,
@@ -24,7 +24,7 @@ from grid_view_spec.hosts.base import (
 )
 from grid_view_spec.hosts.export import render_pdf_document, require_library, xlsx_file
 from grid_view_spec.hosts.guard import NO_GUARD, RouteAccess
-from grid_view_spec.hosts.preferences import save_preferences
+from grid_view_spec.hosts.preferences import MAX_BODY_BYTES, save_preferences
 from grid_view_spec.hosts.responses import PACKAGE_ERRORS, PRIVATE_HEADERS, error_answer
 from grid_view_spec.render.spec_renderer import build_render_context
 from grid_view_spec.types.host import GridViewHostConfig
@@ -46,7 +46,7 @@ P = ParamSpec("P")
 ResponseT = TypeVar("ResponseT", bound=HttpResponseBase)
 
 _access = RouteAccess(
-    "Set GRID_VIEW_SPEC_GUARD to the import path of a function that gets the request and returns "
+    f"Set {GUARD} to the import path of a function that gets the request and returns "
     "True, or to 'grid_view_spec.hosts.guard.allow_all' to open them to everyone."
 )
 
@@ -74,11 +74,11 @@ def _package_route(
             request: HttpRequest, /, *args: P.args, **kwargs: P.kwargs
         ) -> ResponseT | HttpResponse:
             try:
-                guard = project_guard()
+                guard = function_setting(GUARD)
                 verdict = NO_GUARD if guard is None else guard(request)
                 if isinstance(verdict, HttpResponse):
                     return _private(verdict)
-                _access.check(route, require_sync_result(verdict, "GRID_VIEW_SPEC_GUARD"))
+                _access.check(route, require_sync_result(verdict, GUARD))
                 return _private(view(request, *args, **kwargs))
             except PACKAGE_ERRORS as exc:
                 status, text = error_answer(exc)
@@ -101,7 +101,8 @@ def django_host(
 
 @_package_route(ROUTE_GRID_PREFS, "POST")
 def save_grid_prefs(request: HttpRequest) -> JsonResponse:
-    status, answer = save_preferences(django_host(request), request.body)
+    # request.body would apply the upload limit of the project instead of the package's.
+    status, answer = save_preferences(django_host(request), request.read(MAX_BODY_BYTES + 1))
     return JsonResponse(answer, status=status)
 
 
@@ -134,11 +135,6 @@ def load_lazy_block(
 
 
 @_package_route(ROUTE_EXPORT_PDF)
-@export_throttle(
-    key_fn=lambda request: (
-        f"export:{getattr(request.user, 'pk', 'anon')}:{request.GET.get('builder', '')}"
-    ),
-)
 def export_pdf(
     request: HttpRequest,
     *,
@@ -153,16 +149,12 @@ def export_pdf(
     entry = get_pdf_export(ctx.builder_key())
     get_pdf_backend(pdf_engine())  # an unknown engine fails before the builder runs
     require_library(pdf_engine())
+    count_export(request, host.current_subject_id(), "pdf", ctx.builder_key())
     html, filename = render_pdf_document(host, ctx, entry)
     return pdf_response_from_html(html, filename, url_fetcher=entry.url_fetcher)
 
 
 @_package_route(ROUTE_EXPORT_XLSX)
-@export_throttle(
-    key_fn=lambda request: (
-        f"export_xlsx:{getattr(request.user, 'pk', 'anon')}:{request.GET.get('builder', '')}"
-    ),
-)
 def export_xlsx(
     request: HttpRequest,
     *,
@@ -176,6 +168,7 @@ def export_xlsx(
     ctx = DjangoExportContext.from_request(request)
     entry = get_xlsx_export(ctx.builder_key())
     engine = str(getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter"))
+    count_export(request, host.current_subject_id(), "xlsx", ctx.builder_key())
     file = xlsx_file(host, ctx, entry, engine=engine)
     return export_file_response(file, disposition="attachment")
 

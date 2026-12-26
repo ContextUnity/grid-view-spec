@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from grid_view_spec.types.host import (
     GridPrefs,
@@ -10,20 +10,33 @@ from grid_view_spec.types.host import (
     GridViewHostConfig,
     append_query,
 )
-from grid_view_spec.types.json import JsonObject
+from grid_view_spec.types.json import JsonObject, JsonScalar
 
 
 class MemoryPrefs:
     """Process-local grid preference storage."""
 
     def __init__(self) -> None:
-        self._store: dict[tuple[str, str], GridPrefs] = {}
+        # Apart, so that a save of one part never has to read the other one.
+        self._col_presets: dict[tuple[str, str], JsonObject] = {}
+        self._searches: dict[tuple[str, str], tuple[JsonScalar, ...]] = {}
 
     def get(self, subject_id: str, grid_id: str) -> GridPrefs:
-        return self._store.get((subject_id, grid_id), GridPrefs())
+        key = subject_id, grid_id
+        return GridPrefs(self._col_presets.get(key, {}), self._searches.get(key, ()))
 
-    def save(self, subject_id: str, grid_id: str, prefs: GridPrefs) -> None:
-        self._store[(subject_id, grid_id)] = prefs
+    def save(
+        self,
+        subject_id: str,
+        grid_id: str,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
+        if col_presets is not None:
+            self._col_presets[subject_id, grid_id] = col_presets
+        if searches is not None:
+            self._searches[subject_id, grid_id] = tuple(searches)
 
 
 class InMemoryHost(GridViewHost):
@@ -67,8 +80,16 @@ class InMemoryHost(GridViewHost):
     def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs:
         return self.prefs.get(subject_id, grid_id)
 
-    def save_grid_prefs(self, subject_id: str, grid_id: str, prefs: GridPrefs, /) -> None:
-        self.prefs.save(subject_id, grid_id, prefs)
+    def save_grid_prefs(
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
+        self.prefs.save(subject_id, grid_id, col_presets=col_presets, searches=searches)
 
     def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]:
         _ = spec

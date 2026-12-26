@@ -1,81 +1,89 @@
-"""Grid preference saves: payload parsing, answers, and the merge with stored values."""
+"""Grid preference saves: every rule for a posted body, and the answers of all hosts."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
 
+from grid_view_spec.hosts.base import load_json
 from grid_view_spec.types.grid_settings import GridSettingsPayload
-from grid_view_spec.types.host import GridPrefs, GridViewHost
+from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.json import JsonObject, is_json_object
 from grid_view_spec.types.wire import is_object_list
 
+MAX_BODY_BYTES = 2_621_440
+MAX_GRID_ID_LENGTH = 100  # the column of the Django model
 
-def _parse_prefs_payload(body: bytes) -> GridSettingsPayload | None:
-    try:
-        raw: object = json.loads(body)
-    except (ValueError, RecursionError):  # bad syntax or encoding, huge integer, deep nesting
-        return None
-    if not is_json_object(raw):
-        return None
-    payload: GridSettingsPayload = {}
-    grid_id = raw.get("grid_id")
-    if isinstance(grid_id, str):
-        payload["grid_id"] = grid_id
-    col_presets = raw.get("colPresets")
-    if is_json_object(col_presets):
-        payload["colPresets"] = col_presets
-    searches = raw.get("searches")
-    if is_object_list(searches):
-        payload["searches"] = [
-            item for item in searches if item is None or isinstance(item, (str, int, float))
-        ]
-    return payload
+Answer = tuple[int, JsonObject]
+
+SAVED: Answer = (200, {"status": "ok"})
+LOCAL_ONLY: Answer = (
+    200,
+    {
+        "status": "ok",
+        "local_only": True,
+        "message": "Anonymous user: preferences saved in browser localStorage",
+    },
+)
+
+
+def _error(status: int, message: str) -> Answer:
+    return status, {"status": "error", "message": message}
 
 
 @dataclass(frozen=True, slots=True)
 class PreferenceSave:
-    """A valid save of a known user; the host reads and writes its own storage."""
+    """A valid save; a part that ``data`` does not carry keeps its stored value."""
 
-    subject_id: str
     grid_id: str
     data: GridSettingsPayload
 
-    def merged(self, stored: GridPrefs) -> GridPrefs:
-        """Replace only the keys the payload carries: the runtime posts each one on its own."""
-        return GridPrefs(
-            col_presets=self.data.get("colPresets", stored.col_presets),
-            searches=tuple(self.data["searches"]) if "searches" in self.data else stored.searches,
-        )
+
+def _posted_object(body: bytes) -> JsonObject:
+    raw = load_json(body)
+    text = json.dumps(raw, ensure_ascii=False)
+    text.encode()  # a lone surrogate would break each later page of the user
+    if not is_json_object(raw) or "\\u0000" in text.replace("\\\\", ""):  # PostgreSQL refuses it
+        raise ValueError("not an object of plain text")
+    return raw
 
 
-SAVED: tuple[int, JsonObject] = (200, {"status": "ok"})
+def read_preference_save(body: bytes) -> PreferenceSave | Answer:
+    """Return the save that ``body`` asks for, or the answer that refuses it."""
+    if len(body) > MAX_BODY_BYTES:
+        return _error(413, "Request body is too large")
+    try:
+        raw = _posted_object(body)
+    except ValueError:
+        return _error(400, "Invalid JSON")
+    grid_id = raw.get("grid_id")
+    if not isinstance(grid_id, str) or not grid_id:
+        return _error(400, "Missing grid_id parameter")
+    if len(grid_id) > MAX_GRID_ID_LENGTH:
+        return _error(400, f"grid_id is longer than {MAX_GRID_ID_LENGTH} characters")
+    data: GridSettingsPayload = {}
+    col_presets, searches = raw.get("colPresets"), raw.get("searches")
+    if is_json_object(col_presets):
+        data["colPresets"] = col_presets
+    if is_object_list(searches):
+        data["searches"] = [
+            item for item in searches if item is None or isinstance(item, (str, int, float))
+        ]
+    return PreferenceSave(grid_id, data)
 
 
-def read_preference_save(
-    subject_id: str | None, body: bytes
-) -> PreferenceSave | tuple[int, JsonObject]:
-    """Return the save that ``body`` asks for, or the status and answer if nothing is stored."""
-    data = _parse_prefs_payload(body)
-    if data is None:
-        return 400, {"status": "error", "message": "Invalid JSON"}
-    grid_id = data.get("grid_id")
-    if not grid_id:
-        return 400, {"status": "error", "message": "Missing grid_id parameter"}
-    if subject_id is None:
-        return 200, {
-            "status": "ok",
-            "local_only": True,
-            "message": "Anonymous user: preferences saved in browser localStorage",
-        }
-    return PreferenceSave(subject_id, grid_id, data)
-
-
-def save_preferences(host: GridViewHost, body: bytes) -> tuple[int, JsonObject]:
-    """Save the posted preferences for the host's subject; return the status and JSON answer."""
-    save = read_preference_save(host.current_subject_id(), body)
+def save_preferences(host: GridViewHost, body: bytes) -> Answer:
+    """Save the posted parts for the host's subject; return the status and JSON answer."""
+    save = read_preference_save(body)
     if not isinstance(save, PreferenceSave):
         return save
-    stored = host.get_grid_prefs(save.subject_id, save.grid_id)
-    host.save_grid_prefs(save.subject_id, save.grid_id, save.merged(stored))
+    subject_id = host.current_subject_id()
+    if subject_id is None:
+        return LOCAL_ONLY
+    host.save_grid_prefs(
+        subject_id,
+        save.grid_id,
+        col_presets=save.data.get("colPresets"),
+        searches=save.data.get("searches"),
+    )
     return SAVED

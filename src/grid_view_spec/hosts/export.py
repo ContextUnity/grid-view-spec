@@ -27,6 +27,10 @@ RequestT = TypeVar("RequestT")
 _EXTRAS = {"weasyprint": "pdf", "xlsxwriter": "xlsx", "openpyxl": "xlsx-all"}
 
 
+class ExportLimitReachedError(Exception):
+    """Raised when a visitor made too many exports in a short time."""
+
+
 class ExportLibraryMissingError(RuntimeError):
     """Raised when the library of an export engine is not installed."""
 

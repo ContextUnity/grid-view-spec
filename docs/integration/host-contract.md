@@ -34,7 +34,7 @@ in wire payloads.
 | `template_exists(name)` | Host-owned `GridViewTemplate` files |
 | `render_host_template(name, context)` | Render host template blocks |
 | `get_grid_prefs(subject_id, grid_id)` | Load named column presets + saved searches |
-| `save_grid_prefs(subject_id, grid_id, prefs)` | Persist prefs (optional per host) |
+| `save_grid_prefs(subject_id, grid_id, *, col_presets=None, searches=None)` | Persist the given parts; `None` keeps the stored value (optional per host) |
 | `filter_state_from_request(spec)` | Read filter selection from request (no ORM) |
 | `current_subject_id()` | Opaque user/subject id (`user pk`, token subject, …) |
 | `hidden_form_fields()` | Names and values that a `post` form on the same site sends, such as a CSRF token; an empty mapping for none |
@@ -245,11 +245,15 @@ can hold the user's saved searches.
 > `guard=allow_all` (from `grid_view_spec.hosts.guard`) makes every registered builder, loader,
 > and facet source public.
 
-The guard does not cover your own page routes. There is no throttling; limit requests in your own
-middleware.
+The guard does not cover your own page routes. Exports have no limit here, unlike in
+Django, because the package knows no cache that the workers of an ASGI application share; limit
+requests in your own middleware or proxy.
 
 **Identity and preferences:** `preferences` is an object with two methods,
-`get(subject_id, grid_id) -> GridPrefs` and `save(subject_id, grid_id, prefs)`. `current_user` gets the request and
+`get(subject_id, grid_id) -> GridPrefs` and
+`save(subject_id, grid_id, *, col_presets, searches)`. The browser saves one part at a time, so `save`
+must write only the parts that are not `None`, in one step: a store that reads the row and writes it
+back can lose the part that another tab saved. An empty part clears the value. `current_user` gets the request and
 returns the user id as a string, or `None` for an anonymous request. Without this function, the user
 comes from Starlette's `AuthenticationMiddleware`. `GridView` asks for the user once for a request,
 and only if there is a store. `grid.page`, `grid.fragment`, and the lazy route then render that
@@ -281,18 +285,25 @@ class PostgresPrefs:
             return GridPrefs()
         return GridPrefs(json.loads(row["presets"]), tuple(json.loads(row["searches"])))
 
-    async def save(self, subject_id, grid_id, prefs):
+    async def save(self, subject_id, grid_id, *, col_presets, searches):
         await self.pool.execute(
-            "INSERT INTO grid_prefs VALUES ($1, $2, $3, $4) ON CONFLICT (subject, grid) "
-            "DO UPDATE SET presets = excluded.presets, searches = excluded.searches",
-            subject_id, grid_id, json.dumps(prefs.col_presets), json.dumps(prefs.searches),
+            "INSERT INTO grid_prefs AS saved "
+            "VALUES ($1, $2, coalesce($3::jsonb, '{}'), coalesce($4::jsonb, '[]')) "
+            "ON CONFLICT (subject, grid) DO UPDATE SET "
+            "presets = coalesce($3::jsonb, saved.presets), "
+            "searches = coalesce($4::jsonb, saved.searches)",
+            subject_id,
+            grid_id,
+            None if col_presets is None else json.dumps(col_presets),
+            None if searches is None else json.dumps(searches),
         )
 ```
 
 A preference save must come from the same origin. The route reads `Sec-Fetch-Site`, which browsers
 send over HTTPS and to localhost, and otherwise compares `Origin` with `Host`; a refused save gets
 `403`. A proxy that ends TLS needs no setting. A proxy that serves plain HTTP must forward the
-public `Host`, or each save gets `403`. A body over 2.5 MB gets `413`.
+public `Host`, or each save gets `403`. The [rules for the body](../persistence/preferences.md#request-body)
+are the same on every host.
 
 **Install extras:** `pip install "grid-view-spec[starlette]"` or `"grid-view-spec[fastapi]"`.
 
@@ -357,7 +368,7 @@ The package owns the routes; the host owns the builders and the access to them.
 
 | Concern | Prefs default | Export |
 |---------|---------------|--------|
-| Auth on view | None needed: anonymous requests return `local_only` and store nothing | Throttle only (5 requests per 60 seconds, then `429`) — host must add auth at URL or middleware |
+| Auth on view | None needed: anonymous requests return `local_only` and store nothing | `GRID_VIEW_SPEC_GUARD`, and [5 exports in 60 seconds](../export/pdf.md#export-limit) for each visitor, then `429` |
 | Empty registry | Harmless (save own prefs) | 404 until builders registered |
 | Data access | User's own JSON | Builder runs host queries → **data dump surface** |
 | Optional deps | Django ORM only | `weasyprint`, `xlsxwriter` |

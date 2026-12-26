@@ -6,7 +6,7 @@ import json
 import re
 import sys
 import threading
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from dataclasses import replace
@@ -66,7 +66,7 @@ from grid_view_spec.types.content import GridViewTemplate
 from grid_view_spec.types.filters_v2 import GridViewFilters
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.host import GridPrefs, GridViewHost, GridViewHostConfig
-from grid_view_spec.types.json import JsonValue, RowDict
+from grid_view_spec.types.json import JsonObject, JsonScalar, JsonValue, RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.nav import GridViewNav
 from grid_view_spec.types.overlay import GridViewOverlay
@@ -763,9 +763,16 @@ class _Calls:
         self.record("get")
         return self.store.get(subject_id, grid_id)
 
-    def save(self, subject_id: str, grid_id: str, prefs: GridPrefs) -> None:
+    def save(
+        self,
+        subject_id: str,
+        grid_id: str,
+        *,
+        col_presets: JsonObject | None,
+        searches: Sequence[JsonScalar] | None,
+    ) -> None:
         self.record("save")
-        self.store.save(subject_id, grid_id, prefs)
+        self.store.save(subject_id, grid_id, col_presets=col_presets, searches=searches)
 
     def __len__(self) -> int:  # an empty store is still a store
         return 0
@@ -780,8 +787,15 @@ class _AsyncStore:
     async def get(self, subject_id: str, grid_id: str) -> GridPrefs:
         return self.calls.get(subject_id, grid_id)
 
-    async def save(self, subject_id: str, grid_id: str, prefs: GridPrefs) -> None:
-        self.calls.save(subject_id, grid_id, prefs)
+    async def save(
+        self,
+        subject_id: str,
+        grid_id: str,
+        *,
+        col_presets: JsonObject | None,
+        searches: Sequence[JsonScalar] | None,
+    ) -> None:
+        self.calls.save(subject_id, grid_id, col_presets=col_presets, searches=searches)
 
 
 @pytest.fixture(autouse=True)
@@ -799,7 +813,7 @@ DATA_ROUTES: dict[str, tuple[str, str, list[str]]] = {
     "xlsx": ("GET", "/grid/export/xlsx/?builder=report", ["user", "xlsx"]),
     "lazy": ("GET", "/grid/lazy/?page=report", ["user", "lazy", "get"]),
     "facet": ("GET", "/grid/filter-dictionary/?grid=report&field=name", ["facet"]),
-    "save": ("POST", "/grid/preferences/", ["user", "get", "save"]),
+    "save": ("POST", "/grid/preferences/", ["user", "save"]),
 }
 
 
@@ -1001,7 +1015,7 @@ def test_pages_render_the_preferences_of_the_named_user(app: Starlette, asynchro
         "status": "ok"
     }
 
-    calls.store.save("ada", "totals_table", GridPrefs(searches=("beta",)))
+    calls.store.save("ada", "totals_table", searches=("beta",))
     alpha, beta = "[&#34;alpha&#34;]", "[&#34;beta&#34;]"
 
     for url, saved, gets in (
@@ -1029,8 +1043,17 @@ def test_asynchronous_user_and_store_do_not_wait_for_a_render_thread() -> None:
             with anyio.fail_after(5):
                 return await run_in_threadpool(memory.get, subject_id, grid_id)
 
-        async def save(self, subject_id: str, grid_id: str, prefs: GridPrefs) -> None:
-            await run_in_threadpool(memory.save, subject_id, grid_id, prefs)
+        async def save(
+            self,
+            subject_id: str,
+            grid_id: str,
+            *,
+            col_presets: JsonObject | None,
+            searches: Sequence[JsonScalar] | None,
+        ) -> None:
+            await run_in_threadpool(
+                memory.save, subject_id, grid_id, col_presets=col_presets, searches=searches
+            )
 
     async def user(request: Request) -> str:
         with anyio.fail_after(5):

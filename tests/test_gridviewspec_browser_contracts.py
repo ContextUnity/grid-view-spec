@@ -35,7 +35,6 @@ from grid_view_spec.types.filters_v2 import (
     GridViewFilters,
     GridViewFilterState,
 )
-from grid_view_spec.types.host import GridPrefs
 from grid_view_spec.types.json import JsonValue
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
@@ -181,7 +180,7 @@ def test_package_classes_do_not_override_the_hidden_attribute(
 
 def _saved_search_page() -> tuple[str, InMemoryHost]:
     host = InMemoryHost(translations={"search.clear": "Clear search"})
-    host.prefs.save("test-subject", "records_table", GridPrefs(searches=("needle",)))
+    host.prefs.save("test-subject", "records_table", searches=("needle",))
     toolbar = GridViewToolbar(
         id="records_toolbar",
         search=GridViewSearch(backend="client", bind="records_table", saved=True),

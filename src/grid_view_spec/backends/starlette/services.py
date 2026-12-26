@@ -37,7 +37,13 @@ from grid_view_spec.hosts.lazy import (
     requested_lazy_page_loader,
     select_lazy_block,
 )
-from grid_view_spec.hosts.preferences import SAVED, PreferenceSave, read_preference_save
+from grid_view_spec.hosts.preferences import (
+    LOCAL_ONLY,
+    MAX_BODY_BYTES,
+    SAVED,
+    PreferenceSave,
+    read_preference_save,
+)
 from grid_view_spec.hosts.responses import PACKAGE_ERRORS, PRIVATE_HEADERS, error_answer
 from grid_view_spec.search.facet_registry import dictionary_values
 from grid_view_spec.types.host import GridViewHost
@@ -53,8 +59,6 @@ from starlette.routing import Route
 EntryT = TypeVar("EntryT", PdfExportEntry, XlsxExportEntry)
 Guard = Callable[[Request], bool | Response | Awaitable[bool | Response]]
 Handler = Callable[[Request], Awaitable[Response]]
-
-_MAX_PREFERENCES_BYTES = 2_621_440  # Django's default DATA_UPLOAD_MAX_MEMORY_SIZE
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,10 +84,6 @@ def _is_same_origin(headers: Headers) -> bool:
     default_port = {"http": ":80", "https": ":443"}.get(scheme, "")
     host = headers.get("host", "").lower().removesuffix(default_port)
     return bool(authority) and authority == host
-
-
-def _preferences_error(status: int, message: str) -> Response:
-    return JSONResponse({"status": "error", "message": message}, status_code=status)
 
 
 async def _filter_dictionary(request: Request) -> Response:
@@ -158,22 +158,29 @@ def service_routes(
 
     async def preferences(request: Request) -> Response:
         if not _is_same_origin(request.headers):
-            return _preferences_error(403, "Cross-origin request refused")
+            answer = {"status": "error", "message": "Cross-origin request refused"}
+            return JSONResponse(answer, status_code=403)
         body = bytearray()
         async for chunk in request.stream():
             body += chunk
-            if len(body) > _MAX_PREFERENCES_BYTES:
-                return _preferences_error(413, "Request body is too large")
+            if len(body) > MAX_BODY_BYTES:
+                break  # refused below, without the rest
+        save = read_preference_save(bytes(body))
+        if not isinstance(save, PreferenceSave):
+            return JSONResponse(save[1], status_code=save[0])
         host = open_host(request)
         await host.load()
-        store = host.settings.preferences
-        save = read_preference_save(host.current_subject_id(), bytes(body))
-        if store is not None and isinstance(save, PreferenceSave):
-            stored = await call_host(store.get, save.subject_id, save.grid_id)
-            await call_host(store.save, save.subject_id, save.grid_id, save.merged(stored))
-            save = SAVED
-        assert not isinstance(save, PreferenceSave)  # without a store there is no user
-        return JSONResponse(save[1], status_code=save[0])
+        subject_id, store = host.current_subject_id(), host.settings.preferences
+        if subject_id is None or store is None:
+            return JSONResponse(LOCAL_ONLY[1])
+        await call_host(
+            store.save,
+            subject_id,
+            save.grid_id,
+            col_presets=save.data.get("colPresets"),
+            searches=save.data.get("searches"),
+        )
+        return JSONResponse(SAVED[1])
 
     access = RouteAccess(
         f"Pass guard=... to the GridView at {prefix}, or guard=allow_all from "

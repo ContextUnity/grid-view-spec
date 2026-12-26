@@ -41,7 +41,7 @@ control rather than declaring a non-functional action.
 | Named presets, browser copy | Page state, namespace `grid.<block-id>.presets` |
 | Named presets, account | `GridPreference.col_presets` via `POST api_grid_preferences` |
 
-An AG Grid table loads the presets of the signed-in user with the page. A simple table posts its
-presets to the same endpoint and reads them from the browser copy.
+Both table types load the presets of the signed-in user with the page and post changes to the same
+endpoint. An anonymous visitor has only the browser copy.
 
 See [Saved preferences](../persistence/preferences.md).

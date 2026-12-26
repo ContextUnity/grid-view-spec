@@ -128,6 +128,10 @@ def _load_orders(_host: GridViewHost, request: object) -> LazyPage:
     return ORDERS, ({"name": f"<day-{days}>"},), "records"
 
 
+def _load_table(_host: GridViewHost, _request: object) -> LazyPage:
+    return GridViewSpec(id="table", blocks=ORDERS.blocks[1:2]), (), "records"
+
+
 def _load_bare(_host: GridViewHost, _request: object) -> LazyPage:
     return ORDERS, (), ""
 
@@ -161,6 +165,7 @@ def _register(asynchronous: bool) -> None:
     register_xlsx_export("ag", ag_grid_async if asynchronous else _build_ag_grid)
     register_lazy_page_loader("orders", load_async if asynchronous else _load_orders)
     register_lazy_page_loader("bare", _load_bare)
+    register_lazy_page_loader("table", _load_table)
     register_facet_source(
         "orders",
         FacetSource[object](
@@ -190,6 +195,14 @@ def _save(status: int, answer: object, *, user: str = "", **payload: object) -> 
     return Call("/grid/preferences/", status, json=answer, method="POST", body=body, user=user)
 
 
+BODY_LIMIT = 2_621_440  # the documented number, not the constant of the package
+
+
+def _post(body: bytes, status: int, message: str) -> Call:
+    answer = {"status": "error", "message": message}
+    return Call("/grid/preferences/", status, json=answer, method="POST", body=body, user="ada")
+
+
 SAVED = {"status": "ok"}
 LOCAL_ONLY = {
     "status": "ok",
@@ -197,6 +210,8 @@ LOCAL_ONLY = {
     "message": "Anonymous user: preferences saved in browser localStorage",
 }
 BAR = "/grid/lazy/?page=orders&block_id=bar"
+RECORDS = "/grid/lazy/?page=orders&block_id=records"
+TABLE = "/grid/lazy/?page=table&block_id=records"  # without a toolbar that asks for its searches
 VALUES = "/grid/filter-dictionary/?grid=orders"
 MARKUP = "%3Cb%3E"
 
@@ -307,6 +322,46 @@ SCENARIOS: dict[str, list[Call]] = {
             body=b"[" * 200_000,
             user="ada",
         ),
+        *(
+            _post(body, 400, "Invalid JSON")
+            for body in (
+                b'{"grid_id":"records","searches":["\\ud800"]}',
+                b'{"grid_id":"records","colPresets":{"\\ud800":[]}}',
+                b'{"grid_id":"records","searches":["\\u0000"]}',
+                b'{"grid_id":"records","colPresets":{"a":NaN}}',
+                b'{"grid_id":"records","colPresets":{"a":1e999}}',
+                b'{"grid_id":"records","colPresets":{"a":' + b"9" * 5000 + b"}}",
+                b'{"grid_id":"records","colPresets":' + b'{"a":' * 200 + b"1" + b"}" * 201,
+                b'{"grid_id":"records","searches":["\xff"]}',
+            )
+        ),
+        _post(b'{"grid_id":"records"}'.ljust(BODY_LIMIT + 1), 413, "Request body is too large"),
+        # A refused save and a save without a part change nothing.
+        _save(200, SAVED, user="ada", grid_id="records"),
+        Call(BAR, 200, has="data-cm-saved-searches='[&#34;alpha&#34;]'", user="ada"),
+        Call(RECORDS, 200, has='data-cm-presets="{&#34;wide&#34;:{}}"', user="ada"),
+        Call(TABLE, 200, has='data-cm-presets="{&#34;wide&#34;:{}}"', user="ada"),
+        Call(RECORDS, 200, has='data-cm-presets="{}"', user="bob"),
+        Call(RECORDS, 200, has='data-cm-presets="{}"'),
+        _save(200, SAVED, user="ada", grid_id="records", colPresets={}, searches=["\\u0000"]),
+        Call(RECORDS, 200, has='data-cm-presets="{}"', user="ada"),
+        Call(BAR, 200, has="data-cm-saved-searches='[&#34;\\\\u0000&#34;]'", user="ada"),
+        _save(200, SAVED, user="ada", grid_id="ї" * 100, searches=["a"]),
+        _save(
+            400,
+            {"status": "error", "message": "grid_id is longer than 100 characters"},
+            user="ada",
+            grid_id="ї" * 101,
+        ),
+        _save(400, {"status": "error", "message": "Missing grid_id parameter"}, grid_id=""),
+        Call(
+            "/grid/preferences/",
+            200,
+            json=SAVED,
+            method="POST",
+            body=b'{"grid_id":"records"}'.ljust(BODY_LIMIT),
+            user="ada",
+        ),
         Call("/grid/preferences/", 405),
     ],
 }
@@ -386,6 +441,7 @@ def _asgi_client(app: Starlette) -> Callable[[Call], Answer]:
 def hosts(settings: SettingsWrapper) -> Iterator[None]:
     settings.MIDDLEWARE = [f"{__name__}.user_from_header"]
     settings.ALLOWED_HOSTS = ["*"]
+    settings.DATA_UPLOAD_MAX_MEMORY_SIZE = 10  # the package has its own limit
     for name in ("ada", "bob"):
         User.objects.create_user(username=name, password="pass")
     cache.clear()  # the Django export throttle

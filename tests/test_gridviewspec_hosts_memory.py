@@ -16,9 +16,11 @@ def test_in_memory_host_satisfies_protocol() -> None:
 def test_memory_prefs_roundtrip() -> None:
     store = MemoryPrefs()
     host = InMemoryHost(prefs=store, subject_id="u1")
-    prefs = GridPrefs(searches=("q",))
-    host.save_grid_prefs("u1", "grid1", prefs)
-    assert host.get_grid_prefs("u1", "grid1") == prefs
+    host.save_grid_prefs("u1", "grid1", searches=("q",))
+    host.save_grid_prefs("u1", "grid1", col_presets={"wide": []})
+    assert host.get_grid_prefs("u1", "grid1") == GridPrefs({"wide": []}, ("q",))
+    host.save_grid_prefs("u1", "grid1", searches=())
+    assert host.get_grid_prefs("u1", "grid1") == GridPrefs({"wide": []})
 
 
 def test_filter_state_from_request() -> None:

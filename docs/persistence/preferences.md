@@ -70,7 +70,7 @@ view passes nothing:
 |---------|----------------------|
 | AG Grid table | Presets and searches |
 | Toolbar with `GridViewSearch(saved=True)` | Searches |
-| Simple table | Nothing; its presets come from the browser copy |
+| Simple table with `settings` | Presets; without saved ones, the browser copy |
 
 ## Save API contract
 
@@ -101,8 +101,13 @@ view passes nothing:
 
 A field present in the request replaces the stored value; `{}` or `[]` clears it. An omitted
 field, or one of the wrong type, keeps the stored value, so presets and searches are saved
-independently. Two overlapping requests for the same grid are not locked against each other: the
-later write can restore the older value of the other field.
+independently, also by two tabs at the same time. Of two saves of the same field, the later one wins.
+
+| Refused body | Answer |
+|--------------|--------|
+| Larger than 2,621,440 bytes, whatever the upload limit of the project is | `413` |
+| Invalid JSON, `NaN` or a number out of range, nested too deeply, a lone surrogate, or U+0000 | `400` |
+| `grid_id` missing, empty, or longer than 100 characters | `400` |
 
 `colPresets` values are AG Grid `getColumnState()` arrays for column-only views. A
 host can register `PageStateHooks` on the column-settings handle. A newly saved

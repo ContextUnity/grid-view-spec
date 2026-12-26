@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from typing import TypeVar
 from django.core.exceptions import BadRequest
 from django.db.models import F, Model, Q, QuerySet
 from django.http import HttpRequest
+from grid_view_spec.hosts.base import load_json
 from grid_view_spec.search.term_match import (
     NUMERIC_OPS,
     parse_range_bounds,
@@ -22,7 +22,6 @@ from grid_view_spec.types.json import (
     json_object_list_from,
 )
 from grid_view_spec.types.wire import is_object_list
-from grid_view_spec.wire_decode import check_wire_depth
 
 _QS = TypeVar("_QS", bound=QuerySet[Model])
 
@@ -50,23 +49,14 @@ def _int_param(request: HttpRequest, name: str, default: int) -> int:
         raise BadRequest(f"{name}: not an integer") from exc
 
 
-def _finite(number: str) -> float:
-    value = float(number)
-    if not math.isfinite(value):
-        raise ValueError(f"{number} is not a finite number")
-    return value
-
-
 def _json_param(request: HttpRequest, name: str) -> object:
     """Return the JSON value of a parameter, or ``None`` without one."""
     text = request.GET.get(name)
     if not text:
         return None
     try:
-        value: object = json.loads(text, parse_constant=_finite, parse_float=_finite)
-        check_wire_depth(value)  # Django fails on less nesting than the JSON parser accepts
-        return value
-    except (ValueError, RecursionError) as exc:  # bad syntax, huge integer, deep nesting
+        return load_json(text)
+    except ValueError as exc:
         raise BadRequest(f"{name}: invalid JSON") from exc
 
 

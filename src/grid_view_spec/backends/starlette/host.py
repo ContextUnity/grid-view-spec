@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import ParamSpec, Protocol, TypeVar
 from urllib.parse import quote
@@ -22,6 +22,7 @@ from grid_view_spec.hosts.i18n import shipped_text
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render.spec_renderer import preference_grid_ids
 from grid_view_spec.types.host import GridPrefs, GridViewHostConfig, append_query
+from grid_view_spec.types.json import JsonObject, JsonScalar
 from grid_view_spec.types.spec import GridViewSpec
 from starlette.applications import Starlette
 from starlette.authentication import BaseUser, SimpleUser
@@ -50,8 +51,16 @@ class PreferenceStore(Protocol):
     def get(self, subject_id: str, grid_id: str, /) -> GridPrefs | Awaitable[GridPrefs]: ...
 
     def save(
-        self, subject_id: str, grid_id: str, prefs: GridPrefs, /
-    ) -> None | Awaitable[None]: ...
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None,
+        searches: Sequence[JsonScalar] | None,
+    ) -> None | Awaitable[None]:
+        """Write only the given parts; ``None`` keeps the stored value, an empty one clears it."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,7 +152,15 @@ class RequestHost(InMemoryHost):
         except KeyError:  # an empty answer would hide the saved values
             raise LookupError(f"{grid_id!r}: read from the preference store") from None
 
-    def save_grid_prefs(self, subject_id: str, grid_id: str, prefs: GridPrefs, /) -> None:
+    def save_grid_prefs(
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
         raise NotImplementedError("save with the preference store of the application")
 
     def translate(self, key: str, /) -> str:

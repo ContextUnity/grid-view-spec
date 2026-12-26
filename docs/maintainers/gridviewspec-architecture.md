@@ -1504,8 +1504,14 @@ class GridViewHost(Protocol):
     ) -> str: ...
     def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs: ...
     def save_grid_prefs(
-        self, subject_id: str, grid_id: str, prefs: GridPrefs, /
-    ) -> None: ...
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None: ...  # None keeps the stored part
     def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]: ...
     def current_subject_id(self) -> str | None: ...
 ```

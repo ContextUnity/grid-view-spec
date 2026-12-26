@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from typing import Literal, overload
@@ -64,7 +65,14 @@ from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.content import GridViewCharts, GridViewKpi
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import JsonObject, JsonValue, RowDict, empty_json_map, json_attr
+from grid_view_spec.types.json import (
+    JsonObject,
+    JsonValue,
+    RowDict,
+    empty_json_map,
+    is_json_object,
+    json_attr,
+)
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
     GridViewTable,
@@ -75,7 +83,7 @@ from grid_view_spec.types.table_v2 import (
     is_valid_gridview_table_settings,
 )
 from grid_view_spec.types.toolbar import GridViewToolbar
-from grid_view_spec.types.wire import WireObject
+from grid_view_spec.types.wire import WireObject, is_object_list
 from grid_view_spec.validate.refs import (
     build_block_index,
     iter_all_blocks,
@@ -92,16 +100,44 @@ def _saved_preferences_for_grid(
     if not subject_id or not grid_id:
         return empty_json_map(), ()
     prefs = host.get_grid_prefs(subject_id, grid_id)
-    searches = tuple(item for item in prefs.searches if isinstance(item, str) and item.strip())
-    return prefs.col_presets, searches
+    presets, searches = _page_value(prefs.col_presets), _page_value(prefs.searches)
+    return (
+        presets if is_json_object(presets) else empty_json_map(),
+        tuple(
+            item
+            for item in (searches if is_object_list(searches) else ())
+            if isinstance(item, str) and item.strip()
+        ),
+    )
+
+
+def _page_value(stored: object) -> object:
+    """A store can hold text or nesting from before the checks of a save; no page must fail."""
+    try:
+        return json.loads(json_attr(stored).encode("utf-8", "replace"))
+    except RecursionError:
+        return None
+
+
+def _has_column_settings(block: GridViewTable) -> bool:
+    return block.settings is not None and is_valid_gridview_table_settings(block.settings)
+
+
+def _column_settings_extra(host: GridViewHost, block: GridViewTable) -> JsonObject:
+    extra = table_column_settings_render_extra(block)
+    if block.backend != "simple":
+        return extra  # the AG Grid configuration carries the presets
+    presets, _ = _saved_preferences_for_grid(host, block.id)
+    return {**extra, "presets_json": json_attr(presets)}
 
 
 def preference_grid_ids(spec: GridViewSpec) -> frozenset[str]:
     """Grid ids whose saved preferences :func:`build_render_context` asks the host for."""
     ids: set[str] = set()
     for block in iter_all_blocks(spec):
-        if isinstance(block, GridViewTable) and block.backend == "ag_grid":
-            ids.add(block.id)
+        if isinstance(block, GridViewTable):
+            if block.backend == "ag_grid" or _has_column_settings(block):
+                ids.add(block.id)
         elif isinstance(block, GridViewToolbar) and block.search and block.search.saved:
             ids.add(search_bind_target(block) or block.id)
     return frozenset(ids)
@@ -136,8 +172,8 @@ def build_render_context(
                 export_ctx,
                 search_backend=backend,
             )
-            if block.settings is not None and is_valid_gridview_table_settings(block.settings):
-                extra = table_column_settings_render_extra(block)
+            if _has_column_settings(block):
+                extra = _column_settings_extra(host, block)
             elif block.settings is not None:
                 render_block = replace(block, settings=None)
             # The computed values win: ``extra`` must not name a commit address that no rule checks.

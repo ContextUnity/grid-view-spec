@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 from urllib.parse import urlencode
@@ -48,7 +48,17 @@ class GridViewHost(Protocol):
 
     def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs: ...
 
-    def save_grid_prefs(self, subject_id: str, grid_id: str, prefs: GridPrefs, /) -> None: ...
+    def save_grid_prefs(
+        self,
+        subject_id: str,
+        grid_id: str,
+        /,
+        *,
+        col_presets: JsonObject | None = None,
+        searches: Sequence[JsonScalar] | None = None,
+    ) -> None:
+        """Write only the given parts; ``None`` keeps the stored value, an empty one clears it."""
+        ...
 
     def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]: ...
 

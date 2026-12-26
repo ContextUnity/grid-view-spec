@@ -5,19 +5,27 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from html import unescape
 from pathlib import Path
-from unittest.mock import AsyncMock, Mock
+from threading import Barrier
+from typing import Literal
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.checks import run_checks
 from django.core.exceptions import PermissionDenied
+from django.core.management import call_command
+from django.db import connections, router
+from django.db.models import Model
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template import engines
 from django.test import Client, RequestFactory
 from django.urls import path
 from jinja2 import Environment, PackageLoader
-from pytest_django.fixtures import SettingsWrapper
+from pytest_django.fixtures import DjangoAssertNumQueries, SettingsWrapper
+from pytest_django.plugin import DjangoDbBlocker
 
 from grid_view_spec.backends.django.assets import (
     build_assets_context,
@@ -28,6 +36,7 @@ from grid_view_spec.backends.django.assets import (
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.backends.django.models import GridPreference
+from grid_view_spec.backends.django.prefs import DjangoOrmPrefs
 from grid_view_spec.backends.django.search import parse_column_filters_from_request
 from grid_view_spec.backends.django.views import (
     column_filter_dictionary,
@@ -45,6 +54,7 @@ from grid_view_spec.export.registry import (
 )
 from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, XlsxReport, XlsxSheet
 from grid_view_spec.hosts import lazy as shared_lazy
+from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.types.form import GridViewForm
 from grid_view_spec.types.host import GridPrefs, GridViewHost
@@ -52,6 +62,7 @@ from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
+from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 pytestmark = pytest.mark.django_db
 
@@ -226,6 +237,97 @@ def test_save_grid_prefs_uses_host_protocol(
     prefs = save(follow_up)
     assert prefs.col_presets == presets
     assert prefs.searches == searches
+
+
+class _FileRouter:
+    def db_for_write(self, model: type[Model], **hints: object) -> str:
+        return "file"
+
+
+@pytest.fixture
+def file_database(
+    tmp_path: Path, django_db_blocker: DjangoDbBlocker, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """A database that each thread opens for itself, like the workers of a real server."""
+    monkeypatch.setitem(
+        connections.settings,
+        "file",
+        {**connections["default"].settings_dict, "NAME": tmp_path / "db"},
+    )
+    monkeypatch.setattr(router, "routers", [_FileRouter()])
+    with django_db_blocker.unblock():
+        call_command("migrate", database="file", verbosity=0)
+        yield
+        connections["file"].close()
+
+
+def test_parallel_first_saves_keep_both_parts(file_database: None) -> None:
+    user = User.objects.using("file").create(username="ada")
+    request = RequestFactory().get("/")
+    request.user = user
+    store, barrier = DjangoOrmPrefs(request), Barrier(6)
+
+    def save(part: int) -> None:
+        barrier.wait(timeout=30)
+        for grid in range(10):
+            if part % 2:
+                store.save(str(user.pk), f"grid{grid}", searches=["alpha"])
+            else:
+                store.save(str(user.pk), f"grid{grid}", col_presets={"wide": []})
+        connections["file"].close()
+
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(save, range(6)))
+    rows = GridPreference.objects.using("file").values_list("col_presets", "searches")
+    assert list(rows) == [({"wide": []}, ["alpha"])] * 10
+
+
+def test_a_save_is_one_statement_without_a_read(
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    user = User.objects.create_user(username="ada")
+    request = RequestFactory().get("/")
+    request.user = user
+    host = django_host(request)
+    with django_assert_num_queries(1):
+        host.save_grid_prefs(str(user.pk), "records", searches=["alpha"])
+    with django_assert_num_queries(0):
+        host.save_grid_prefs(str(user.pk), "records")
+
+
+_DEEP: object = json.loads('{"a":' + "[" * 5000 + "]" * 5000 + "}")
+
+
+@pytest.mark.parametrize(
+    ("col_presets", "searches", "expected"),
+    [
+        ({"\ud800": []}, ["\ud800", "ok"], ('{"?":[]}', '["?","ok"]')),
+        (["wrong"], None, ("{}", "[]")),
+        (_DEEP, ["ok"], ("{}", '["ok"]')),
+    ],
+    ids=["surrogate", "types", "nesting"],
+)
+@pytest.mark.parametrize("backend", ["simple", "ag_grid"])
+def test_a_bad_stored_value_does_not_break_the_page(
+    backend: Literal["simple", "ag_grid"],
+    col_presets: object,
+    searches: object,
+    expected: tuple[str, str],
+) -> None:
+    host = InMemoryHost()
+    stored = Mock(col_presets=col_presets, searches=searches)
+    columns = (GridViewColumn(id="name", label="Name", field="name"),)
+    table = GridViewTable(id="t", backend=backend, columns=columns, settings=("modal",))
+    bar = GridViewToolbar(id="bar", search=GridViewSearch(bind="t"))
+    layout = GridViewLayout(root=GridViewArea(id="root", blocks=("bar", "t")))
+    spec = GridViewSpec(id="p", blocks=(bar, table), layout=layout)
+    with patch.object(host, "get_grid_prefs", return_value=stored):
+        page = render_grid_view_spec(spec, (), host=host)
+    html = unescape(page.encode().decode())
+    presets, saved = expected
+    assert f"data-cm-saved-searches='{saved}'" in html
+    start, end = ('data-cm-presets="', '"') if backend == "simple" else ('"presets":', "")
+    assert f"{start}{presets}{end}" in html
 
 
 def test_save_grid_prefs_anonymous_user() -> None:

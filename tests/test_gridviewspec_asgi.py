@@ -39,7 +39,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.fastapi import GridView
-from grid_view_spec.backends.starlette import allow_all
 from grid_view_spec.backends.starlette.host import ROUTE_PATHS, PreferenceStore
 from grid_view_spec.backends.starlette.services import Guard
 from grid_view_spec.export.registry import (
@@ -49,6 +48,7 @@ from grid_view_spec.export.registry import (
     register_pdf_export,
     register_xlsx_export,
 )
+from grid_view_spec.hosts.guard import allow_all
 from grid_view_spec.hosts.lazy import LazyPage, clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.hosts.memory import MemoryPrefs
 from grid_view_spec.mcp.fixtures import (
@@ -212,6 +212,9 @@ def test_page_is_a_document_with_exactly_its_bundles(
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/html; charset=utf-8"
+    for answer in (response, client.get(f"/block/{spec.blocks[0].id}")):
+        assert answer.status_code == 200
+        assert answer.headers["cache-control"] == "private, no-store"
     assert response.text.startswith("<!DOCTYPE html>")
     assert page.script_names == scripts
     assert len(set(page.stylesheets)) == len(page.stylesheets) > 0
@@ -712,7 +715,12 @@ class _Calls:
         register_xlsx_export("report", self._host_function("xlsx", self._job))
         register_lazy_page_loader("report", self._host_function("lazy", self._page))
         register_facet_source(
-            "report", FacetSource[object](schema=self._schema, apply_filters=self._facet_rows)
+            "report",
+            FacetSource[object](
+                schema=self._schema,
+                apply_filters=self._facet_rows,
+                column_field={"name": "name"},
+            ),
         )
 
     def record(self, name: str) -> None:
@@ -1188,7 +1196,10 @@ def test_export_file_name_is_a_valid_header(name: str, header: str) -> None:
 
 def test_facet_source_of_the_orm_is_an_error() -> None:
     register_facet_source(
-        "orm", FacetSource[object](schema=Mock(return_value=()), apply_filters=Mock())
+        "orm",
+        FacetSource[object](
+            schema=Mock(return_value=()), apply_filters=Mock(), column_field={"name": "name"}
+        ),
     )
     app = Starlette()
     GridView(app, guard=allow_all)

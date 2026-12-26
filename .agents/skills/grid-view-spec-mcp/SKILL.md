@@ -48,7 +48,8 @@ Install: `pip install grid-view-spec` or `./scripts/install-mcp-cli.sh` — see 
 3. Export (optional): `register_pdf_export` / `register_xlsx_export` at startup; `GridView` serves the routes
 4. Preferences (optional): `preferences=` (a store with `get` and `save`) and `current_user=`
 
-Without `guard`, export, lazy, and filter-dictionary routes answer `403`; `guard=allow_all` opens them.
+On every host the export, lazy, and filter-dictionary routes answer `403` until a guard opens them. Django
+names it in `GRID_VIEW_SPEC_GUARD`. `grid_view_spec.hosts.guard.allow_all` opens them to everyone.
 
 ## Do not
 

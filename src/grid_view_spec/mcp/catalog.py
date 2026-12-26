@@ -216,7 +216,7 @@ HTTP_ROUTES: dict[str, object] = {
                 "name": "api_grid_preferences",
                 "view": "save_grid_prefs",
                 "auth": (
-                    "optional; authenticated subjects persist server-side, "
+                    "guard if set; authenticated subjects persist server-side, "
                     "anonymous requests return local_only"
                 ),
             },
@@ -224,31 +224,35 @@ HTTP_ROUTES: dict[str, object] = {
                 "path": "grid/export/pdf/",
                 "name": "api_export_pdf",
                 "view": "export_pdf",
-                "auth": "export_throttle only — host may wrap login_required",
+                "auth": "guard; export_throttle",
             },
             {
                 "path": "grid/export/xlsx/",
                 "name": "api_export_xlsx",
                 "view": "export_xlsx",
-                "auth": "export_throttle only — host may wrap login_required",
+                "auth": "guard; export_throttle",
             },
             {
                 "path": "grid/lazy/",
                 "name": "lazy",
                 "view": "load_lazy_block",
-                "auth": "host must add if needed",
+                "auth": "guard",
             },
             {
                 "path": "grid/filter-dictionary/",
                 "name": "api_column_filter_dictionary",
                 "view": "column_filter_dictionary",
-                "auth": "host must add if needed",
+                "auth": "guard",
                 "purpose": (
                     "faceted distinct values + counts for one column/facet "
                     "(AG-Grid set filter); exclude-own semantics"
                 ),
             },
         ],
+        "guard": (
+            "setting GRID_VIEW_SPEC_GUARD, also for views in your own URL list: only the result "
+            "True lets a request through; without it only the preference route is open"
+        ),
         "not_included_by_default": [],
         "mount_patterns": [
             'path("", include("grid_view_spec.backends.django.urls"))',
@@ -267,7 +271,8 @@ HTTP_ROUTES: dict[str, object] = {
         ],
         "guard": (
             "GridView(app, guard=fn): only the result True lets a request through; without a "
-            "guard only the preference route is open; guard=allow_all opens all of them"
+            "guard only the preference route is open; grid_view_spec.hosts.guard.allow_all opens "
+            "all of them"
         ),
         "not_bundled": "Export throttling, database search, preference tables",
     },
@@ -287,6 +292,7 @@ HTTP_ROUTES: dict[str, object] = {
         ),
     },
     "settings": {
+        "GRID_VIEW_SPEC_GUARD": "import path of the guard function (default: none)",
         "GRID_VIEW_SPEC_EXPORT_PDF_URL": "URL name for export_pdf (default api_export_pdf)",
         "GRID_VIEW_SPEC_EXPORT_XLSX_URL": "URL name for export_xlsx (default api_export_xlsx)",
         "GRID_VIEW_SPEC_GRID_PREFERENCES_URL": (
@@ -311,8 +317,9 @@ HTTP_ROUTES: dict[str, object] = {
         ),
         "registry": (
             "register_facet_source(grid_id, FacetSource(schema, apply_filters, "
-            "column_field, is_orm)) resolves a grid's faceting inputs at request time; "
-            "consumed by the api_column_filter_dictionary view"
+            "column_field)) resolves a grid's faceting inputs at request time. The dictionary "
+            "route accepts only the keys of the column_field mapping (column id to value path) "
+            "and the fields of the schema filters"
         ),
         "option_fields": (
             "GridViewFilterOption.count (int|null) + .disabled (bool) carry facet counts; "

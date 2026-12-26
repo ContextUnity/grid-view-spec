@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from inspect import iscoroutinefunction
+
 from django.conf import settings
+from django.utils.module_loading import import_string
 from grid_view_spec.hosts.assets import (
     DEFAULT_AG_GRID_VERSION,
     DEFAULT_ECHARTS_VERSION,
@@ -21,6 +25,19 @@ def _optional_str_setting(name: str) -> str | None:
     if val is not None:
         return str(val).strip()
     return None
+
+
+def project_guard() -> Callable[..., object] | None:
+    """The function that ``GRID_VIEW_SPEC_GUARD`` names, or ``None`` without this setting."""
+    name = _optional_str_setting("GRID_VIEW_SPEC_GUARD")
+    if name is None:
+        return None
+    guard: object = import_string(name)
+    if not callable(guard):
+        raise TypeError(f"{name} is not a function")
+    if iscoroutinefunction(guard):
+        raise TypeError(f"{name} is asynchronous; the guard must be synchronous")
+    return guard
 
 
 def export_pdf_url_name() -> str:

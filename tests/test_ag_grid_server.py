@@ -48,14 +48,40 @@ class ParseInfiniteParamsTests(TestCase):
         self.assertEqual(params.action_field, "status")
 
     def test_malformed_params_are_bad_requests(self):
-        for name, value in (
-            ("filters", "{"),
-            ("sort", "["),
-            ("startRow", "abc"),
-            ("endRow", "1.5"),
+        for query in (
+            {"filters": "{"},
+            {"filters": "[]"},
+            {"filters": '{"a":' * 200_000},
+            {"filters": '{"a": ' + "9" * 5000 + "}"},
+            {"filters": '{"a": ' + "[" * 200 + "]" * 200 + "}"},
+            {"filters": '{"a": NaN}'},
+            {"filters": '{"a": 1e999}'},
+            {"sort": '[{"a": ' + "[" * 200 + "]" * 200 + "}]"},
+            {"sort": "["},
+            {"sort": "{}"},
+            {"sort": "[1]"},
+            {"startRow": "abc"},
+            {"endRow": "1.5"},
+            {"startRow": "-1"},
+            {"startRow": "5", "endRow": "4"},
+            {"endRow": "1001"},
+            {"startRow": "2147483600", "endRow": "2147483648"},
         ):
-            with self.subTest(param=name), self.assertRaises(BadRequest):
-                parse_infinite_params(RequestFactory().get("/api/grid/", {name: value}))
+            with self.subTest(param=str(query)[:60]), self.assertRaises(BadRequest):
+                parse_infinite_params(RequestFactory().get("/api/grid/", query))
+
+    def test_limits_of_the_row_range(self):
+        for query, limit, rows in (
+            ({"startRow": "7", "endRow": "7"}, 1000, 0),
+            ({"startRow": "5", "endRow": "1005"}, 1000, 1000),
+            ({"startRow": "2147483600", "endRow": "2147483647"}, 1000, 47),
+            ({"startRow": "200"}, 1000, 100),
+            ({"endRow": "5000"}, 5000, 5000),
+        ):
+            with self.subTest(param=str(query)):
+                request = RequestFactory().get("/api/grid/", query)
+                params = parse_infinite_params(request, max_page_size=limit)
+                self.assertEqual(params.end_row - params.start_row, rows)
 
 
 class ApplyGridHelpersTests(TestCase):

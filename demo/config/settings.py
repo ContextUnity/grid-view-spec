@@ -110,6 +110,9 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "static"
 
+# The demo has only sample data, so its package routes are open to everyone.
+GRID_VIEW_SPEC_GUARD = "grid_view_spec.hosts.guard.allow_all"
+
 # Without DEBUG, Django writes request errors to no console by default.
 LOGGING = {
     "version": 1,

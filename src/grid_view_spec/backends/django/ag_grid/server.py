@@ -16,10 +16,17 @@ from grid_view_spec.search.term_match import (
     parse_range_bounds,
     parse_search_number,
 )
-from grid_view_spec.types.json import as_str_object_dict, json_object_list_from
+from grid_view_spec.types.json import (
+    as_str_object_dict,
+    is_json_object,
+    json_object_list_from,
+)
 from grid_view_spec.types.wire import is_object_list
+from grid_view_spec.wire_decode import check_wire_depth
 
 _QS = TypeVar("_QS", bound=QuerySet[Model])
+
+_MAX_END_ROW = 2_147_483_647  # a larger offset overflows in some databases
 
 
 @dataclass(frozen=True)
@@ -43,36 +50,52 @@ def _int_param(request: HttpRequest, name: str, default: int) -> int:
         raise BadRequest(f"{name}: not an integer") from exc
 
 
+def _finite(number: str) -> float:
+    value = float(number)
+    if not math.isfinite(value):
+        raise ValueError(f"{number} is not a finite number")
+    return value
+
+
+def _json_param(request: HttpRequest, name: str) -> object:
+    """Return the JSON value of a parameter, or ``None`` without one."""
+    text = request.GET.get(name)
+    if not text:
+        return None
+    try:
+        value: object = json.loads(text, parse_constant=_finite, parse_float=_finite)
+        check_wire_depth(value)  # Django fails on less nesting than the JSON parser accepts
+        return value
+    except (ValueError, RecursionError) as exc:  # bad syntax, huge integer, deep nesting
+        raise BadRequest(f"{name}: invalid JSON") from exc
+
+
 def parse_infinite_params(
     request: HttpRequest,
     *,
     default_page_size: int = 100,
+    max_page_size: int = 1000,
 ) -> InfiniteGridParams:
-    """Read standard infinite-grid GET params from *request*."""
+    """Read standard infinite-grid GET params from *request*.
+
+    Bad input raises ``BadRequest``, which Django answers with 400. ``max_page_size`` limits the
+    rows of one request, because a client could otherwise read a whole table at once.
+    """
     start_row = _int_param(request, "startRow", 0)
-    end_row = _int_param(request, "endRow", default_page_size)
+    end_row = _int_param(request, "endRow", start_row + default_page_size)
+    if not 0 <= start_row <= end_row <= _MAX_END_ROW or end_row - start_row > max_page_size:
+        raise BadRequest(f"startRow, endRow: not a range of at most {max_page_size} rows")
     search_query = request.GET.get("q", "").strip()
     visible_cols_str = request.GET.get("cols", "")
     visible_cols = tuple(c.strip() for c in visible_cols_str.split(",") if c.strip())
 
-    filters: dict[str, object] = {}
-    filters_json = request.GET.get("filters")
-    if filters_json:
-        try:
-            filters = as_str_object_dict(json.loads(filters_json))
-        except json.JSONDecodeError as exc:
-            raise BadRequest("filters: invalid JSON") from exc
-
-    sort_model: list[dict[str, object]] = []
-    sort_json = request.GET.get("sort")
-    if sort_json:
-        try:
-            parsed_sort = json.loads(sort_json)
-            sort_model = [
-                {str(k): v for k, v in item.items()} for item in json_object_list_from(parsed_sort)
-            ]
-        except json.JSONDecodeError as exc:
-            raise BadRequest("sort: invalid JSON") from exc
+    filters = _json_param(request, "filters")
+    if filters is not None and not is_json_object(filters):
+        raise BadRequest("filters: not an object")
+    sort = _json_param(request, "sort")
+    sort_model = [dict[str, object](item) for item in json_object_list_from(sort)]
+    if sort is not None and (not is_object_list(sort) or len(sort_model) != len(sort)):
+        raise BadRequest("sort: not a list of objects")
 
     action = request.GET.get("action") or None
     action_field = request.GET.get("field") or None
@@ -82,7 +105,7 @@ def parse_infinite_params(
         end_row=end_row,
         search_query=search_query,
         visible_cols=visible_cols,
-        filters=filters,
+        filters=as_str_object_dict(filters),
         sort_model=sort_model,
         action=action,
         action_field=action_field,

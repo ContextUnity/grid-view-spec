@@ -2,22 +2,13 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, replace
-from importlib.util import find_spec
 from typing import TypeVar
 
-from grid_view_spec.backends.starlette.host import (
-    ROUTE_FILTER_DICTIONARY,
-    ROUTE_PATHS,
-    RequestHost,
-    call_host,
-)
+from grid_view_spec.backends.starlette.host import ROUTE_PATHS, RequestHost, call_host
 from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.registry import (
-    ExportBuilderNotFoundError,
-    ExportTableNotFoundError,
     GridViewExportJob,
     PdfExportEntry,
     XlsxExportEntry,
@@ -27,6 +18,7 @@ from grid_view_spec.export.registry import (
 from grid_view_spec.hosts.base import (
     ROUTE_EXPORT_PDF,
     ROUTE_EXPORT_XLSX,
+    ROUTE_FILTER_DICTIONARY,
     ROUTE_GRID_PREFS,
     ROUTE_LAZY,
 )
@@ -36,15 +28,17 @@ from grid_view_spec.hosts.export import (
     content_disposition,
     pdf_file,
     render_pdf_document,
+    require_library,
     xlsx_file,
 )
+from grid_view_spec.hosts.guard import NO_GUARD, RouteAccess
 from grid_view_spec.hosts.lazy import (
-    LazyPageLoaderNotFoundError,
     LazyRequestError,
     requested_lazy_page_loader,
     select_lazy_block,
 )
 from grid_view_spec.hosts.preferences import SAVED, PreferenceSave, read_preference_save
+from grid_view_spec.hosts.responses import PACKAGE_ERRORS, PRIVATE_HEADERS, error_answer
 from grid_view_spec.search.facet_registry import dictionary_values
 from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.json import RowDict
@@ -60,14 +54,7 @@ EntryT = TypeVar("EntryT", PdfExportEntry, XlsxExportEntry)
 Guard = Callable[[Request], bool | Response | Awaitable[bool | Response]]
 Handler = Callable[[Request], Awaitable[Response]]
 
-logger = logging.getLogger(__name__)
-
 _MAX_PREFERENCES_BYTES = 2_621_440  # Django's default DATA_UPLOAD_MAX_MEMORY_SIZE
-
-
-def allow_all(request: Request) -> bool:
-    """Guard that opens the data routes to everyone who can reach the application."""
-    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,9 +87,8 @@ def _preferences_error(status: int, message: str) -> Response:
 
 
 async def _filter_dictionary(request: Request) -> Response:
-    query = request.query_params
-    grid_id = query.get("grid") or query.get("grid_id") or ""
-    values = await run_in_threadpool(dictionary_values, grid_id, query.get("field", ""), request)
+    grid_id, field = (request.query_params.get(name, "") for name in ("grid", "field"))
+    values = await run_in_threadpool(dictionary_values, grid_id, field, request)
     return JSONResponse({"values": values})
 
 
@@ -120,29 +106,20 @@ def service_routes(
         find_entry: Callable[[str], EntryT],
         write: Callable[[GridViewHost, StarletteExportContext, EntryT], ExportFile],
         *,
-        library: str,
-        extra: str,
+        engine: str,
         disposition: str,
     ) -> Response:
         ctx = StarletteExportContext.from_request(request)
-        try:
-            entry = find_entry(ctx.builder_key())
-        except ExportBuilderNotFoundError as exc:
-            raise HTTPException(404, str(exc)) from exc
-        if find_spec(library) is None:
-            message = f'This export needs {library}: pip install "grid-view-spec[{extra}]"'
-            return PlainTextResponse(message, 501)
+        entry = find_entry(ctx.builder_key())
+        require_library(engine)
         host = open_host(request)
         await host.load()
-        try:
-            job = await call_host(entry.builder, host, ctx)
+        job = await call_host(entry.builder, host, ctx)
 
-            def built(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
-                return job
+        def built(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+            return job
 
-            file = await run_in_threadpool(write, host, ctx, replace(entry, builder=built))
-        except ExportTableNotFoundError as exc:
-            return PlainTextResponse(str(exc), 400)
+        file = await run_in_threadpool(write, host, ctx, replace(entry, builder=built))
         headers = {"content-disposition": content_disposition(disposition, file.filename)}
         return Response(file.content, media_type=file.content_type, headers=headers)
 
@@ -155,8 +132,7 @@ def service_routes(
                 backend="weasyprint",
                 url_fetcher=entry.url_fetcher,
             ),
-            library="weasyprint",
-            extra="pdf",
+            engine="weasyprint",
             disposition="inline",
         )
 
@@ -165,26 +141,20 @@ def service_routes(
             request,
             get_xlsx_export,
             lambda host, ctx, entry: xlsx_file(host, ctx, entry, engine="xlsxwriter"),
-            library="xlsxwriter",
-            extra="xlsx",
+            engine="xlsxwriter",
             disposition="attachment",
         )
 
     async def lazy(request: Request) -> Response:
         query = request.query_params
+        loader = requested_lazy_page_loader(query.get("page", ""))
+        host = open_host(request)
+        await host.load()
         try:
-            loader = requested_lazy_page_loader(query.get("page", ""))
-            host = open_host(request)
-            await host.load()
-            try:
-                page = await call_host(loader, host, request)
-            except ValueError as exc:
-                raise LazyRequestError(str(exc)) from exc
-            return fragment(host, *select_lazy_block(page, query.get("block_id", "")))
-        except LazyPageLoaderNotFoundError as exc:
-            raise HTTPException(404, str(exc)) from exc
-        except LazyRequestError as exc:
-            return PlainTextResponse(str(exc), 400)
+            page = await call_host(loader, host, request)
+        except ValueError as exc:
+            raise LazyRequestError(str(exc)) from exc
+        return fragment(host, *select_lazy_block(page, query.get("block_id", "")))
 
     async def preferences(request: Request) -> Response:
         if not _is_same_origin(request.headers):
@@ -205,33 +175,29 @@ def service_routes(
         assert not isinstance(save, PreferenceSave)  # without a store there is no user
         return JSONResponse(save[1], status_code=save[0])
 
-    warned = False
-
-    def refuse_unguarded() -> None:
-        nonlocal warned
-        if not warned:
-            warned = True
-            logger.warning(
-                "GridView refused a request: without a guard, the export, lazy-block, and "
-                "filter-dictionary routes under %s are closed. Pass guard=... to GridView, or "
-                "guard=allow_all to open them to everyone.",
-                prefix,
-            )
-        raise HTTPException(403)
+    access = RouteAccess(
+        f"Pass guard=... to the GridView at {prefix}, or guard=allow_all from "
+        "grid_view_spec.hosts.guard to open them to everyone."
+    )
 
     def route(name: str, handler: Handler, method: str = "GET") -> Route:
+        async def answer(request: Request) -> Response:
+            verdict: object = NO_GUARD if guard is None else await call_host(guard, request)
+            if isinstance(verdict, Response):
+                return verdict
+            access.check(name, verdict)
+            return await handler(request)
+
         async def endpoint(request: Request) -> Response:
             if request.method != method:  # Starlette adds HEAD to GET routes; Django refuses it
                 raise HTTPException(405, headers={"allow": method})
-            if guard is not None:
-                verdict: object = await call_host(guard, request)
-                if isinstance(verdict, Response):
-                    return verdict
-                if verdict is not True:
-                    raise HTTPException(403)
-            elif name != ROUTE_GRID_PREFS:  # it only touches the user's own values
-                refuse_unguarded()
-            return await handler(request)
+            try:
+                response = await answer(request)
+            except PACKAGE_ERRORS as exc:
+                status, text = error_answer(exc)
+                response = PlainTextResponse(text, status)
+            response.headers.update(PRIVATE_HEADERS)
+            return response
 
         path = prefix + ROUTE_PATHS[name]
         return Route(path, endpoint, methods=[method], name=f"grid_view_spec:{name}")

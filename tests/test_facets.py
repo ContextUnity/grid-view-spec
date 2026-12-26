@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 
 import pytest
 from django.test import RequestFactory
+from pytest_django.fixtures import DjangoAssertNumQueries
 
 from grid_view_spec.backends.django.views import column_filter_dictionary
 from grid_view_spec.search.facet_registry import (
@@ -189,7 +190,9 @@ def test_queryset_value_counts_groups() -> None:
 
 
 @pytest.mark.django_db
-def test_dictionary_endpoint_counts_a_queryset() -> None:
+def test_dictionary_counts_only_declared_fields_of_a_queryset(
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
     from django.contrib.auth.models import User
     from django.db.models import QuerySet
 
@@ -200,11 +203,23 @@ def test_dictionary_endpoint_counts_a_queryset() -> None:
         User(username=name, last_name=group)
         for name, group in (("a", "Tents"), ("b", "Tents"), ("c", ""), ("hidden", "Packs"))
     )
-    register_facet_source("users", FacetSource(schema=lambda _ctx: (), apply_filters=apply_filters))
-    request = RequestFactory().get("/", {"grid": "users", "field": "last_name"})
-    body: object = json.loads(column_filter_dictionary(request).content)
+    source = FacetSource[object](
+        schema=lambda _ctx: (_status(),),
+        apply_filters=apply_filters,
+        column_field={"group": "last_name"},
+        field_for=lambda _filter: "username",
+    )
+    register_facet_source("users", source)
+    answers = {"group": [("Tents", 2)], "username": [("a", 1), ("b", 1), ("c", 1)]}
+    for field, values in answers.items():
+        request = RequestFactory().get("/", {"grid": "users", "field": field})
+        body: object = json.loads(column_filter_dictionary(request).content)
+        assert body == {"values": [{"value": value, "count": count} for value, count in values]}
+    with django_assert_num_queries(0):
+        for field in ("last_name", "password", "groups__name", ""):
+            request = RequestFactory().get("/", {"grid": "users", "field": field})
+            assert column_filter_dictionary(request).status_code == 400
     clear_facet_sources()
-    assert body == {"values": [{"value": "Tents", "count": 2}]}
 
 
 def test_compute_queryset_facets_uses_exclude() -> None:
@@ -230,13 +245,6 @@ def test_facet_registry_register_resolve_and_exclude() -> None:
     )
     register_facet_source("grid1", source)
     assert get_facet_source("grid1") is source
-    assert source.column_field("brand") == "brand"  # identity default
-    mapped: FacetSource[object] = FacetSource(
-        schema=lambda _ctx: (),
-        apply_filters=lambda _ctx, _exclude: ROWS,
-        column_field=lambda field: "brand__name" if field == "brand" else field,
-    )
-    assert mapped.column_field("brand") == "brand__name"
     schema = source.schema(None)
     # column field maps to a toolbar facet param → exclude the facet param
     assert exclude_for_field(source, schema, "brand") == "brand"
@@ -254,17 +262,10 @@ def test_facet_registry_register_resolve_and_exclude() -> None:
             {"value": "C", "count": 1},
         ]
     }
-    for query in ({"grid": "missing", "field": "brand"}, {"grid": "grid1"}, {"field": "brand"}):
-        response = column_filter_dictionary(RequestFactory().get("/", query))
-        assert (response.status_code, json.loads(response.content)) == (200, {"values": []})
-    alias = column_filter_dictionary(
-        RequestFactory().get("/", {"grid_id": "grid1", "field": "brand"})
-    )
-    assert json.loads(alias.content) == body
     register_facet_source(
         "orm",
         FacetSource(
-            schema=lambda _ctx: (),
+            schema=lambda _ctx: (_brand(),),
             apply_filters=lambda _ctx, _exclude: _FakeFacetQuerySet({"A": 1}),
         ),
     )

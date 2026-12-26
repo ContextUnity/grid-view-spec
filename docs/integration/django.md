@@ -66,9 +66,34 @@ urlpatterns = [
 
 Paths are yours to choose; the package resolves the URL **names**.
 
-The package does not authenticate these routes. The preferences view stores data only for a
-signed-in user. The export, lazy, and filter-dictionary views return host data to any caller, so
-protect them with host authentication.
+### Access
+
+`GRID_VIEW_SPEC_GUARD` names a function that decides on every request to these views, also in your
+own URL list:
+
+```python
+# settings.py
+GRID_VIEW_SPEC_GUARD = "myapp.access.grid_guard"
+
+# myapp/access.py
+def grid_guard(request):
+    return request.user.is_authenticated and request.user.is_staff
+```
+
+A request passes only if the guard returns `True`. A response that the guard returns, such as a
+redirect to the sign-in page, is sent as the refusal. Any other result gives `403`, and an exception
+also refuses. The guard must be synchronous. `manage.py check` reports a name that cannot be
+imported and an asynchronous guard.
+
+Without the setting, the export, lazy, and filter-dictionary views answer `403` and the log says why.
+The preferences view stays open, because it only touches the values of the signed-in user.
+
+> [!WARNING]
+> `"grid_view_spec.hosts.guard.allow_all"` makes every registered builder, loader, and facet source
+> public.
+
+The guard does not cover your own views, also when they call `render_lazy_block_response`. Error
+answers of the package are plain text, and its answers have `Cache-Control: private, no-store`.
 
 Register PDF/XLSX builders in `AppConfig.ready()` — [Export page pattern](../export/page-pattern.md).
 
@@ -120,6 +145,14 @@ register_lazy_page_loader("orders", load_orders_lazy)
 The first argument is the spec `id`. The view renders one block as an HTML fragment. It answers
 `404` for a page without a loader and `400` for a missing `page` or an unknown `block_id`.
 
+## Rows for AG Grid
+
+`parse_infinite_params(request)` from `grid_view_spec.backends.django.ag_grid.server` reads the
+range, filters, and sort of a row request. It raises `BadRequest`, which Django answers with `400`,
+for a negative or reversed range, for more than 1000 rows, for an `endRow` above 2147483647, and for
+filter or sort JSON that is invalid or nested too deeply. `max_page_size` changes the row limit. Code
+that needs all rows, such as an export, must not send a range through this parser.
+
 ## Settings
 
 URL **names** (not paths) are configurable:
@@ -131,10 +164,11 @@ GRID_VIEW_SPEC_GRID_PREFERENCES_URL = "api_grid_preferences"
 GRID_VIEW_SPEC_LAZY_URL = "lazy"
 ```
 
-Libraries and engines:
+Access, libraries, and engines:
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
+| `GRID_VIEW_SPEC_GUARD` | none: data views closed | [Access](#access) to the package views |
 | `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | vendored file | AG Grid script URL |
 | `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | vendored files | AG Grid stylesheets; set both together |
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `"31.3.4"` | Version in the default stylesheet URLs when a CDN script URL is set; does not change the script |
@@ -152,7 +186,7 @@ Static assets ship under `grid_view_spec/static/grid_view_spec/` (`gridviewspec.
 Faceted filters recompute each filter's options + counts on the currently filtered table
 (exclude-own). Two surfaces share one `FacetSource` registry and one counting core:
 
-- **AG-Grid column set filter** → package route `GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>` (mounted by `include("grid_view_spec.backends.django.urls")` as `api_column_filter_dictionary`). This route is **not** authenticated by the package — mount it behind host auth/middleware, like the export routes, because it reflects filtered ORM values. An unknown grid or field returns `{"values": []}`.
+- **AG-Grid column set filter** → package route `GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>` (mounted by `include("grid_view_spec.backends.django.urls")` as `api_column_filter_dictionary`). The [guard](#access) decides who can read it. An unknown grid answers `404`, and a field that the source does not declare answers `400`.
 - **Toolbar `GridViewFilters` bar** → host HTMX fragment endpoint (`GridViewFilters.facets=True` + `fragment_endpoint`) that re-renders the spec with counted options.
 
 Register a `FacetSource` per grid at startup (e.g. in `AppConfig.ready()`):
@@ -170,7 +204,7 @@ class DashboardConfig(AppConfig):
             FacetSource(
                 schema=lambda req: doctors_facet_schema(req),
                 apply_filters=lambda req, exclude: doctors_facet_queryset(req, exclude),
-                column_field=lambda field: DOCTOR_FIELD_MAP.get(field, field),
+                column_field=DOCTOR_FIELD_MAP,
             ),
         )
 ```

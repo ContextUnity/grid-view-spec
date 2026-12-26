@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import io
 import json
-from collections.abc import Callable, Iterator, Sequence
+import sys
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from starlette.testclient import TestClient
 from weasyprint.urls import URLFetcherResponse
 
 from grid_view_spec.backends.django.export import DjangoExportContext
-from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext
 from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.html import register_export_template_dir
 from grid_view_spec.export.payload import GridViewExportPayload
@@ -35,6 +36,7 @@ from grid_view_spec.export.registry import (
     register_pdf_export,
     register_xlsx_export,
 )
+from grid_view_spec.hosts.guard import allow_all
 from grid_view_spec.hosts.lazy import LazyPage, clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.hosts.memory import MemoryPrefs
 from grid_view_spec.search.facet_registry import (
@@ -165,7 +167,7 @@ def _register(asynchronous: bool) -> None:
             schema=lambda _request: (STATUS,),
             apply_filters=_facet_rows,
             field_for=lambda filter_def: filter_def.id,
-            is_orm=False,
+            column_field={"town": "city"},
         ),
     )
 
@@ -196,6 +198,7 @@ LOCAL_ONLY = {
 }
 BAR = "/grid/lazy/?page=orders&block_id=bar"
 VALUES = "/grid/filter-dictionary/?grid=orders"
+MARKUP = "%3Cb%3E"
 
 SCENARIOS: dict[str, list[Call]] = {
     "xlsx": [
@@ -210,11 +213,17 @@ SCENARIOS: dict[str, list[Call]] = {
             200,
             disposition='attachment; filename="May-orders.file"',
         ),
+        Call(
+            "/grid/export/xlsx/?builder=named&subtitle=%D0%97%0D%0A%22",
+            200,
+            disposition='attachment; filename="____-orders.file"; '
+            "filename*=UTF-8''%D0%97%0D%0A%22-orders.file",
+        ),
         Call("/grid/export/xlsx/?builder=ag", 400, has="simple table"),
         Call("/grid/export/xlsx/?builder=lost", 400, has="no simple table 'recrods'"),
         Call("/grid/export/xlsx/?builder=closed", 400, has="'records' has no exportable column"),
         Call("/grid/export/xlsx/?builder=orders&fail=1", 500),
-        Call("/grid/export/xlsx/?builder=unknown", 404),
+        Call(f"/grid/export/xlsx/?builder={MARKUP}", 404, has="<b>"),
         Call("/grid/export/xlsx/", 404),
         Call("/grid/export/xlsx/?builder=orders", 405, method="POST"),
         Call("/grid/export/xlsx/?builder=orders", 405, method="HEAD"),
@@ -229,6 +238,12 @@ SCENARIOS: dict[str, list[Call]] = {
             "/grid/export/pdf/?builder=named&subtitle=May",
             200,
             disposition='inline; filename="May-orders.file"',
+        ),
+        Call(
+            "/grid/export/pdf/?builder=named&subtitle=%D0%97%22",
+            200,
+            disposition='inline; filename="__-orders.file"; '
+            "filename*=UTF-8''%D0%97%22-orders.file",
         ),
         Call("/grid/export/pdf/?builder=orders&fail=1", 500),
         Call("/grid/export/pdf/?builder=ag", 404),
@@ -245,21 +260,21 @@ SCENARIOS: dict[str, list[Call]] = {
         Call(f"{BAR}&q=first&q=last", 200, has='value="last"'),
         Call("/grid/lazy/", 400, has="missing page query parameter"),
         Call("/grid/lazy/?page=%20", 400, has="missing page query parameter"),
-        Call("/grid/lazy/?page=unknown", 404),
-        Call("/grid/lazy/?page=orders&block_id=x", 400, has="unknown block_id: 'x'"),
+        Call(f"/grid/lazy/?page={MARKUP}", 404, has="<b>"),
+        Call(f"/grid/lazy/?page=orders&block_id={MARKUP}", 400, has="unknown block_id: '<b>'"),
         Call("/grid/lazy/?page=bare", 400, has="lazy request requires block_id query parameter"),
         Call("/grid/lazy/?page=orders&days=x", 400, has="invalid literal for int()"),
         Call("/grid/lazy/?page=orders", 405, method="POST"),
     ],
     "filter-dictionary": [
         Call(
-            f"{VALUES}&field=city",
+            f"{VALUES}&field=town",
             200,
             json={"values": [{"value": "A", "count": 1}, {"value": "b", "count": 2}]},
         ),
-        Call(f"{VALUES}&field=city&st=new", 200, json={"values": [{"value": "A", "count": 1}]}),
+        Call(f"{VALUES}&field=town&st=new", 200, json={"values": [{"value": "A", "count": 1}]}),
         Call(
-            "/grid/filter-dictionary/?grid_id=orders&field=status&st=paid",
+            "/grid/filter-dictionary/?grid=orders&field=status&st=paid",
             200,
             json={
                 "values": [
@@ -269,8 +284,11 @@ SCENARIOS: dict[str, list[Call]] = {
                 ]
             },
         ),
-        Call("/grid/filter-dictionary/?grid=other&field=city", 200, json={"values": []}),
-        Call(VALUES, 200, json={"values": []}),
+        Call(f"/grid/filter-dictionary/?grid={MARKUP}&field=town", 404, has="<b>"),
+        Call("/grid/filter-dictionary/?grid_id=orders&field=town", 404),
+        Call(f"{VALUES}&field={MARKUP}", 400, has="declares no field '<b>'"),
+        Call(f"{VALUES}&field=city", 400, has="declares no field 'city'"),  # the path of "town"
+        Call(VALUES, 400, has="missing field"),
         Call(VALUES, 405, method="POST"),
     ],
     "preferences": [
@@ -299,21 +317,27 @@ class Answer:
     status: int
     disposition: str
     content: object
+    content_type: str = ""
+    cache: str = ""
 
 
-def _answer(status: int, content_type: str, disposition: str, body: bytes) -> Answer:
-    """The parts that must match; error pages belong to the framework."""
-    content: object = None
-    if "json" in content_type and status in (200, 400):
+def _answer(status: int, headers: Mapping[str, str], body: bytes) -> Answer:
+    """The parts that must match; the pages for 405 and 500 belong to the framework."""
+    if status in (405, 500):
+        return Answer(status, "", None)
+    content_type = headers["content-type"]
+    content: object
+    if "json" in content_type:
         content = json.loads(body)
     elif "spreadsheet" in content_type:
         sheet = load_workbook(io.BytesIO(body)).worksheets[0]
         content = [[cell.value for cell in row] for row in sheet.iter_rows()]
     elif "pdf" in content_type:
         content = body[:5]
-    elif status in (200, 400):
+    else:
         content = body.decode()
-    return Answer(status, disposition, content)
+    disposition = headers.get("content-disposition", "")
+    return Answer(status, disposition, content, content_type, headers.get("cache-control", ""))
 
 
 def user_from_header(
@@ -335,18 +359,13 @@ def _ask_django(call: Call) -> Answer:
     response = client.generic(
         call.method, call.url, call.body, content_type="application/json", headers=headers
     )
-    return _answer(
-        response.status_code,
-        response.headers["Content-Type"],
-        response.headers.get("Content-Disposition", ""),
-        response.content,
-    )
+    return _answer(response.status_code, response.headers, response.content)
 
 
 def _asgi_client(app: Starlette) -> Callable[[Call], Answer]:
     GridView(
         app,
-        guard=allow_all,  # Django's routes are open by default
+        guard=allow_all,
         jinja_env=Environment(  # Django keeps the last line break of a file
             loader=PackageLoader("grid_view_spec"), autoescape=True, keep_trailing_newline=True
         ),
@@ -358,9 +377,7 @@ def _asgi_client(app: Starlette) -> Callable[[Call], Answer]:
     def ask(call: Call) -> Answer:
         headers = {"x-user": call.user} if call.user else {}
         response = client.request(call.method, call.url, content=call.body, headers=headers)
-        disposition = response.headers.get("content-disposition", "")
-        content_type = response.headers.get("content-type", "")
-        return _answer(response.status_code, content_type, disposition, response.content)
+        return _answer(response.status_code, response.headers, response.content)
 
     return ask
 
@@ -391,6 +408,10 @@ def test_every_host_gives_the_same_answers(hosts: None, name: str) -> None:
         assert call.json is None or answer.content == call.json, call.url
         assert call.disposition in answer.disposition, call.url
         assert all(cell in str(answer.content) for cell in call.cells), call.url
+        if answer.status not in (405, 500):
+            assert answer.cache == "private, no-store", call.url
+        if answer.status >= 400:
+            assert "html" not in answer.content_type, call.url
 
     for app in (Starlette(), FastAPI()):
         ask = _asgi_client(app)
@@ -398,6 +419,20 @@ def test_every_host_gives_the_same_answers(hosts: None, name: str) -> None:
     _register(asynchronous=True)
     ask = _asgi_client(Starlette())
     assert [ask(call) for call in calls] == expected
+
+
+@pytest.mark.parametrize("library", ["weasyprint", "xlsxwriter"])
+def test_a_missing_export_library_is_named_before_the_builder_runs(
+    hosts: None, monkeypatch: pytest.MonkeyPatch, library: str
+) -> None:
+    _register(asynchronous=False)
+    kind = "pdf" if library == "weasyprint" else "xlsx"
+    call = Call(f"/grid/export/{kind}/?builder=orders&fail=1", 501)
+    monkeypatch.setitem(sys.modules, library, None)
+    answer = _ask_django(call)
+    assert answer.status == 501
+    assert f"grid-view-spec[{kind}]" in str(answer.content)
+    assert _asgi_client(Starlette())(call) == answer
 
 
 def test_pdf_has_the_title_language_and_own_source_of_its_request(

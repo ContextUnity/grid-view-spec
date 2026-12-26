@@ -25,7 +25,7 @@ counter that the host passes
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from grid_view_spec.search.facets import FacetQuerySet, count_row_values, field_for_filter
@@ -41,6 +41,10 @@ class FacetSourceNotFoundError(LookupError):
     """Raised when a grid id has no registered facet source."""
 
 
+class FacetFieldNotDeclaredError(ValueError):
+    """Raised for a field that is neither a column nor a toolbar filter of the facet source."""
+
+
 @dataclass(frozen=True)
 class FacetSource(Generic[Ctx]):
     """How to obtain a grid's faceting inputs at request time."""
@@ -49,12 +53,10 @@ class FacetSource(Generic[Ctx]):
     # Returns a Django QuerySet (ORM hosts) or a Sequence[RowDict] (row hosts).
     apply_filters: Callable[[Ctx, str | None], FacetQuerySet | Sequence[RowDict]]
     field_for: Callable[[GridViewFilter], str] = field_for_filter
-    # Maps an AG-Grid column field id to the value path used for counting
-    # (ORM lookup for querysets, row key for rows). Identity by default; hosts
-    # whose column ids differ from data paths (e.g. "brand" → "brand__name")
-    # override it.
-    column_field: Callable[[str], str] = lambda field: field
-    is_orm: bool = True
+    # Column field id → value path used for counting (ORM lookup for querysets, row key for
+    # rows), e.g. "brand" → "brand__name". A client can ask only for these ids and for the
+    # fields of the toolbar filters: any other path could read columns that no page shows.
+    column_field: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 _SOURCES: dict[str, FacetSource[object]] = {}
@@ -98,15 +100,19 @@ def dictionary_values(
 ) -> list[dict[str, str | int]]:
     """Distinct values with counts for one column under every other active filter.
 
-    An unknown grid, an empty grid id, and an empty field have no values.
+    An unknown grid and a field that the source does not declare are errors before any query.
     """
     grid_id, field = grid_id.strip(), field.strip()
-    if not grid_id or not field or grid_id not in _SOURCES:
-        return []
-    source = _SOURCES[grid_id]
-    exclude = exclude_for_field(source, tuple(source.schema(ctx)), field)
-    filtered = source.apply_filters(ctx, exclude)
-    column = source.column_field(field)
+    source = get_facet_source(grid_id)
+    if not field:
+        raise FacetFieldNotDeclaredError("missing field query parameter")
+    column = source.column_field.get(field)
+    schema = tuple(source.schema(ctx))
+    if column is None:
+        if field not in map(source.field_for, schema):
+            raise FacetFieldNotDeclaredError(f"grid {grid_id!r} declares no field {field!r}")
+        column = field
+    filtered = source.apply_filters(ctx, exclude_for_field(source, schema, field))
     if isinstance(filtered, Sequence):
         counts: Mapping[str, int] = count_row_values(filtered, column)
     elif count_queryset is not None:
@@ -120,6 +126,7 @@ def dictionary_values(
 
 
 __all__ = [
+    "FacetFieldNotDeclaredError",
     "FacetSource",
     "FacetSourceNotFoundError",
     "clear_facet_sources",

@@ -288,7 +288,8 @@ def test_gridview_catalog_exposes_host_integration() -> None:
         _obj(route) for route in included if _obj(route)["name"] == "api_grid_preferences"
     )
     assert prefs_route["auth"] == (
-        "optional; authenticated subjects persist server-side, anonymous requests return local_only"
+        "guard if set; authenticated subjects persist server-side, "
+        "anonymous requests return local_only"
     )
     assert any(_obj(route)["name"] == "api_export_xlsx" for route in included)
     assert any(_obj(route)["name"] == "lazy" for route in included)
@@ -322,6 +323,8 @@ def test_gridview_catalog_exposes_facet_dictionary_route_and_rules() -> None:
     assert "GridViewFilters(facets=True)" in enable
     assert "compute_queryset_facets" in as_str(facets["orm_adapter"])
     assert "register_facet_source" in as_str(facets["registry"])
+    assert all(as_str(_obj(route)["auth"]).startswith("guard") for route in included)
+    assert "GRID_VIEW_SPEC_GUARD" in _obj(http_routes["settings"])
     assert any("faceting:" in str(rule) for rule in _list(data["rules"]))
 
 

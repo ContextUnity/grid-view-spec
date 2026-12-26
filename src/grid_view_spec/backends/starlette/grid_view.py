@@ -26,6 +26,7 @@ from grid_view_spec.hosts.assets import (
     required_bundles,
 )
 from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
+from grid_view_spec.hosts.responses import PRIVATE_HEADERS
 from grid_view_spec.i18n import get_js_i18n_catalog
 from grid_view_spec.render.block_registry import blocks_require_htmx
 from grid_view_spec.render.spec_renderer import build_render_context
@@ -84,7 +85,7 @@ class _RenderedResponse(HTMLResponse):
     def __init__(
         self, host: RequestHost, specs: Sequence[GridViewSpec], render: Callable[[], str]
     ) -> None:
-        super().__init__()
+        super().__init__(headers=PRIVATE_HEADERS)  # it can hold the user's saved searches
         self._load = partial(host.load, *specs)
         self._render = partial(copy_context().run, render)
 
@@ -105,7 +106,8 @@ class GridView:
 
     ``guard`` decides on every request to a data route: only the result ``True`` lets it through,
     and a response is sent as the refusal. Without a guard, only the preference route is open;
-    ``guard=allow_all`` makes every registered builder, loader, and facet source public.
+    ``grid_view_spec.hosts.guard.allow_all`` makes every registered builder, loader, and facet
+    source public.
     ``preferences`` stores saved searches and column presets. ``current_user`` returns the user id
     of the request, or ``None``; without it, the user comes from ``AuthenticationMiddleware``.
     All three may be asynchronous.

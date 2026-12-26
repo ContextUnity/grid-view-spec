@@ -1456,7 +1456,7 @@ PRODUCT_COLUMNS = (
 
 
 def products_data(request: HttpRequest) -> JsonResponse:
-    params = parse_infinite_params(request)  # default_page_size=100
+    params = parse_infinite_params(request)  # at most max_page_size=1000 rows
     qs = Product.objects.all()
     qs = apply_queryset_search(
         qs, params.search_query, columns=PRODUCT_COLUMNS, field_map=FIELD_MAP
@@ -2173,8 +2173,9 @@ the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_res
 
 ```python
 from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
+from grid_view_spec.hosts.guard import allow_all
 from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext
 from grid_view_spec.hosts.lazy import register_lazy_page_loader
 from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
 ```

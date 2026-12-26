@@ -67,7 +67,7 @@ class DjangoGridViewHost(GridViewHost):
     def render_host_template(self, name: str, context: JsonObject, /) -> str:
         from django.template.loader import render_to_string
 
-        return render_to_string(name, context)
+        return render_to_string(name, context, self.request)
 
     def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs:
         from grid_view_spec.backends.django.prefs import DjangoOrmPrefs

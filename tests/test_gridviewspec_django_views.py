@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterator
-from unittest.mock import AsyncMock
+from pathlib import Path
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from django.contrib.auth.models import AnonymousUser, User
-from django.http import Http404, HttpRequest, HttpResponse
+from django.core.checks import run_checks
+from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.template import engines
 from django.test import Client, RequestFactory
 from django.urls import path
@@ -24,11 +27,15 @@ from grid_view_spec.backends.django.assets import (
 )
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import clear_lazy_page_loaders, register_lazy_page_loader
+from grid_view_spec.backends.django.models import GridPreference
 from grid_view_spec.backends.django.search import parse_column_filters_from_request
 from grid_view_spec.backends.django.views import (
+    column_filter_dictionary,
     django_host,
+    export_pdf,
     export_xlsx,
     load_lazy_block,
+    render_lazy_block_response,
     save_grid_prefs,
 )
 from grid_view_spec.export.registry import (
@@ -60,7 +67,86 @@ def _form_page(request: HttpRequest) -> HttpResponse:
     return HttpResponse(render_grid_view_spec(spec, (), host=django_host(request)))
 
 
-urlpatterns = [path("form/", _form_page)]
+# A project can put the package views under its own paths; the guard goes with the view.
+_VIEWS = {
+    "pdf": export_pdf,
+    "xlsx": export_xlsx,
+    "lazy": load_lazy_block,
+    "values": column_filter_dictionary,
+    "save": save_grid_prefs,
+}
+urlpatterns = [path("form/", _form_page), *(path(f"my/{k}/", v) for k, v in _VIEWS.items())]
+guard = Mock()
+_GUARD = f"{__name__}.guard"
+
+
+async def async_guard(request: HttpRequest) -> bool:
+    return True
+
+
+@pytest.mark.urls(__name__)
+@pytest.mark.parametrize(
+    ("setting", "answer", "status"),
+    [
+        (_GUARD, Mock(return_value=True), 0),
+        (_GUARD, Mock(return_value=False), 403),
+        (_GUARD, Mock(return_value=None), 403),
+        (_GUARD, Mock(return_value=1), 403),
+        (_GUARD, Mock(return_value=User(username="ada")), 403),
+        (_GUARD, Mock(return_value=HttpResponseRedirect("/sign-in/")), 302),
+        (_GUARD, Mock(side_effect=PermissionDenied), 403),
+        (_GUARD, Mock(side_effect=ValueError), 500),
+        (_GUARD, Mock(side_effect=AsyncMock(return_value=True)), 500),
+        (f"{__name__}.async_guard", None, 500),
+        (f"{__name__}.gaurd", None, 500),
+        (f"{__name__}._VIEWS", None, 500),
+        ("", None, 500),
+        (None, None, 403),
+    ],
+)
+def test_guard_decides_on_every_package_view(
+    settings: SettingsWrapper,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+    setting: str | None,
+    answer: Mock | None,
+    status: int,
+) -> None:
+    settings.GRID_VIEW_SPEC_GUARD = setting
+    settings.SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+    settings.MIDDLEWARE = [
+        "django.contrib.sessions.middleware.SessionMiddleware",
+        "django.contrib.auth.middleware.AuthenticationMiddleware",
+    ]
+    monkeypatch.setattr(f"{__name__}.guard", answer)
+    monkeypatch.setattr("grid_view_spec.backends.django.views._access._logged", False)
+    client = Client(raise_request_exception=False)
+    client.force_login(User.objects.create_user(username="ada"))
+    save = json.dumps({"grid_id": "records", "searches": ["a"]})
+
+    open_status = {"pdf": 404, "xlsx": 404, "lazy": 400, "values": 404, "save": 200}
+    for name in _VIEWS:
+        wrong, method = ("GET", "POST") if name == "save" else ("POST", "GET")
+        assert client.generic(wrong, f"/my/{name}/").status_code == 405, name
+        response = client.generic(method, f"/my/{name}/", save, content_type="application/json")
+        is_open = status == 0 or (setting is None and name == "save")
+        assert response.status_code == (open_status[name] if is_open else status), name
+        if status == 302:
+            assert response.headers["Cache-Control"] == "private, no-store"
+    assert GridPreference.objects.exists() == (status == 0 or setting is None)
+    bad_name = setting not in (None, _GUARD)
+    assert [error.id for error in run_checks()] == ["grid_view_spec.E001"] * bad_name
+    warnings = [text for text in caplog.messages if "GRID_VIEW_SPEC_GUARD" in text]
+    assert len(warnings) == (setting is None)
+
+
+def test_host_template_has_the_context_of_its_request(
+    settings: SettingsWrapper, tmp_path: Path
+) -> None:
+    (tmp_path / "own.html").write_text("{% csrf_token %}{{ request.path }}")
+    settings.TEMPLATES = [{**settings.TEMPLATES[0], "DIRS": [str(tmp_path)]}]
+    html = django_host(RequestFactory().get("/orders/")).render_host_template("own.html", {})
+    assert re.search(r'name="csrfmiddlewaretoken" value="\w+">/orders/$', html)
 
 
 def _csrf_token(client: Client, **query: str) -> str:
@@ -179,18 +265,12 @@ def test_grid_prefs_rejects_mismatched_subject_id() -> None:
 def test_export_views_accept_host_parameter() -> None:
     from django.contrib.auth.models import AnonymousUser
 
-    from grid_view_spec.backends.django.views import export_pdf, export_xlsx
-
     factory = RequestFactory()
     request = factory.get("/export/pdf/?builder=missing")
     request.user = AnonymousUser()
     host = DjangoGridViewHost(request)
-    with pytest.raises(Http404):
-        export_pdf(request, host=host)
-    request = factory.get("/export/xlsx/?builder=missing")
-    request.user = AnonymousUser()
-    with pytest.raises(Http404):
-        export_xlsx(request, host=host)
+    assert export_pdf(request, host=host).status_code == 404
+    assert export_xlsx(request, host=host).status_code == 404
 
     grid_only = GridViewSpec(
         id="grid_only",
@@ -306,6 +386,9 @@ def test_load_lazy_block_renders_registered_page() -> None:
     assert response.status_code == 200
     assert b"LazyRow" in response.content
     assert b'data-export-cols="name"' in response.content
+    own = render_lazy_block_response(request, spec, rows, "records")
+    assert own.content == response.content
+    assert own.headers["Cache-Control"] == "private, no-store"
     clear_lazy_page_loaders()
 
 

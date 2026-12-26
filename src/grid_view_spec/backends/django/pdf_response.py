@@ -5,12 +5,12 @@ from __future__ import annotations
 from django.conf import settings
 from django.http import HttpResponse
 from grid_view_spec.export.pdf.backends import UrlFetcher
-from grid_view_spec.hosts.export import ExportFile, pdf_file
+from grid_view_spec.hosts.export import ExportFile, content_disposition, pdf_file
 
 
 def export_file_response(file: ExportFile, *, disposition: str) -> HttpResponse:
     response = HttpResponse(file.content, content_type=file.content_type)
-    response["Content-Disposition"] = f'{disposition}; filename="{file.filename}"'
+    response["Content-Disposition"] = content_disposition(disposition, file.filename)
     return response
 
 

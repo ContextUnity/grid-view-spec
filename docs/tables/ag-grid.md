@@ -251,7 +251,7 @@ PRODUCT_COLUMNS = (
 
 
 def products_data(request: HttpRequest) -> JsonResponse:
-    params = parse_infinite_params(request)  # default_page_size=100
+    params = parse_infinite_params(request)  # at most max_page_size=1000 rows
     qs = Product.objects.all()
     qs = apply_queryset_search(
         qs, params.search_query, columns=PRODUCT_COLUMNS, field_map=FIELD_MAP

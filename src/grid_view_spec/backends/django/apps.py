@@ -13,6 +13,9 @@ class GridViewSpecDjangoConfig(AppConfig):
 
     def ready(self) -> None:
         from django.conf import settings
+        from django.core.checks import register
+        from grid_view_spec.backends.django.checks import check_guard
         from grid_view_spec.backends.django.wire_templates import wire_grid_view_spec_templates
 
+        register(check_guard)
         wire_grid_view_spec_templates(settings.TEMPLATES)

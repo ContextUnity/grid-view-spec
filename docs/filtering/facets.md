@@ -94,8 +94,7 @@ register_facet_source(
     FacetSource(
         schema=doctors_facet_schema,  # (ctx) -> Sequence[GridViewFilter]
         apply_filters=doctors_facet_queryset,  # (ctx, exclude) -> QuerySet or rows
-        column_field=lambda field: DOCTOR_FIELD_MAP.get(field, field),  # AG-Grid colId → ORM lookup
-        is_orm=True,
+        column_field=DOCTOR_FIELD_MAP,  # AG-Grid colId → ORM lookup
     ),
 )
 ```
@@ -109,8 +108,7 @@ A registered source is a `FacetSource[object]`: the registry is shared by every 
 | `schema(ctx)` | The grid's `GridViewFilter` schema for this request |
 | `apply_filters(ctx, exclude)` | Source filtered by every active filter + search except `exclude` (Django `QuerySet` or row `Sequence`) |
 | `field_for(filter)` | Data field to count (default `field_for_filter`) |
-| `column_field(field)` | Maps an AG-Grid column field id to the value path used for counting (`"brand"` → `"brand__name"`); identity by default |
-| `is_orm` | Marks the source as a queryset (default `True`) or rows for host code; the package endpoint inspects the returned source |
+| `column_field` | Mapping of an AG-Grid column field id to the value path used for counting (`"brand"` → `"brand__name"`). List every column with a set filter, also when id and path are equal |
 
 `exclude_for_field(source, schema, field)` resolves the `exclude` token for a column: if a
 toolbar facet maps to the same data field, exclude that facet's `param` (toolbar and column
@@ -125,12 +123,13 @@ GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current filter/searc
 → { "values": [{"value": "Adult", "count": 42}, …] }
 ```
 
-`grid_view_spec.backends.django.urls` mounts it as `api_column_filter_dictionary`. `grid_id` is accepted
-in place of `grid`. The view:
+`grid_view_spec.backends.django.urls` mounts it as `api_column_filter_dictionary`; its
+[guard](../integration/django.md#access) decides who can read it. The view:
 
-1. Resolves `FacetSource` via `get_facet_source(grid)` (returns `{"values": []}` if unregistered, or when `grid` or `field` is missing).
-2. Computes `exclude = exclude_for_field(source, schema, field)`.
-3. Counts `apply_filters(req, exclude)` by `source.column_field(field)`: `count_row_values` for a row `Sequence`, `queryset_value_counts` for a queryset.
+1. Resolves `FacetSource` via `get_facet_source(grid)`; an unknown or missing `grid` answers `404`.
+2. Accepts `field` only if it is a key of `column_field` or the data field of a filter in `schema(ctx)`; any other field answers `400` before a query runs. The path itself (`brand__name`) is not accepted.
+3. Computes `exclude = exclude_for_field(source, schema, field)`.
+4. Counts `apply_filters(req, exclude)` by the value path of the field: `count_row_values` for a row `Sequence`, `queryset_value_counts` for a queryset.
 
 The values are sorted by name. Wire it on the table (see [AG-Grid](../tables/ag-grid.md)):
 
@@ -276,7 +275,7 @@ def register_doctors_facets() -> None:
         FacetSource(
             schema=doctors_facet_schema,
             apply_filters=doctors_facet_queryset,
-            column_field=lambda field: DOCTOR_FIELD_MAP.get(field, field),
+            column_field=DOCTOR_FIELD_MAP,
         ),
     )
 ```

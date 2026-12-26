@@ -13,6 +13,7 @@ from jinja2 import Environment
 from grid_view_spec.hosts.base import (
     ROUTE_EXPORT_PDF,
     ROUTE_EXPORT_XLSX,
+    ROUTE_FILTER_DICTIONARY,
     ROUTE_GRID_PREFS,
     ROUTE_LAZY,
     require_sync_result,
@@ -30,7 +31,6 @@ from starlette.requests import Request
 P = ParamSpec("P")
 T = TypeVar("T")
 
-ROUTE_FILTER_DICTIONARY = "filter_dictionary"
 # The paths of backends/django/urls.py under its default prefix.
 ROUTE_PATHS = {
     ROUTE_EXPORT_PDF: "/export/pdf/",

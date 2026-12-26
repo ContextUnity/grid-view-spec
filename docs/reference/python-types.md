@@ -133,8 +133,9 @@ the views `export_pdf`, `export_xlsx`, `load_lazy_block`, `render_lazy_block_res
 
 ```python
 from grid_view_spec.hosts import InMemoryHost, MemoryPrefs
+from grid_view_spec.hosts.guard import allow_all
 from grid_view_spec.backends.jinja2.renderer import render_html
-from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
+from grid_view_spec.backends.starlette import GridView, StarletteExportContext
 from grid_view_spec.hosts.lazy import register_lazy_page_loader
 from grid_view_spec.backends.fragment.html import render_block_fragment, render_filter_bar_oob
 ```

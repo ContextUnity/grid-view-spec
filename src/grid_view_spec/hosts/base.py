@@ -14,6 +14,7 @@ ROUTE_EXPORT_PDF = "export_pdf"
 ROUTE_EXPORT_XLSX = "export_xlsx"
 ROUTE_GRID_PREFS = "grid_prefs"
 ROUTE_LAZY = "lazy"
+ROUTE_FILTER_DICTIONARY = "filter_dictionary"
 
 DEFAULT_HOST_CONFIG = GridViewHostConfig(
     export_pdf_route=ROUTE_EXPORT_PDF,

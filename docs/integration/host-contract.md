@@ -93,7 +93,9 @@ path("", include("grid_view_spec.backends.django.urls"))
 # → GET  /grid/filter-dictionary/ (name api_column_filter_dictionary)
 ```
 
-Or register views explicitly (same URL **name** contract). See [Django integration](django.md).
+Or register views explicitly (same URL **name** contract). `GRID_VIEW_SPEC_GUARD` decides on every
+request to them; without it only the preferences view is open. See
+[Django integration](django.md#access).
 
 **Export:** register builders in `AppConfig.ready()`. See [Export page pattern](../export/page-pattern.md).
 
@@ -110,8 +112,7 @@ behind `get_grid_prefs` / `save_grid_prefs`.
 ### Starlette / FastAPI (`grid_view_spec.backends.starlette`, `.fastapi`)
 
 `GridView(app)` adds the bundles and the data routes to one application, and renders its pages.
-Both backends export the same class; `backends.starlette` also exports `allow_all` and
-`StarletteExportContext`.
+Both backends export the same class; `backends.starlette` also exports `StarletteExportContext`.
 
 ```python
 from collections.abc import Mapping
@@ -235,8 +236,13 @@ any other result gives `403`, and an exception also refuses. Without a guard, th
 lazy-block, and filter-dictionary routes answer `403` and the log says why. The preference route
 stays open, because it only reads and writes the values of the current user.
 
+An unknown builder, page, or grid answers `404`; an unknown `block_id` or a field that the facet
+source does not declare answers `400`. Error answers of the package are plain text. Its answers
+have `Cache-Control: private, no-store`, also those of `grid.page` and `grid.fragment`, because they
+can hold the user's saved searches.
+
 > [!WARNING]
-> `guard=allow_all` (from `grid_view_spec.backends.starlette`) makes every registered builder, loader,
+> `guard=allow_all` (from `grid_view_spec.hosts.guard`) makes every registered builder, loader,
 > and facet source public.
 
 The guard does not cover your own page routes. There is no throttling; limit requests in your own
@@ -346,8 +352,8 @@ The package owns the routes; the host owns the builders and the access to them.
 3. Templates / `GridViewExportAction` pass `?builder=<key>` plus the same filter GET params the
    page loader reads.
 
-**Export routes** need registered builders and host-side authentication. The table shows the Django
-defaults; on ASGI hosts, the `guard` of `GridView` protects both routes.
+**Export routes** need registered builders and a guard: `GRID_VIEW_SPEC_GUARD` in Django, `guard` of
+`GridView` on ASGI hosts. The table shows the Django defaults.
 
 | Concern | Prefs default | Export |
 |---------|---------------|--------|

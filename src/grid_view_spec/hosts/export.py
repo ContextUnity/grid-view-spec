@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from importlib.util import find_spec
 from typing import Generic, Self, TypeVar
 from urllib.parse import quote
 
@@ -22,6 +23,20 @@ from grid_view_spec.types.export_context import EXPORT_COLS_PARAM, ExportRequest
 from grid_view_spec.types.host import GridViewHost
 
 RequestT = TypeVar("RequestT")
+
+_EXTRAS = {"weasyprint": "pdf", "xlsxwriter": "xlsx", "openpyxl": "xlsx-all"}
+
+
+class ExportLibraryMissingError(RuntimeError):
+    """Raised when the library of an export engine is not installed."""
+
+
+def require_library(engine: str) -> None:
+    """Check the library of a known engine before any work for the export."""
+    if find_spec(engine) is None:
+        raise ExportLibraryMissingError(
+            f'This export needs {engine}: pip install "grid-view-spec[{_EXTRAS[engine]}]"'
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +140,7 @@ def xlsx_file(
 ) -> ExportFile:
     """Run an XLSX builder; ``ExportTableNotFoundError`` means the spec has no simple table."""
     get_xlsx_backend(engine)  # an unknown engine fails before the builder runs
+    require_library(engine)
     report, payload = render_xlsx_report(host, ctx, entry)
     filename = (entry.filename_fn or default_xlsx_filename)(host, ctx, payload)
     return ExportFile(render_xlsx_workbook(report, engine=engine), XLSX_CONTENT_TYPE, filename)

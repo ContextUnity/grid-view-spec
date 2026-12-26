@@ -24,6 +24,7 @@ DATABASES = {
 }
 
 ROOT_URLCONF = "tests.urls"
+GRID_VIEW_SPEC_GUARD = "grid_view_spec.hosts.guard.allow_all"
 
 LOCALE_PATHS = [str(_PKG_ROOT / "grid_view_spec" / "locale")]
 

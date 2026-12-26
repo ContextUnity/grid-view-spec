@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 
 from grid_view_spec.render.table_edit import column_editor_config, table_edit_config
 from grid_view_spec.types.formatters import CurrencyFormatter, DateTimeFormatter
-from grid_view_spec.types.json import JsonObject, JsonValue, json_script
+from grid_view_spec.types.json import JsonObject, JsonValue, RowDict, json_script
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 
 
@@ -97,10 +97,50 @@ def _row_behaviour_config(extra: Mapping[str, object]) -> dict[str, object]:
     return config
 
 
+def _only(value: JsonValue, paths: Sequence[Sequence[str]]) -> JsonValue:
+    """The parts of a nested object that ``paths`` lead to."""
+    if not all(paths):
+        return value
+    if not isinstance(value, Mapping):
+        return None
+    return {
+        head: _only(value[head], [path[1:] for path in paths if path[0] == head])
+        for head in dict.fromkeys(path[0] for path in paths)
+        if head in value
+    }
+
+
+def _row_data(block: GridViewTable, rows: Sequence[RowDict]) -> list[dict[str, JsonValue]]:
+    """``rows`` with only the fields that a column reads: the page source shows all of them."""
+    fields = {col.field or col.id for col in block.columns}
+    named = {"id", "is_child"} | fields
+    for col in block.columns:
+        named.update(value for value in col.extra.values() if isinstance(value, str))
+    beside = tuple(f"{field}__" for field in fields)
+    used = {
+        key
+        for key in {key for row in rows for key in row}
+        if key in named or key.removesuffix("_currency") in fields or key.startswith(beside)
+    }
+    # A dot in the field of a column leads into a nested object.
+    nested: dict[str, list[list[str]]] = {}
+    for head, *path in (field.split(".") for field in fields if "." in field):
+        nested.setdefault(head, []).append(path)
+    return [
+        {
+            key: value if key in used else _only(value, nested[key])
+            for key, value in row.items()
+            if key in used or key in nested
+        }
+        for row in rows
+    ]
+
+
 def ag_grid_spec_config(
     block: GridViewTable,
     block_id: str,
     *,
+    rows: Sequence[RowDict] = (),
     presets: Mapping[str, JsonValue] | None = None,
     searches: Sequence[str] = (),
 ) -> dict[str, object]:
@@ -127,6 +167,8 @@ def ag_grid_spec_config(
         config["columnsVar"] = extra["columns_var"]
     if block.datasource:
         config["datasourceUrl"] = str(block.datasource.endpoint)
+    elif rows and not extra.get("columns_var") and block.column_source is None:
+        config["rows"] = _row_data(block, rows)
     if extra.get("dictionary_url"):
         config["dictionaryUrl"] = str(extra["dictionary_url"])
     if block.column_source is not None:
@@ -151,8 +193,10 @@ def ag_grid_spec_config_json(
     block: GridViewTable,
     block_id: str,
     *,
+    rows: Sequence[RowDict] = (),
     presets: Mapping[str, JsonValue] | None = None,
     searches: Sequence[str] = (),
 ) -> str:
     """Serialize :func:`ag_grid_spec_config` to a JSON string for the template."""
-    return json_script(ag_grid_spec_config(block, block_id, presets=presets, searches=searches))
+    config = ag_grid_spec_config(block, block_id, rows=rows, presets=presets, searches=searches)
+    return json_script(config)

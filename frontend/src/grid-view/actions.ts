@@ -8,9 +8,7 @@ import {
   ToolbarSearch,
   syncToolbarSearchChrome,
 } from "./filter-bar";
-import {
-  selectedFilterValues,
-} from "./filter-url";
+import { clearFilterState, hasFilterStateInUrl, selectedFilterValues, stateParam } from "./filter-url";
 import { clearSimpleTableFiltersForGrid } from "./simple-table";
 import { confirmAndInvokeFromElement, isDisabledElement } from "./action-confirmation";
 import { continueConfirmedLink, installConfirmationInterceptors } from "./confirmation-interceptor";
@@ -24,24 +22,6 @@ function hasActiveToolbarSearch(toolbar: Element | null): boolean {
       input.value.trim().length > 0 ||
       (input.dataset.cmSearchCommitted || "").trim().length > 0,
   );
-}
-
-function hasActiveUrlFilterState(): boolean {
-  const params = new URLSearchParams(window.location.search);
-  return ["q", "filters", "col_q"].some(
-    (key) => (params.get(key) || "").trim().length > 0,
-  );
-}
-
-function clearUrlFilterState(): void {
-  const url = new URL(window.location.href);
-  let changed = false;
-  ["q", "filters", "col_q"].forEach((key) => {
-    if (!url.searchParams.has(key)) return;
-    url.searchParams.delete(key);
-    changed = true;
-  });
-  if (changed) replaceUrlPreservingState(url);
 }
 
 function clearToolbarSearchState(
@@ -68,7 +48,8 @@ function clearToolbarSearchState(
     delete input.dataset.cmSearchCommitted;
     syncToolbarSearchChrome(input);
   });
-  if (replaceUrl) clearUrlFilterState();
+  const url = new URL(window.location.href);
+  if (replaceUrl && clearFilterState(url.searchParams, gridId)) replaceUrlPreservingState(url);
 }
 
 function syncClearAllButtons(): void {
@@ -92,7 +73,7 @@ function syncClearAllButtons(): void {
     const toolbarSearchActive = hasActiveToolbarSearch(toolbar);
     btn.classList.toggle(
       "is-hidden",
-      !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasActiveUrlFilterState())
+      !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasFilterStateInUrl(gridId))
     );
   });
 }
@@ -169,9 +150,9 @@ export function handleToolbarSavedSearchClick(e: Event): void {
       } else {
         const mergedState: Record<string, string | string[]> = {};
         filterBars.forEach((bar) => Object.assign(mergedState, selectedFilterValues(bar)));
-        mergedState.q = "";
-        mergedState.filters = "";
-        mergedState.col_q = "";
+        mergedState[stateParam(clearGridId, "q")] = "";
+        mergedState[stateParam(clearGridId, "filters")] = "";
+        mergedState[stateParam(clearGridId, "col_q")] = "";
         navigateFilterState(mergedState, gridBtn, activeBar);
       }
       filterBars.forEach((bar) => {

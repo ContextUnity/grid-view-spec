@@ -1,9 +1,75 @@
 /** Filter state read from the DOM and its URL form. */
-import { getGlobal } from "./dom-utils";
+import { cssEscape, getGlobal } from "./dom-utils";
 import { asHTMLElement, asHtmlInput, isRecord } from "./dom-guards";
-import { serializeColumnFilters } from "./search/column-filter-state";
+import { isStringRecord, serializeColumnFilters } from "./search/column-filter-state";
+import { parseColumnFilterEntry, serializeColumnFilterEntry } from "./search/filter-engine";
 
 export type FilterState = Record<string, string | string[]>;
+
+/** Names of the search and the filters in a request; a server reads one table. */
+export const SERVER_PARAMS = { q: "q", filters: "filters", col_q: "col_q" } as const;
+
+type StateParam = keyof typeof SERVER_PARAMS;
+
+const STATE_PARAMS: readonly StateParam[] = ["q", "filters", "col_q"];
+
+/**
+ * Name of a search or a filter in the page address. The server marks an AG Grid table that shares
+ * its page with other tables; its names are `<table id>.q` and so on. All others are plain.
+ */
+export function stateParam(gridId: string | null | undefined, param: StateParam): string {
+  const own = gridId && document.querySelector(`[data-cm-own-state][data-grid-id="${cssEscape(gridId)}"]`);
+  return own ? `${gridId}.${param}` : param;
+}
+
+/** The search text of a table in the page address. */
+export function searchInUrl(gridId: string | null | undefined): string {
+  return (new URLSearchParams(window.location.search).get(stateParam(gridId, "q")) ?? "").trim();
+}
+
+export function hasFilterStateInUrl(gridId: string | null | undefined): boolean {
+  const params = new URLSearchParams(window.location.search);
+  return STATE_PARAMS.some((param) => (params.get(stateParam(gridId, param)) ?? "").trim() !== "");
+}
+
+/** Delete the search and the filters of one table; false when there were none. */
+export function clearFilterState(params: URLSearchParams, gridId: string | null | undefined): boolean {
+  const present = STATE_PARAMS.map((param) => stateParam(gridId, param)).filter((name) => params.has(name));
+  present.forEach((name) => params.delete(name));
+  return present.length > 0;
+}
+
+/** The query of a page address as a request for one table: its own state under the plain names. */
+export function serverQuery(gridId: string | null | undefined, search: string): URLSearchParams {
+  const params = new URLSearchParams(search);
+  const own = STATE_PARAMS.map((param) => [param, params.get(stateParam(gridId, param))] as const);
+  clearFilterState(params, null);
+  document.querySelectorAll<HTMLElement>("[data-cm-own-state]").forEach((table) => {
+    clearFilterState(params, table.dataset.gridId);
+  });
+  own.forEach(([param, value]) => {
+    if (value !== null) params.set(param, value);
+  });
+  return params;
+}
+
+export function parseColumnFiltersFromUrl(gridId: string | null | undefined): Record<string, string> {
+  const raw = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isStringRecord(parsed)) return {};
+    const out: Record<string, string> = {};
+    Object.entries(parsed).forEach(([key, val]) => {
+      const entry = parseColumnFilterEntry(val);
+      if (entry) out[key] = serializeColumnFilterEntry(entry);
+    });
+    return out;
+  } catch (error) { // allow-discard: the table opens unfiltered; reported
+    console.warn("col_q URL payload is not valid JSON:", raw, error);
+    return {};
+  }
+}
 
 export const MS_VALUE_CHECKBOX =
   'input[type="checkbox"]:checked:not([data-ui-only])';
@@ -114,7 +180,7 @@ export function withActiveTableColumns(urlString: string, scopeEl: Element | nul
   if (cols) url.searchParams.set("export_cols", cols);
   else url.searchParams.delete("export_cols");
   const colQ = serializeColumnFilters(anchor || document);
-  if (colQ) url.searchParams.set("col_q", colQ);
-  else url.searchParams.delete("col_q");
+  if (colQ) url.searchParams.set(SERVER_PARAMS.col_q, colQ);
+  else url.searchParams.delete(SERVER_PARAMS.col_q);
   return url.pathname + url.search;
 }

@@ -11,6 +11,7 @@
   id="cm-table-{{ block.id | e }}"
   data-grid-id="{{ block.id | e }}"
   data-cm-table-backend="ag_grid"
+  {% if resolved.extra.get('own_state') %}data-cm-own-state{% endif %}
 >
   <div
     id="cm-ag-grid-container-{{ block.id | e }}"

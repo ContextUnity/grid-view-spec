@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from html.parser import HTMLParser
 
 from grid_view_spec.hosts.memory import InMemoryHost
@@ -10,6 +11,7 @@ from grid_view_spec.render.ag_grid import ag_grid_spec_config, ag_grid_spec_conf
 from grid_view_spec.render.spec_renderer import render_grid_view_spec
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
 from grid_view_spec.types.formatters import DateTimeFormatter
+from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
@@ -59,6 +61,33 @@ def test_ag_grid_spec_config_emits_column_source() -> None:
         "params": {},
         "anchor": "sku",
     }
+
+
+def test_ag_grid_spec_config_carries_only_the_fields_that_a_column_reads() -> None:
+    columns = (
+        GridViewColumn(id="user.name", label="User"),
+        GridViewColumn(id="brand__name", label="Brand", extra={"label_from_field": "title"}),
+    )
+    table = GridViewTable(id="t", backend="ag_grid", columns=columns)
+    row: RowDict = {
+        "id": 1,
+        "user": {"name": "Ann", "password_hash": "x"},
+        "brand__name": "B",
+        "brand__name__sort_val": 2,
+        "brand__name_currency": "UAH",
+        "title": "T",
+        "brand__cost": 7,
+    }
+    shown = {**row, "user": {"name": "Ann"}}
+    del shown["brand__cost"]
+    assert ag_grid_spec_config(table, "t", rows=[row])["rows"] == [shown]
+    # Python does not know the columns of these tables, or the server answers with the rows.
+    for other in (
+        replace(table, extra={"columns_var": "app.columns"}),
+        replace(table, column_source=GridViewColumnSource(endpoint="/columns")),
+        replace(table, datasource=GridViewDataSource(endpoint="/rows")),
+    ):
+        assert "rows" not in ag_grid_spec_config(other, "t", rows=[row])
 
 
 def test_ag_grid_spec_config_carries_set_filter_option_labels() -> None:

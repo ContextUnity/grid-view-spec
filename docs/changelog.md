@@ -78,6 +78,7 @@ doc_type: guide
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
 - The core bundle boots the page: remove your own `GridView.bootScope()` call at page load, and do not load it with `async`.
 - `gridviewspec-ag-grid-cdn.js` is gone → `gridviewspec-ag-grid.min.js`.
+- In a spec with several tables an AG Grid table reads `<table id>.q` and `<table id>.filters` from the page address: change your links to such pages. Requests to the server, and specs with one table, keep `q` and `filters`.
 
 ### Breaking: installation and MCP
 
@@ -98,6 +99,9 @@ doc_type: guide
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.
 - The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- Two AG Grid tables on one page keep their own search and filters after a reload.
+- An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
+- A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
 - A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.

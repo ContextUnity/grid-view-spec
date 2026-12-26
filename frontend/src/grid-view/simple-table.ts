@@ -26,6 +26,7 @@ import {
 } from "./search/column-filter-state";
 import { ChartsBridge } from "./charts-bridge";
 import { cssEscape, formatRecordCount, queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
+import { clearFilterState, searchInUrl, stateParam } from "./filter-url";
 import { invokeAction } from "./registry-api";
 import { confirmAndInvokeFromElement } from "./action-confirmation";
 import { asHTMLElement, eventTargetElement, isRecord } from "./dom-guards";
@@ -450,9 +451,9 @@ export class SimpleTable {
         btn.classList.remove("is-visible");
       });
     const url = new URL(window.location.href);
-    ["q", "filters", "col_q"].forEach((key) => url.searchParams.delete(key));
-    replaceUrlPreservingState(url);
     const gridId = this._gridId();
+    clearFilterState(url.searchParams, gridId);
+    replaceUrlPreservingState(url);
     this.applyAllFilters();
     document.dispatchEvent(
       new CustomEvent("cm-grid-state-change", { detail: { gridId } }),
@@ -475,10 +476,9 @@ export class SimpleTable {
     }
     if (Object.keys(collectColumnFiltersFromTable(this.table)).length)
       return true;
-    const params = new URLSearchParams(window.location.search);
-    if (["q", "col_q"].some((key) => (params.get(key) || "").trim().length > 0))
-      return true;
-    return false;
+    const gridId = this._gridId();
+    const colQ = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
+    return searchInUrl(gridId) !== "" || (colQ ?? "").trim() !== "";
   }
   syncFilterChrome(): void {
     syncColumnFilterChrome(this.table);
@@ -531,11 +531,7 @@ export class SimpleTable {
       }
       return (input.dataset.cmSearchCommitted || "").trim();
     }
-    return (
-      raw ||
-      new URLSearchParams(window.location.search).get("q") ||
-      ""
-    ).trim();
+    return raw || searchInUrl(this._gridId());
   }
   _cellTextForFilter(
     row: HTMLTableRowElement,

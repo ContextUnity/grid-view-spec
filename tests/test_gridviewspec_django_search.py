@@ -101,7 +101,7 @@ def _rows() -> list[RowDict]:
             "name": name,
             "price": price,
             "status": words[status],
-            "active": str(active),
+            "active": active,
             "tags": list(tags),
             "note": _NOTES.get(sku, ""),
         }
@@ -205,6 +205,7 @@ def _sort(*columns: str) -> dict[str, object]:
         ({"filters": {"status": {"values": ["Старий"]}}}, ("ridgeline", "packable", "dash")),
         ({"filters": {"status": {"mode": "empty"}}}, ("bivy",)),
         ({"filters": {"active": {"values": ["False"]}}}, ("packable", "bivy")),
+        ({"filters": {"active": {"values": ["false"]}}}, ("packable", "bivy")),
         # column filters
         (_expression(name="tent,bag"), ("northwind", "ridgeline", "bivy")),
         (_expression(name="^feather"), ("bivy",)),

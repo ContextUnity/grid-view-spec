@@ -1,0 +1,238 @@
+"""Real-browser contract of AG Grid tables: rows from the spec, and the state in the address."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import replace
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
+from grid_view_spec.types.blocks import GridViewBlock
+from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption, GridViewFilters
+from grid_view_spec.types.json import JsonObject, JsonValue
+from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
+from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
+from tests.browser_testing import ChromiumSession, chromium_session, require_chromium
+
+_STATIC = Path(__file__).resolve().parents[1] / "src/grid_view_spec/static/grid_view_spec"
+_SCRIPT = """
+const pause = ms => new Promise(done => setTimeout(done, ms));
+const grid = id => GridView.byId.get(id);
+window.names = id => {
+  const found = [];
+  grid(id)?.gridApi?.forEachNodeAfterFilterAndSort(node => found.push(node.data.name));
+  return found.join();
+};
+window.search = async (id, text) => {
+  const input = document.querySelector(`[data-cm-table-grid-id="${id}"] [data-cm-toolbar-search]`);
+  input.value = text;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await pause(900);
+};
+window.pick = async (id, values) => {
+  grid(id).gridApi.setFilterModel({ name: { values } });
+  await pause(300);
+};
+window.clearAll = async id => {
+  document.querySelector(`[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="${id}"]`).click();
+  await pause(300);
+};
+window.ready = async () => {
+  const booted = () => document.querySelector(".cm-ag-grid-root--ready");
+  for (let i = 0; i < 100 && !booted(); i++) await pause(50);
+  await pause(300);
+};
+window.address = () => Object.fromEntries(new URLSearchParams(location.search));
+"""
+
+
+def _table(block_id: str, *names: str, backend: str = "ag_grid") -> GridViewTable:
+    rows: list[JsonObject] = [{"name": name, "cost": 7} for name in names]
+    values = GridViewFilter(id="name", label="Name", param="name", type="set")
+    column = GridViewColumn(id="name", label="Name", filter=values)
+    return GridViewTable(
+        id=block_id,
+        backend="ag_grid" if backend == "ag_grid" else "simple",
+        columns=(column,),
+        rows=tuple(rows),
+    )
+
+
+def _page(
+    tmp_path: Path, *tables: GridViewTable, state: Mapping[str, str] | None = None, facets: str = ""
+) -> Path:
+    toolbars = tuple(
+        GridViewToolbar(
+            id=f"bar_{table.id}",
+            filters="days" if facets == table.id else None,
+            actions=f"export_{table.id}",
+            search=GridViewSearch(
+                bind=table.id, backend="ag_grid" if table.backend == "ag_grid" else "client"
+            ),
+        )
+        for table in tables
+    )
+    blocks: tuple[GridViewBlock, ...] = tuple(
+        block for pair in zip(toolbars, tables, strict=True) for block in pair
+    )
+    root = GridViewArea(id="root", blocks=tuple(str(block.id) for block in blocks))
+    blocks += tuple(
+        GridViewActions(
+            id=f"export_{table.id}", items=(GridViewExportAction(id="x", endpoint="/export"),)
+        )
+        for table in tables
+    )
+    days = GridViewFilter(
+        id="day",
+        label="Day",
+        param="day",
+        type="select",
+        options=(GridViewFilterOption(value="1", label="1"),),
+    )
+    if facets:
+        blocks += (
+            GridViewFilters(
+                id="days",
+                target=facets,
+                facets=True,
+                facets_refresh_mode="in_place",
+                schema=(days,),
+            ),
+        )
+    spec = GridViewSpec(id="p", blocks=blocks, layout=GridViewLayout(root=root))
+    host = InMemoryHost(filter_state=dict(state or {}))
+    body = render_grid_view_spec(spec, [], host=host, backend="html")
+    scripts = ("vendor/ag-grid-community.min.js", "gridviewspec.js", "gridviewspec-ag-grid.js")
+    tags = "".join(f'<script src="{(_STATIC / name).as_uri()}"></script>' for name in scripts)
+    action = '<button data-cm-grid-action="clearAllFilters" data-cm-grid-id="{}"></button>'
+    buttons = "".join(action.format(table.id) for table in tables)
+    page = tmp_path / "page.html"
+    page.write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"></head>'
+        f"<body>{body}{buttons}{tags}<script>{_SCRIPT}</script></body></html>",
+        encoding="utf-8",
+    )
+    return page
+
+
+def _read(browser: ChromiumSession, *ids: str) -> list[JsonValue]:
+    browser.evaluate("ready()")
+    return [browser.evaluate(f"names({json.dumps(table)})") for table in ids]
+
+
+def test_ag_grid_shows_searches_and_filters_the_rows_of_the_spec(tmp_path: Path) -> None:
+    page = _page(tmp_path, _table("a", "Ann", "Bob", "Bob", "</script>"))
+    assert '"cost"' not in page.read_text(encoding="utf-8")  # no column shows this field
+    with chromium_session(require_chromium(), page, tmp_path) as browser:
+        assert _read(browser, "a") == ["Ann,Bob,Bob,</script>"]
+        browser.evaluate("search('a', 'bo')")
+        assert _read(browser, "a") == ["Bob,Bob"]
+        assert browser.evaluate("address()") == {"q": "bo"}  # one table keeps the plain name
+        browser.evaluate("search('a', '')")
+        browser.evaluate("pick('a', ['Ann'])")
+        assert _read(browser, "a") == ["Ann"]
+
+
+def test_two_ag_grids_keep_their_own_search_and_filters(tmp_path: Path) -> None:
+    page = _page(tmp_path, _table("a", "Ann", "Bob"), _table("b", "Ann", "Bob"))
+    chromium = require_chromium()
+    with chromium_session(chromium, page, tmp_path / "one") as browser:
+        browser.evaluate("ready()")
+        browser.evaluate("search('a', 'bo')")
+        browser.evaluate("pick('b', ['Ann'])")
+        assert _read(browser, "a", "b") == ["Bob", "Ann"]
+        address = browser.evaluate("location.href")
+    # Another profile: only the address tells the state.
+    with chromium_session(chromium, str(address), tmp_path / "two") as browser:
+        assert _read(browser, "a", "b") == ["Bob", "Ann"]
+        browser.evaluate("clearAll('a')")
+        assert _read(browser, "a", "b") == ["Ann,Bob", "Ann"]
+        assert browser.evaluate("Object.keys(address())") == ["b.filters"]
+
+
+_FETCH = """
+window.calls = [];
+window.fetch = async url => {
+  calls.push(String(url));
+  return new Response(JSON.stringify({ data: [], lastRow: 0, values: [] }));
+};
+"""
+
+
+def _requests(browser: ChromiumSession) -> dict[str, dict[str, list[str]]]:
+    """The query of the last request to each address."""
+    calls = browser.evaluate("calls")
+    assert isinstance(calls, list)
+    addresses = [urlsplit(str(url)) for url in calls]
+    return {url.path: parse_qs(url.query) for url in addresses}
+
+
+def _export(browser: ChromiumSession, table: str) -> dict[str, list[str]]:
+    """The query of the export link of one table."""
+    link = f'[data-cm-export-sync][data-cm-grid-id="{table}"]'
+    href = browser.evaluate(f"document.querySelector({json.dumps(link)}).href")
+    return parse_qs(urlsplit(str(href)).query)
+
+
+def _with_datasource(name: str) -> GridViewTable:
+    source = GridViewDataSource(endpoint=f"/{name}/rows")
+    extra: JsonObject = {"dictionary_url": f"/{name}/values"}
+    return replace(_table(name), rows=(), datasource=source, extra=extra)
+
+
+def test_the_search_of_a_simple_table_stays_out_of_an_ag_grid(tmp_path: Path) -> None:
+    simple = _table("b", "Ann", "Bob", backend="simple")
+    page = _page(tmp_path, _with_datasource("a"), simple, state={"q": "bo"})
+    address = f"{page.as_uri()}?q=bo"
+    with chromium_session(require_chromium(), address, tmp_path, init_script=_FETCH) as browser:
+        browser.evaluate("ready()")
+        assert "q" not in _requests(browser)["/a/rows"]
+        assert [_export(browser, name).get("q") for name in ("a", "b")] == [None, ["bo"]]
+
+
+def test_a_faceted_search_of_an_ag_grid_stays_out_of_a_simple_table(tmp_path: Path) -> None:
+    simple = _table("b", "Ann", "Bob", backend="simple")
+    page = _page(tmp_path, _table("a", "Ann", "Bob"), simple, facets="a")
+    chromium = require_chromium()
+    # The facet request stays open, so the page does not load itself again after an odd answer.
+    fetch = _FETCH.replace(
+        "return new Response", "await new Promise(() => {}); return new Response"
+    )
+    with chromium_session(chromium, page, tmp_path / "one", init_script=fetch) as browser:
+        browser.evaluate("ready()")
+        browser.evaluate("search('a', 'bo')")
+        assert _requests(browser)[page.as_uri().removeprefix("file://")]["q"] == ["bo"]
+        address = browser.evaluate("location.href")
+        assert browser.evaluate("address()") == {"a.q": "bo", "page": "1"}
+    with chromium_session(chromium, str(address), tmp_path / "two") as browser:
+        assert _read(browser, "a") == ["Bob"]
+        rows = "[...document.querySelectorAll('#cm-table-b tbody tr')]"
+        assert browser.evaluate(f"{rows}.filter(row => row.offsetParent).length") == 2
+
+
+def test_requests_of_one_ag_grid_carry_only_its_state_under_the_plain_names(tmp_path: Path) -> None:
+    filters = json.dumps({"name": {"values": ["Bob"]}})
+    state = {"a.q": "bo", "a.filters": filters, "b.q": "an", "day": "1"}
+    page = _page(tmp_path, _with_datasource("a"), _with_datasource("b"), state=state)
+    address = f"{page.as_uri()}?{urlencode(state)}"
+    with chromium_session(require_chromium(), address, tmp_path, init_script=_FETCH) as browser:
+        browser.evaluate("ready()")
+        column = 'grid("a").gridApi.getColumnFilterInstance("name")'
+        browser.evaluate(f"{column}.then(filter => filter._loadValues()).then(() => null)")
+        sent = _requests(browser)
+        export = _export(browser, "a")
+    assert sent["/a/rows"]["q"] == ["bo"]
+    assert '"values":["Bob"]' in sent["/a/rows"]["filters"][0]
+    assert sent["/b/rows"]["q"] == ["an"]
+    assert "filters" not in sent["/b/rows"]
+    assert '"values":["Bob"]' in export.pop("filters")[0]
+    assert export == {"builder": ["p"], "q": ["bo"], "day": ["1"], "export_cols": ["name"]}
+    values = sent["/a/values"]
+    assert '"values":["Bob"]' in values.pop("filters")[0].replace(" ", "")
+    assert values == {"field": ["name"], "grid": ["a"], "q": ["bo"], "day": ["1"]}

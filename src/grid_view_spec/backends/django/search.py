@@ -289,7 +289,10 @@ class _Cells:
     def _value(self, word: str) -> object:
         """The chosen ``word`` as a value of this field."""
         try:
-            value: object = self.type.to_python(word)
+            # The browser reads a Boolean from JSON and sends ``true``.
+            is_json = isinstance(self.type, BooleanField) and word in ("true", "false")
+            text = word.capitalize() if is_json else word
+            value: object = self.type.to_python(text)
             if isinstance(value, int) and abs(value) >= 2**63:
                 raise ValueError("larger than a number of the database")
             # A date at the edge of the calendar has no UTC time.

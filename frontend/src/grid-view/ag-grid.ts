@@ -2,6 +2,7 @@ import { byId } from "./registry";
 import { cssEscape, getGlobal, updateRecordCounters } from "./dom-utils";
 import { serializeColumnFilters } from "./search/column-filter-state";
 import { resolveToolbarSearchInput } from "./toolbar-search-input";
+import { SERVER_PARAMS, searchInUrl, serverQuery, stateParam } from "./filter-url";
 import type { GridHandle } from "./types";
 
 export { resolveToolbarSearchInput } from "./toolbar-search-input";
@@ -66,14 +67,14 @@ export function getQuickSearchText(
   const input = id ? resolveToolbarSearchInput(id) : null;
   if (input?.value) return input.value.trim();
   if (handle?._searchText) return handle._searchText;
-  return (new URLSearchParams(window.location.search).get("q") ?? "").trim();
+  return searchInUrl(id);
 }
 
 export function absorbUrlSearchQuery(
   handle: GridHandle,
   options: { urlSearchParam?: string } = {},
 ): string {
-  const paramName = options.urlSearchParam ?? "q";
+  const paramName = options.urlSearchParam ?? stateParam(handle.gridId, "q");
   const urlQ = new URLSearchParams(window.location.search).get(paramName);
   if (!urlQ || handle._urlQAbsorbed) return "";
   handle._searchText = urlQ;
@@ -117,13 +118,13 @@ export function buildInfiniteQueryParams(
     params.set("endRow", String(blockParams.endRow));
     var filterModel = blockParams.filterModel || {};
     if (Object.keys(filterModel).length) {
-      params.set("filters", JSON.stringify(filterModel));
+      params.set(SERVER_PARAMS.filters, JSON.stringify(filterModel));
     }
     if (blockParams.sortModel && blockParams.sortModel.length) {
       params.set("sort", JSON.stringify(blockParams.sortModel));
     }
   }
-  if (qf) params.set("q", qf);
+  if (qf) params.set(SERVER_PARAMS.q, qf);
   if (
     handle &&
     handle.gridApi &&
@@ -246,12 +247,14 @@ export function syncExportHref(
     typeof gridIdOrHandle === "string"
       ? byId.get(gridIdOrHandle)
       : gridIdOrHandle;
-  var qf = getQuickSearchText(handle || gridIdOrHandle);
-  if (qf) target.searchParams.set("q", qf);
-  else target.searchParams.delete("q");
   var gridId =
     (handle && handle.gridId) ||
     (typeof gridIdOrHandle === "string" ? gridIdOrHandle : "");
+  // The server writes the link with the names of the page address.
+  target.search = serverQuery(gridId, target.search).toString();
+  var qf = getQuickSearchText(handle || gridIdOrHandle);
+  if (qf) target.searchParams.set(SERVER_PARAMS.q, qf);
+  else target.searchParams.delete(SERVER_PARAMS.q);
   var colScope: Element | Document = linkEl;
   if (gridId) {
     var escGrid =
@@ -264,8 +267,8 @@ export function syncExportHref(
       document;
   }
   var colQ = serializeColumnFilters(colScope);
-  if (colQ) target.searchParams.set("col_q", colQ);
-  else target.searchParams.delete("col_q");
+  if (colQ) target.searchParams.set(SERVER_PARAMS.col_q, colQ);
+  else target.searchParams.delete(SERVER_PARAMS.col_q);
   if (
     handle &&
     handle.gridApi &&
@@ -275,9 +278,9 @@ export function syncExportHref(
   ) {
     var filterModel = handle.gridApi.getFilterModel() || {};
     if (Object.keys(filterModel).length) {
-      target.searchParams.set("filters", JSON.stringify(filterModel));
+      target.searchParams.set(SERVER_PARAMS.filters, JSON.stringify(filterModel));
     } else {
-      target.searchParams.delete("filters");
+      target.searchParams.delete(SERVER_PARAMS.filters);
     }
     var colState = handle.gridApi.getColumnState();
     var sortState = Array.isArray(colState)

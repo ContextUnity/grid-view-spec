@@ -75,7 +75,7 @@ rules:
           code: "export const f = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });"
 
   - id: GVS-ONE-TABLE-STATE-ADDRESS
-    severity: warn
+    severity: error
     kind: ast_pattern
     from:
       languages: [typescript]

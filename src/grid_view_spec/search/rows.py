@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from grid_view_spec.search.cells import (
     cell_items,
     cell_numbers,
+    choice_texts,
     column_locale,
     is_empty_cell_value,
     is_number_column,
@@ -146,9 +147,11 @@ def _term_matches(cells: _Cells, term: Term) -> bool:
         )
     if kind == "empty":
         return all(_is_empty(cells, column) for column in term.columns)
-    items = [item for column in term.columns for item in cell_items(cells.row, column)]
     if kind == "values":
-        return not term.values.isdisjoint(items)
+        return any(
+            not term.values.isdisjoint(choice_texts(cells.row, column)) for column in term.columns
+        )
+    items = [item for column in term.columns for item in cell_items(cells.row, column)]
     return any(text_matches(term, item) for item in items)
 
 

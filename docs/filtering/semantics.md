@@ -145,7 +145,8 @@ null
 
 A cell whose value is a list holds several values: one of them is enough for a match, and an empty list is an
 empty cell. The items of a `chip` column count by their shown text. The checklist compares the texts of the
-cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. There zero counts as empty.
+cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. `45` and `true`, the texts of
+a browser that reads these cells from JSON, choose the same cells. There zero counts as empty.
 
 `GridViewFilterState` values of a `set` filter in Python always name both keys, for example
 `{"values": ["Open"], "match": "exact"}`.

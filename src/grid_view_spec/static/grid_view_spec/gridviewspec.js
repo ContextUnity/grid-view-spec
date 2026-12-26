@@ -1248,23 +1248,6 @@
     });
     return JSON.stringify(out);
   }
-  function parseColumnFiltersFromUrl() {
-    const raw = new URLSearchParams(window.location.search).get("col_q");
-    if (!raw) return {};
-    try {
-      const parsed = JSON.parse(raw);
-      if (!isStringRecord(parsed)) return {};
-      const out = {};
-      Object.entries(parsed).forEach(([key, val]) => {
-        const entry = parseColumnFilterEntry(val);
-        if (entry) out[key] = serializeColumnFilterEntry(entry);
-      });
-      return out;
-    } catch (error) {
-      console.warn("col_q URL payload is not valid JSON:", raw, error);
-      return {};
-    }
-  }
   function tableFilterShell(el) {
     var _a2;
     if (!(el == null ? void 0 : el.closest)) return void 0;
@@ -1292,6 +1275,57 @@
   }
 
   // src/grid-view/filter-url.ts
+  var SERVER_PARAMS = { q: "q", filters: "filters", col_q: "col_q" };
+  var STATE_PARAMS = ["q", "filters", "col_q"];
+  function stateParam(gridId, param) {
+    const own = gridId && document.querySelector(`[data-cm-own-state][data-grid-id="${cssEscape(gridId)}"]`);
+    return own ? `${gridId}.${param}` : param;
+  }
+  function searchInUrl(gridId) {
+    var _a2;
+    return ((_a2 = new URLSearchParams(window.location.search).get(stateParam(gridId, "q"))) != null ? _a2 : "").trim();
+  }
+  function hasFilterStateInUrl(gridId) {
+    const params = new URLSearchParams(window.location.search);
+    return STATE_PARAMS.some((param) => {
+      var _a2;
+      return ((_a2 = params.get(stateParam(gridId, param))) != null ? _a2 : "").trim() !== "";
+    });
+  }
+  function clearFilterState(params, gridId) {
+    const present = STATE_PARAMS.map((param) => stateParam(gridId, param)).filter((name) => params.has(name));
+    present.forEach((name) => params.delete(name));
+    return present.length > 0;
+  }
+  function serverQuery(gridId, search) {
+    const params = new URLSearchParams(search);
+    const own = STATE_PARAMS.map((param) => [param, params.get(stateParam(gridId, param))]);
+    clearFilterState(params, null);
+    document.querySelectorAll("[data-cm-own-state]").forEach((table) => {
+      clearFilterState(params, table.dataset.gridId);
+    });
+    own.forEach(([param, value]) => {
+      if (value !== null) params.set(param, value);
+    });
+    return params;
+  }
+  function parseColumnFiltersFromUrl(gridId) {
+    const raw = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw);
+      if (!isStringRecord(parsed)) return {};
+      const out = {};
+      Object.entries(parsed).forEach(([key, val]) => {
+        const entry = parseColumnFilterEntry(val);
+        if (entry) out[key] = serializeColumnFilterEntry(entry);
+      });
+      return out;
+    } catch (error) {
+      console.warn("col_q URL payload is not valid JSON:", raw, error);
+      return {};
+    }
+  }
   var MS_VALUE_CHECKBOX = 'input[type="checkbox"]:checked:not([data-ui-only])';
   function selectedFilterValues(root) {
     const state = {};
@@ -1387,8 +1421,8 @@
     if (cols) url.searchParams.set("export_cols", cols);
     else url.searchParams.delete("export_cols");
     const colQ = serializeColumnFilters(anchor || document);
-    if (colQ) url.searchParams.set("col_q", colQ);
-    else url.searchParams.delete("col_q");
+    if (colQ) url.searchParams.set(SERVER_PARAMS.col_q, colQ);
+    else url.searchParams.delete(SERVER_PARAMS.col_q);
     return url.pathname + url.search;
   }
 
@@ -1985,9 +2019,9 @@
         btn.classList.remove("is-visible");
       });
       const url = new URL(window.location.href);
-      ["q", "filters", "col_q"].forEach((key) => url.searchParams.delete(key));
-      replaceUrlPreservingState(url);
       const gridId = this._gridId();
+      clearFilterState(url.searchParams, gridId);
+      replaceUrlPreservingState(url);
       this.applyAllFilters();
       document.dispatchEvent(
         new CustomEvent("cm-grid-state-change", { detail: { gridId } })
@@ -2006,10 +2040,9 @@
       }
       if (Object.keys(collectColumnFiltersFromTable(this.table)).length)
         return true;
-      const params = new URLSearchParams(window.location.search);
-      if (["q", "col_q"].some((key) => (params.get(key) || "").trim().length > 0))
-        return true;
-      return false;
+      const gridId = this._gridId();
+      const colQ = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
+      return searchInUrl(gridId) !== "" || (colQ != null ? colQ : "").trim() !== "";
     }
     syncFilterChrome() {
       syncColumnFilterChrome(this.table);
@@ -2048,7 +2081,7 @@
         }
         return (input.dataset.cmSearchCommitted || "").trim();
       }
-      return (raw || new URLSearchParams(window.location.search).get("q") || "").trim();
+      return raw || searchInUrl(this._gridId());
     }
     _cellTextForFilter(row, colKey, query) {
       var esc = cssEscape(colKey);
@@ -3363,7 +3396,7 @@
       var portalInput = asHtmlInput(portal == null ? void 0 : portal.querySelector("[data-cm-col-filter-input]"));
       if (!portal || !portalInput) return;
       const boundPortalInput = portalInput;
-      var urlFilters = parseColumnFiltersFromUrl();
+      var urlFilters = parseColumnFiltersFromUrl(gridId);
       table.querySelectorAll("th[data-cm-col-key]").forEach(function(thEl) {
         if (!(thEl instanceof HTMLElement)) return;
         var key = thEl.dataset.cmColKey;
@@ -3791,15 +3824,23 @@
       return `${param}=${normalized}`;
     }).join("");
   }
+  function facetsPageUrl(bar, pageUrl) {
+    var _a2;
+    const url = new URL(pageUrl, window.location.origin);
+    const gridId = ((_a2 = asHTMLElement(bar.closest(".cm-filters, .cm-toolbar-unified"))) == null ? void 0 : _a2.dataset.target) || resolveToolbarGridId(bar);
+    url.search = serverQuery(gridId, url.search).toString();
+    return url;
+  }
   function shouldRefreshFacetsForTransition(bar, currentUrl, nextUrl) {
     if (activeFacetRefreshController) return true;
     const params = declaredFacetParams(bar);
     if (!params.length) return true;
-    return facetParamSignature(currentUrl, params) !== facetParamSignature(nextUrl, params);
+    const signature = (url) => facetParamSignature(facetsPageUrl(bar, url).href, params);
+    return signature(currentUrl) !== signature(nextUrl);
   }
   function resolveFacetsFetchUrl(bar, pageUrl) {
     var _a2;
-    const pageRequestUrl = new URL(pageUrl, window.location.origin);
+    const pageRequestUrl = facetsPageUrl(bar, pageUrl);
     if (pageRequestUrl.origin !== window.location.origin) {
       throw new Error("Facet refresh requires the current page origin");
     }
@@ -5508,22 +5549,6 @@
       (input) => input.value.trim().length > 0 || (input.dataset.cmSearchCommitted || "").trim().length > 0
     );
   }
-  function hasActiveUrlFilterState() {
-    const params = new URLSearchParams(window.location.search);
-    return ["q", "filters", "col_q"].some(
-      (key) => (params.get(key) || "").trim().length > 0
-    );
-  }
-  function clearUrlFilterState() {
-    const url = new URL(window.location.href);
-    let changed = false;
-    ["q", "filters", "col_q"].forEach((key) => {
-      if (!url.searchParams.has(key)) return;
-      url.searchParams.delete(key);
-      changed = true;
-    });
-    if (changed) replaceUrlPreservingState(url);
-  }
   function clearToolbarSearchState(scope, gridId, filterBar, replaceUrl = true) {
     const escaped = gridId ? cssEscape(gridId) : "";
     const inputs = inputsUnder("[data-cm-toolbar-search], [data-cm-search]", [
@@ -5541,7 +5566,8 @@
       delete input.dataset.cmSearchCommitted;
       syncToolbarSearchChrome(input);
     });
-    if (replaceUrl) clearUrlFilterState();
+    const url = new URL(window.location.href);
+    if (replaceUrl && clearFilterState(url.searchParams, gridId)) replaceUrlPreservingState(url);
   }
   function syncClearAllButtons() {
     document.querySelectorAll('[data-cm-grid-action="clearAllFilters"]').forEach((btn) => {
@@ -5564,7 +5590,7 @@
       const toolbarSearchActive = hasActiveToolbarSearch(toolbar);
       btn.classList.toggle(
         "is-hidden",
-        !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasActiveUrlFilterState())
+        !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasFilterStateInUrl(gridId))
       );
     });
   }
@@ -5637,9 +5663,9 @@
         } else {
           const mergedState = {};
           filterBars.forEach((bar) => Object.assign(mergedState, selectedFilterValues(bar)));
-          mergedState.q = "";
-          mergedState.filters = "";
-          mergedState.col_q = "";
+          mergedState[stateParam(clearGridId, "q")] = "";
+          mergedState[stateParam(clearGridId, "filters")] = "";
+          mergedState[stateParam(clearGridId, "col_q")] = "";
           navigateFilterState(mergedState, gridBtn, activeBar);
         }
         filterBars.forEach((bar) => {
@@ -7259,17 +7285,17 @@
     return typeof col === "object" && col !== null && Boolean(Reflect.get(col, "sort"));
   }
   function getQuickSearchText(gridIdOrHandle) {
-    var _a2, _b;
+    var _a2;
     const handle = typeof gridIdOrHandle === "string" ? byId.get(gridIdOrHandle) : gridIdOrHandle != null ? gridIdOrHandle : null;
     const id = (_a2 = handle == null ? void 0 : handle.gridId) != null ? _a2 : typeof gridIdOrHandle === "string" ? gridIdOrHandle : "";
     const input = id ? resolveToolbarSearchInput(id) : null;
     if (input == null ? void 0 : input.value) return input.value.trim();
     if (handle == null ? void 0 : handle._searchText) return handle._searchText;
-    return ((_b = new URLSearchParams(window.location.search).get("q")) != null ? _b : "").trim();
+    return searchInUrl(id);
   }
   function absorbUrlSearchQuery(handle, options = {}) {
     var _a2;
-    const paramName = (_a2 = options.urlSearchParam) != null ? _a2 : "q";
+    const paramName = (_a2 = options.urlSearchParam) != null ? _a2 : stateParam(handle.gridId, "q");
     const urlQ = new URLSearchParams(window.location.search).get(paramName);
     if (!urlQ || handle._urlQAbsorbed) return "";
     handle._searchText = urlQ;
@@ -7305,13 +7331,13 @@
       params.set("endRow", String(blockParams.endRow));
       var filterModel = blockParams.filterModel || {};
       if (Object.keys(filterModel).length) {
-        params.set("filters", JSON.stringify(filterModel));
+        params.set(SERVER_PARAMS.filters, JSON.stringify(filterModel));
       }
       if (blockParams.sortModel && blockParams.sortModel.length) {
         params.set("sort", JSON.stringify(blockParams.sortModel));
       }
     }
-    if (qf) params.set("q", qf);
+    if (qf) params.set(SERVER_PARAMS.q, qf);
     if (handle && handle.gridApi && typeof handle.gridApi.getAllDisplayedColumns === "function" && options.includeVisibleCols !== false) {
       var visibleCols = handle.gridApi.getAllDisplayedColumns().map(function(col) {
         return col.getColId();
@@ -7386,10 +7412,11 @@
       else target.searchParams.delete(key);
     });
     var handle = typeof gridIdOrHandle === "string" ? byId.get(gridIdOrHandle) : gridIdOrHandle;
-    var qf = getQuickSearchText(handle || gridIdOrHandle);
-    if (qf) target.searchParams.set("q", qf);
-    else target.searchParams.delete("q");
     var gridId = handle && handle.gridId || (typeof gridIdOrHandle === "string" ? gridIdOrHandle : "");
+    target.search = serverQuery(gridId, target.search).toString();
+    var qf = getQuickSearchText(handle || gridIdOrHandle);
+    if (qf) target.searchParams.set(SERVER_PARAMS.q, qf);
+    else target.searchParams.delete(SERVER_PARAMS.q);
     var colScope = linkEl;
     if (gridId) {
       var escGrid = cssEscape(gridId);
@@ -7398,14 +7425,14 @@
       ) || document;
     }
     var colQ = serializeColumnFilters(colScope);
-    if (colQ) target.searchParams.set("col_q", colQ);
-    else target.searchParams.delete("col_q");
+    if (colQ) target.searchParams.set(SERVER_PARAMS.col_q, colQ);
+    else target.searchParams.delete(SERVER_PARAMS.col_q);
     if (handle && handle.gridApi && typeof handle.gridApi.getFilterModel === "function" && typeof handle.gridApi.getColumnState === "function" && typeof handle.gridApi.getAllDisplayedColumns === "function") {
       var filterModel = handle.gridApi.getFilterModel() || {};
       if (Object.keys(filterModel).length) {
-        target.searchParams.set("filters", JSON.stringify(filterModel));
+        target.searchParams.set(SERVER_PARAMS.filters, JSON.stringify(filterModel));
       } else {
-        target.searchParams.delete("filters");
+        target.searchParams.delete(SERVER_PARAMS.filters);
       }
       var colState = handle.gridApi.getColumnState();
       var sortState = Array.isArray(colState) ? colState.filter(isAgGridSortState) : [];
@@ -9112,7 +9139,7 @@
     const presets = resolvePresets(config2.presets);
     const searches = resolveSearches(config2.searches);
     const startUp = async () => {
-      var _a3, _b, _c, _d;
+      var _a3, _b, _c, _d, _e;
       await ensureAgGridAssetsLoaded();
       if (!isCurrent()) return;
       const g = getGlobal();
@@ -9150,8 +9177,28 @@
       }
       const columnDefs = await resolveColumnDefs(config2, getPageState);
       if (!isCurrent()) return;
+      const onRowCount = (count) => {
+        if (config2.rowCountSelector) {
+          const el = document.querySelector(config2.rowCountSelector);
+          if (el) el.textContent = String(count);
+        }
+        if (config2.xlsxExportSelector && typeof (agModule == null ? void 0 : agModule.syncExportHref) === "function") {
+          const exportEl = document.querySelector(config2.xlsxExportSelector);
+          if (exportEl) {
+            agModule.syncExportHref(exportEl, gridId, { getExtraParams: getPageState, exportColumns: true });
+          }
+        }
+      };
       const optionsObj = {
         columnDefs,
+        ...config2.rows ? {
+          rowData: config2.rows,
+          onModelUpdated: ({ api }) => {
+            const count = api.getDisplayedRowCount();
+            updateRecordCounters(gridId, count);
+            onRowCount(count);
+          }
+        } : {},
         rowModelType: config2.datasourceUrl ? "infinite" : "clientSide",
         rowHeight: config2.rowHeight || 60,
         getRowClass: (params) => {
@@ -9203,12 +9250,15 @@
           }
         },
         localeText: g.AG_GRID_LOCALE_UK || {},
-        getRowId: (params) => {
-          var _a4;
-          const data = (_a4 = params.data) != null ? _a4 : {};
-          const id = data.id;
-          if (id != null && id !== "") return String(id);
-          return `cm-row-${Object.values(data).map(String).join("|")}`;
+        // Equal rows without an id would share one id, and AG Grid would drop all but one.
+        ...((_a3 = config2.rows) == null ? void 0 : _a3.some((row) => row.id == null || row.id === "")) ? {} : {
+          getRowId: (params) => {
+            var _a4;
+            const data = (_a4 = params.data) != null ? _a4 : {};
+            const id = data.id;
+            if (id != null && id !== "") return String(id);
+            return `cm-row-${Object.values(data).map(String).join("|")}`;
+          }
         },
         components: {
           customTooltip: agModule == null ? void 0 : agModule.Tooltip,
@@ -9217,7 +9267,7 @@
         },
         context: {
           gridId,
-          syncUrlState: (_a3 = config2.syncUrlState) != null ? _a3 : true,
+          syncUrlState: (_b = config2.syncUrlState) != null ? _b : true,
           urlPageStateKeys: config2.urlPageStateKeys || [],
           getPageState,
           dictionaryUrl: config2.dictionaryUrl || ""
@@ -9229,18 +9279,7 @@
           url: config2.datasourceUrl,
           gridId,
           getExtraParams: getPageState,
-          onLastRow: (count) => {
-            if (config2.rowCountSelector) {
-              const el = document.querySelector(config2.rowCountSelector);
-              if (el) el.textContent = String(count);
-            }
-            if (config2.xlsxExportSelector && typeof (agModule == null ? void 0 : agModule.syncExportHref) === "function") {
-              const exportEl = document.querySelector(config2.xlsxExportSelector);
-              if (exportEl) {
-                agModule.syncExportHref(exportEl, gridId, { getExtraParams: getPageState, exportColumns: true });
-              }
-            }
-          }
+          onLastRow: onRowCount
         });
       }
       let host = registry.get(gridId);
@@ -9252,7 +9291,7 @@
         host.savedQuickSearches = searches || [];
         if (host.gridApi) {
           try {
-            (_c = (_b = host.gridApi).destroy) == null ? void 0 : _c.call(_b);
+            (_d = (_c = host.gridApi).destroy) == null ? void 0 : _d.call(_c);
           } catch (error) {
             console.warn(
               "[GridView.AgGrid] Clean destruction of old grid failed. Proceeding with DOM swap. Error:",
@@ -9264,7 +9303,7 @@
       }
       if (!host.gridApi) {
         if (typeof getGlobal().agGrid !== "undefined") {
-          (_d = host.initGrid) == null ? void 0 : _d.call(host);
+          (_e = host.initGrid) == null ? void 0 : _e.call(host);
         } else {
           const currentState = specGridStates.get(gridId);
           const poll = window.setInterval(() => {
@@ -9291,7 +9330,7 @@
         specFilterListeners.add(gridId);
         document.addEventListener("cm-filter-change", (e) => {
           void (async () => {
-            var _a4, _b2, _c2, _d2, _e, _f;
+            var _a4, _b2, _c2, _d2, _e2, _f;
             const state = specGridStates.get(gridId);
             if (!state) return;
             const currentConfig = state.config;
@@ -9315,7 +9354,7 @@
                 console.error("[GridView.AgGrid] column_source refresh failed:", error);
               }
             }
-            if (((_e = specGridStates.get(gridId)) == null ? void 0 : _e.generation) !== state.generation || state.filterGeneration !== filterGeneration) return;
+            if (((_e2 = specGridStates.get(gridId)) == null ? void 0 : _e2.generation) !== state.generation || state.filterGeneration !== filterGeneration) return;
             (_f = current.reloadData) == null ? void 0 : _f.call(current);
             const syncExportLinks2 = agModule == null ? void 0 : agModule.syncExportLinks;
             syncExportLinks2 == null ? void 0 : syncExportLinks2(gridId, { getExtraParams: getPageState, exportColumns: true });

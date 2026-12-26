@@ -1,7 +1,7 @@
 /** AG-Grid boot from JSON config nodes in the page. */
 import type { ColumnState, GridApi } from "ag-grid-community";
 import { escapeHtml } from "../grid-view/escape-html";
-import { getGlobal } from "../grid-view/dom-utils";
+import { getGlobal, updateRecordCounters } from "../grid-view/dom-utils";
 import { isRecord } from "../grid-view/dom-guards";
 import { t } from "../grid-view/i18n";
 import { getRegisteredRenderer } from "../grid-view/registry-api";
@@ -159,6 +159,8 @@ interface AgGridSpecConfig {
   gridId?: string;
   containerId?: string;
   datasourceUrl?: string;
+  /** Rows of the spec; absent with a datasource. */
+  rows?: Record<string, unknown>[];
   dictionaryUrl?: string;
   groupsOrder?: string[];
   columns?: AgGridSpecColumn[];
@@ -713,8 +715,37 @@ function bootFromSpecConfig(config: AgGridSpecConfig): void {
     const columnDefs = await resolveColumnDefs(config, getPageState);
     if (!isCurrent()) return;
 
+    const onRowCount = (count: number): void => {
+      if (config.rowCountSelector) {
+        const el = document.querySelector(config.rowCountSelector);
+        if (el) el.textContent = String(count);
+      }
+      if (config.xlsxExportSelector && typeof agModule?.syncExportHref === "function") {
+        const exportEl = document.querySelector(config.xlsxExportSelector);
+        if (exportEl) {
+          (
+            agModule.syncExportHref as (
+              el: Element,
+              id: string,
+              opts: Record<string, unknown>
+            ) => void
+          )(exportEl, gridId, { getExtraParams: getPageState, exportColumns: true });
+        }
+      }
+    };
+
     const optionsObj: Record<string, unknown> = {
       columnDefs,
+      ...(config.rows
+        ? {
+            rowData: config.rows,
+            onModelUpdated: ({ api }: { api: { getDisplayedRowCount: () => number } }) => {
+              const count = api.getDisplayedRowCount();
+              updateRecordCounters(gridId, count);
+              onRowCount(count);
+            },
+          }
+        : {}),
       rowModelType: config.datasourceUrl ? "infinite" : "clientSide",
       rowHeight: config.rowHeight || 60,
       getRowClass: (params: { data?: Record<string, unknown> }) =>
@@ -766,12 +797,17 @@ function bootFromSpecConfig(config: AgGridSpecConfig): void {
         },
       },
       localeText: (g as Record<string, unknown>).AG_GRID_LOCALE_UK || {},
-      getRowId: (params: { data?: Record<string, unknown> }) => {
-        const data = params.data ?? {};
-        const id = data.id;
-        if (id != null && id !== "") return String(id);
-        return `cm-row-${Object.values(data).map(String).join("|")}`;
-      },
+      // Equal rows without an id would share one id, and AG Grid would drop all but one.
+      ...(config.rows?.some((row) => row.id == null || row.id === "")
+        ? {}
+        : {
+            getRowId: (params: { data?: Record<string, unknown> }) => {
+              const data = params.data ?? {};
+              const id = data.id;
+              if (id != null && id !== "") return String(id);
+              return `cm-row-${Object.values(data).map(String).join("|")}`;
+            },
+          }),
       components: {
         customTooltip: agModule?.Tooltip,
         customSetFilter: agModule?.SmartFilter,
@@ -794,24 +830,7 @@ function bootFromSpecConfig(config: AgGridSpecConfig): void {
         url: config.datasourceUrl,
         gridId,
         getExtraParams: getPageState,
-        onLastRow: (count: number) => {
-          if (config.rowCountSelector) {
-            const el = document.querySelector(config.rowCountSelector!);
-            if (el) el.textContent = String(count);
-          }
-          if (config.xlsxExportSelector && typeof agModule?.syncExportHref === "function") {
-            const exportEl = document.querySelector(config.xlsxExportSelector!);
-            if (exportEl) {
-              (
-                agModule.syncExportHref as (
-                  el: Element,
-                  id: string,
-                  opts: Record<string, unknown>
-                ) => void
-              )(exportEl, gridId, { getExtraParams: getPageState, exportColumns: true });
-            }
-          }
-        },
+        onLastRow: onRowCount,
       });
     }
 

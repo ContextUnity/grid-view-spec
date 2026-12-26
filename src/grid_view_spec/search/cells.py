@@ -49,6 +49,21 @@ def cell_items(row: RowDict, column: GridViewColumn) -> tuple[str, ...]:
     return value_texts(row.get(column.field or column.id), column)
 
 
+def choice_texts(row: RowDict, column: GridViewColumn) -> set[str]:
+    """The texts that choose a cell in a value list.
+
+    A browser that reads the cell from JSON offers ``45`` for 45.0 and ``true`` for True.
+    """
+    value = row.get(column.field or column.id)
+    texts = set(value_texts(value, column))
+    for item in value if is_object_list(value) or is_object_tuple(value) else (value,):
+        if isinstance(item, bool):
+            texts.add(str(item).lower())
+        elif isinstance(item, float) and item.is_integer():
+            texts.add(str(int(item)))
+    return texts
+
+
 def order_value(row: RowDict, column: GridViewColumn) -> object:
     """The value that sorting and number comparisons use: ``<field>__sort_val``, else the cell."""
     field = column.field or column.id

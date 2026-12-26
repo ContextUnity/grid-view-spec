@@ -161,6 +161,10 @@ def build_render_context(
     has_charts = any(isinstance(block, GridViewCharts) for block in index.values())
     chart_source_table_id = _simple_chart_source_table_id(spec) if has_charts else None
 
+    # The server reads one search; an AG Grid table beside other tables has a name of its own.
+    tables = [block for block in index.values() if isinstance(block, GridViewTable)]
+    own_state = {t.id for t in tables if t.backend == "ag_grid"} if len(tables) > 1 else set[str]()
+
     resolved: dict[str, GridViewResolvedBlock] = {}
     for block_id, indexed_block in index.items():
         block = with_currency_default(indexed_block, spec.config.currency_formatter)
@@ -186,9 +190,11 @@ def build_render_context(
                 presets, searches = _saved_preferences_for_grid(host, block_id)
                 extra = {
                     **extra,
+                    "own_state": block_id in own_state,
                     "ag_grid_spec_config_json": ag_grid_spec_config_json(
                         block,
                         block_id,
+                        rows=bound_rows,
                         presets=presets,
                         searches=searches,
                     ),
@@ -226,9 +232,13 @@ def build_render_context(
                         export_ctx,
                         search_backend=backend,
                     )
-            pref_grid_id = search_bind_target(block) or block.id
+            search = block.search
+            if target_id in own_state:
+                search = replace(search, param=f"{target_id}.q")
+                render_block = replace(block, search=search)
+            pref_grid_id = target_id or block.id
             extra = {
-                "search_value": search_value_from_filter_state(block.search, filter_state),
+                "search_value": search_value_from_filter_state(search, filter_state),
                 "pref_grid_id": pref_grid_id,
             }
             if block.search.saved:

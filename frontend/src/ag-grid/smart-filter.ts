@@ -5,6 +5,7 @@ import {
   type FilterMatch,
   type SetFilterModel,
 } from "../grid-view/search/filter-engine";
+import { SERVER_PARAMS, serverQuery } from "../grid-view/filter-url";
 import type { ColumnFilterDictionary } from "../grid-view/search/column-filter-dictionary";
 import { SetFilterPanel } from "../grid-view/set-filter-panel";
 import type { AgGridFilterComponent, AgGridGridContext, SmartFilterInitParams } from "./types";
@@ -85,17 +86,14 @@ export class AgGridSmartFilter
     qfLower: string
   ): Promise<ColumnFilterDictionary | null> {
     try {
-      const qs = window.location.search;
       const sep = dictUrl.includes("?") ? "&" : "?";
       let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
       if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
-      if (qs.length > 1) {
-        const urlParams = new URLSearchParams(qs);
-        urlParams.delete("q");
-        const extra = urlParams.toString();
-        if (extra) fetchUrl += "&" + extra;
-      }
-      if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
+      const query = serverQuery(gridId, window.location.search);
+      query.delete(SERVER_PARAMS.q);
+      if (qfLower) query.set(SERVER_PARAMS.q, qfLower);
+      const extra = query.toString();
+      if (extra) fetchUrl += "&" + extra;
       const response = await fetch(fetchUrl);
       const data: unknown = response.ok ? await response.json() : null;
       if (!isDictionaryResponse(data)) {

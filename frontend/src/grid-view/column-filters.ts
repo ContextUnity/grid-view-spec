@@ -13,12 +13,12 @@ import { cssEscape, getGlobal, replaceUrlPreservingState } from "./dom-utils";
 import {
   selectedFilterValues,
   buildFilterUrl,
+  parseColumnFiltersFromUrl,
   withActiveTableColumns,
   filterNavigateHref,
 } from "./filter-url";
 import {
   tableFilterShell,
-  parseColumnFiltersFromUrl,
   syncColumnFilterChrome,
   headerFilterUi,
   headerFilterMatch,
@@ -472,7 +472,7 @@ export function initColumnFilters(scope: Document | Element | null | undefined) 
     if (!portal || !portalInput) return;
     const boundPortalInput = portalInput;
 
-    var urlFilters = parseColumnFiltersFromUrl();
+    var urlFilters = parseColumnFiltersFromUrl(gridId);
     table.querySelectorAll("th[data-cm-col-key]").forEach(function (thEl) {
       if (!(thEl instanceof HTMLElement)) return;
       var key = thEl.dataset.cmColKey;

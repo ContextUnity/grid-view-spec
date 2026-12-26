@@ -26,12 +26,28 @@ _COLUMNS = (
     GridViewColumn(id="tags", label="Tags", filter=_filter("set")),
     GridViewColumn(id="code", label="Code", type="number", filter=_filter("text")),
     GridViewColumn(id="team", label="Team", renderer="chip", extra={"display_key": "title"}),
+    GridViewColumn(id="stock", label="Stock", filter=_filter("set"), searchable=False),
     GridViewColumn(id="fixed", label="Fixed", sortable=False, searchable=False),
 )
 _ROWS: tuple[RowDict, ...] = (
-    {"id": "a", "name": "Item 10", "price": 10, "tags": ["lab", "xray"], "code": "0010"},
-    {"id": "b", "name": "item 9", "price": "", "tags": [], "code": "12"},
-    {"id": "c", "name": "", "price": 5, "tags": "lab", "code": "", "team": [{"title": "Blue"}]},
+    {
+        "id": "a",
+        "name": "Item 10",
+        "price": 10,
+        "tags": ["lab", "xray"],
+        "code": "0010",
+        "stock": 5.0,
+    },
+    {"id": "b", "name": "item 9", "price": "", "tags": [], "code": "12", "stock": True},
+    {
+        "id": "c",
+        "name": "",
+        "price": 5,
+        "tags": "lab",
+        "code": "",
+        "stock": "2.0",
+        "team": [{"title": "Blue"}],
+    },
     {"id": "d", "name": "Beta", "price": "45 р.", "price__sort_val": 7, "tags": ["ct"]},
     {"id": "e", "name": "item 9", "price": "5 / 25", "tags": "-", "fixed": "x"},
 )
@@ -108,6 +124,12 @@ def _text_filter(condition: str, text: str) -> dict[str, JsonValue]:
         ({"col_q": {"price": {"values": ["45 р.", "5 / 25", 5]}}}, "cde", "ready"),
         ({"col_q": {"price": {"values": ["45"]}}}, "", "ready"),
         ({"q": "45"}, "d", "ready"),
+        # JSON gives the browser ``5`` for 5.0 and ``true`` for True; both texts choose the cell.
+        ({"filters": {"stock": {"values": ["5"]}}}, "a", "ready"),
+        ({"filters": {"stock": {"values": ["5.0"]}}}, "a", "ready"),
+        ({"filters": {"stock": {"values": ["true"]}}}, "b", "ready"),
+        ({"filters": {"stock": {"values": ["True"]}}}, "b", "ready"),
+        ({"filters": {"stock": {"values": ["2"]}}}, "", "ready"),
         # A list cell holds several values.
         ({"col_q": {"tags": {"values": ["lab"]}}}, "ac", "ready"),
         ({"col_q": {"tags": "^xray"}}, "a", "ready"),

@@ -327,215 +327,6 @@
     return readPageAgGridState(store) !== null;
   }
 
-  // src/ag-grid/page-state.ts
-  function sortStateFromModel(value) {
-    if (!Array.isArray(value)) return void 0;
-    const seen = /* @__PURE__ */ new Set();
-    const sortModel = [];
-    for (const raw of value) {
-      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return void 0;
-      const colId = raw.colId.trim();
-      if (!colId || seen.has(colId) || raw.sort !== "asc" && raw.sort !== "desc") {
-        return void 0;
-      }
-      seen.add(colId);
-      sortModel.push({ colId, sort: raw.sort });
-    }
-    return { sortModel };
-  }
-  function sortStateFromColumnState(value) {
-    if (!Array.isArray(value) || !normalizeColumnState(value)) return void 0;
-    const seen = /* @__PURE__ */ new Set();
-    const candidates = [];
-    value.forEach((raw, position) => {
-      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return;
-      const colId = raw.colId.trim();
-      if (!colId || seen.has(colId) || raw.sort !== "asc" && raw.sort !== "desc") return;
-      seen.add(colId);
-      candidates.push({
-        colId,
-        sort: raw.sort,
-        sortIndex: typeof raw.sortIndex === "number" && Number.isInteger(raw.sortIndex) && raw.sortIndex >= 0 ? raw.sortIndex : null,
-        position
-      });
-    });
-    candidates.sort((left, right) => {
-      var _a, _b;
-      const leftIndex = (_a = left.sortIndex) != null ? _a : Number.MAX_SAFE_INTEGER;
-      const rightIndex = (_b = right.sortIndex) != null ? _b : Number.MAX_SAFE_INTEGER;
-      return leftIndex - rightIndex || left.position - right.position;
-    });
-    return {
-      sortModel: candidates.map(({ colId, sort }) => ({ colId, sort }))
-    };
-  }
-  function columnSizingStateFromModel(value) {
-    if (!Array.isArray(value)) return void 0;
-    const seen = /* @__PURE__ */ new Set();
-    const columnSizingModel = [];
-    for (const raw of value) {
-      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return void 0;
-      const colId = raw.colId.trim();
-      if (!colId || seen.has(colId) || typeof raw.flex !== "number" || !Number.isFinite(raw.flex) || raw.flex <= 0) {
-        return void 0;
-      }
-      seen.add(colId);
-      columnSizingModel.push({ colId, flex: raw.flex });
-    }
-    return columnSizingModel.length ? { columnSizingModel } : void 0;
-  }
-  function columnSizingStateFromColumnState(value) {
-    if (!Array.isArray(value) || !normalizeColumnState(value)) return void 0;
-    const seen = /* @__PURE__ */ new Set();
-    const columnSizingModel = [];
-    for (const raw of value) {
-      if (!isJsonRecord(raw) || typeof raw.colId !== "string") continue;
-      const colId = raw.colId.trim();
-      if (!colId || seen.has(colId) || typeof raw.flex !== "number" || !Number.isFinite(raw.flex) || raw.flex <= 0) {
-        continue;
-      }
-      seen.add(colId);
-      columnSizingModel.push({ colId, flex: raw.flex });
-    }
-    return columnSizingModel.length ? { columnSizingModel } : void 0;
-  }
-  function stateFromRecord(value) {
-    var _a, _b, _c;
-    const filterState = isJsonRecord(value.filterState) ? value.filterState : void 0;
-    const pageState = isJsonRecord(value.pageState) ? value.pageState : void 0;
-    return {
-      colState: (_a = normalizeColumnState(value.colState)) != null ? _a : void 0,
-      filterState,
-      quickFilter: typeof value.quickFilter === "string" ? value.quickFilter : void 0,
-      pageState,
-      sort: (_b = sortStateFromModel(isJsonRecord(value.sort) ? value.sort.sortModel : void 0)) != null ? _b : sortStateFromColumnState(value.colState),
-      columnSizing: (_c = columnSizingStateFromModel(
-        isJsonRecord(value.columnSizing) ? value.columnSizing.columnSizingModel : void 0
-      )) != null ? _c : columnSizingStateFromColumnState(value.colState)
-    };
-  }
-  function agOnlyState(state) {
-    var _a, _b, _c;
-    const result = {};
-    if (state.filterState && isJsonRecord(state.filterState)) result.filterState = state.filterState;
-    if (typeof state.quickFilter === "string") result.quickFilter = state.quickFilter;
-    if (state.pageState && isJsonRecord(state.pageState)) result.pageState = state.pageState;
-    const sort = (_a = state.sort) != null ? _a : sortStateFromColumnState(state.colState);
-    if (sort) {
-      result.sort = {
-        sortModel: sort.sortModel.map(({ colId, sort: direction }) => ({
-          colId,
-          sort: direction
-        }))
-      };
-    }
-    const columnSizing = (_b = state.columnSizing) != null ? _b : columnSizingStateFromColumnState(state.colState);
-    const flexColumns = ((_c = columnSizing == null ? void 0 : columnSizing.columnSizingModel) != null ? _c : []).filter(
-      (item) => typeof item.flex === "number"
-    );
-    if (flexColumns.length) {
-      result.columnSizing = {
-        columnSizingModel: flexColumns.map(({ colId, flex }) => ({
-          colId,
-          flex
-        }))
-      };
-    }
-    return result;
-  }
-  function numericWidth(value) {
-    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
-    if (typeof value !== "string") return null;
-    const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/i);
-    if (!match) return null;
-    const width = Number(match[1]);
-    return Number.isFinite(width) && width > 0 ? width : null;
-  }
-  function initialStateForColumns(columns) {
-    return {
-      columnOrder: { orderedColIds: columns.map((column) => column.colId) },
-      columnVisibility: {
-        hiddenColIds: columns.filter((column) => column.hide).map((column) => column.colId)
-      },
-      columnPinning: {
-        leftColIds: columns.filter((column) => column.pinned === "left").map((column) => column.colId),
-        rightColIds: columns.filter((column) => column.pinned === "right").map((column) => column.colId)
-      },
-      columnSizing: {
-        columnSizingModel: columns.map((column) => {
-          const width = numericWidth(column.width);
-          return width === null ? null : { colId: column.colId, width };
-        }).filter((column) => column !== null)
-      }
-    };
-  }
-  function withFlexSizing(initialState, flexSizing) {
-    var _a, _b;
-    if (!(flexSizing == null ? void 0 : flexSizing.columnSizingModel.length)) return initialState;
-    const sizingModel = ((_b = (_a = initialState.columnSizing) == null ? void 0 : _a.columnSizingModel) != null ? _b : []).map((item) => ({
-      ...item
-    }));
-    const sizingIndex = new Map(sizingModel.map((item, index) => [item.colId, index]));
-    flexSizing.columnSizingModel.forEach(({ colId, flex }) => {
-      const index = sizingIndex.get(colId);
-      if (index === void 0) {
-        sizingIndex.set(colId, sizingModel.length);
-        sizingModel.push({ colId, flex });
-        return;
-      }
-      sizingModel[index] = { ...sizingModel[index], flex };
-    });
-    return {
-      ...initialState,
-      columnSizing: { columnSizingModel: sizingModel }
-    };
-  }
-  function prepareAgGridPageState(root, gridId, configuredInitialState) {
-    const store = pageColumnStoreForRoot(root, gridId);
-    if (!store) return null;
-    const columns = readPageColumns(store);
-    const storedAgState = readPageAgGridState(store);
-    const initialAgState = storedAgState ? stateFromRecord(storedAgState) : {};
-    const hasRestoredInitialState = columns !== null || initialAgState.sort !== void 0 || initialAgState.columnSizing !== void 0;
-    const nativeInitialState = withFlexSizing(
-      {
-        ...configuredInitialState != null ? configuredInitialState : {},
-        ...columns ? initialStateForColumns(columns) : {},
-        ...initialAgState.sort ? { sort: initialAgState.sort } : {}
-      },
-      initialAgState.columnSizing
-    );
-    return {
-      store,
-      initialState: hasRestoredInitialState ? nativeInitialState : null,
-      read: () => {
-        const stored = readPageAgGridState(store);
-        return stored ? stateFromRecord(stored) : {};
-      },
-      save: (state) => {
-        if (state.colState) putPageColumns(store, state.colState);
-        const agState = agOnlyState(state);
-        if (Object.keys(agState).length) putPageAgGridState(store, agState);
-        else store.handle.remove(store.agGridNamespace);
-      },
-      clear: () => store.handle.remove(store.agGridNamespace)
-    };
-  }
-
-  // src/ag-grid/types.ts
-  function readSearchInputValue(el) {
-    return el instanceof HTMLInputElement ? el.value : "";
-  }
-  function writeSearchInputValue(el, value) {
-    if (el instanceof HTMLInputElement) {
-      el.value = value;
-    }
-  }
-  function isInfiniteRowModel(gridApi) {
-    if (!gridApi || typeof gridApi.getGridOption !== "function") return false;
-    return gridApi.getGridOption("rowModelType") === "infinite";
-  }
-
   // src/grid-view/dom-utils.ts
   function cssEscape(value) {
     if (typeof CSS !== "undefined" && CSS.escape) {
@@ -552,785 +343,6 @@
     const currentState = window.history.state;
     const nextState = currentState !== null && typeof currentState === "object" && !Array.isArray(currentState) ? { ...currentState } : {};
     window.history.replaceState(nextState, "", url);
-  }
-
-  // src/ag-grid/host.ts
-  function isColumnSettingsHandle(value) {
-    if (!value || typeof value !== "object") return false;
-    const handle = value;
-    return typeof handle.renderSavedPresets === "function";
-  }
-  function isAgGridHostApi(value) {
-    if (!value || typeof value !== "object") return false;
-    const api = value;
-    return typeof api.getFilterModel === "function" && typeof api.addEventListener === "function";
-  }
-  var AgGridHost = class {
-    constructor(gridId, containerId, optionsVar, initialPresets, initialSearches, groupsOrder) {
-      this._themeObserverCleanup = null;
-      this._filterStateResolvedBeforeCreation = false;
-      var _a;
-      this.gridId = gridId;
-      this.containerId = containerId;
-      this.gridOptions = optionsVar != null ? optionsVar : {};
-      this._configuredInitialState = this.gridOptions.initialState;
-      if (!this.gridOptions.overlayLoadingTemplate) {
-        this.gridOptions.overlayLoadingTemplate = '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' + t("grid.loading", "Loading\u2026") + "</span></div>";
-      }
-      if (!this.gridOptions.overlayNoRowsTemplate) {
-        this.gridOptions.overlayNoRowsTemplate = '<div class="flex flex-col items-center justify-center p-6 text-gray-500 dark:text-gray-400"><svg class="w-10 h-10 mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg><span class="text-base font-medium">' + t("grid.no_rows", "No records") + "</span></div>";
-      }
-      if (!this.gridOptions.defaultColDef) {
-        this.gridOptions.defaultColDef = {};
-      }
-      this.gridOptions.enableBrowserTooltips = false;
-      this.gridOptions.tooltipShowDelay = 0;
-      if (this.gridOptions.columnDefs) {
-        this.gridOptions.columnDefs.forEach((col) => {
-          if (col.field && !col.tooltipField && !col.tooltipValueGetter) {
-            col.tooltipValueGetter = (params) => {
-              var _a2, _b, _c;
-              if (col.tooltips === false || ((_a2 = col.cellRendererParams) == null ? void 0 : _a2.tooltips) === false || ((_b = col.extra) == null ? void 0 : _b.tooltips) === false) return null;
-              if (((_c = col.cellRendererParams) == null ? void 0 : _c.suppressTooltips) === true) return null;
-              const value = isJsonRecord(params) ? params.value : void 0;
-              if (value === null || value === void 0 || value === "" || typeof value === "object") return null;
-              return String(value);
-            };
-          }
-        });
-      }
-      this.savedColPresets = initialPresets != null ? initialPresets : {};
-      this.savedQuickSearches = initialSearches != null ? initialSearches : [];
-      this.groupsOrder = groupsOrder != null ? groupsOrder : [];
-      this.gridApi = void 0;
-      this._colSettings = null;
-      this._searchText = "";
-      this._columnMeta = {};
-      this._pageStateAdapter = null;
-      if ((_a = window.GridView) == null ? void 0 : _a.byId) {
-        window.GridView.byId.register(this.gridId, this);
-      }
-    }
-    _syncColPresetsFromSettings() {
-      if (this._colSettings) {
-        this.savedColPresets = this._colSettings.savedColPresets;
-      }
-    }
-    _colOp(method) {
-      this._initColSettings();
-      const settings = this._colSettings;
-      if (!settings) return;
-      settings[method]();
-      this._syncColPresetsFromSettings();
-    }
-    _extractColumnMeta() {
-      this._columnMeta = {};
-      const defs = this.gridOptions.columnDefs;
-      if (!defs) return;
-      const walk = (list) => {
-        list.forEach((col) => {
-          var _a;
-          if (col.children) {
-            walk(col.children);
-            return;
-          }
-          const id = col.field || col.colId;
-          if (!id) return;
-          const grp = col.menuGroup || col.contextGroup || ((_a = col.cellRendererParams) == null ? void 0 : _a.menuGroup);
-          if (grp) {
-            this._columnMeta[id] = { menuGroup: grp };
-          }
-        });
-      };
-      walk(defs);
-    }
-    _getContextHooks() {
-      var _a;
-      return (_a = this.gridOptions.context) != null ? _a : {};
-    }
-    _resolveSearchInput() {
-      var _a, _b;
-      const resolver = (_b = (_a = window.GridView) == null ? void 0 : _a.AgGrid) == null ? void 0 : _b.resolveToolbarSearchInput;
-      if (typeof resolver === "function") {
-        return resolver(this.gridId);
-      }
-      const legacy = document.getElementById("ag-quick-filter-" + this.gridId);
-      return legacy instanceof HTMLInputElement ? legacy : null;
-    }
-    _collectPageState() {
-      var _a;
-      const ctx = this._getContextHooks();
-      if (typeof ctx.getPageState === "function") {
-        try {
-          return (_a = ctx.getPageState()) != null ? _a : {};
-        } catch (e) {
-          console.error("getPageState failed:", e);
-        }
-      }
-      return {};
-    }
-    _applyPageState(pageState, options) {
-      const ctx = this._getContextHooks();
-      if (typeof ctx.applyPageState === "function" && Object.keys(pageState).length) {
-        try {
-          ctx.applyPageState(pageState, options);
-        } catch (e) {
-          console.error("applyPageState failed:", e);
-        }
-      }
-    }
-    _readUrlGridParams() {
-      var _a;
-      const params = new URLSearchParams(window.location.search);
-      const out = {};
-      if (params.has("q")) {
-        out.hasQ = true;
-        out.q = (_a = params.get("q")) != null ? _a : "";
-      }
-      if (params.has("filters")) {
-        out.hasFilterState = true;
-        const filters = params.get("filters");
-        try {
-          const parsed = JSON.parse(filters || "null");
-          if (isJsonRecord(parsed)) out.filterState = parsed;
-        } catch (error) {
-          console.warn("URL filter payload is not valid JSON:", filters, error);
-        }
-      }
-      return out;
-    }
-    _pageStateFromUrl() {
-      const ctx = this._getContextHooks();
-      const keys = ctx.urlPageStateKeys;
-      if (!Array.isArray(keys) || !keys.length) return {};
-      const params = new URLSearchParams(window.location.search);
-      const pageState = {};
-      keys.forEach((key) => {
-        var _a;
-        if (!params.has(key)) return;
-        const raw = (_a = params.get(key)) != null ? _a : "";
-        pageState[key] = raw.indexOf(",") >= 0 ? raw.split(",").map((value) => value.trim()).filter(Boolean) : raw;
-      });
-      return pageState;
-    }
-    syncBrowserUrl() {
-      var _a;
-      const ctx = this._getContextHooks();
-      const api = this.gridApi;
-      if (ctx.syncUrlState === false || !api) return;
-      const url = new URL(window.location.href);
-      const qfEl = this._resolveSearchInput();
-      const q = qfEl ? readSearchInputValue(qfEl).trim() : this._searchText;
-      if (q) url.searchParams.set("q", q);
-      else url.searchParams.delete("q");
-      const filterModel = (_a = api.getFilterModel()) != null ? _a : {};
-      if (Object.keys(filterModel).length) {
-        url.searchParams.set("filters", JSON.stringify(filterModel));
-      } else {
-        url.searchParams.delete("filters");
-      }
-      const pageState = this._collectPageState();
-      const urlKeys = Array.isArray(ctx.urlPageStateKeys) ? ctx.urlPageStateKeys : Object.keys(pageState);
-      urlKeys.forEach((key) => {
-        const val = pageState[key];
-        if (val == null || val === "" || Array.isArray(val) && !val.length) {
-          url.searchParams.delete(key);
-          return;
-        }
-        if (Array.isArray(val)) url.searchParams.set(key, val.join(","));
-        else url.searchParams.set(key, String(val));
-      });
-      const next = url.pathname + url.search;
-      const current = window.location.pathname + window.location.search;
-      if (next !== current) {
-        replaceUrlPreservingState(next);
-      }
-    }
-    _readStoredGridState() {
-      var _a, _b;
-      return (_b = (_a = this._pageStateAdapter) == null ? void 0 : _a.read()) != null ? _b : {};
-    }
-    _preparePageState(gridDiv) {
-      var _a;
-      this._pageStateAdapter = prepareAgGridPageState(
-        gridDiv,
-        this.gridId,
-        this.gridOptions.initialState
-      );
-      if ((_a = this._pageStateAdapter) == null ? void 0 : _a.initialState) {
-        this.gridOptions.initialState = this._pageStateAdapter.initialState;
-      }
-    }
-    _prepareUrlInitialState() {
-      var _a, _b, _c;
-      this._filterStateResolvedBeforeCreation = false;
-      const urlParams = this._readUrlGridParams();
-      const storedFilterState = this._readStoredGridState().filterState;
-      const filterState = urlParams.hasFilterState ? (_a = urlParams.filterState) != null ? _a : {} : storedFilterState;
-      if (filterState === void 0) {
-        this._filterStateResolvedBeforeCreation = true;
-        return;
-      }
-      this.gridOptions.initialState = {
-        ...this.gridOptions.initialState,
-        filter: {
-          ...(_c = (_b = this.gridOptions.initialState) == null ? void 0 : _b.filter) != null ? _c : { filterModel: {} },
-          filterModel: filterState
-        }
-      };
-      this._filterStateResolvedBeforeCreation = true;
-    }
-    initGrid() {
-      var _a, _b, _c, _d;
-      (_a = this._themeObserverCleanup) == null ? void 0 : _a.call(this);
-      const gridDiv = document.getElementById(this.containerId);
-      if (!gridDiv) return;
-      const applyTheme = () => {
-        const dark = isDarkTheme();
-        if (dark) {
-          gridDiv.classList.add("ag-theme-quartz-dark");
-          gridDiv.classList.remove("ag-theme-quartz");
-        } else {
-          gridDiv.classList.add("ag-theme-quartz");
-          gridDiv.classList.remove("ag-theme-quartz-dark");
-        }
-      };
-      applyTheme();
-      const observer = new MutationObserver(applyTheme);
-      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
-      const cleanup = (event) => {
-        var _a2, _b2;
-        if (event && !(event.target instanceof Element && event.target.contains(gridDiv))) return;
-        observer.disconnect();
-        document.removeEventListener("htmx:beforeCleanupElement", cleanup);
-        this._themeObserverCleanup = null;
-        try {
-          (_b2 = (_a2 = this.gridApi) == null ? void 0 : _a2.destroy) == null ? void 0 : _b2.call(_a2);
-        } catch (error) {
-          console.error("AG Grid destroy failed:", error);
-        } finally {
-          this.gridApi = void 0;
-          this._colSettings = null;
-          this._pageStateAdapter = null;
-        }
-      };
-      this._themeObserverCleanup = cleanup;
-      document.addEventListener("htmx:beforeCleanupElement", cleanup);
-      this._extractColumnMeta();
-      this._colSettings = null;
-      this.gridOptions.initialState = this._configuredInitialState;
-      this._preparePageState(gridDiv);
-      this._prepareUrlInitialState();
-      const agGridLib = window.agGrid;
-      if (!agGridLib) {
-        (_b = this._themeObserverCleanup) == null ? void 0 : _b.call(this);
-        throw new Error("AG Grid is not loaded");
-      }
-      const urlParams = this._readUrlGridParams();
-      const quickFilter = urlParams.hasQ ? urlParams.q : this._readStoredGridState().quickFilter;
-      if (typeof quickFilter === "string") writeSearchInputValue(this._resolveSearchInput(), quickFilter);
-      this._searchText = quickFilter != null ? quickFilter : "";
-      const gridOptions = quickFilter === void 0 ? this.gridOptions : { ...this.gridOptions, quickFilterText: quickFilter };
-      let created;
-      try {
-        created = agGridLib.createGrid(gridDiv, gridOptions);
-      } catch (error) {
-        (_c = this._themeObserverCleanup) == null ? void 0 : _c.call(this);
-        throw error;
-      }
-      if (!isAgGridHostApi(created)) {
-        (_d = this._themeObserverCleanup) == null ? void 0 : _d.call(this);
-        throw new Error("AG Grid createGrid returned an invalid API");
-      }
-      this.gridApi = created;
-      this.loadState();
-      document.dispatchEvent(new CustomEvent("cm-grid-ready", { detail: { gridId: this.gridId } }));
-      window.setTimeout(() => {
-        gridDiv.classList.add("cm-ag-grid-root--ready");
-      }, 50);
-      this.gridApi.addEventListener("sortChanged", () => {
-        this.saveGridState();
-      });
-      this.gridApi.addEventListener("columnMoved", () => {
-        this.saveGridState();
-      });
-      this.gridApi.addEventListener("columnResized", (params) => {
-        const payload = params;
-        if (payload == null ? void 0 : payload.finished) this.saveGridState();
-      });
-      this.gridApi.addEventListener("filterChanged", () => {
-        this.saveGridState();
-        this.syncFilterChrome();
-        const ctx = this._getContextHooks();
-        if (typeof ctx.onFilterChange === "function") {
-          ctx.onFilterChange(this);
-        } else if (typeof ctx.onFilterChanged === "function") {
-          ctx.onFilterChanged(this);
-        }
-      });
-      this.gridApi.addEventListener("modelUpdated", () => {
-        const countEl = document.getElementById("grid-row-count-" + this.gridId);
-        if (countEl && this.gridApi) {
-          countEl.textContent = t("grid.records_label", "Records:") + " " + this.gridApi.getDisplayedRowCount();
-        }
-      });
-      this._bindInfiniteHeaderCheckbox();
-    }
-    _bindInfiniteHeaderCheckbox() {
-      const gridDiv = document.getElementById(this.containerId);
-      if (!gridDiv || !this.gridApi) return;
-      const api = this.gridApi;
-      const colDefs = api.getColumnDefs();
-      const hasCheckbox = colDefs == null ? void 0 : colDefs.some(
-        (c) => "checkboxSelection" in c && c.checkboxSelection === true
-      );
-      if (!hasCheckbox) return;
-      const syncHeaderCheckbox = () => {
-        const wrapper = gridDiv.querySelector(".ag-header-cell[col-id] .ag-header-select-all");
-        if (!wrapper) return;
-        wrapper.classList.remove("ag-hidden");
-        wrapper.removeAttribute("aria-hidden");
-        const input = wrapper.querySelector("input[type='checkbox']");
-        if (!input || input.dataset.cmInfiniteBound) return;
-        input.dataset.cmInfiniteBound = "1";
-        wrapper.addEventListener("click", (e) => {
-          e.stopPropagation();
-          const selected = api.getSelectedRows().length;
-          const nextState = selected === 0;
-          api.forEachNode((node) => {
-            if (node.data) node.setSelected(nextState);
-          });
-        });
-      };
-      const updateHeaderCheckboxState = () => {
-        const selected = api.getSelectedRows().length;
-        const wrapper = gridDiv.querySelector(".ag-header-cell[col-id] .ag-header-select-all");
-        const input = wrapper == null ? void 0 : wrapper.querySelector("input[type='checkbox']");
-        if (!wrapper || !input) return;
-        if (selected === 0) {
-          input.checked = false;
-          input.indeterminate = false;
-          wrapper.classList.remove("ag-checked");
-        } else {
-          input.checked = true;
-          input.indeterminate = false;
-          wrapper.classList.add("ag-checked");
-        }
-      };
-      api.addEventListener("selectionChanged", updateHeaderCheckboxState);
-      window.setTimeout(syncHeaderCheckbox, 100);
-      api.addEventListener("modelUpdated", syncHeaderCheckbox);
-    }
-    loadState(options = {}) {
-      var _a, _b, _c;
-      const api = this.gridApi;
-      if (!api) return;
-      const state = this._readStoredGridState();
-      const urlParams = this._readUrlGridParams();
-      const urlPageState = this._pageStateFromUrl();
-      const filterState = urlParams.hasFilterState ? urlParams.filterState : state.filterState;
-      if (this._filterStateResolvedBeforeCreation) {
-        this._filterStateResolvedBeforeCreation = false;
-      } else {
-        api.setFilterModel(filterState != null ? filterState : null);
-      }
-      const qsInput = this._resolveSearchInput();
-      if (urlParams.hasQ) {
-        const urlQ = (_a = urlParams.q) != null ? _a : "";
-        writeSearchInputValue(qsInput, urlQ);
-        this._searchText = urlQ;
-      } else if (typeof state.quickFilter === "string") {
-        writeSearchInputValue(qsInput, state.quickFilter);
-        this._searchText = state.quickFilter;
-      }
-      if (!isInfiniteRowModel(api) && (urlParams.hasQ || typeof state.quickFilter === "string")) {
-        api.setGridOption("quickFilterText", this._searchText);
-      }
-      this.syncSearchToolbarUi();
-      const pageState = Object.keys(urlPageState).length ? { ...(_b = state.pageState) != null ? _b : {}, ...urlPageState } : (_c = state.pageState) != null ? _c : {};
-      this._applyPageState(pageState, {
-        fromUrl: Object.keys(urlPageState).length > 0
-      });
-      if (options.reloadInfinite && isInfiniteRowModel(api)) {
-        api.purgeInfiniteCache();
-      }
-    }
-    reapplyPersistedState() {
-      if (!this.gridApi) return;
-      this.loadState({ reloadInfinite: true });
-    }
-    saveGridState() {
-      const api = this.gridApi;
-      if (!api) return;
-      const qfEl = this._resolveSearchInput();
-      const state = {
-        colState: api.getColumnState(),
-        filterState: api.getFilterModel(),
-        quickFilter: qfEl ? readSearchInputValue(qfEl) : this._searchText,
-        pageState: this._collectPageState()
-      };
-      if (this._pageStateAdapter) {
-        this._pageStateAdapter.save(state);
-      }
-      this.syncBrowserUrl();
-      document.dispatchEvent(new CustomEvent("cm-grid-state-change", { detail: { gridId: this.gridId } }));
-    }
-    _initColSettings() {
-      if (this._colSettings) return;
-      const api = this.gridApi;
-      const gridView = window.GridView;
-      if (!api || !(gridView == null ? void 0 : gridView.createColumnSettings) || !gridView.createAgGridColumnAdapter) return;
-      const ctx = this._getContextHooks();
-      const created = gridView.createColumnSettings(
-        this.gridId,
-        gridView.createAgGridColumnAdapter(api, this._columnMeta),
-        {
-          groupsOrder: this.groupsOrder,
-          initialPresets: this.savedColPresets,
-          preferencesUrl: pageConfig().preferencesUrl,
-          pageStateRoot: document.getElementById(this.containerId),
-          initialState: api.getColumnState(),
-          onStateChange: () => {
-            this.saveGridState();
-          }
-        }
-      );
-      if (!isColumnSettingsHandle(created)) return;
-      this._colSettings = created;
-      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(this.gridId) + '"]').forEach((link) => {
-        if (!(link instanceof HTMLElement)) return;
-        if (link.dataset.cmExportClickBound) return;
-        link.dataset.cmExportClickBound = "1";
-        link.addEventListener("click", () => {
-          var _a;
-          (_a = this._colSettings) == null ? void 0 : _a.syncExportLinks();
-        });
-      });
-    }
-    toggleColSelector() {
-      this._colOp("toggleColSelector");
-    }
-    openColSelectorModal() {
-      this._colOp("openColSelectorModal");
-    }
-    closeColSelectorModal() {
-      this._colOp("closeColSelectorModal");
-    }
-    resetColumnsToDefault() {
-      this._colOp("resetColumnsToDefault");
-    }
-    buildColCheckboxes() {
-      this._colOp("buildColCheckboxes");
-    }
-    mountColumnSettings(container) {
-      var _a;
-      this._initColSettings();
-      (_a = this._colSettings) == null ? void 0 : _a.mountColumnSettings(container);
-    }
-    buildColOrderList() {
-      this._colOp("buildColOrderList");
-    }
-    renderSavedPresets() {
-      this._initColSettings();
-      const settings = this._colSettings;
-      if (!settings) return;
-      settings.savedColPresets = this.savedColPresets;
-      settings.renderSavedPresets();
-    }
-    saveCurrentPreset() {
-      this._colOp("saveCurrentPreset");
-    }
-    saveColPresetsToServer() {
-      this._initColSettings();
-      const settings = this._colSettings;
-      if (!settings) return;
-      settings.savedColPresets = this.savedColPresets;
-      settings.saveColPresetsToServer();
-      this._syncColPresetsFromSettings();
-    }
-    syncSearchToolbarUi() {
-      const el = this._resolveSearchInput();
-      const wrap = el == null ? void 0 : el.closest("[data-cm-toolbar-search-root]");
-      if (!wrap) return;
-      const val = readSearchInputValue(el).trim();
-      const clearBtn = wrap.querySelector(".cm-toolbar-search-clear");
-      if (clearBtn) clearBtn.classList.toggle("is-visible", val.length > 0);
-      const saveBtn = wrap.querySelector(
-        '.cm-toolbar-search-action--save, [data-cm-grid-action="saveSearch"]'
-      );
-      if (saveBtn) {
-        saveBtn.classList.toggle("is-active", !!(val && this.savedQuickSearches.includes(val)));
-      }
-    }
-    reloadData() {
-      var _a, _b;
-      const api = this.gridApi;
-      if (!api) return;
-      const el = this._resolveSearchInput();
-      this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
-      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
-      this.syncFilterChrome();
-      this.saveGridState();
-      if (isInfiniteRowModel(api)) {
-        api.purgeInfiniteCache();
-      }
-      const ctx = this._getContextHooks();
-      if (typeof ctx.onDataReload === "function") {
-        ctx.onDataReload(this);
-      } else if (typeof ((_b = (_a = window.GridView) == null ? void 0 : _a.AgGrid) == null ? void 0 : _b.syncExportLinks) === "function") {
-        window.GridView.AgGrid.syncExportLinks(this.gridId);
-      }
-    }
-    onQuickFilterChanged() {
-      if (!this.gridApi) return;
-      const el = this._resolveSearchInput();
-      this._searchText = readSearchInputValue(el);
-      this.reloadData();
-    }
-    clearSearch() {
-      const el = this._resolveSearchInput();
-      const wasEmpty = this._searchText.trim() === "";
-      writeSearchInputValue(el, "");
-      this._searchText = "";
-      const url = new URL(window.location.href);
-      if (url.searchParams.has("q")) {
-        url.searchParams.delete("q");
-        replaceUrlPreservingState(url);
-      }
-      if (wasEmpty && this.gridApi) {
-        this.gridApi.setFilterModel(null);
-      }
-      this.syncSearchToolbarUi();
-      this.reloadData();
-    }
-    setRowData(data) {
-      var _a;
-      (_a = this.gridApi) == null ? void 0 : _a.setGridOption("rowData", data);
-    }
-    showLoading() {
-      var _a;
-      (_a = this.gridApi) == null ? void 0 : _a.showLoadingOverlay();
-    }
-    hideOverlay() {
-      var _a;
-      (_a = this.gridApi) == null ? void 0 : _a.hideOverlay();
-    }
-    setQuickFilter(text) {
-      const api = this.gridApi;
-      if (!api) return;
-      const input = this._resolveSearchInput();
-      writeSearchInputValue(input, text);
-      this._searchText = text;
-      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", text);
-      this.syncSearchToolbarUi();
-      this.saveGridState();
-      if (isInfiniteRowModel(api)) {
-        api.purgeInfiniteCache();
-      }
-    }
-    clearAllFilters(options = {}) {
-      const api = this.gridApi;
-      if (!api) return;
-      api.setFilterModel(null);
-      writeSearchInputValue(this._resolveSearchInput(), "");
-      this._searchText = "";
-      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", "");
-      if (options.replaceUrl !== false) {
-        const url = new URL(window.location.href);
-        ["q", "filters", "col_q"].forEach((key) => url.searchParams.delete(key));
-        replaceUrlPreservingState(url);
-      }
-      if (this._pageStateAdapter) {
-        this._pageStateAdapter.clear();
-      }
-      this.syncSearchToolbarUi();
-      document.dispatchEvent(new CustomEvent("cm-grid-state-change", { detail: { gridId: this.gridId } }));
-      if (options.purgeInfiniteCache !== false && isInfiniteRowModel(api)) {
-        api.purgeInfiniteCache();
-      }
-    }
-    hasActiveFilters() {
-      var _a, _b;
-      const model = (_b = (_a = this.gridApi) == null ? void 0 : _a.getFilterModel()) != null ? _b : {};
-      if (Object.keys(model).length) return true;
-      if (this._searchText.trim().length > 0) return true;
-      const params = new URLSearchParams(window.location.search);
-      return ["q", "filters", "col_q"].some(
-        (key) => (params.get(key) || "").trim().length > 0
-      );
-    }
-    syncFilterChrome() {
-      this.syncSearchToolbarUi();
-      const active = this.hasActiveFilters();
-      const esc = cssEscape(this.gridId);
-      document.querySelectorAll(
-        '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
-      ).forEach((btn) => btn.classList.toggle("is-hidden", !active));
-    }
-    applyUrlSearchFilter() {
-      const queryQ = new URLSearchParams(window.location.search).get("q");
-      if (queryQ && this._searchText !== queryQ) {
-        this.setQuickFilter(queryQ);
-      }
-    }
-  };
-  function installAgGridHost(gv5) {
-    var _a;
-    gv5.AgGrid = (_a = gv5.AgGrid) != null ? _a : {};
-    if (typeof gv5.AgGrid.Host !== "undefined") return;
-    gv5.AgGrid.Host = AgGridHost;
-  }
-
-  // src/ag-grid-host.ts
-  var gv = window.GridView = window.GridView || {};
-  installAgGridHost(gv);
-
-  // src/ag-grid/tooltip.ts
-  var AgGridTooltip = class {
-    init(params) {
-      const eGui = document.createElement("div");
-      const value = params.value;
-      const val = value === null || value === void 0 || typeof value === "object" ? "" : String(value).trim();
-      eGui.className = "cm-ellipsis-tip cm-ellipsis-tip--floating";
-      if (!val) {
-        eGui.style.display = "none";
-      } else {
-        eGui.textContent = val;
-      }
-      this.eGui = eGui;
-    }
-    getGui() {
-      return this.eGui;
-    }
-  };
-  function installAgGridTooltip(gv5) {
-    var _a;
-    gv5.AgGrid = (_a = gv5.AgGrid) != null ? _a : {};
-    gv5.AgGrid.Tooltip = AgGridTooltip;
-  }
-
-  // src/ag-grid-tooltip.ts
-  var gv2 = window.GridView = window.GridView || {};
-  installAgGridTooltip(gv2);
-
-  // src/grid-view/format.ts
-  var NumberCell = class {
-    constructor(number, text) {
-      this.number = number;
-      this.text = text;
-    }
-    toString() {
-      return this.text;
-    }
-  };
-  var LOCALE_GROUPING = {
-    "uk-ua": " ",
-    "de-de": ".",
-    "pl-pl": " ",
-    "fr-fr": " ",
-    "en-us": ",",
-    "en-gb": ",",
-    "ja-jp": ","
-  };
-  var LOCALE_ALIASES = {
-    uk: "uk-ua",
-    en: "en-us",
-    de: "de-de",
-    pl: "pl-pl",
-    fr: "fr-fr",
-    ja: "ja-jp"
-  };
-  var SYMBOL_SRC = "\u20B4|\\$|\u20AC|\xA3|z\u0142|\xA5|CHF";
-  var HEAD_RE = new RegExp(
-    `^(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*([-+\\u2212]?)\\s*(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*`
-  );
-  var TAIL_RE = new RegExp(`(?:${SYMBOL_SRC}|(?<=\\s)[A-Z]{3})$`);
-  var BODY_RE = /^([\d\s.,]+)(?:[eE]([-+]?\d+))?$/;
-  var WHOLE_RE = /^(?:\d+|\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*)$/;
-  var IN_TEXT_RE = new RegExp(
-    `(?:(?<![^\\s(\\[=:])([-\\u2212])(?:${SYMBOL_SRC})?)?((?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d+)*)`,
-    "g"
-  );
-  function resolveLocale(locale) {
-    var _a;
-    if (locale !== void 0) return locale;
-    return typeof document === "undefined" ? "" : (_a = pageConfig().locale) != null ? _a : "";
-  }
-  function groupingForLocale(locale) {
-    var _a;
-    if (!locale) return "";
-    const normalized = locale.trim().replace(/_/g, "-").toLowerCase();
-    const name = normalized in LOCALE_GROUPING ? normalized : (_a = LOCALE_ALIASES[normalized.split("-")[0]]) != null ? _a : "";
-    return name ? LOCALE_GROUPING[name] : ",";
-  }
-  function plainDigits(body, grouping) {
-    const cut = Math.max(body.lastIndexOf(","), body.lastIndexOf("."));
-    const wholeMatch = WHOLE_RE.exec(body);
-    if (wholeMatch !== null && (cut < 0 || body[cut] === grouping || body.split(body[cut]).length - 1 > 1)) {
-      return body.replace(/[ .,]/g, "");
-    }
-    const integer = body.slice(0, cut);
-    const fraction = body.slice(cut + 1);
-    const intMatch = WHOLE_RE.exec(integer || "0");
-    if (cut < 0 || intMatch === null || intMatch[1] === body[cut]) {
-      return null;
-    }
-    if (fraction && !/^\d+$/.test(fraction) || !(integer || fraction)) {
-      return null;
-    }
-    return `${integer.replace(/[ .,]/g, "")}.${fraction}`;
-  }
-  function readNumberString(value, locale) {
-    if (typeof value === "boolean") return value ? 1 : 0;
-    if (typeof value === "number") return Number.isFinite(value) ? value : null;
-    if (value === null || value === void 0) return null;
-    const text = String(value).trim().replace(TAIL_RE, "").replace(/\s+$/, "");
-    const head = HEAD_RE.exec(text);
-    if (!head) return null;
-    const body = BODY_RE.exec(text.slice(head[0].length));
-    if (!body) return null;
-    const grouping = groupingForLocale(resolveLocale(locale));
-    const digits = plainDigits(body[1].replace(/\s+$/, "").replace(/\s/g, " "), grouping);
-    if (digits === null) return null;
-    const sign = head[1] === "" || head[1] === "+" ? "" : "-";
-    return body[2] ? `${sign}${digits}e${body[2]}` : `${sign}${digits}`;
-  }
-  function readNumber(value, locale) {
-    if (typeof value === "boolean") return value ? 1 : 0;
-    if (typeof value === "number") return Number.isFinite(value) ? value : null;
-    const exact = readNumberString(value, locale);
-    if (exact === null) return null;
-    const parsed = typeof exact === "number" ? exact : Number(exact);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  function numbersInText(text, locale) {
-    var _a;
-    if (text instanceof NumberCell) return [text.number];
-    if (typeof text === "number") return Number.isFinite(text) ? [text] : [];
-    const hay = String(text != null ? text : "");
-    if (!/\d/.test(hay)) return [];
-    const loc = resolveLocale(locale);
-    const whole = readNumber(hay, loc);
-    if (whole !== null) return [whole];
-    const values = [];
-    IN_TEXT_RE.lastIndex = 0;
-    let match;
-    while ((match = IN_TEXT_RE.exec(hay)) !== null) {
-      const num = readNumber(match[2], loc);
-      if (num === null) {
-        for (const digits of (_a = match[2].match(/\d+/g)) != null ? _a : []) {
-          const part = readNumber(digits, loc);
-          if (part !== null) values.push(part);
-        }
-      } else {
-        values.push(match[1] ? num === 0 ? 0 : -num : num);
-      }
-    }
-    return values;
-  }
-  function singleNumber(text, locale) {
-    const values = numbersInText(text, locale);
-    return values.length === 1 ? values[0] : null;
   }
 
   // src/grid-view/search/column-scope.ts
@@ -1450,6 +462,126 @@
     const raw = String(text != null ? text : "").trim();
     if (!raw) return [];
     return splitOrGroups(raw).map((g) => parseGroupAndTerms(g));
+  }
+
+  // src/grid-view/format.ts
+  var NumberCell = class {
+    constructor(number, text) {
+      this.number = number;
+      this.text = text;
+    }
+    toString() {
+      return this.text;
+    }
+  };
+  var LOCALE_GROUPING = {
+    "uk-ua": " ",
+    "de-de": ".",
+    "pl-pl": " ",
+    "fr-fr": " ",
+    "en-us": ",",
+    "en-gb": ",",
+    "ja-jp": ","
+  };
+  var LOCALE_ALIASES = {
+    uk: "uk-ua",
+    en: "en-us",
+    de: "de-de",
+    pl: "pl-pl",
+    fr: "fr-fr",
+    ja: "ja-jp"
+  };
+  var SYMBOL_SRC = "\u20B4|\\$|\u20AC|\xA3|z\u0142|\xA5|CHF";
+  var HEAD_RE = new RegExp(
+    `^(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*([-+\\u2212]?)\\s*(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*`
+  );
+  var TAIL_RE = new RegExp(`(?:${SYMBOL_SRC}|(?<=\\s)[A-Z]{3})$`);
+  var BODY_RE = /^([\d\s.,]+)(?:[eE]([-+]?\d+))?$/;
+  var WHOLE_RE = /^(?:\d+|\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*)$/;
+  var IN_TEXT_RE = new RegExp(
+    `(?:(?<![^\\s(\\[=:])([-\\u2212])(?:${SYMBOL_SRC})?)?((?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d+)*)`,
+    "g"
+  );
+  function resolveLocale(locale) {
+    var _a;
+    if (locale !== void 0) return locale;
+    return typeof document === "undefined" ? "" : (_a = pageConfig().locale) != null ? _a : "";
+  }
+  function groupingForLocale(locale) {
+    var _a;
+    if (!locale) return "";
+    const normalized = locale.trim().replace(/_/g, "-").toLowerCase();
+    const name = normalized in LOCALE_GROUPING ? normalized : (_a = LOCALE_ALIASES[normalized.split("-")[0]]) != null ? _a : "";
+    return name ? LOCALE_GROUPING[name] : ",";
+  }
+  function plainDigits(body, grouping) {
+    const cut = Math.max(body.lastIndexOf(","), body.lastIndexOf("."));
+    const wholeMatch = WHOLE_RE.exec(body);
+    if (wholeMatch !== null && (cut < 0 || body[cut] === grouping || body.split(body[cut]).length - 1 > 1)) {
+      return body.replace(/[ .,]/g, "");
+    }
+    const integer = body.slice(0, cut);
+    const fraction = body.slice(cut + 1);
+    const intMatch = WHOLE_RE.exec(integer || "0");
+    if (cut < 0 || intMatch === null || intMatch[1] === body[cut]) {
+      return null;
+    }
+    if (fraction && !/^\d+$/.test(fraction) || !(integer || fraction)) {
+      return null;
+    }
+    return `${integer.replace(/[ .,]/g, "")}.${fraction}`;
+  }
+  function readNumberString(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (value === null || value === void 0) return null;
+    const text = String(value).trim().replace(TAIL_RE, "").replace(/\s+$/, "");
+    const head = HEAD_RE.exec(text);
+    if (!head) return null;
+    const body = BODY_RE.exec(text.slice(head[0].length));
+    if (!body) return null;
+    const grouping = groupingForLocale(resolveLocale(locale));
+    const digits = plainDigits(body[1].replace(/\s+$/, "").replace(/\s/g, " "), grouping);
+    if (digits === null) return null;
+    const sign = head[1] === "" || head[1] === "+" ? "" : "-";
+    return body[2] ? `${sign}${digits}e${body[2]}` : `${sign}${digits}`;
+  }
+  function readNumber(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    const exact = readNumberString(value, locale);
+    if (exact === null) return null;
+    const parsed = typeof exact === "number" ? exact : Number(exact);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  function numbersInText(text, locale) {
+    var _a;
+    if (text instanceof NumberCell) return [text.number];
+    if (typeof text === "number") return Number.isFinite(text) ? [text] : [];
+    const hay = String(text != null ? text : "");
+    if (!/\d/.test(hay)) return [];
+    const loc = resolveLocale(locale);
+    const whole = readNumber(hay, loc);
+    if (whole !== null) return [whole];
+    const values = [];
+    IN_TEXT_RE.lastIndex = 0;
+    let match;
+    while ((match = IN_TEXT_RE.exec(hay)) !== null) {
+      const num = readNumber(match[2], loc);
+      if (num === null) {
+        for (const digits of (_a = match[2].match(/\d+/g)) != null ? _a : []) {
+          const part = readNumber(digits, loc);
+          if (part !== null) values.push(part);
+        }
+      } else {
+        values.push(match[1] ? num === 0 ? 0 : -num : num);
+      }
+    }
+    return values;
+  }
+  function singleNumber(text, locale) {
+    const values = numbersInText(text, locale);
+    return values.length === 1 ? values[0] : null;
   }
 
   // src/grid-view/search/term-match.ts
@@ -1857,6 +989,911 @@
     return hay.replace(/ /g, "").includes(raw.replace(/-/g, ""));
   }
 
+  // src/grid-view/filter-url.ts
+  var SERVER_PARAMS = { q: "q", filters: "filters", col_q: "col_q" };
+  var STATE_PARAMS = ["q", "filters", "col_q"];
+  function stateParam(gridId, param) {
+    const own = gridId && document.querySelector(`[data-cm-own-state][data-grid-id="${cssEscape(gridId)}"]`);
+    return own ? `${gridId}.${param}` : param;
+  }
+  function searchInUrl(gridId) {
+    var _a;
+    return ((_a = new URLSearchParams(window.location.search).get(stateParam(gridId, "q"))) != null ? _a : "").trim();
+  }
+  function hasFilterStateInUrl(gridId) {
+    const params = new URLSearchParams(window.location.search);
+    return STATE_PARAMS.some((param) => {
+      var _a;
+      return ((_a = params.get(stateParam(gridId, param))) != null ? _a : "").trim() !== "";
+    });
+  }
+  function clearFilterState(params, gridId) {
+    const present = STATE_PARAMS.map((param) => stateParam(gridId, param)).filter((name) => params.has(name));
+    present.forEach((name) => params.delete(name));
+    return present.length > 0;
+  }
+  function serverQuery(gridId, search) {
+    const params = new URLSearchParams(search);
+    const own = STATE_PARAMS.map((param) => [param, params.get(stateParam(gridId, param))]);
+    clearFilterState(params, null);
+    document.querySelectorAll("[data-cm-own-state]").forEach((table) => {
+      clearFilterState(params, table.dataset.gridId);
+    });
+    own.forEach(([param, value]) => {
+      if (value !== null) params.set(param, value);
+    });
+    return params;
+  }
+
+  // src/ag-grid/page-state.ts
+  function sortStateFromModel(value) {
+    if (!Array.isArray(value)) return void 0;
+    const seen = /* @__PURE__ */ new Set();
+    const sortModel = [];
+    for (const raw of value) {
+      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return void 0;
+      const colId = raw.colId.trim();
+      if (!colId || seen.has(colId) || raw.sort !== "asc" && raw.sort !== "desc") {
+        return void 0;
+      }
+      seen.add(colId);
+      sortModel.push({ colId, sort: raw.sort });
+    }
+    return { sortModel };
+  }
+  function sortStateFromColumnState(value) {
+    if (!Array.isArray(value) || !normalizeColumnState(value)) return void 0;
+    const seen = /* @__PURE__ */ new Set();
+    const candidates = [];
+    value.forEach((raw, position) => {
+      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return;
+      const colId = raw.colId.trim();
+      if (!colId || seen.has(colId) || raw.sort !== "asc" && raw.sort !== "desc") return;
+      seen.add(colId);
+      candidates.push({
+        colId,
+        sort: raw.sort,
+        sortIndex: typeof raw.sortIndex === "number" && Number.isInteger(raw.sortIndex) && raw.sortIndex >= 0 ? raw.sortIndex : null,
+        position
+      });
+    });
+    candidates.sort((left, right) => {
+      var _a, _b;
+      const leftIndex = (_a = left.sortIndex) != null ? _a : Number.MAX_SAFE_INTEGER;
+      const rightIndex = (_b = right.sortIndex) != null ? _b : Number.MAX_SAFE_INTEGER;
+      return leftIndex - rightIndex || left.position - right.position;
+    });
+    return {
+      sortModel: candidates.map(({ colId, sort }) => ({ colId, sort }))
+    };
+  }
+  function columnSizingStateFromModel(value) {
+    if (!Array.isArray(value)) return void 0;
+    const seen = /* @__PURE__ */ new Set();
+    const columnSizingModel = [];
+    for (const raw of value) {
+      if (!isJsonRecord(raw) || typeof raw.colId !== "string") return void 0;
+      const colId = raw.colId.trim();
+      if (!colId || seen.has(colId) || typeof raw.flex !== "number" || !Number.isFinite(raw.flex) || raw.flex <= 0) {
+        return void 0;
+      }
+      seen.add(colId);
+      columnSizingModel.push({ colId, flex: raw.flex });
+    }
+    return columnSizingModel.length ? { columnSizingModel } : void 0;
+  }
+  function columnSizingStateFromColumnState(value) {
+    if (!Array.isArray(value) || !normalizeColumnState(value)) return void 0;
+    const seen = /* @__PURE__ */ new Set();
+    const columnSizingModel = [];
+    for (const raw of value) {
+      if (!isJsonRecord(raw) || typeof raw.colId !== "string") continue;
+      const colId = raw.colId.trim();
+      if (!colId || seen.has(colId) || typeof raw.flex !== "number" || !Number.isFinite(raw.flex) || raw.flex <= 0) {
+        continue;
+      }
+      seen.add(colId);
+      columnSizingModel.push({ colId, flex: raw.flex });
+    }
+    return columnSizingModel.length ? { columnSizingModel } : void 0;
+  }
+  function stateFromRecord(value) {
+    var _a, _b, _c;
+    const filterState = isJsonRecord(value.filterState) ? value.filterState : void 0;
+    const pageState = isJsonRecord(value.pageState) ? value.pageState : void 0;
+    return {
+      colState: (_a = normalizeColumnState(value.colState)) != null ? _a : void 0,
+      filterState,
+      quickFilter: typeof value.quickFilter === "string" ? value.quickFilter : void 0,
+      pageState,
+      sort: (_b = sortStateFromModel(isJsonRecord(value.sort) ? value.sort.sortModel : void 0)) != null ? _b : sortStateFromColumnState(value.colState),
+      columnSizing: (_c = columnSizingStateFromModel(
+        isJsonRecord(value.columnSizing) ? value.columnSizing.columnSizingModel : void 0
+      )) != null ? _c : columnSizingStateFromColumnState(value.colState)
+    };
+  }
+  function agOnlyState(state) {
+    var _a, _b, _c;
+    const result = {};
+    if (state.filterState && isJsonRecord(state.filterState)) result.filterState = state.filterState;
+    if (typeof state.quickFilter === "string") result.quickFilter = state.quickFilter;
+    if (state.pageState && isJsonRecord(state.pageState)) result.pageState = state.pageState;
+    const sort = (_a = state.sort) != null ? _a : sortStateFromColumnState(state.colState);
+    if (sort) {
+      result.sort = {
+        sortModel: sort.sortModel.map(({ colId, sort: direction }) => ({
+          colId,
+          sort: direction
+        }))
+      };
+    }
+    const columnSizing = (_b = state.columnSizing) != null ? _b : columnSizingStateFromColumnState(state.colState);
+    const flexColumns = ((_c = columnSizing == null ? void 0 : columnSizing.columnSizingModel) != null ? _c : []).filter(
+      (item) => typeof item.flex === "number"
+    );
+    if (flexColumns.length) {
+      result.columnSizing = {
+        columnSizingModel: flexColumns.map(({ colId, flex }) => ({
+          colId,
+          flex
+        }))
+      };
+    }
+    return result;
+  }
+  function numericWidth(value) {
+    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
+    if (typeof value !== "string") return null;
+    const match = value.trim().match(/^(\d+(?:\.\d+)?)px$/i);
+    if (!match) return null;
+    const width = Number(match[1]);
+    return Number.isFinite(width) && width > 0 ? width : null;
+  }
+  function initialStateForColumns(columns) {
+    return {
+      columnOrder: { orderedColIds: columns.map((column) => column.colId) },
+      columnVisibility: {
+        hiddenColIds: columns.filter((column) => column.hide).map((column) => column.colId)
+      },
+      columnPinning: {
+        leftColIds: columns.filter((column) => column.pinned === "left").map((column) => column.colId),
+        rightColIds: columns.filter((column) => column.pinned === "right").map((column) => column.colId)
+      },
+      columnSizing: {
+        columnSizingModel: columns.map((column) => {
+          const width = numericWidth(column.width);
+          return width === null ? null : { colId: column.colId, width };
+        }).filter((column) => column !== null)
+      }
+    };
+  }
+  function withFlexSizing(initialState, flexSizing) {
+    var _a, _b;
+    if (!(flexSizing == null ? void 0 : flexSizing.columnSizingModel.length)) return initialState;
+    const sizingModel = ((_b = (_a = initialState.columnSizing) == null ? void 0 : _a.columnSizingModel) != null ? _b : []).map((item) => ({
+      ...item
+    }));
+    const sizingIndex = new Map(sizingModel.map((item, index) => [item.colId, index]));
+    flexSizing.columnSizingModel.forEach(({ colId, flex }) => {
+      const index = sizingIndex.get(colId);
+      if (index === void 0) {
+        sizingIndex.set(colId, sizingModel.length);
+        sizingModel.push({ colId, flex });
+        return;
+      }
+      sizingModel[index] = { ...sizingModel[index], flex };
+    });
+    return {
+      ...initialState,
+      columnSizing: { columnSizingModel: sizingModel }
+    };
+  }
+  function prepareAgGridPageState(root, gridId, configuredInitialState) {
+    const store = pageColumnStoreForRoot(root, gridId);
+    if (!store) return null;
+    const columns = readPageColumns(store);
+    const storedAgState = readPageAgGridState(store);
+    const initialAgState = storedAgState ? stateFromRecord(storedAgState) : {};
+    const hasRestoredInitialState = columns !== null || initialAgState.sort !== void 0 || initialAgState.columnSizing !== void 0;
+    const nativeInitialState = withFlexSizing(
+      {
+        ...configuredInitialState != null ? configuredInitialState : {},
+        ...columns ? initialStateForColumns(columns) : {},
+        ...initialAgState.sort ? { sort: initialAgState.sort } : {}
+      },
+      initialAgState.columnSizing
+    );
+    return {
+      store,
+      initialState: hasRestoredInitialState ? nativeInitialState : null,
+      read: () => {
+        const stored = readPageAgGridState(store);
+        return stored ? stateFromRecord(stored) : {};
+      },
+      save: (state) => {
+        if (state.colState) putPageColumns(store, state.colState);
+        const agState = agOnlyState(state);
+        if (Object.keys(agState).length) putPageAgGridState(store, agState);
+        else store.handle.remove(store.agGridNamespace);
+      },
+      clear: () => store.handle.remove(store.agGridNamespace)
+    };
+  }
+
+  // src/ag-grid/types.ts
+  function readSearchInputValue(el) {
+    return el instanceof HTMLInputElement ? el.value : "";
+  }
+  function writeSearchInputValue(el, value) {
+    if (el instanceof HTMLInputElement) {
+      el.value = value;
+    }
+  }
+  function isInfiniteRowModel(gridApi) {
+    if (!gridApi || typeof gridApi.getGridOption !== "function") return false;
+    return gridApi.getGridOption("rowModelType") === "infinite";
+  }
+
+  // src/ag-grid/host.ts
+  function isColumnSettingsHandle(value) {
+    if (!value || typeof value !== "object") return false;
+    const handle = value;
+    return typeof handle.renderSavedPresets === "function";
+  }
+  function isAgGridHostApi(value) {
+    if (!value || typeof value !== "object") return false;
+    const api = value;
+    return typeof api.getFilterModel === "function" && typeof api.addEventListener === "function";
+  }
+  var AgGridHost = class {
+    constructor(gridId, containerId, optionsVar, initialPresets, initialSearches, groupsOrder) {
+      this._themeObserverCleanup = null;
+      this._filterStateResolvedBeforeCreation = false;
+      var _a;
+      this.gridId = gridId;
+      this.containerId = containerId;
+      this.gridOptions = optionsVar != null ? optionsVar : {};
+      this._configuredInitialState = this.gridOptions.initialState;
+      if (!this.gridOptions.overlayLoadingTemplate) {
+        this.gridOptions.overlayLoadingTemplate = '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' + t("grid.loading", "Loading\u2026") + "</span></div>";
+      }
+      if (!this.gridOptions.overlayNoRowsTemplate) {
+        this.gridOptions.overlayNoRowsTemplate = '<div class="flex flex-col items-center justify-center p-6 text-gray-500 dark:text-gray-400"><svg class="w-10 h-10 mb-3 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg><span class="text-base font-medium">' + t("grid.no_rows", "No records") + "</span></div>";
+      }
+      if (!this.gridOptions.defaultColDef) {
+        this.gridOptions.defaultColDef = {};
+      }
+      this.gridOptions.enableBrowserTooltips = false;
+      this.gridOptions.tooltipShowDelay = 0;
+      if (this.gridOptions.columnDefs) {
+        this.gridOptions.columnDefs.forEach((col) => {
+          if (col.field && !col.tooltipField && !col.tooltipValueGetter) {
+            col.tooltipValueGetter = (params) => {
+              var _a2, _b, _c;
+              if (col.tooltips === false || ((_a2 = col.cellRendererParams) == null ? void 0 : _a2.tooltips) === false || ((_b = col.extra) == null ? void 0 : _b.tooltips) === false) return null;
+              if (((_c = col.cellRendererParams) == null ? void 0 : _c.suppressTooltips) === true) return null;
+              const value = isJsonRecord(params) ? params.value : void 0;
+              if (value === null || value === void 0 || value === "" || typeof value === "object") return null;
+              return String(value);
+            };
+          }
+        });
+      }
+      this.savedColPresets = initialPresets != null ? initialPresets : {};
+      this.savedQuickSearches = initialSearches != null ? initialSearches : [];
+      this.groupsOrder = groupsOrder != null ? groupsOrder : [];
+      this.gridApi = void 0;
+      this._colSettings = null;
+      this._searchText = "";
+      this._columnMeta = {};
+      this._pageStateAdapter = null;
+      if ((_a = window.GridView) == null ? void 0 : _a.byId) {
+        window.GridView.byId.register(this.gridId, this);
+      }
+    }
+    _syncColPresetsFromSettings() {
+      if (this._colSettings) {
+        this.savedColPresets = this._colSettings.savedColPresets;
+      }
+    }
+    _colOp(method) {
+      this._initColSettings();
+      const settings = this._colSettings;
+      if (!settings) return;
+      settings[method]();
+      this._syncColPresetsFromSettings();
+    }
+    _extractColumnMeta() {
+      this._columnMeta = {};
+      const defs = this.gridOptions.columnDefs;
+      if (!defs) return;
+      const walk = (list) => {
+        list.forEach((col) => {
+          var _a;
+          if (col.children) {
+            walk(col.children);
+            return;
+          }
+          const id = col.field || col.colId;
+          if (!id) return;
+          const grp = col.menuGroup || col.contextGroup || ((_a = col.cellRendererParams) == null ? void 0 : _a.menuGroup);
+          if (grp) {
+            this._columnMeta[id] = { menuGroup: grp };
+          }
+        });
+      };
+      walk(defs);
+    }
+    _getContextHooks() {
+      var _a;
+      return (_a = this.gridOptions.context) != null ? _a : {};
+    }
+    _resolveSearchInput() {
+      var _a, _b;
+      const resolver = (_b = (_a = window.GridView) == null ? void 0 : _a.AgGrid) == null ? void 0 : _b.resolveToolbarSearchInput;
+      if (typeof resolver === "function") {
+        return resolver(this.gridId);
+      }
+      const legacy = document.getElementById("ag-quick-filter-" + this.gridId);
+      return legacy instanceof HTMLInputElement ? legacy : null;
+    }
+    _collectPageState() {
+      var _a;
+      const ctx = this._getContextHooks();
+      if (typeof ctx.getPageState === "function") {
+        try {
+          return (_a = ctx.getPageState()) != null ? _a : {};
+        } catch (e) {
+          console.error("getPageState failed:", e);
+        }
+      }
+      return {};
+    }
+    _applyPageState(pageState, options) {
+      const ctx = this._getContextHooks();
+      if (typeof ctx.applyPageState === "function" && Object.keys(pageState).length) {
+        try {
+          ctx.applyPageState(pageState, options);
+        } catch (e) {
+          console.error("applyPageState failed:", e);
+        }
+      }
+    }
+    _readUrlGridParams() {
+      const params = new URLSearchParams(window.location.search);
+      const out = {};
+      const q = params.get(stateParam(this.gridId, "q"));
+      if (q !== null) {
+        out.hasQ = true;
+        out.q = q;
+      }
+      const filters = params.get(stateParam(this.gridId, "filters"));
+      if (filters !== null) {
+        out.hasFilterState = true;
+        try {
+          const parsed = JSON.parse(filters || "null");
+          if (isJsonRecord(parsed)) out.filterState = parsed;
+        } catch (error) {
+          console.warn("URL filter payload is not valid JSON:", filters, error);
+        }
+      }
+      return out;
+    }
+    _pageStateFromUrl() {
+      const ctx = this._getContextHooks();
+      const keys = ctx.urlPageStateKeys;
+      if (!Array.isArray(keys) || !keys.length) return {};
+      const params = new URLSearchParams(window.location.search);
+      const pageState = {};
+      keys.forEach((key) => {
+        var _a;
+        if (!params.has(key)) return;
+        const raw = (_a = params.get(key)) != null ? _a : "";
+        pageState[key] = raw.indexOf(",") >= 0 ? raw.split(",").map((value) => value.trim()).filter(Boolean) : raw;
+      });
+      return pageState;
+    }
+    syncBrowserUrl() {
+      var _a;
+      const ctx = this._getContextHooks();
+      const api = this.gridApi;
+      if (ctx.syncUrlState === false || !api) return;
+      const url = new URL(window.location.href);
+      const qfEl = this._resolveSearchInput();
+      const q = qfEl ? readSearchInputValue(qfEl).trim() : this._searchText;
+      const qName = stateParam(this.gridId, "q");
+      if (q) url.searchParams.set(qName, q);
+      else url.searchParams.delete(qName);
+      const filterModel = (_a = api.getFilterModel()) != null ? _a : {};
+      const filtersName = stateParam(this.gridId, "filters");
+      if (Object.keys(filterModel).length) {
+        url.searchParams.set(filtersName, JSON.stringify(filterModel));
+      } else {
+        url.searchParams.delete(filtersName);
+      }
+      const pageState = this._collectPageState();
+      const urlKeys = Array.isArray(ctx.urlPageStateKeys) ? ctx.urlPageStateKeys : Object.keys(pageState);
+      urlKeys.forEach((key) => {
+        const val = pageState[key];
+        if (val == null || val === "" || Array.isArray(val) && !val.length) {
+          url.searchParams.delete(key);
+          return;
+        }
+        if (Array.isArray(val)) url.searchParams.set(key, val.join(","));
+        else url.searchParams.set(key, String(val));
+      });
+      const next = url.pathname + url.search;
+      const current = window.location.pathname + window.location.search;
+      if (next !== current) {
+        replaceUrlPreservingState(next);
+      }
+    }
+    _readStoredGridState() {
+      var _a, _b;
+      return (_b = (_a = this._pageStateAdapter) == null ? void 0 : _a.read()) != null ? _b : {};
+    }
+    _preparePageState(gridDiv) {
+      var _a;
+      this._pageStateAdapter = prepareAgGridPageState(
+        gridDiv,
+        this.gridId,
+        this.gridOptions.initialState
+      );
+      if ((_a = this._pageStateAdapter) == null ? void 0 : _a.initialState) {
+        this.gridOptions.initialState = this._pageStateAdapter.initialState;
+      }
+    }
+    _prepareUrlInitialState() {
+      var _a, _b, _c;
+      this._filterStateResolvedBeforeCreation = false;
+      const urlParams = this._readUrlGridParams();
+      const storedFilterState = this._readStoredGridState().filterState;
+      const filterState = urlParams.hasFilterState ? (_a = urlParams.filterState) != null ? _a : {} : storedFilterState;
+      if (filterState === void 0) {
+        this._filterStateResolvedBeforeCreation = true;
+        return;
+      }
+      this.gridOptions.initialState = {
+        ...this.gridOptions.initialState,
+        filter: {
+          ...(_c = (_b = this.gridOptions.initialState) == null ? void 0 : _b.filter) != null ? _c : { filterModel: {} },
+          filterModel: filterState
+        }
+      };
+      this._filterStateResolvedBeforeCreation = true;
+    }
+    initGrid() {
+      var _a, _b, _c, _d, _e, _f, _g;
+      (_a = this._themeObserverCleanup) == null ? void 0 : _a.call(this);
+      const gridDiv = document.getElementById(this.containerId);
+      if (!gridDiv) return;
+      const applyTheme = () => {
+        const dark = isDarkTheme();
+        if (dark) {
+          gridDiv.classList.add("ag-theme-quartz-dark");
+          gridDiv.classList.remove("ag-theme-quartz");
+        } else {
+          gridDiv.classList.add("ag-theme-quartz");
+          gridDiv.classList.remove("ag-theme-quartz-dark");
+        }
+      };
+      applyTheme();
+      const observer = new MutationObserver(applyTheme);
+      observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme"] });
+      const cleanup = (event) => {
+        var _a2, _b2;
+        if (event && !(event.target instanceof Element && event.target.contains(gridDiv))) return;
+        observer.disconnect();
+        document.removeEventListener("htmx:beforeCleanupElement", cleanup);
+        this._themeObserverCleanup = null;
+        try {
+          (_b2 = (_a2 = this.gridApi) == null ? void 0 : _a2.destroy) == null ? void 0 : _b2.call(_a2);
+        } catch (error) {
+          console.error("AG Grid destroy failed:", error);
+        } finally {
+          this.gridApi = void 0;
+          this._colSettings = null;
+          this._pageStateAdapter = null;
+        }
+      };
+      this._themeObserverCleanup = cleanup;
+      document.addEventListener("htmx:beforeCleanupElement", cleanup);
+      this._extractColumnMeta();
+      this._colSettings = null;
+      this.gridOptions.initialState = this._configuredInitialState;
+      this._preparePageState(gridDiv);
+      this._prepareUrlInitialState();
+      const agGridLib = window.agGrid;
+      if (!agGridLib) {
+        (_b = this._themeObserverCleanup) == null ? void 0 : _b.call(this);
+        throw new Error("AG Grid is not loaded");
+      }
+      const urlParams = this._readUrlGridParams();
+      const quickFilter = urlParams.hasQ ? urlParams.q : this._readStoredGridState().quickFilter;
+      if (typeof quickFilter === "string") writeSearchInputValue(this._resolveSearchInput(), quickFilter);
+      this._searchText = quickFilter != null ? quickFilter : "";
+      const gridOptions = quickFilter === void 0 ? this.gridOptions : { ...this.gridOptions, quickFilterText: quickFilter };
+      let created;
+      try {
+        created = agGridLib.createGrid(gridDiv, gridOptions);
+      } catch (error) {
+        (_c = this._themeObserverCleanup) == null ? void 0 : _c.call(this);
+        throw error;
+      }
+      if (!isAgGridHostApi(created)) {
+        (_d = this._themeObserverCleanup) == null ? void 0 : _d.call(this);
+        throw new Error("AG Grid createGrid returned an invalid API");
+      }
+      this.gridApi = created;
+      this.loadState();
+      document.dispatchEvent(new CustomEvent("cm-grid-ready", { detail: { gridId: this.gridId } }));
+      window.setTimeout(() => {
+        gridDiv.classList.add("cm-ag-grid-root--ready");
+      }, 50);
+      this.gridApi.addEventListener("sortChanged", () => {
+        this.saveGridState();
+      });
+      this.gridApi.addEventListener("columnMoved", () => {
+        this.saveGridState();
+      });
+      this.gridApi.addEventListener("columnResized", (params) => {
+        const payload = params;
+        if (payload == null ? void 0 : payload.finished) this.saveGridState();
+      });
+      this.gridApi.addEventListener("filterChanged", () => {
+        this.saveGridState();
+        this.syncFilterChrome();
+        const ctx = this._getContextHooks();
+        if (typeof ctx.onFilterChange === "function") {
+          ctx.onFilterChange(this);
+        } else if (typeof ctx.onFilterChanged === "function") {
+          ctx.onFilterChanged(this);
+        }
+      });
+      this.gridApi.addEventListener("modelUpdated", () => {
+        const countEl = document.getElementById("grid-row-count-" + this.gridId);
+        if (countEl && this.gridApi) {
+          countEl.textContent = t("grid.records_label", "Records:") + " " + this.gridApi.getDisplayedRowCount();
+        }
+      });
+      this._bindInfiniteHeaderCheckbox();
+      (_g = (_f = (_e = window.GridView) == null ? void 0 : _e.AgGrid) == null ? void 0 : _f.syncExportLinks) == null ? void 0 : _g.call(_f, this.gridId);
+    }
+    _bindInfiniteHeaderCheckbox() {
+      const gridDiv = document.getElementById(this.containerId);
+      if (!gridDiv || !this.gridApi) return;
+      const api = this.gridApi;
+      const colDefs = api.getColumnDefs();
+      const hasCheckbox = colDefs == null ? void 0 : colDefs.some(
+        (c) => "checkboxSelection" in c && c.checkboxSelection === true
+      );
+      if (!hasCheckbox) return;
+      const syncHeaderCheckbox = () => {
+        const wrapper = gridDiv.querySelector(".ag-header-cell[col-id] .ag-header-select-all");
+        if (!wrapper) return;
+        wrapper.classList.remove("ag-hidden");
+        wrapper.removeAttribute("aria-hidden");
+        const input = wrapper.querySelector("input[type='checkbox']");
+        if (!input || input.dataset.cmInfiniteBound) return;
+        input.dataset.cmInfiniteBound = "1";
+        wrapper.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const selected = api.getSelectedRows().length;
+          const nextState = selected === 0;
+          api.forEachNode((node) => {
+            if (node.data) node.setSelected(nextState);
+          });
+        });
+      };
+      const updateHeaderCheckboxState = () => {
+        const selected = api.getSelectedRows().length;
+        const wrapper = gridDiv.querySelector(".ag-header-cell[col-id] .ag-header-select-all");
+        const input = wrapper == null ? void 0 : wrapper.querySelector("input[type='checkbox']");
+        if (!wrapper || !input) return;
+        if (selected === 0) {
+          input.checked = false;
+          input.indeterminate = false;
+          wrapper.classList.remove("ag-checked");
+        } else {
+          input.checked = true;
+          input.indeterminate = false;
+          wrapper.classList.add("ag-checked");
+        }
+      };
+      api.addEventListener("selectionChanged", updateHeaderCheckboxState);
+      window.setTimeout(syncHeaderCheckbox, 100);
+      api.addEventListener("modelUpdated", syncHeaderCheckbox);
+    }
+    loadState(options = {}) {
+      var _a, _b, _c;
+      const api = this.gridApi;
+      if (!api) return;
+      const state = this._readStoredGridState();
+      const urlParams = this._readUrlGridParams();
+      const urlPageState = this._pageStateFromUrl();
+      const filterState = urlParams.hasFilterState ? urlParams.filterState : state.filterState;
+      if (this._filterStateResolvedBeforeCreation) {
+        this._filterStateResolvedBeforeCreation = false;
+      } else {
+        api.setFilterModel(filterState != null ? filterState : null);
+      }
+      const qsInput = this._resolveSearchInput();
+      if (urlParams.hasQ) {
+        const urlQ = (_a = urlParams.q) != null ? _a : "";
+        writeSearchInputValue(qsInput, urlQ);
+        this._searchText = urlQ;
+      } else if (typeof state.quickFilter === "string") {
+        writeSearchInputValue(qsInput, state.quickFilter);
+        this._searchText = state.quickFilter;
+      }
+      if (!isInfiniteRowModel(api) && (urlParams.hasQ || typeof state.quickFilter === "string")) {
+        api.setGridOption("quickFilterText", this._searchText);
+      }
+      this.syncSearchToolbarUi();
+      const pageState = Object.keys(urlPageState).length ? { ...(_b = state.pageState) != null ? _b : {}, ...urlPageState } : (_c = state.pageState) != null ? _c : {};
+      this._applyPageState(pageState, {
+        fromUrl: Object.keys(urlPageState).length > 0
+      });
+      if (options.reloadInfinite && isInfiniteRowModel(api)) {
+        api.purgeInfiniteCache();
+      }
+    }
+    reapplyPersistedState() {
+      if (!this.gridApi) return;
+      this.loadState({ reloadInfinite: true });
+    }
+    saveGridState() {
+      const api = this.gridApi;
+      if (!api) return;
+      const qfEl = this._resolveSearchInput();
+      const state = {
+        colState: api.getColumnState(),
+        filterState: api.getFilterModel(),
+        quickFilter: qfEl ? readSearchInputValue(qfEl) : this._searchText,
+        pageState: this._collectPageState()
+      };
+      if (this._pageStateAdapter) {
+        this._pageStateAdapter.save(state);
+      }
+      this.syncBrowserUrl();
+      document.dispatchEvent(new CustomEvent("cm-grid-state-change", { detail: { gridId: this.gridId } }));
+    }
+    _initColSettings() {
+      if (this._colSettings) return;
+      const api = this.gridApi;
+      const gridView = window.GridView;
+      if (!api || !(gridView == null ? void 0 : gridView.createColumnSettings) || !gridView.createAgGridColumnAdapter) return;
+      const ctx = this._getContextHooks();
+      const created = gridView.createColumnSettings(
+        this.gridId,
+        gridView.createAgGridColumnAdapter(api, this._columnMeta),
+        {
+          groupsOrder: this.groupsOrder,
+          initialPresets: this.savedColPresets,
+          preferencesUrl: pageConfig().preferencesUrl,
+          pageStateRoot: document.getElementById(this.containerId),
+          initialState: api.getColumnState(),
+          onStateChange: () => {
+            this.saveGridState();
+          }
+        }
+      );
+      if (!isColumnSettingsHandle(created)) return;
+      this._colSettings = created;
+      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(this.gridId) + '"]').forEach((link) => {
+        if (!(link instanceof HTMLElement)) return;
+        if (link.dataset.cmExportClickBound) return;
+        link.dataset.cmExportClickBound = "1";
+        link.addEventListener("click", () => {
+          var _a;
+          (_a = this._colSettings) == null ? void 0 : _a.syncExportLinks();
+        });
+      });
+    }
+    toggleColSelector() {
+      this._colOp("toggleColSelector");
+    }
+    openColSelectorModal() {
+      this._colOp("openColSelectorModal");
+    }
+    closeColSelectorModal() {
+      this._colOp("closeColSelectorModal");
+    }
+    resetColumnsToDefault() {
+      this._colOp("resetColumnsToDefault");
+    }
+    buildColCheckboxes() {
+      this._colOp("buildColCheckboxes");
+    }
+    mountColumnSettings(container) {
+      var _a;
+      this._initColSettings();
+      (_a = this._colSettings) == null ? void 0 : _a.mountColumnSettings(container);
+    }
+    buildColOrderList() {
+      this._colOp("buildColOrderList");
+    }
+    renderSavedPresets() {
+      this._initColSettings();
+      const settings = this._colSettings;
+      if (!settings) return;
+      settings.savedColPresets = this.savedColPresets;
+      settings.renderSavedPresets();
+    }
+    saveCurrentPreset() {
+      this._colOp("saveCurrentPreset");
+    }
+    saveColPresetsToServer() {
+      this._initColSettings();
+      const settings = this._colSettings;
+      if (!settings) return;
+      settings.savedColPresets = this.savedColPresets;
+      settings.saveColPresetsToServer();
+      this._syncColPresetsFromSettings();
+    }
+    syncSearchToolbarUi() {
+      const el = this._resolveSearchInput();
+      const wrap = el == null ? void 0 : el.closest("[data-cm-toolbar-search-root]");
+      if (!wrap) return;
+      const val = readSearchInputValue(el).trim();
+      const clearBtn = wrap.querySelector(".cm-toolbar-search-clear");
+      if (clearBtn) clearBtn.classList.toggle("is-visible", val.length > 0);
+      const saveBtn = wrap.querySelector(
+        '.cm-toolbar-search-action--save, [data-cm-grid-action="saveSearch"]'
+      );
+      if (saveBtn) {
+        saveBtn.classList.toggle("is-active", !!(val && this.savedQuickSearches.includes(val)));
+      }
+    }
+    reloadData() {
+      var _a, _b;
+      const api = this.gridApi;
+      if (!api) return;
+      const el = this._resolveSearchInput();
+      this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
+      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
+      this.syncFilterChrome();
+      this.saveGridState();
+      if (isInfiniteRowModel(api)) {
+        api.purgeInfiniteCache();
+      }
+      const ctx = this._getContextHooks();
+      if (typeof ctx.onDataReload === "function") {
+        ctx.onDataReload(this);
+      } else if (typeof ((_b = (_a = window.GridView) == null ? void 0 : _a.AgGrid) == null ? void 0 : _b.syncExportLinks) === "function") {
+        window.GridView.AgGrid.syncExportLinks(this.gridId);
+      }
+    }
+    onQuickFilterChanged() {
+      if (!this.gridApi) return;
+      const el = this._resolveSearchInput();
+      this._searchText = readSearchInputValue(el);
+      this.reloadData();
+    }
+    clearSearch() {
+      const el = this._resolveSearchInput();
+      const wasEmpty = this._searchText.trim() === "";
+      writeSearchInputValue(el, "");
+      this._searchText = "";
+      const url = new URL(window.location.href);
+      const qName = stateParam(this.gridId, "q");
+      if (url.searchParams.has(qName)) {
+        url.searchParams.delete(qName);
+        replaceUrlPreservingState(url);
+      }
+      if (wasEmpty && this.gridApi) {
+        this.gridApi.setFilterModel(null);
+      }
+      this.syncSearchToolbarUi();
+      this.reloadData();
+    }
+    setRowData(data) {
+      var _a;
+      (_a = this.gridApi) == null ? void 0 : _a.setGridOption("rowData", data);
+    }
+    showLoading() {
+      var _a;
+      (_a = this.gridApi) == null ? void 0 : _a.showLoadingOverlay();
+    }
+    hideOverlay() {
+      var _a;
+      (_a = this.gridApi) == null ? void 0 : _a.hideOverlay();
+    }
+    setQuickFilter(text) {
+      const api = this.gridApi;
+      if (!api) return;
+      const input = this._resolveSearchInput();
+      writeSearchInputValue(input, text);
+      this._searchText = text;
+      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", text);
+      this.syncSearchToolbarUi();
+      this.saveGridState();
+      if (isInfiniteRowModel(api)) {
+        api.purgeInfiniteCache();
+      }
+    }
+    clearAllFilters(options = {}) {
+      const api = this.gridApi;
+      if (!api) return;
+      api.setFilterModel(null);
+      writeSearchInputValue(this._resolveSearchInput(), "");
+      this._searchText = "";
+      if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", "");
+      if (options.replaceUrl !== false) {
+        const url = new URL(window.location.href);
+        clearFilterState(url.searchParams, this.gridId);
+        replaceUrlPreservingState(url);
+      }
+      if (this._pageStateAdapter) {
+        this._pageStateAdapter.clear();
+      }
+      this.syncSearchToolbarUi();
+      document.dispatchEvent(new CustomEvent("cm-grid-state-change", { detail: { gridId: this.gridId } }));
+      if (options.purgeInfiniteCache !== false && isInfiniteRowModel(api)) {
+        api.purgeInfiniteCache();
+      }
+    }
+    hasActiveFilters() {
+      var _a, _b;
+      const model = (_b = (_a = this.gridApi) == null ? void 0 : _a.getFilterModel()) != null ? _b : {};
+      if (Object.keys(model).length) return true;
+      if (this._searchText.trim().length > 0) return true;
+      return hasFilterStateInUrl(this.gridId);
+    }
+    syncFilterChrome() {
+      this.syncSearchToolbarUi();
+      const active = this.hasActiveFilters();
+      const esc = cssEscape(this.gridId);
+      document.querySelectorAll(
+        '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
+      ).forEach((btn) => btn.classList.toggle("is-hidden", !active));
+    }
+    applyUrlSearchFilter() {
+      const queryQ = searchInUrl(this.gridId);
+      if (queryQ && this._searchText !== queryQ) {
+        this.setQuickFilter(queryQ);
+      }
+    }
+  };
+  function installAgGridHost(gv5) {
+    var _a;
+    gv5.AgGrid = (_a = gv5.AgGrid) != null ? _a : {};
+    if (typeof gv5.AgGrid.Host !== "undefined") return;
+    gv5.AgGrid.Host = AgGridHost;
+  }
+
+  // src/ag-grid-host.ts
+  var gv = window.GridView = window.GridView || {};
+  installAgGridHost(gv);
+
+  // src/ag-grid/tooltip.ts
+  var AgGridTooltip = class {
+    init(params) {
+      const eGui = document.createElement("div");
+      const value = params.value;
+      const val = value === null || value === void 0 || typeof value === "object" ? "" : String(value).trim();
+      eGui.className = "cm-ellipsis-tip cm-ellipsis-tip--floating";
+      if (!val) {
+        eGui.style.display = "none";
+      } else {
+        eGui.textContent = val;
+      }
+      this.eGui = eGui;
+    }
+    getGui() {
+      return this.eGui;
+    }
+  };
+  function installAgGridTooltip(gv5) {
+    var _a;
+    gv5.AgGrid = (_a = gv5.AgGrid) != null ? _a : {};
+    gv5.AgGrid.Tooltip = AgGridTooltip;
+  }
+
+  // src/ag-grid-tooltip.ts
+  var gv2 = window.GridView = window.GridView || {};
+  installAgGridTooltip(gv2);
+
   // src/grid-view/set-filter-panel.ts
   function formatValueCount(template, count) {
     return template.replace("%(count)s", String(count));
@@ -2228,17 +2265,14 @@
     /** Server-side filter dictionary, or null when the panel must use client values. */
     async _fetchDictionary(dictUrl, gridId, qfLower) {
       try {
-        const qs = window.location.search;
         const sep = dictUrl.includes("?") ? "&" : "?";
         let fetchUrl = dictUrl + sep + "field=" + encodeURIComponent(this.field);
         if (gridId) fetchUrl += "&grid=" + encodeURIComponent(gridId);
-        if (qs.length > 1) {
-          const urlParams = new URLSearchParams(qs);
-          urlParams.delete("q");
-          const extra = urlParams.toString();
-          if (extra) fetchUrl += "&" + extra;
-        }
-        if (qfLower) fetchUrl += "&q=" + encodeURIComponent(qfLower);
+        const query = serverQuery(gridId, window.location.search);
+        query.delete(SERVER_PARAMS.q);
+        if (qfLower) query.set(SERVER_PARAMS.q, qfLower);
+        const extra = query.toString();
+        if (extra) fetchUrl += "&" + extra;
         const response = await fetch(fetchUrl);
         const data = response.ok ? await response.json() : null;
         if (!isDictionaryResponse(data)) {

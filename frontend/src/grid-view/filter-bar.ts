@@ -25,6 +25,7 @@ import {
   selectedFilterValues,
   filterNavigateHref,
   buildFilterUrl,
+  serverQuery,
   withActiveTableColumns,
   MS_VALUE_CHECKBOX,
   type FilterState,
@@ -242,6 +243,15 @@ function facetParamSignature(urlString: string, params: readonly string[]): stri
     .join("\u001e");
 }
 
+/** The page address with the state of the table of ``bar`` under the names that the server reads. */
+function facetsPageUrl(bar: HTMLElement, pageUrl: string): URL {
+  const url = new URL(pageUrl, window.location.origin);
+  const gridId =
+    asHTMLElement(bar.closest(".cm-filters, .cm-toolbar-unified"))?.dataset.target || resolveToolbarGridId(bar);
+  url.search = serverQuery(gridId, url.search).toString();
+  return url;
+}
+
 function shouldRefreshFacetsForTransition(
   bar: HTMLElement,
   currentUrl: string,
@@ -250,11 +260,12 @@ function shouldRefreshFacetsForTransition(
   if (activeFacetRefreshController) return true;
   const params = declaredFacetParams(bar);
   if (!params.length) return true;
-  return facetParamSignature(currentUrl, params) !== facetParamSignature(nextUrl, params);
+  const signature = (url: string): string => facetParamSignature(facetsPageUrl(bar, url).href, params);
+  return signature(currentUrl) !== signature(nextUrl);
 }
 
 function resolveFacetsFetchUrl(bar: HTMLElement, pageUrl: string): URL {
-  const pageRequestUrl = new URL(pageUrl, window.location.origin);
+  const pageRequestUrl = facetsPageUrl(bar, pageUrl);
   if (pageRequestUrl.origin !== window.location.origin) {
     throw new Error("Facet refresh requires the current page origin");
   }

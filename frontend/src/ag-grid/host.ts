@@ -2,6 +2,7 @@ import { t } from "../grid-view/i18n";
 import { pageConfig } from "../grid-view/page-config";
 import type { ColumnMetaInput, StoredColumnPreset } from "../column-settings/types";
 import { isJsonRecord } from "../column-settings/page-state";
+import { clearFilterState, hasFilterStateInUrl, searchInUrl, stateParam } from "../grid-view/filter-url";
 import {
   prepareAgGridPageState,
   type AgGridPageStateAdapter,
@@ -193,13 +194,14 @@ export class AgGridHost implements GridHandle {
   _readUrlGridParams(): UrlGridParams {
     const params = new URLSearchParams(window.location.search);
     const out: UrlGridParams = {};
-    if (params.has("q")) {
+    const q = params.get(stateParam(this.gridId, "q"));
+    if (q !== null) {
       out.hasQ = true;
-      out.q = params.get("q") ?? "";
+      out.q = q;
     }
-    if (params.has("filters")) {
+    const filters = params.get(stateParam(this.gridId, "filters"));
+    if (filters !== null) {
       out.hasFilterState = true;
-      const filters = params.get("filters");
       try {
         const parsed: unknown = JSON.parse(filters || "null");
         if (isJsonRecord(parsed)) out.filterState = parsed;
@@ -237,14 +239,16 @@ export class AgGridHost implements GridHandle {
     const url = new URL(window.location.href);
     const qfEl = this._resolveSearchInput();
     const q = qfEl ? readSearchInputValue(qfEl).trim() : this._searchText;
-    if (q) url.searchParams.set("q", q);
-    else url.searchParams.delete("q");
+    const qName = stateParam(this.gridId, "q");
+    if (q) url.searchParams.set(qName, q);
+    else url.searchParams.delete(qName);
 
     const filterModel = api.getFilterModel() ?? {};
+    const filtersName = stateParam(this.gridId, "filters");
     if (Object.keys(filterModel).length) {
-      url.searchParams.set("filters", JSON.stringify(filterModel));
+      url.searchParams.set(filtersName, JSON.stringify(filterModel));
     } else {
-      url.searchParams.delete("filters");
+      url.searchParams.delete(filtersName);
     }
 
     const pageState = this._collectPageState();
@@ -394,6 +398,7 @@ export class AgGridHost implements GridHandle {
       }
     });
     this._bindInfiniteHeaderCheckbox();
+    window.GridView?.AgGrid?.syncExportLinks?.(this.gridId);
   }
 
   _bindInfiniteHeaderCheckbox(): void {
@@ -638,8 +643,9 @@ export class AgGridHost implements GridHandle {
     writeSearchInputValue(el, "");
     this._searchText = "";
     const url = new URL(window.location.href);
-    if (url.searchParams.has("q")) {
-      url.searchParams.delete("q");
+    const qName = stateParam(this.gridId, "q");
+    if (url.searchParams.has(qName)) {
+      url.searchParams.delete(qName);
       replaceUrlPreservingState(url);
     }
     if (wasEmpty && this.gridApi) {
@@ -685,7 +691,7 @@ export class AgGridHost implements GridHandle {
 
     if (options.replaceUrl !== false) {
       const url = new URL(window.location.href);
-      ["q", "filters", "col_q"].forEach((key) => url.searchParams.delete(key));
+      clearFilterState(url.searchParams, this.gridId);
       replaceUrlPreservingState(url);
     }
     if (this._pageStateAdapter) {
@@ -702,10 +708,7 @@ export class AgGridHost implements GridHandle {
     const model = this.gridApi?.getFilterModel() ?? {};
     if (Object.keys(model).length) return true;
     if (this._searchText.trim().length > 0) return true;
-    const params = new URLSearchParams(window.location.search);
-    return ["q", "filters", "col_q"].some(
-      (key) => (params.get(key) || "").trim().length > 0,
-    );
+    return hasFilterStateInUrl(this.gridId);
   }
 
   syncFilterChrome(): void {
@@ -721,7 +724,7 @@ export class AgGridHost implements GridHandle {
   }
 
   applyUrlSearchFilter(): void {
-    const queryQ = new URLSearchParams(window.location.search).get("q");
+    const queryQ = searchInUrl(this.gridId);
     if (queryQ && this._searchText !== queryQ) {
       this.setQuickFilter(queryQ);
     }

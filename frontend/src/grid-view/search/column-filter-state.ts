@@ -14,7 +14,7 @@ function asRoot(scope: Scope): Document | Element {
   return scope && "querySelector" in scope ? scope : document;
 }
 
-function isStringRecord(value: unknown): value is Record<string, unknown> {
+export function isStringRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -49,24 +49,6 @@ export function serializeColumnFilters(scope: Scope): string {
     if (entry) out[key] = entry;
   });
   return JSON.stringify(out);
-}
-
-export function parseColumnFiltersFromUrl(): FilterState {
-  const raw = new URLSearchParams(window.location.search).get("col_q");
-  if (!raw) return {};
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isStringRecord(parsed)) return {};
-    const out: FilterState = {};
-    Object.entries(parsed).forEach(([key, val]) => {
-      const entry = parseColumnFilterEntry(val);
-      if (entry) out[key] = serializeColumnFilterEntry(entry);
-    });
-    return out;
-  } catch (error) { // allow-discard: the table opens unfiltered; reported
-    console.warn("col_q URL payload is not valid JSON:", raw, error);
-    return {};
-  }
 }
 
 export function tableFilterShell(el: Element | null | undefined): Element | null | undefined {

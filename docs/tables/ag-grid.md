@@ -33,8 +33,18 @@ GridViewTable(
 
 The render emits the container `#cm-ag-grid-container-<id>` and a JSON boot config; the runtime
 loads the AG Grid assets and creates the grid. With a `datasource` the grid uses the infinite row
-model; without one it uses the client-side row model and the host supplies the row data.
-The endpoint is read with `GET`. Rows need an `id` key.
+model, reads the endpoint with `GET`, and needs an `id` in every row.
+
+Without a `datasource` the grid shows the rows of the table, or else those given to the render function, and
+searches, filters, and sorts them in the browser. The page then contains these rows, but only the fields that a
+column reads: its `field`, `<field>_currency`, `<field>__…`, and fields that its `extra` names. A renderer that
+needs another field needs a hidden column for it. Without rows, and for a table with `columns_var` or a
+`column_source`, the page supplies them with `GridView.byId.get(id).setRowData(rows)`.
+
+The page address keeps the search as `q` and the filters as `filters`. In a spec with several tables an AG Grid
+table uses `<table id>.q` and `<table id>.filters`, so that each table keeps its own. Requests for data,
+filter values, exports, and facets that refresh in place always use the plain names; a request for the page itself
+has the names of the page address. An export action outside a toolbar needs `target="<table id>"` for this.
 
 | `GridViewTable.extra` key | Default | Effect |
 |---------------------------|---------|--------|
@@ -458,7 +468,7 @@ the `grid_prefs` route when the host provides that endpoint.
 
 | State | Source order |
 |-------|--------------|
-| Quick search | URL `?q=` → browser-local page state |
+| Quick search | URL `?q=`, or `?<table id>.q=` in a spec with several tables → browser-local page state |
 | AG filters | URL `?filters=` → browser-local page state |
 | Host URL state | Host URL value → host page-state namespace |
 

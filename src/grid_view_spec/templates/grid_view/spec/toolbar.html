@@ -193,7 +193,7 @@
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
             title="{{ host.translate('export.' ~ action.format) | e }}"
             data-cm-export-sync="1"
-            data-cm-grid-id="{{ block.target or '' | e }}"
+            data-cm-grid-id="{{ (action.target or block.target or resolved.extra.get('pref_grid_id', '')) | e }}"
             {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >
@@ -257,7 +257,7 @@
             role="menuitem"
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
             data-cm-export-sync="1"
-            data-cm-grid-id="{{ block.target or '' | e }}"
+            data-cm-grid-id="{{ (action.target or block.target or resolved.extra.get('pref_grid_id', '')) | e }}"
             {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >

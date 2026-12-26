@@ -1240,8 +1240,18 @@ GridViewTable(
 
 The render emits the container `#cm-ag-grid-container-<id>` and a JSON boot config; the runtime
 loads the AG Grid assets and creates the grid. With a `datasource` the grid uses the infinite row
-model; without one it uses the client-side row model and the host supplies the row data.
-The endpoint is read with `GET`. Rows need an `id` key.
+model, reads the endpoint with `GET`, and needs an `id` in every row.
+
+Without a `datasource` the grid shows the rows of the table, or else those given to the render function, and
+searches, filters, and sorts them in the browser. The page then contains these rows, but only the fields that a
+column reads: its `field`, `<field>_currency`, `<field>__…`, and fields that its `extra` names. A renderer that
+needs another field needs a hidden column for it. Without rows, and for a table with `columns_var` or a
+`column_source`, the page supplies them with `GridView.byId.get(id).setRowData(rows)`.
+
+The page address keeps the search as `q` and the filters as `filters`. In a spec with several tables an AG Grid
+table uses `<table id>.q` and `<table id>.filters`, so that each table keeps its own. Requests for data,
+filter values, exports, and facets that refresh in place always use the plain names; a request for the page itself
+has the names of the page address. An export action outside a toolbar needs `target="<table id>"` for this.
 
 | `GridViewTable.extra` key | Default | Effect |
 |---------------------------|---------|--------|
@@ -1665,7 +1675,7 @@ the `grid_prefs` route when the host provides that endpoint.
 
 | State | Source order |
 |-------|--------------|
-| Quick search | URL `?q=` → browser-local page state |
+| Quick search | URL `?q=`, or `?<table id>.q=` in a spec with several tables → browser-local page state |
 | AG filters | URL `?filters=` → browser-local page state |
 | Host URL state | Host URL value → host page-state namespace |
 
@@ -1856,7 +1866,8 @@ null
 
 A cell whose value is a list holds several values: one of them is enough for a match, and an empty list is an
 empty cell. The items of a `chip` column count by their shown text. The checklist compares the texts of the
-cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. There zero counts as empty.
+cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. `45` and `true`, the texts of
+a browser that reads these cells from JSON, choose the same cells. There zero counts as empty.
 
 `GridViewFilterState` values of a `set` filter in Python always name both keys, for example
 `{"values": ["Open"], "match": "exact"}`.
@@ -2902,6 +2913,7 @@ doc_type: guide
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
 - The core bundle boots the page: remove your own `GridView.bootScope()` call at page load, and do not load it with `async`.
 - `gridviewspec-ag-grid-cdn.js` is gone → `gridviewspec-ag-grid.min.js`.
+- In a spec with several tables an AG Grid table reads `<table id>.q` and `<table id>.filters` from the page address: change your links to such pages. Requests to the server, and specs with one table, keep `q` and `filters`.
 
 ### Breaking: installation and MCP
 
@@ -2922,6 +2934,9 @@ doc_type: guide
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.
 - The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- Two AG Grid tables on one page keep their own search and filters after a reload.
+- An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
+- A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
 - A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.

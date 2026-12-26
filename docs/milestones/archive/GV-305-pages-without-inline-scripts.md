@@ -2,7 +2,7 @@
 id: GV-305
 title: Pages without inline scripts
 doc_type: contract
-status: planned
+status: completed
 owners:
 - src/grid_view_spec/templates/
 - src/grid_view_spec/static/

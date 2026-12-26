@@ -2,7 +2,7 @@
 id: GV-304
 title: MCP server without third-party packages
 doc_type: contract
-status: planned
+status: completed
 owners:
 - src/grid_view_spec/mcp/
 - src/grid_view_spec/validate/

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import TypedDict
 
-from grid_view_spec.search.column_meta import column_filter_wire
 from grid_view_spec.types.json import JsonObject, json_attr
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewColumnGroup, GridViewTable
 
@@ -21,17 +20,17 @@ class ColumnSettingsMeta(TypedDict, total=False):
     menuGroup: str
     exportable: bool
     columnFilter: str
-    filterMatch: str
     isGroup: bool
     columnKeys: list[str]
     leafMeta: dict[str, ColumnSettingsLeafMeta]
 
 
-def _filter_match_wire(column: GridViewColumn) -> str:
-    raw = column.extra.get("filter_match", "exact")
-    if isinstance(raw, str) and raw:
-        return raw
-    return "exact"
+def column_filter_wire(column: GridViewColumn) -> str:
+    """Kind of the filter control in the header; ``nosearch`` has none."""
+    if column.filter is None:
+        return "default" if column.searchable else "nosearch"
+    kinds = {"set": "list", "number": "numeric", "text": "text"}
+    return kinds.get(column.filter.type, "default")
 
 
 def _column_meta_entry(column: GridViewColumn) -> ColumnSettingsMeta:
@@ -42,7 +41,6 @@ def _column_meta_entry(column: GridViewColumn) -> ColumnSettingsMeta:
         "menuGroup": column.menu_group,
         "exportable": column.exportable,
         "columnFilter": column_filter_wire(column),
-        "filterMatch": _filter_match_wire(column),
         "isGroup": False,
     }
 

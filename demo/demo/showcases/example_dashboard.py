@@ -16,10 +16,11 @@ import inspect
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.utils.translation import gettext as _
 from grid_view_spec import GridViewSpec, validate_spec
-from grid_view_spec.search.engine import match_toolbar_query
+from grid_view_spec.search import parse_query, select_rows
 from grid_view_spec.search.facets import apply_faceted_options, compute_row_facets
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.content import (
@@ -68,6 +69,7 @@ FACET_PARAMS: tuple[str, ...] = ("region", "status", "category", "channel")
 # Search covers the columns the order list shows by default, so an export of the
 # same query (the export re-applies ``q`` to the exported columns) returns the same rows.
 SEARCH_FIELDS: tuple[str, ...] = ("number", "date", "customer", "region", "product", "status")
+_SEARCH_TABLE = GridViewTable(id="orders", columns=tuple(GridViewColumn(id=key, label=key) for key in SEARCH_FIELDS))
 PAGE_SIZES: tuple[int, ...] = (10, 25, 50)
 
 CHANNEL_COLORS = {"Wholesale": "#d9803f", "Online": "#4a86cf", "Retail": "#3aa574"}
@@ -96,21 +98,13 @@ def selected_values(request: HttpRequest, name: str) -> tuple[str, ...]:
     return tuple(value for item in request.GET.getlist(name) for value in item.split(",") if value)
 
 
-def matches_query(row: Mapping[str, object], query: str) -> bool:
-    if not query:
-        return True
-    cells = {key: str(row[key]) for key in SEARCH_FIELDS}
-    return match_toolbar_query(" ".join(cells.values()), query, cells=tuple(cells.values()), cells_by_key=cells)
-
-
 def filter_orders(
     orders: Sequence[dict], selections: Selections, query: str, *, exclude: str | None = None
 ) -> tuple[dict, ...]:
     """Apply every active facet and the search; ``exclude`` skips one facet (exclude-own)."""
     active = [(param, values) for param, values in selections.items() if values and param != exclude]
-    return tuple(
-        row for row in orders if all(row[param] in values for param, values in active) and matches_query(row, query)
-    )
+    selected = [row for row in orders if all(row[param] in values for param, values in active)]
+    return select_rows(selected, parse_query(_SEARCH_TABLE, {"q": query}, locale=settings.LANGUAGE_CODE))
 
 
 def order_filter_schema(params: Sequence[str] = FACET_PARAMS) -> tuple[GridViewFilter, ...]:

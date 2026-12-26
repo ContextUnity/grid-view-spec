@@ -1,6 +1,8 @@
 /** What the host tells the runtime, as JSON data: a page needs no inline script. */
 export interface PageConfig {
   preferencesUrl?: string;
+  /** How numbers in stored texts are written; not the language of the visitor. */
+  locale?: string;
   /** Translations by dotted key. */
   i18n?: Record<string, string>;
   agGridCdn?: string;

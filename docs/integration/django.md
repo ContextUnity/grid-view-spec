@@ -158,15 +158,15 @@ The first argument is the spec `id`. The view renders one block as an HTML fragm
 
 ## Rows for AG Grid
 
-`parse_infinite_params(request)` from `grid_view_spec.backends.django.ag_grid.server` reads the
-range, filters, and sort of a row request. It raises `BadRequest`, which Django answers with `400`,
+`parse_infinite_params(request, table)` from `grid_view_spec.backends.django.ag_grid` reads the
+range, search, filters, and sort of a row request; see [AG Grid rows](../tables/ag-grid.md#python-rows-from-a-queryset). It raises `BadRequest`, which Django answers with `400`,
 for a negative or reversed range, for more than 1000 rows, for an `endRow` above 2147483647, and for
-filter or sort JSON that is invalid or nested too deeply. `max_page_size` changes the row limit. Code
+invalid filter or sort JSON. `max_page_size` changes the row limit. Code
 that needs all rows, such as an export, must not send a range through this parser.
 
 ## Settings
 
-`manage.py check` reports a setting that has a new name, and an unknown engine.
+`manage.py check` reports a setting that has a new name, an unknown engine, and a wrong row limit.
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
@@ -178,6 +178,7 @@ that needs all rows, such as an export, must not send a range through this parse
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `"31.3.4"` | Version in the default stylesheet URLs when a CDN script URL is set; does not change the script |
 | `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | jsDelivr | ECharts script URL |
 | `GRID_VIEW_SPEC_ECHARTS_VERSION` | `"5.5.1"` | Version in the default ECharts URL |
+| `GRID_VIEW_SPEC_MAX_ROWS` | `1000000` | Most rows that an [export](../export/page-pattern.md#rows-of-an-export) reads from a queryset; `None` for no limit |
 | `GRID_VIEW_SPEC_PDF_ENGINE` | `"weasyprint"` | [PDF export](../export/pdf.md) engine |
 | `GRID_VIEW_SPEC_XLSX_ENGINE` | `"xlsxwriter"` | [XLSX export](../export/xlsx.md) engine; `"openpyxl"` is the alternative |
 

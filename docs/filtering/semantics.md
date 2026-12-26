@@ -2,8 +2,7 @@
 
 Toolbar search and column filters share one expression syntax. The browser engine
 (`frontend/src/grid-view/search/`) and the Python engine (`grid_view_spec.search`) implement it. A Django queryset
-supports the toolbar syntax when the search receives the table columns; see
-[Server filtering](server.md#toolbar-search-q).
+gives the same rows, with [a few differences](server.md#differences-from-rows-in-memory).
 
 ## Search profiles
 
@@ -17,8 +16,9 @@ supports the toolbar syntax when the search receives the table columns; see
 | `list` | `type="set"` | value checklist |
 | `nosearch` | `None` with `searchable=False` | no filter control |
 
-The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query
-with syntax outside the profile is not applied: a `numeric` column takes `=20`, not a plain `20`.
+The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query with syntax
+outside the profile is not applied and hides no row. On the server a column of type `number` or `currency` without
+a `text` filter has the `numeric` profile too, and a plain `20` means `=20`; the browser takes only `=20`.
 
 ## Filter channels
 
@@ -39,7 +39,40 @@ host loader before rows, KPIs, charts, and exports are built.
 3. Toolbar `q` on the row
 
 The simple table applies `col_q` and then `q` in the browser. Server rendering and export of a simple
-table do the same through `grid_view_spec.search.row_filter.filter_rows_for_export`.
+table do the same with one plan:
+
+```python
+from grid_view_spec.search import parse_query, select_rows
+
+plan = parse_query(table, {"q": "beds:>10", "col_q": '{"city": {"values": ["Lviv"]}}'}, locale="uk")
+rows = select_rows(rows, plan)
+```
+
+`parse_query` reads `q`, the column filters, and `sort` once; `select_rows` filters and sorts rows of dictionaries.
+`plan.without("city")` leaves out the filter of one column, for the list of its values.
+
+| `plan.state` | Meaning |
+|--------------|---------|
+| `ready` | Every part of the query applies |
+| `incomplete` | A part is still being typed (`>`, `10..`, `"abc`, `beds:`) and is left out |
+| `not_allowed` | A column filter does not fit the type of its column, such as text on a number, and is left out |
+
+A value that no user can type, such as broken JSON or a list in place of text, raises `InvalidQueryError`. The package answers it with status 400.
+
+## Sorting
+
+`sort` is a JSON list as AG Grid sends it: `[{"colId": "price", "sort": "desc"}]`. `select_rows` applies every
+column in the list, so rows that are equal in the first one follow the second one. Unknown columns and columns with
+`sortable=False` are ignored, and so is a `sort` parameter that is not a JSON list. Numbers come before texts, equal rows keep their order, and empty cells are last in both directions.
+In a number or currency column a cell with one number sorts by it, as the search reads it: `900 грн` stands before
+`1 200 грн`. In every other column groups of digits compare one after another as whole numbers: `3.9` stands before
+`3.10`, and `A-2` before `A-10`.
+Letters follow the default order of the Unicode Collation Algorithm for every language, without regard to case.
+Only the first 200 characters of a text are compared.
+Rows of a section stay in it.
+
+A date sorts right as a `date` value or as ISO text. A text such as `03.05.2024` sorts by its day, so give the
+row the ISO date in `<field>__sort_val`. For an amount, `<field>__sort_val` is a number, not a text.
 
 ## Toolbar search (`q`)
 
@@ -65,6 +98,22 @@ Grid column filter.
 Column scope is toolbar-only: `beds:10..20` limits that term to columns whose label matches.
 Column popovers do not use `:` scoping because they are already bound to one column.
 
+## Numbers in cells
+
+Server tables, KPIs, charts, and the Python search read the number in a cell by one rule:
+
+- Spaces between groups of three digits separate thousands: `1 234,56`.
+- When a comma and a point are both present, the last one is the decimal separator.
+- One separator alone is decimal. Only when the locale of the number groups with it and exactly three digits
+  follow does it separate thousands: `1.234` is 1234 for `de-DE`. The locale is the column's
+  `CurrencyFormatter.locale`, else `GridViewHostConfig.data_locale`. That is `LANGUAGE_CODE` on Django and
+  `default_locale` elsewhere, never the language of the visitor.
+- A leading `-` or `−` is a minus sign, and a currency symbol or code is allowed.
+- Text with another unit, such as `50%`, is not a number. The search still finds the numbers inside a
+  text; a hyphen after a digit is not a minus sign there, so `2024-05-03` holds no negative number.
+
+An empty cell is `None`, blank text, `-`, `–`, `—`, or an empty list.
+
 ## Column filters (`col_q`)
 
 `col_q` is a JSON object keyed by column id. Values are expression strings or set/list models:
@@ -85,7 +134,6 @@ null
 {"mode": "empty"}
 {"mode": "non_empty"}
 {"values": ["Alpha", "Beta"]}
-{"values": ["Alpha"], "match": "any_token"}
 ```
 
 | Model | Matches |
@@ -93,10 +141,11 @@ null
 | `null` / missing | Filter inactive |
 | `{"mode": "empty"}` | Blank, dash, or null cells |
 | `{"mode": "non_empty"}` | Non-empty cells |
-| `{"values": [...]}` | Selected values (`exact` or `any_token`); an empty list matches nothing |
+| `{"values": [...]}` | Cells with one of the values; an empty list matches nothing |
 
-In the simple table, `GridViewColumn.extra={"filter_match": "any_token"}` compares a cell that holds
-several values; the row lists them as a JSON array in `<field>__filter_tokens`.
+A cell whose value is a list holds several values: one of them is enough for a match, and an empty list is an
+empty cell. The items of a `chip` column count by their shown text. The checklist compares the texts of the
+cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. There zero counts as empty.
 
 `GridViewFilterState` values of a `set` filter in Python always name both keys, for example
 `{"values": ["Open"], "match": "exact"}`.
@@ -104,9 +153,9 @@ several values; the row lists them as a JSON array in `<field>__filter_tokens`.
 ## Export parity
 
 Export links carry the same GET parameters as the page: FilterBar params, `q`, `col_q`, and
-`export_cols` for column visibility. For a simple table the export pipeline applies `col_q` and `q` to
-the builder's rows. It reads a `col_q` expression as plain contained text and does not apply value
-lists, so a page that depends on column expressions or checklists filters its rows in the loader.
+`export_cols` for column visibility. For a simple table the export pipeline applies `col_q`, `q`, and `sort` to
+the builder's rows, also when the spec has no search block, and leaves out a footer row while a search or a column
+filter is active. `q` searches the exported columns.
 
 ## Related
 
@@ -118,5 +167,5 @@ lists, so a page that depends on column expressions or checklists filters its ro
 ## Conformance
 
 The expected results live in JSON fixtures under `tests/fixtures/`. When behaviour changes, update the
-Python and TypeScript engines and run `tests/test_search_operators.py` and
+Python and TypeScript code and run `tests/test_search_operators.py` and
 `npm run test:conformance` in `frontend/`.

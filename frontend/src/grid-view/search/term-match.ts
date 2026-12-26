@@ -1,42 +1,17 @@
 /** Per-term and expression matching — mirror of grid_view_spec.search.term_match */
 
+import { numbersInText, singleNumber } from "../format";
+
 const NUMERIC_OPS = [">=", "<=", ">", "<", "="] as const;
 const RANGE_SPLIT = "..";
 
-export function parseNumberForColumnFilter(text: unknown): number | null {
-  const cleaned = String(text ?? "")
-    .replace(/\u00a0/g, " ")
-    .replace(/[^\d.,-]/g, "")
-    .replace(",", ".");
-  if (!cleaned || cleaned === "-" || cleaned === ".") return null;
-  const n = parseFloat(cleaned);
-  return Number.isFinite(n) ? n : null;
-}
-
-export function extractNumericValues(text: unknown): number[] {
-  const hay = String(text ?? "").replace(/\u00a0/g, " ");
-  const values: number[] = [];
-  const pattern = /[\d]+(?:[ \u00a0.,][\d]{3})*(?:[.,][\d]+)?|[\d]+(?:[.,][\d]+)?/g;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(hay)) !== null) {
-    const chunk = match[0].replace(/[ \u00a0]/g, "");
-    const parsed = parseNumberForColumnFilter(chunk);
-    if (parsed !== null) values.push(parsed);
-  }
-  if (!values.length) {
-    const parsed = parseNumberForColumnFilter(hay);
-    if (parsed !== null) values.push(parsed);
-  }
-  return values;
-}
-
-function numericExprMatchesValue(value: number, query: string): boolean {
+export function numericExprMatchesValue(value: number, query: string): boolean {
   const q = String(query ?? "").trim();
   const bounds = parseRangeBounds(q);
   if (bounds !== null) return value >= bounds[0] && value <= bounds[1];
   for (const op of NUMERIC_OPS) {
     if (!q.startsWith(op)) continue;
-    const right = parseNumberForColumnFilter(q.slice(op.length).trim());
+    const right = singleNumber(q.slice(op.length).trim());
     if (right === null) return false;
     if (op === ">") return value > right;
     if (op === ">=") return value >= right;
@@ -52,8 +27,8 @@ export function parseRangeBounds(term: unknown): [number, number] | null {
   if (t.indexOf(RANGE_SPLIT) < 0) return null;
   const parts = t.split(RANGE_SPLIT);
   if (parts.length !== 2) return null;
-  const lo = parseNumberForColumnFilter(parts[0]);
-  const hi = parseNumberForColumnFilter(parts[1]);
+  const lo = singleNumber(parts[0]);
+  const hi = singleNumber(parts[1]);
   if (lo === null || hi === null) return null;
   return [Math.min(lo, hi), Math.max(lo, hi)];
 }
@@ -117,15 +92,15 @@ export function matchColumnExpression(cellText: unknown, query: unknown): boolea
 
   const bounds = parseRangeBounds(q);
   if (bounds !== null) {
-    const numbers = extractNumericValues(hay);
+    const numbers = numbersInText(cellText);
     if (!numbers.length) return false;
     return numbers.some((val) => val >= bounds[0] && val <= bounds[1]);
   }
 
   for (const op of NUMERIC_OPS) {
     if (q.startsWith(op)) {
-      if (parseNumberForColumnFilter(q.slice(op.length).trim()) === null) return false;
-      const numbers = extractNumericValues(hay);
+      if (singleNumber(q.slice(op.length).trim()) === null) return false;
+      const numbers = numbersInText(cellText);
       if (!numbers.length) return false;
       return numbers.some((val) => numericExprMatchesValue(val, q));
     }

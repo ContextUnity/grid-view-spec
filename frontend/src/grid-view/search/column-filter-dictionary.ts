@@ -47,7 +47,7 @@ export function scanTableColumnValues(
   return {
     values: Array.from(values)
       .filter((v) => !isEmptyCellValue(v))
-      .sort((a, b) => a.localeCompare(b)),
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true })),
     hasEmpty,
     emptyCount,
   };

@@ -14,12 +14,14 @@ from grid_view_spec.hosts.assets import (
     ECHARTS_URL,
     AgGridUrls,
 )
+from grid_view_spec.types.host import DEFAULT_MAX_ROWS, GridViewHostConfig
 
 GUARD = "GRID_VIEW_SPEC_GUARD"
 EXPORT_LIMIT_KEY = "GRID_VIEW_SPEC_EXPORT_LIMIT_KEY"
 PDF_ENGINE = "GRID_VIEW_SPEC_PDF_ENGINE"
 XLSX_ENGINE = "GRID_VIEW_SPEC_XLSX_ENGINE"
 URL_NAMESPACE = "GRID_VIEW_SPEC_URL_NAMESPACE"
+MAX_ROWS = "GRID_VIEW_SPEC_MAX_ROWS"
 
 
 def _text_setting(name: str, default: str) -> str:
@@ -46,6 +48,13 @@ def pdf_engine() -> str:
 
 def xlsx_engine() -> str:
     return _text_setting(XLSX_ENGINE, "xlsxwriter")
+
+
+def max_rows() -> int | None:
+    """Limit of the rows in an export; here ``None`` is a value, not a missing setting."""
+    limit: int | None = getattr(settings, MAX_ROWS, DEFAULT_MAX_ROWS)
+    GridViewHostConfig(max_rows=limit)  # refuses a wrong value
+    return limit
 
 
 def url_namespace() -> str:

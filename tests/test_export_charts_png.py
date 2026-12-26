@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from grid_view_spec.export.payload import build_export_payload
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.types.content import GridViewChart, GridViewCharts
 from grid_view_spec.types.export_context import ExportRequestContext
+from grid_view_spec.types.host import GridViewHostConfig
 from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
@@ -45,6 +48,21 @@ def _first_table_rows(spec: GridViewSpec) -> tuple[JsonObject, ...]:
     block = spec.blocks[0]
     assert isinstance(block, GridViewTable)
     return block.rows
+
+
+def test_the_chart_of_an_export_reads_numbers_in_the_locale_of_the_data() -> None:
+    def image(revenue: str | int, locale: str) -> str:
+        config = GridViewHostConfig(default_locale="uk", data_locale=locale)
+        rows = ({"name": "Alpha", "revenue": revenue}, {"name": "Beta", "revenue": 200})
+        table = replace(spec.blocks[0], rows=())
+        own = replace(spec, blocks=(table, *spec.blocks[1:]))
+        ctx = ExportRequestContext(query={})
+        return build_export_payload(own, rows, ctx, host=InMemoryHost(config=config)).chart_images[
+            0
+        ]
+
+    spec = _spec()
+    assert image("1,234", "en") == image(1234, "en") != image("1,234", "")
 
 
 def test_export_payload_rasterizes_charts_from_bound_rows() -> None:

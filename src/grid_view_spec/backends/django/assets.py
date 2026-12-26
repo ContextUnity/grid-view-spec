@@ -14,6 +14,7 @@ from grid_view_spec.render.block_registry import (
     CHARTS_BUNDLE_ID,
     FILTER_WORKSPACE_BUNDLE_ID,
 )
+from grid_view_spec.types.host import data_locale
 from grid_view_spec.types.spec import GridViewSpec
 
 # Request flags set by ``render_grid_view_spec``; read by ``grid_view_spec_assets``.
@@ -112,5 +113,5 @@ def build_assets_context(
     )
     context: dict[str, object] = {"assets": plan, "include": True, "include_scripts": True}
     if part == "js":
-        context["page_config"] = plan.page_config(get_js_i18n_catalog(host))
+        context["page_config"] = plan.page_config(get_js_i18n_catalog(host), data_locale(host))
     return context

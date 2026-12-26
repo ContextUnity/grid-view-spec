@@ -1,14 +1,19 @@
 import {
+  isEmptyCellValue,
   matchColumnFilterEntry,
   matchToolbarQuery,
   parseColumnFilterEntry,
   parseCellFilterTokens,
 } from "./search/filter-engine";
+import { singleNumber } from "./format";
+import type { CellValue } from "./search/column-scope";
+import { SearchProfile } from "./search/contract";
 import { isSafeLinkUrl } from "./link-url";
 import { isToolbarQueryCommitReady } from "./search/query-commit";
 import { headerSearchProfile } from "./search/column-filter-state";
 import { tokenizeSmartQuery } from "./search/smart-query";
 import {
+  cellValue,
   collectRowCellValuesFromDom,
   collectRowCellsByKeyFromDom,
   collectSearchColumnsFromTable,
@@ -59,22 +64,23 @@ function isChartRuntimeDict(value: unknown): value is ChartRuntimeDict {
   return isRecord(value);
 }
 
-/**
- * Sum one column over ``rows``; null when no cell holds a number.
- * ``textFallback`` also reads cells that carry no export or sort value.
- */
-function sumColumn(rows: ArrayLike<Element>, colKey: string, textFallback = false): number | null {
+/** The number of ``cell``: one that Python wrote as a number, else the only one in a text. */
+function cellNumber(cell: HTMLElement | null, text: string, locale?: string): number | null {
+  return singleNumber(cellValue(cell, text), locale);
+}
+
+/** Sum one column over ``rows``. */
+function sumColumn(rows: ArrayLike<Element>, colKey: string): number {
   const selector = 'td[data-cm-col-key="' + cssEscape(colKey) + '"]';
-  let sum: number | null = null;
+  let sum = 0;
   Array.from(rows).forEach((row) => {
     const cell = asHTMLElement(row.querySelector(selector));
     const raw =
       cell?.dataset.cmExportRaw ??
       cell?.dataset.cmSortVal ??
-      (textFallback ? cell?.textContent : null) ??
+      cell?.textContent ??
       "";
-    const parsed = parseFloat(String(raw).replace(/[^\d.-]/g, ""));
-    if (!Number.isNaN(parsed)) sum = (sum ?? 0) + parsed;
+    sum += cellNumber(cell, raw) ?? 0;
   });
   return sum;
 }
@@ -234,23 +240,34 @@ export class SimpleTable {
     a: HTMLTableRowElement,
     b: HTMLTableRowElement,
     idx: number,
+    dir: "asc" | "desc",
+    numeric: boolean,
+    locale: string | undefined,
   ): number {
-    const num2 = (value: string): number | null => {
-      const parsed = parseFloat(String(value).replace(/[^\d.-]/g, ""));
-      return Number.isNaN(parsed) ? null : parsed;
-    };
-    const cellA =
-      a.querySelector('td[data-cm-col="' + idx + '"]') || a.children[idx];
-    const cellB =
-      b.querySelector('td[data-cm-col="' + idx + '"]') || b.children[idx];
-    const cellAEl = asHTMLElement(cellA);
-    const cellBEl = asHTMLElement(cellB);
-    const va = cellAEl?.dataset.cmSortVal ?? cellAEl?.textContent?.trim() ?? "";
-    const vb = cellBEl?.dataset.cmSortVal ?? cellBEl?.textContent?.trim() ?? "";
-    const na = num2(va);
-    const nb = num2(vb);
-    if (na !== null && nb !== null) return na - nb;
-    return String(va).localeCompare(String(vb), void 0, { numeric: true });
+    const cellA = asHTMLElement(
+      a.querySelector('td[data-cm-col="' + idx + '"]') || a.children[idx],
+    );
+    const cellB = asHTMLElement(
+      b.querySelector('td[data-cm-col="' + idx + '"]') || b.children[idx],
+    );
+    const va = cellA?.dataset.cmSortVal ?? cellA?.textContent?.trim() ?? "";
+    const vb = cellB?.dataset.cmSortVal ?? cellB?.textContent?.trim() ?? "";
+    const emptyA = isEmptyCellValue(va);
+    const emptyB = isEmptyCellValue(vb);
+    if (emptyA && emptyB) return 0;
+    if (emptyA) return 1;
+    if (emptyB) return -1;
+    // Numbers stand before texts; a text counts as a number only in a numeric column.
+    const order = (cell: HTMLElement | null, text: string) =>
+      numeric || cell?.dataset.cmSortNum === "1" ? cellNumber(cell, text, locale) : null;
+    const na = order(cellA, va);
+    const nb = order(cellB, vb);
+    let cmp: number;
+    if (na !== null && nb !== null) cmp = na - nb;
+    else if (na !== null) cmp = -1;
+    else if (nb !== null) cmp = 1;
+    else cmp = va.localeCompare(vb, undefined, { numeric: true });
+    return dir === "asc" ? cmp : -cmp;
   }
   _appendRowGroups(groups: RowGroup[]): void {
     groups.forEach((group) => {
@@ -360,6 +377,10 @@ export class SimpleTable {
         : "asc";
     this.sortKey = this.sortDir ? key : null;
     const idx = this._colIndex(th);
+    const numeric =
+      headerSearchProfile(th) === SearchProfile.Numeric ||
+      th.dataset.cmSortType === "numeric";
+    const locale = th.dataset.cmLocale;
     if (this._hasSectionGroups()) {
       if (!this.sortDir) {
         Array.from(this.tbody.querySelectorAll("tr"))
@@ -369,10 +390,7 @@ export class SimpleTable {
         const groups = this._rowGroups();
         const dir = this.sortDir;
         groups.forEach((group) => {
-          group.rows.sort((a, b) => {
-            const cmp = this._compareRows(a, b, idx);
-            return dir === "asc" ? cmp : -cmp;
-          });
+          group.rows.sort((a, b) => this._compareRows(a, b, idx, dir, numeric, locale));
         });
         this._appendRowGroups(groups);
       }
@@ -384,10 +402,7 @@ export class SimpleTable {
         rows.sort((a, b) => Number(a.dataset.cmIdx) - Number(b.dataset.cmIdx));
       } else {
         const dir = this.sortDir;
-        rows.sort((a, b) => {
-          const cmp = this._compareRows(a, b, idx);
-          return dir === "asc" ? cmp : -cmp;
-        });
+        rows.sort((a, b) => this._compareRows(a, b, idx, dir, numeric, locale));
       }
       rows.forEach((row) => this.tbody.appendChild(row));
     }
@@ -526,26 +541,17 @@ export class SimpleTable {
     row: HTMLTableRowElement,
     colKey: string,
     query: string,
-  ): string {
+  ): CellValue {
     var esc =
       cssEscape(colKey);
     var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
     const cellEl = asHTMLElement(cell);
     if (!cellEl) return "";
-    if (this._queryUsesNumericCellText(query)) {
-      return (
-        cellEl.dataset.cmExportRaw ||
-        cellEl.dataset.cmSortVal ||
-        cellEl.textContent ||
-        ""
-      ).trim();
-    }
-    return (
-      cellEl.dataset.cmSortVal ||
-      cellEl.textContent ||
-      cellEl.dataset.cmExportRaw ||
-      ""
-    ).trim();
+    const { cmExportRaw, cmSortVal } = cellEl.dataset;
+    const text = this._queryUsesNumericCellText(query)
+      ? cmExportRaw || cmSortVal || cellEl.textContent
+      : cmSortVal || cellEl.textContent || cmExportRaw;
+    return cellValue(cellEl, (text || "").trim());
   }
   _syncTableEmptyState(shownRows: number, filtered: boolean): void {
     const emptyRow = asHTMLElement(
@@ -558,46 +564,6 @@ export class SimpleTable {
       return;
     }
     emptyRow.hidden = !(filtered && shownRows === 0);
-  }
-  _syncSectionTotals(active: boolean): void {
-    this.tbody.querySelectorAll(".cm-row-section").forEach((sectionEl) => {
-      const sectionRow = asHTMLElement(sectionEl);
-      if (!sectionRow) return;
-      const visibleRows: HTMLElement[] = [];
-      let next = sectionRow.nextElementSibling;
-      while (next && !next.classList.contains("cm-row-section")) {
-        const rowEl = asHTMLElement(next);
-        if (rowEl?.classList.contains("cm-row") && !rowEl.hidden)
-          visibleRows.push(rowEl);
-        next = next.nextElementSibling;
-      }
-      sectionRow
-        .querySelectorAll<HTMLElement>("td[data-cm-section-aggregate]")
-        .forEach((el) => {
-          const key = el.dataset.cmColKey;
-          if (!key) return;
-          if (!el.dataset.cmSectionHtml) {
-            el.dataset.cmSectionHtml = el.innerHTML;
-          }
-          if (!active) {
-            el.innerHTML = el.dataset.cmSectionHtml;
-            return;
-          }
-          const sum = sumColumn(visibleRows, key);
-          if (sum === null) {
-            el.innerHTML = '<span class="cm-muted">—</span>';
-            return;
-          }
-          const base = el.dataset.cmExportRaw || "";
-          if (base.includes("₴") || el.dataset.cmSectionHtml.includes("₴")) {
-            el.textContent =
-              sum.toLocaleString(undefined, { maximumFractionDigits: 2 }) +
-              " ₴";
-          } else {
-            el.textContent = String(Math.round(sum) === sum ? sum : sum);
-          }
-        });
-    });
   }
   _syncSectionVisibility(colKeys: string[], globalActive: boolean): void {
     const filtering = colKeys.length > 0 || globalActive;
@@ -736,7 +702,6 @@ export class SimpleTable {
     });
     const filtered = globalActive || hasColFilters || clientFilterKeys.length > 0;
     this._syncSectionVisibility(colKeys, filtered);
-    this._syncSectionTotals(filtered);
     this._syncTableEmptyState(shown, filtered);
     this._syncRecordCounters(shown);
     this._syncTableFooter(filtered);
@@ -754,7 +719,7 @@ export class SimpleTable {
       }
       const field = counter.dataset.cmCountField;
       if (field) {
-        const sum = sumColumn(this.tbody.querySelectorAll(".cm-row:not([hidden])"), field, true) ?? 0;
+        const sum = sumColumn(this.tbody.querySelectorAll(".cm-row:not([hidden])"), field);
         counter.textContent = formatRecordCount(sum);
         return;
       }
@@ -772,36 +737,6 @@ export class SimpleTable {
       if (tfoot.hidden) return;
     }
     tfoot.hidden = false;
-    tfoot
-      .querySelectorAll("td[data-cm-footer-aggregate][data-cm-col-key]")
-      .forEach((cellEl) => {
-        const cell = asHTMLElement(cellEl);
-        if (!cell) return;
-        const key = cell.dataset.cmColKey;
-        if (!key) return;
-        if (!cell.dataset.cmFooterHtml) {
-          cell.dataset.cmFooterHtml = cell.innerHTML;
-        }
-        if (!active) {
-          cell.innerHTML = cell.dataset.cmFooterHtml;
-          return;
-        }
-        const sum = sumColumn(this.tbody.querySelectorAll(".cm-row:not([hidden])"), key);
-        if (sum === null) {
-          cell.textContent = "—";
-          return;
-        }
-        const base = cell.dataset.cmExportRaw || "";
-        if (
-          base.includes("₴") ||
-          String(cell.textContent || "").includes("₴")
-        ) {
-          cell.textContent =
-            sum.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " ₴";
-        } else {
-          cell.textContent = String(Math.round(sum) === sum ? sum : sum);
-        }
-      });
   }
   _syncGridViewCharts(): void {
     if (!this.w.dataset.cmChartSource) return;

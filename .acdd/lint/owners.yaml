@@ -1,0 +1,359 @@
+# One owner for each rule of the data. Every entry below had two or more copies that disagreed,
+# or let a request reach something that it must not reach.
+rules:
+  - id: GVS-ONE-NUMBER-READER-TS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        - "frontend/src/grid-view/format.ts"
+        # Pixel widths of CSS, not data.
+        - "frontend/src/grid-view/simple-table-column-resize.ts"
+        - "frontend/src/column-settings/dom-table-adapter.ts"
+    ast_pattern:
+      any_of:
+        - "parseFloat($$$ARGS)"
+        - "Number.parseFloat($$$ARGS)"
+        - "Number($TEXT.replace($$$ARGS))"
+    message: "A second number reader: '1 234,56', '-50', or a date gets another value here than in the rest of the page."
+    fix: "Call readNumber or numbersInText from frontend/src/grid-view/format.ts."
+    examples:
+      fail:
+        - name: sort_reads_digits
+          path: frontend/src/grid-view/simple-table.ts
+          code: 'export const f = (v: string) => parseFloat(v.replace(/[^\d.-]/g, ""));'
+        - name: comma_to_point
+          path: frontend/src/grid-view/resolve-chart.ts
+          code: 'export const f = (v: string) => Number(v.replace(",", "."));'
+      pass:
+        - name: owner
+          path: frontend/src/grid-view/simple-table.ts
+          code: 'export const f = (v: string) => readNumber(v, "uk-UA");'
+
+  - id: GVS-ONE-NUMBER-READER-PY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_search, py_render, py_export, py_backends]
+    ast_pattern:
+      any_of:
+        - "float($VALUE)"
+        - "Decimal($VALUE)"
+        - '$TEXT.replace(",", ".")'
+    message: "A second number reader in Python: search, sort, KPIs, charts, and exports must read one number."
+    fix: "Call read_number, read_float, or numbers_in_text from grid_view_spec.types.numbers."
+    examples:
+      fail:
+        - name: float_of_a_cell
+          path: src/grid_view_spec/render/bind.py
+          code: "def f(value: str) -> float:\n    return float(value)\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/render/bind.py
+          code: "def f(value: str) -> float | None:\n    return read_float(value)\n"
+
+  - id: GVS-TS-NATURAL-ORDER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+    ast_pattern: "$A.localeCompare($B)"
+    message: "Without { numeric: true } the text '10' stands before '9', and 'A-10' before 'A-2'."
+    fix: "Use a.localeCompare(b, undefined, { numeric: true })."
+    examples:
+      fail:
+        - name: plain_compare
+          path: frontend/src/grid-view/set-filter-panel.ts
+          code: "export const f = (a: string, b: string) => a.localeCompare(b);"
+      pass:
+        - name: numeric_compare
+          path: frontend/src/grid-view/set-filter-panel.ts
+          code: "export const f = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true });"
+
+  - id: GVS-ONE-TABLE-STATE-ADDRESS
+    severity: warn
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths: ["frontend/src/grid-view/filter-url.ts"]
+    ast_pattern:
+      any_of:
+        - '$PARAMS.get("q")'
+        - '$PARAMS.has("q")'
+        - '$PARAMS.set("q", $VALUE)'
+        - '$PARAMS.delete("q")'
+        - '$PARAMS.get("filters")'
+        - '$PARAMS.has("filters")'
+        - '$PARAMS.set("filters", $VALUE)'
+        - '$PARAMS.delete("filters")'
+        - '$PARAMS.get("col_q")'
+        - '$PARAMS.set("col_q", $VALUE)'
+        - '$PARAMS.delete("col_q")'
+        - '["q", "filters", "col_q"]'
+    message: "The name of an address parameter is written here, so two tables on one page share one search."
+    fix: "Ask frontend/src/grid-view/filter-url.ts for the parameter of this table."
+    examples:
+      fail:
+        - name: fixed_name
+          path: frontend/src/ag-grid/host.ts
+          code: 'export const f = (p: URLSearchParams) => p.get("q");'
+        - name: fixed_list
+          path: frontend/src/grid-view/actions.ts
+          code: 'export const f = (p: URLSearchParams) => ["q", "filters", "col_q"].some((k) => p.has(k));'
+      pass:
+        - name: owner
+          path: frontend/src/ag-grid/host.ts
+          code: 'export const f = (p: URLSearchParams, id: string) => p.get(stateParam(id, "q"));'
+
+  - id: GVS-ONE-BROWSER-STORE
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        - "frontend/src/page-state/page-state.ts"
+        # The menu keeps its own list, which is no table state.
+        - "frontend/src/runtime/nav.ts"
+        # Notices that the visitor has closed in this tab.
+        - "frontend/src/runtime/content-actions.ts"
+    ast_pattern:
+      any_of:
+        - "localStorage.getItem($$$ARGS)"
+        - "localStorage.setItem($$$ARGS)"
+        - "window.localStorage"
+        - "sessionStorage.getItem($$$ARGS)"
+        - "window.sessionStorage"
+    message: "Stored state is read without the checks of the owner, such as the refusal of the key __proto__."
+    fix: "Use frontend/src/page-state/page-state.ts, and column-settings/page-state.ts for columns."
+    examples:
+      fail:
+        - name: own_store
+          path: frontend/src/column-settings/install.ts
+          code: 'export const f = () => localStorage.getItem("cols");'
+      pass:
+        - name: owner
+          path: frontend/src/page-state/page-state.ts
+          code: 'export const f = () => localStorage.getItem("cols");'
+
+  - id: GVS-TS-NO-SCRIPT-SINKS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+    ast_pattern:
+      any_of:
+        - "$NODE.insertAdjacentHTML($$$ARGS)"
+        - "$NODE.outerHTML = $HTML"
+        - "document.write($$$ARGS)"
+        - "eval($$$ARGS)"
+        - "new Function($$$ARGS)"
+        - "$NODE.createContextualFragment($$$ARGS)"
+    message: "This runs or inserts markup without escaping, and breaks a strict Content Security Policy."
+    fix: "Set textContent, or build HTML with escapeHtml as the present renderers do."
+    examples:
+      fail:
+        - name: raw_markup
+          path: frontend/src/grid-view/kpi.ts
+          code: 'export const f = (n: Element, h: string) => n.insertAdjacentHTML("beforeend", h);'
+      pass:
+        - name: text
+          path: frontend/src/grid-view/kpi.ts
+          code: "export const f = (n: Element, h: string) => { n.textContent = h; };"
+
+  - id: GVS-TS-ONE-NAVIGATION
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        # These check the address with isSafeLinkUrl or build it from the page itself.
+        - "frontend/src/grid-view/confirmation-interceptor.ts"
+        - "frontend/src/grid-view/filter-bar.ts"
+        - "frontend/src/grid-view/simple-table.ts"
+    ast_pattern:
+      any_of:
+        - "window.location.href = $URL"
+        - "location.href = $URL"
+        - "window.location.assign($$$ARGS)"
+        - "window.open($$$ARGS)"
+    message: "A new place that opens an address: a javascript: link from row data would run here."
+    fix: "Render a link, or go through confirmation-interceptor.ts, which checks the address."
+    examples:
+      fail:
+        - name: open_row_value
+          path: frontend/src/runtime/gallery.ts
+          code: "export const f = (url: string) => { window.location.href = url; };"
+      pass:
+        - name: read_only
+          path: frontend/src/runtime/gallery.ts
+          code: "export const f = () => window.location.href;"
+
+  - id: GVS-ONE-QUERY-STRING-BUILDER
+    severity: warn
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+      exclude_paths: ["src/grid_view_spec/types/host.py"]
+    ast_pattern: "urlencode($$$ARGS)"
+    message: "A second builder of addresses: one of them adds a second '?' to an address that has a query."
+    fix: "Call append_query from grid_view_spec.types.host."
+    examples:
+      fail:
+        - name: own_query
+          path: src/grid_view_spec/render/action_urls.py
+          code: "def f(base: str, q: dict[str, str]) -> str:\n    return base + '?' + urlencode(q)\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/render/action_urls.py
+          code: "def f(base: str, q: dict[str, str]) -> str:\n    return append_query(base, q)\n"
+
+  - id: GVS-ONE-QUERYSET-COMPILER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_backend_django]
+      exclude_paths:
+        - "src/grid_view_spec/backends/django/search.py"
+        - "src/grid_view_spec/backends/django/facets.py"
+    ast_pattern:
+      any_of:
+        - "Q($$$ARGS)"
+        - "$QUERY.distinct($$$ARGS)"
+        - "$QUERY.order_by($$$ARGS)"
+        - "$QUERY.extra($$$ARGS)"
+        - "RawSQL($$$ARGS)"
+    message: "A second way from a request to the database: rows repeat, and the page and the file differ."
+    fix: "Give the plan of parse_query to select_queryset in backends/django/search.py."
+    examples:
+      fail:
+        - name: own_condition
+          path: src/grid_view_spec/backends/django/views.py
+          code: "def f(qs, term):\n    return qs.filter(Q(name__icontains=term)).distinct()\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/backends/django/views.py
+          code: "def f(qs, plan, columns):\n    return select_queryset(qs, plan, columns)\n"
+
+  - id: GVS-NO-VISITOR-LANGUAGE-IN-DATA-PY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+      exclude_paths: ["src/grid_view_spec/backends/django/host.py"]
+    ast_pattern: "get_language()"
+    message: "The language of the visitor must not decide how a stored number is read: '1.234' would change its value."
+    fix: "Use data_locale of the host config."
+    examples:
+      fail:
+        - name: locale_of_the_visitor
+          path: src/grid_view_spec/render/bind.py
+          code: "def f(value):\n    return read_number(value, get_language())\n"
+
+  - id: GVS-NO-VISITOR-LANGUAGE-IN-DATA-TS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+    ast_pattern:
+      any_of:
+        - "navigator.language"
+        - "navigator.languages"
+    message: "The language of the browser must not decide how a stored number is read."
+    fix: "Use the locale of the column formatter or of the grid config."
+    examples:
+      fail:
+        - name: browser_language
+          path: frontend/src/grid-view/format.ts
+          code: "export const locale = navigator.language;"
+
+  - id: GVS-ASGI-RAW-QUERY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_backends, py_hosts]
+    ast_pattern:
+      any_of:
+        - "$REQUEST.url.query"
+        - "$REQUEST.url.path"
+    message: "Starlette parses the decoded path again, so a path with %23 or %3F loses the query and its filters."
+    fix: 'Read scope["query_string"] and scope["raw_path"], or request.query_params.'
+    examples:
+      fail:
+        - name: parsed_again
+          path: src/grid_view_spec/backends/starlette/host.py
+          code: "def f(request):\n    return request.url.query\n"
+
+  - id: GVS-ONE-SETTINGS-READER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_backend_django]
+      exclude_paths: ["src/grid_view_spec/backends/django/conf.py"]
+    ast_pattern: "getattr(settings, $$$ARGS)"
+    message: "A setting that is read here has no check at start-up, and a wrong name stays silent."
+    fix: "Add the setting to backends/django/conf.py, where manage.py check covers it."
+    examples:
+      fail:
+        - name: own_setting
+          path: src/grid_view_spec/backends/django/views.py
+          code: "def f():\n    return getattr(settings, 'GRID_VIEW_SPEC_X', None)\n"
+
+  - id: GVS-SAFE-HTML-OWNERS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+      exclude_paths:
+        - "src/grid_view_spec/render/jinja.py"
+        - "src/grid_view_spec/backends/django/templatetags/grid_view_spec.py"
+        - "src/grid_view_spec/backends/starlette/grid_view.py"
+    ast_pattern:
+      any_of:
+        - "mark_safe($$$ARGS)"
+        - "Markup($$$ARGS)"
+        - "SafeString($$$ARGS)"
+    message: "Only finished template output may be marked as safe; a value of a request or a row here is an XSS hole."
+    fix: "Render the value in a template, which escapes it."
+    examples:
+      fail:
+        - name: unescaped_id
+          path: src/grid_view_spec/backends/django/lazy.py
+          code: "def f(block_id):\n    return mark_safe('<p>' + block_id + '</p>')\n"
+
+  - id: GVS-ONE-CHART-PALETTE
+    severity: warn
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_export, py_render, py_mcp]
+    ast_pattern:
+      any_of:
+        - '"#22c55e"'
+        - '"#ef4444"'
+        - '"#f59e0b"'
+        - '"#3b82f6"'
+        - '"#1e293b"'
+        - '"#e2e8f0"'
+        - '"#475569"'
+    message: "A copy of a chart color: a chart gets other colors in a PDF than on the page."
+    fix: "Import the color from grid_view_spec.types.chart_server."
+    examples:
+      fail:
+        - name: copied_color
+          path: src/grid_view_spec/export/static_charts.py
+          code: '_GREEN = "#22c55e"'

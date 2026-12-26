@@ -464,8 +464,8 @@ class GridViewFilterState:
     values: Mapping[str, GridViewFilterValue] = field(default_factory=dict)
 ```
 
-`SetFilterModel` is the shared checklist state for `type="set"` (Python:
- `grid_view_spec.search.engine.SetFilterModel`; TS: `filter-engine.SetFilterModel`):
+`SetFilterModel` is the shared checklist state for `type="set"` (TS: `filter-engine.SetFilterModel`; in Python the
+query plan holds it as a `Term`, and a list cell always matches by any of its items):
 
 ```python
 SetFilterModel = (
@@ -1540,9 +1540,9 @@ Search and filter logic lives on two sides of the framework line:
 
 | Logic | Location | Framework posture |
 |---|---|---|
-| Smart-match, column filters, row filter, facet counts | `search/` (`engine`, `smart`, `row_filter`, `facets`) | **agnostic** — operates on `Sequence[RowDict]` |
+| Query plan, row filter and sort, facet counts | `search/` (`plan`, `rows`, `source`, `facets`) | **agnostic** — operates on `Sequence[RowDict]` |
 | KPI/chart bind | `render/` (`bind`, `charts_bind`, `chart_runtime`) | **agnostic** |
-| ORM queryset search, filters, and facet counts (`django.db.models.Q`, `HttpRequest`) | `backends/django/` (`queryset_search.py`, `search.py`, `facets.py`, `ag_grid/server.py`) | **Django** — optional `[django]` |
+| The query plan on a queryset, and facet counts | `backends/django/` (`search.py`, `facets.py`, `ag_grid/server.py` for the parameters of AG Grid) | **Django** — optional `[django]` |
 
 Non-Django hosts (Starlette, FastAPI) run their own server-side filtering and pass resolved
 `rows` to the renderer. `GridViewHost.filter_state_from_request` only **reads selection state**; it
@@ -1971,10 +1971,10 @@ Top-level modules under `src/grid_view_spec/`:
 
 | Module | Responsibility |
 |---|---|
-| `types/` | The frozen dataclass contract. Spec: `spec`, `spec_meta`, `layout`, `blocks`, `block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `semantic`. Formatters: `formatters`, `date_time_formatter`, `numbers`. Charts: `chart_server`, `chart_wire`, `chart_palette`. AG Grid and settings payloads: `ag_grid`, `grid_settings`. Boundaries: `host`, `export_context` (`ExportRequestContext`), `result`, `a2ui`, `json`, `wire`. |
+| `types/` | The frozen dataclass contract. Spec: `spec`, `spec_meta`, `layout`, `blocks`, `block_base`, `header`, `toolbar`, `filters_v2`, `actions`, `table_v2`, `form`, `content`, `media`, `nav`, `overlay`, `lazy`, `assets`, `semantic`. Formatters: `formatters`, `date_time_formatter`. `numbers` holds the locale table and the one reader of numbers in cells and queries; the one rule for an empty cell is `is_empty_cell_value` in `search/cells.py`. Charts: `chart_server`, `chart_wire`, `chart_palette`. AG Grid and settings payloads: `ag_grid`, `grid_settings`. Boundaries: `host`, `export_context` (`ExportRequestContext`), `result`, `a2ui`, `json`, `wire`. |
 | `validate/` | `validate_spec`, `normalize`, `wire` (`spec_to_wire`), `refs` (traversals and rule collections), `rules` (compiles and runs the rule document, and lists its codes), `checks` (its named checks). |
 | `wire_decode.py` | Decode a JSON wire object back into the dataclass spec. |
-| `search/` | Framework-agnostic search: `engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, `syntax_tips`, `row_filter` (`q` + `col_q` over rows), `facets` (`compute_facets`, `compute_row_facets`), `facet_registry` (facet sources and `dictionary_values`). |
+| `search/` | Framework-agnostic search: `syntax` (tokens, scopes, number conditions), `plan` (`parse_query`: `q`, column filters, and `sort` into one `QueryPlan`), `cells` (what a cell holds), `rows` (`select_rows`), `source` (`RowPage`, `RowSource`, and the row limit of an export), `syntax_tips`, `facets` (`compute_facets`, `compute_row_facets`), `facet_registry` (facet sources and `dictionary_values`). |
 | `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `context`, `context_wire` (JSON form of the context), `block_registry`, `bind`, `charts_bind`, `chart_runtime`, `chart_spec`, `table_chart`, `column_settings`, `table_edit`, `row_template`, `tab_panes`, `ag_grid`, `action_urls`, `refs`, `request_state`, `a2ui`, `jinja`. |
 | `export/` | `GridViewSpec`-driven export: `columns`, `meta`, `payload`, `html`, `print`, `charts_png`, `static_charts`, `pdf/`, `xlsx` (`render_xlsx_workbook`, no Django), builder `registry`, `pipeline`, `context`. |
 | `hosts/` | Route ids, `MemoryPrefs`, `InMemoryHost`. Services shared by the host adapters: `guard` (access to the data routes), `responses` (one table of errors and private answers), `preferences` (payload parsing and storage of the given parts), `lazy` (loader registry and block resolution), `export` (request context and PDF/XLSX files), `assets` (library versions, ordered tags, and the runtime manifest). |

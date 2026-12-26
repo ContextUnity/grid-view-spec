@@ -4,11 +4,11 @@ import { isRecord } from "../dom-guards";
  * Python mirror: grid_view_spec.search.engine
  */
 
+import { readNumber } from "../format";
 import { bindSearchProfileForToolbar } from "./contract";
 import {
   matchColumnFilter,
   matchSmartHaystackClient,
-  parseNumberForColumnFilter,
   type SmartHaystackOptions,
 } from "./match";
 import {
@@ -18,7 +18,7 @@ import {
   isFilterQueryCommitReady,
 } from "./query-commit";
 
-export { matchColumnFilter, matchSmartHaystackClient, parseNumberForColumnFilter } from "./match";
+export { matchColumnFilter, matchSmartHaystackClient } from "./match";
 export { parseSmartQuery } from "./smart-query";
 
 export type FilterMatch = "exact" | "any_token";
@@ -103,7 +103,7 @@ export function matchSetFilter(
   if ("mode" in model) {
     // Numeric columns treat 0 as empty.
     const isEmpty =
-      tokens.length === 0 || (options?.numeric === true && parseNumberForColumnFilter(cellText) === 0);
+      tokens.length === 0 || (options?.numeric === true && readNumber(cellText) === 0);
     if (model.mode === "empty") return isEmpty;
     if (model.mode === "non_empty") return !isEmpty;
   }

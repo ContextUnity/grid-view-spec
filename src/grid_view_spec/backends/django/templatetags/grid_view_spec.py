@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from django import template
+from django.core.exceptions import BadRequest
 from django.utils.safestring import SafeString, mark_safe
 from grid_view_spec.backends.django.assets import (
     build_assets_context,
@@ -13,6 +14,7 @@ from grid_view_spec.backends.django.assets import (
 )
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.jinja2.renderer import render_html
+from grid_view_spec.search.plan import InvalidQueryError
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 
@@ -31,7 +33,10 @@ def render_grid_view_spec(
     request: HttpRequest = context["request"]
     mark_assets_from_spec(request, spec)
     host = DjangoGridViewHost(request)
-    html = render_html(spec, rows or (), host=host)
+    try:
+        html = render_html(spec, rows or (), host=host)
+    except InvalidQueryError as exc:
+        raise BadRequest(str(exc)) from exc  # Django answers with 400
     return mark_safe(html)
 
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from html import unescape
 
 import pytest
 
@@ -57,14 +59,17 @@ def test_rendered_table_set_filter_wires_list_kind() -> None:
                         ),
                     ),
                 ),
-                rows=({"name": "Alpha", "name__filter_tokens": '["Alpha"]'},),
+                rows=({"name": ["Alpha", 'B"<'], "name__sort_val": 7},),
             ),
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("doctors",))),
     )
     html = render_grid_view_spec(spec, (), host=InMemoryHost(), backend="html")
     assert 'data-cm-column-filter="list"' in html
-    assert "data-cm-filter-tokens=" in html and "Alpha" in html
+    cell = next(tag for tag in re.findall(r"<td[^>]*>", html) if "filter-tokens" in tag)
+    tokens = re.search(r'data-cm-filter-tokens="([^"]*)"', cell)
+    assert tokens is not None and json.loads(unescape(tokens[1])) == ["Alpha", 'B"<']
+    assert 'data-cm-sort-val="7"' in cell
 
 
 def test_table_column_settings_meta_flat_columns() -> None:

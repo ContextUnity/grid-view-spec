@@ -141,22 +141,62 @@ href = DjangoGridViewHost(request).url_for(
 )
 ```
 
+## Rows of an export
+
+`GridViewExportJob.rows` takes one of these:
+
+| Rows | What the package does |
+|------|-----------------------|
+| A list or tuple of all rows | Applies the search, column filters, and sort of the address |
+| `QuerySource(queryset, columns, row)` on Django | The same in the database, then reads all rows that match |
+| `RowPage(rows, total)` | Nothing: the project has done it, also the footer row |
+
+```python
+from grid_view_spec.backends.django.search import ColumnSource, QuerySource
+
+def _entity_row(entity):
+    return {"name": entity.name, "city": entity.city.name}
+
+def _entity_list_job(host, ctx):
+    rows = QuerySource(
+        Entity.objects.select_related("city"),
+        {"name": ColumnSource("name"), "city": ColumnSource("city__name")},
+        _entity_row,
+    )
+    return GridViewExportJob(spec=entity_list_spec(), rows=rows, table_id="entities_table")
+```
+
+For a queryset with `values()`, `row=dict` is enough. [Querysets](../filtering/server.md#querysets) explains the
+columns.
+
+An export of a `QuerySource` holds at most 1,000,000 rows; a sheet of Excel holds 1,048,576. A larger one is
+answered with status 400 before a row is read. `GRID_VIEW_SPEC_MAX_ROWS` in Django or
+`GridViewHostConfig(max_rows=…)` sets another limit, and `None` switches it off. The rows are held in memory:
+200,000 rows with ten columns take about 220 MiB, so a small server needs a lower limit. The limit does not hold
+for a list, which your code has read already.
+
+`RowPage` comes from `grid_view_spec.search`. With fewer rows than its `total` the export fails, because a file
+with a part of the rows would look complete.
+
 ## AG Grid export
 
 The export pipeline prints only tables with `backend="simple"`. For an AG Grid page, the builder
-returns a spec with a simple table that reuses the same columns, and loads the rows itself:
+returns a spec with a simple table that reuses the same columns, and applies the filters of the grid itself:
 
 ```python
 from dataclasses import replace
 
-from grid_view_spec.types import GridViewTable
+from grid_view_spec.backends.django.ag_grid import parse_infinite_params
+from grid_view_spec.backends.django.search import QuerySource, select_queryset
 
 def _stock_job(host, ctx):
     page = load_stock_page(ctx.request)
-    export_table = GridViewTable(id="stock", columns=STOCK_COLUMNS)  # backend="simple"
+    plan = parse_infinite_params(ctx.request, STOCK_GRID).plan
+    stock = select_queryset(Stock.objects.all(), plan, STOCK_SOURCES)
+    export_table = replace(STOCK_GRID, backend="simple", datasource=None)
     return GridViewExportJob(
         spec=replace(page.spec, blocks=(export_table,)),
-        rows=tuple(query_stock_rows(ctx.request)),
+        rows=QuerySource(stock, STOCK_SOURCES, stock_row),
         table_id="stock",
     )
 ```

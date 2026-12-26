@@ -19,12 +19,12 @@ from grid_view_spec.render.action_urls import (
 )
 from grid_view_spec.render.ag_grid import ag_grid_spec_config_json
 from grid_view_spec.render.bind import (
-    format_currency,
-    format_currency_parts,
-    format_datetime,
+    currency_parts,
+    date_text,
     format_kpi_value,
     kpi_block_rows,
     resolve_kpi_value,
+    tone_class,
     with_currency_default,
 )
 from grid_view_spec.render.block_registry import (
@@ -49,7 +49,7 @@ from grid_view_spec.render.context import (
 from grid_view_spec.render.jinja import grid_view_jinja_env, template_dir_exists
 from grid_view_spec.render.request_state import (
     display_rows_for_bind,
-    export_context_from_filter_state,
+    query_from_filter_state,
     search_backend_for_table,
     search_value_from_filter_state,
     table_rows_for_render,
@@ -60,11 +60,12 @@ from grid_view_spec.render.row_template import (
 )
 from grid_view_spec.render.tab_panes import build_tab_pane_registry
 from grid_view_spec.render.table_edit import column_editor_view, table_edit_config_json
+from grid_view_spec.search.cells import cell_items, is_empty_cell_value
 from grid_view_spec.types.actions import GridViewAction, GridViewExportAction
 from grid_view_spec.types.assets import GridViewTemplateAsset
 from grid_view_spec.types.content import GridViewCharts, GridViewKpi
 from grid_view_spec.types.export_context import ExportRequestContext
-from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.host import GridViewHost, data_locale, host_locale
 from grid_view_spec.types.json import (
     JsonObject,
     JsonValue,
@@ -152,7 +153,9 @@ def build_render_context(
     """Resolve blocks, bind rows, and plan assets for one render pass."""
     index = build_block_index(spec)
     filter_state = host.filter_state_from_request(spec)
-    export_ctx = export_context_from_filter_state(filter_state)
+    export_ctx = ExportRequestContext(
+        query=query_from_filter_state(filter_state), locale=data_locale(host)
+    )
     source_rows = tuple(rows)
     display_rows = display_rows_for_bind(spec, source_rows, export_ctx, index=index)
     has_charts = any(isinstance(block, GridViewCharts) for block in index.values())
@@ -197,7 +200,9 @@ def build_render_context(
             bound_rows = kpi_block_rows(block, display_rows)
             kpi_values: list[JsonValue] = [
                 format_kpi_value(
-                    item.value if item.value is not None else resolve_kpi_value(item, bound_rows),
+                    item.value
+                    if item.value is not None
+                    else resolve_kpi_value(item, bound_rows, export_ctx.locale),
                     item.format,
                     item.currency_formatter,
                 )
@@ -415,9 +420,13 @@ def render_grid_view_spec(
             row_link_url=row_link_url,
             row_action_params_json=row_action_params_json,
             column_filter_wire=column_filter_wire,
-            format_currency=format_currency,
-            format_currency_parts=format_currency_parts,
-            format_datetime=format_datetime,
+            currency_parts=currency_parts,
+            date_text=date_text,
+            tone_class=tone_class,
+            is_empty=is_empty_cell_value,
+            locale=host_locale(host),
+            data_locale=data_locale(host),
+            cell_items=cell_items,
             column_editor=column_editor_view,
         )
     return _placeholder_html(ctx)

@@ -138,7 +138,7 @@ class AssetTagPlan:
             urls.extend((self.echarts_url, self._bundle_url(_CHARTS_JS)))
         return tuple(urls)
 
-    def page_config(self, i18n: Mapping[str, str]) -> str:
+    def page_config(self, i18n: Mapping[str, str], data_locale: str) -> str:
         """Return the JSON for ``frontend/src/grid-view/page-config.ts`` in the browser.
 
         It names every optional bundle, also those that this page does not load: an HTMX swap can
@@ -149,6 +149,7 @@ class AssetTagPlan:
         return json_script(
             {
                 "preferencesUrl": self.preferences_url,
+                "locale": data_locale,
                 "i18n": dict(i18n),
                 "agGridCdn": ag_grid.script,
                 "agGridPlugin": self._bundle_url(_AG_GRID_JS),

@@ -113,12 +113,10 @@ from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.django.ag_grid import (
     InfiniteGridParams,
     parse_infinite_params,
-    apply_grid_filters,
-    apply_grid_sort,
     parse_active_col_ids,
     resolve_export_columns,
 )
-from grid_view_spec.backends.django.facets import compute_queryset_facets
+from grid_view_spec.backends.django.facets import compute_queryset_facets, queryset_value_counts
 from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
 from grid_view_spec.backends.django.models import GridPreference
@@ -147,12 +145,13 @@ See [Host contract](../integration/host-contract.md).
 
 ```python
 from grid_view_spec.backends.django.search import (
+    BadQueryError,
+    ColumnSource,
+    QuerySource,
     apply_queryset_search,
-    parse_column_filters_from_request,
+    select_queryset,
 )
-from grid_view_spec.backends.django.queryset_search import apply_smart_queryset_search
-from grid_view_spec.search.smart import parse_smart_query
-from grid_view_spec.search.column import parse_column_filters
+from grid_view_spec.search import InvalidQueryError, QueryPlan, RowPage, parse_query, select_rows
 from grid_view_spec.search.facet_registry import FacetSource, register_facet_source
 from grid_view_spec.search.facets import apply_faceted_options, compute_row_facets
 ```

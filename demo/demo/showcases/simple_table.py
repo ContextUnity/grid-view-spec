@@ -9,9 +9,11 @@ from __future__ import annotations
 import inspect
 from dataclasses import dataclass
 
+from django.conf import settings
 from django.http import HttpRequest
 from django.utils.translation import gettext as _
 from grid_view_spec import GridViewSpec, validate_spec
+from grid_view_spec.search import parse_query, select_rows
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
@@ -37,7 +39,6 @@ from demo.showcases.rows import (
     AVAILABILITY_BADGE_EXTRA,
     AVAILABILITY_BADGES,
     product_rows,
-    search_rows,
 )
 from demo.showcases.shared import DATE, USD
 
@@ -182,7 +183,8 @@ def load_simple_table_page(request: HttpRequest, *, all_rows: bool = False) -> S
         for row in product_rows()
         if (not category or row["category"] == category) and (not availability or row["availability"] == availability)
     ]
-    rows = search_rows(rows, search, product_columns())
+    table = GridViewTable(id="products_table", columns=product_columns())
+    rows = select_rows(rows, parse_query(table, {"q": search}, locale=settings.LANGUAGE_CODE))
     page_size = _int_param(request, "page_size", PAGE_SIZES[0])
     if page_size not in PAGE_SIZES:
         page_size = PAGE_SIZES[0]

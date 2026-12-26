@@ -30,75 +30,81 @@ JSON map on the query string:
 col_q={"amount": ">1000", "name": "%Alpha%", "status": {"values": ["Open"]}}
 ```
 
-Parse server-side:
+For rows in memory, parse the parameters of the request and apply the plan:
 
 ```python
-from grid_view_spec.backends.django.search import parse_column_filters_from_request
+from grid_view_spec.search import parse_query, select_rows
 
-col_filters = parse_column_filters_from_request(request)
+rows = select_rows(rows, parse_query(table, request.GET.dict()))
 ```
 
-The result maps a column id to an expression string or a set model. Invalid JSON and entries of another
-shape are ignored. Apply it to the queryset in the page loader, or match in-memory rows with the
-Python engine:
+[Filter semantics](semantics.md#application-order) lists what a plan holds. Broken JSON raises
+`InvalidQueryError`. AG Grid sends `filters` instead of `col_q`; see [AG Grid rows](../tables/ag-grid.md#python-rows-from-a-queryset).
+
+## Querysets
+
+`select_queryset` runs the same plan in the database: search, column filters, and sort.
 
 ```python
-from grid_view_spec.search.engine import match_column_filter, match_set_filter
+from grid_view_spec.backends.django.search import ColumnSource, select_queryset
+from grid_view_spec.search import parse_query
 
+SOURCES = {
+    "name": ColumnSource("name"),
+    "category": ColumnSource("category__name"),
+    "price": ColumnSource("price"),
+    "tags": ColumnSource("tags__name"),
+    "status": ColumnSource("status", {"In stock": "in", "Sold out": ("out", "gone")}),
+}
 
-def cell_matches(cell: str, entry: str | dict[str, object]) -> bool:
-    if isinstance(entry, str):
-        return match_column_filter(cell, entry)
-    return match_set_filter(cell, entry)
-
-
-rows = [
-    row
-    for row in rows
-    if all(cell_matches(str(row.get(key, "")), entry) for key, entry in col_filters.items())
-]
+qs = select_queryset(qs, parse_query(table, request.GET.dict()), SOURCES)
+page, total = qs[start:end], qs.count()  # two queries
 ```
 
-AG Grid sends `filters` instead; `apply_grid_filters` translates it to ORM lookups. See
-[AG-Grid filter JSON](../tables/ag-grid.md#filter-json-filters-param).
+`ColumnSource(path, labels)` names the ORM path or the annotation of a column id.
 
-## Toolbar search (`q`)
+- **Labels.** Where the database holds a code and the cell shows a word, `labels` maps the word to the stored
+  value, or to a tuple of values. Search, value lists, and the sort then read only the words, so name every
+  value. A Boolean field without labels has the words `True` and `False`.
+- **Relations.** A row that has several values over a relation is found by any of them and appears once. The
+  query has a subquery for such a column and never a `DISTINCT`. The sort takes the first value.
+- **Order.** After the sort come the order of your queryset and the primary key, so no page repeats or misses a
+  row. Do not slice the queryset before this call.
+- **Columns without a source.** The toolbar and the sort skip them. A filter of such a column is an error, so set
+  `searchable=False` for it.
+
+A query that the database cannot answer raises `BadQueryError` before any query runs, and Django answers 400:
+the text `x` in a value list over a number, a date that is none, or a comparison on a text field, such as
+`name:>5`. A comparison without a column name, such as `>5`, reads the number fields and skips the others.
+
+### Differences from rows in memory
+
+- Rows in memory also compare the numbers inside texts. The database compares only number fields.
+- A phrase with spaces must be inside one column.
+- The database sorts texts by its own rules. SQLite puts capital letters first, and Cyrillic letters in the order
+  of their codes, so `і` stands after `я`.
+- The search reads a number, a date, or a Boolean value as the text that the database makes from it: SQLite holds
+  the decimal `329.00` as `329`. Value lists compare the values and work on every database.
+- A list inside one field, such as JSON or an array, counts as one text.
+- In memory `strasse` also finds `Straße`. In the database only `straße` finds it.
+- Only ordinary spaces are ignored, in both. At the ends of a text, the database keeps a tab or a line end.
+- A computed total, such as an `annotate(n=Count(…))`, has a filter and a sort but no value list.
+- SQLite refuses a query with too many parts, such as 200 words with commas over 5 columns, and the page fails.
+- A text search reads every row. For letters outside ASCII, SQLite needs about 1.6 seconds for 100,000 rows with
+  20 text columns, so search only the columns that people need.
+
+### Search by field names
+
+A page with only a search box needs no table:
 
 ```python
 from grid_view_spec.backends.django.search import apply_queryset_search
 
-qs = apply_queryset_search(
-    qs,
-    request.GET.get("q", ""),
-    columns=table.columns,
-    field_map={"name": "name", "category": "category__name", "price": "price"},
-)
-```
-
-`columns` are the `GridViewColumn` entries of the table. The helper searches the `searchable` ones and
-supports the whole [toolbar syntax](semantics.md#toolbar-search-q), including `price:>300`, `10..20`,
-`^prefix`, `suffix$`, and `!term`.
-
-`field_map` maps a column id to its ORM path. Columns that it does not name are not searched, so leave out
-values that Python computes. Without `field_map`, the path is the column's `field` or `id`.
-
-The database compares stored values, which gives these rules:
-
-- Comparisons and ranges read only columns of type `number` and `currency`, and those must be numeric in the
-  database. In rows held in memory they also read numbers inside text.
-- Several comparisons without a label, such as `>10+<20`, must hold for the same column.
-- A phrase with spaces must be inside one column.
-
-### Search by field names
-
-```python
 qs = apply_queryset_search(qs, request.GET.get("q", ""), fields=("name", "code"))
 ```
 
-With `fields` the helper knows neither labels nor types. It applies the combiners `,` `/` `\` (OR), `+` (AND), `-term` (exclude), and `"quoted"`
-phrases. A plain word ignores spaces in the stored value. It searches every other operator literally:
-`>10`, `10..20`, `^prefix`, `suffix$`, `%x%`, `!term`, and `label:term`. Pass
-`term_q=lambda term: Q(...)` to translate terms yourself; it then receives every term.
+It has the whole [toolbar syntax](semantics.md#toolbar-search-q) except `label:term`, and does not change the
+order. `fields` can also be a mapping to `ColumnSource`, for labels. A comparison reads the number fields.
 
 ## Export parity
 

@@ -32,5 +32,10 @@
   {"id": "numeric_range_column", "cell": "15", "query": ">10+<20", "expect": true},
   {"id": "numeric_range_column_miss", "cell": "25", "query": ">10+<20", "expect": false},
   {"id": "numeric_multi_value_cell_miss", "cell": "5 / 25", "query": ">10+<20", "expect": false},
-  {"id": "numeric_multi_value_cell_hit", "cell": "5 / 15", "query": "10..20", "expect": true}
+  {"id": "numeric_multi_value_cell_hit", "cell": "5 / 15", "query": "10..20", "expect": true},
+  {"id": "unit_gt", "cell": "1300", "query": ">1200 грн", "expect": true},
+  {"id": "unit_range", "cell": "1300", "query": "1000..2000 грн", "expect": true},
+  {"id": "unit_kg", "cell": "1300", "query": ">1200 kg", "expect": true},
+  {"id": "unit_percent", "cell": "1300", "query": ">5%", "expect": true},
+  {"id": "unit_gt_miss", "cell": "1100", "query": ">1200 грн", "expect": false}
 ]

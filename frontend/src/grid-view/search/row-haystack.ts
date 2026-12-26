@@ -1,24 +1,31 @@
 /** Build row haystack for toolbar ``q`` — mirrors ``row_haystack_for_search`` (Python). */
 
-import type { ColumnSearchMeta } from "./column-scope";
+import { NumberCell } from "../format";
+import type { CellValue, ColumnSearchMeta } from "./column-scope";
 
-function cellTextFromTd(td: HTMLElement): string {
-  const raw = td.dataset.cmExportRaw ?? td.dataset.cmSortVal ?? td.textContent ?? "";
-  return String(raw).trim();
+/** ``text`` of ``td`` as a number when Python wrote it as one: its point is no separator of a locale. */
+export function cellValue(td: HTMLElement | null, text: string): CellValue {
+  const number = td?.dataset.cmSortNum === "1" && text ? Number(text) : NaN;
+  return Number.isFinite(number) ? new NumberCell(number, text) : text;
 }
 
-export function collectRowCellsByKeyFromDom(row: Element): Record<string, string> {
-  const cells: Record<string, string> = {};
+function cellValueFromTd(td: HTMLElement): CellValue {
+  const raw = td.dataset.cmExportRaw ?? td.dataset.cmSortVal ?? td.textContent ?? "";
+  return cellValue(td, raw.trim());
+}
+
+export function collectRowCellsByKeyFromDom(row: Element): Record<string, CellValue> {
+  const cells: Record<string, CellValue> = {};
   row.querySelectorAll<HTMLElement>("td[data-cm-col-key]").forEach((el) => {
     const key = el.dataset.cmColKey;
     if (!key || el.classList.contains("cm-col-hidden")) return;
-    const text = cellTextFromTd(el);
-    if (text) cells[key] = text;
+    const value = cellValueFromTd(el);
+    if (value !== "") cells[key] = value;
   });
   return cells;
 }
 
-export function collectRowCellValuesFromDom(row: Element): string[] {
+export function collectRowCellValuesFromDom(row: Element): CellValue[] {
   const byKey = collectRowCellsByKeyFromDom(row);
   const parts = Object.values(byKey);
   if (!parts.length) {

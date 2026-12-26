@@ -60,7 +60,8 @@ Builder signature: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
 
 | Field | Purpose |
 |-------|---------|
-| `spec`, `rows` | Page spec and row data (`rows` is a tuple) |
+| `spec` | Page spec |
+| `rows` | The [rows](page-pattern.md#rows-of-an-export): a list, a `QuerySource`, or a `RowPage` |
 | `table_id` | The table to print; it must use `backend="simple"` — see [AG Grid export](page-pattern.md#ag-grid-export) |
 | `chart_images` | Base64-encoded PNG strings |
 | `extra_meta_lines` | Extra lines for the report header |
@@ -107,7 +108,8 @@ Implemented in `grid_view_spec.backends.django.views.export_pdf`:
 - Answers `429` after 5 exports in 60 seconds; see [Export limit](#export-limit)
 - Answers `404` for an unknown builder
 - Answers `400` when `table_id` names no simple table, or when every column of the table is hidden or
-  not exportable. Without a `table_id`, a page that has no simple table prints its charts and no rows
+  not exportable, or when a queryset has more rows than the
+  [limit](page-pattern.md#rows-of-an-export). Without a `table_id`, a page that has no simple table prints its charts and no rows
 - Uses the `title` query parameter as the report title
 - Returns the PDF with an `inline` disposition through
   `grid_view_spec.backends.django.pdf_response.pdf_response_from_html`

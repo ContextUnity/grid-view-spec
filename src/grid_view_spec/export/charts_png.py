@@ -17,6 +17,7 @@ from grid_view_spec.types.spec import GridViewSpec
 def chart_images_for_spec(
     spec: GridViewSpec,
     table_rows: Sequence[RowDict],
+    locale: str = "",
 ) -> tuple[str, ...]:
     """One base64 PNG per chart across all ``GridViewCharts`` blocks (in order).
 
@@ -43,7 +44,8 @@ def chart_images_for_spec(
                 # rasterize directly against that data; table-bound charts use the
                 # resolved table rows (shaped to the chart-row contract).
                 rows = tuple(chart.data) if chart.data else chart_rows
-                png = chart_to_png_base64(grid_view_chart_to_chart_spec(chart), rows)
+                chart_spec = grid_view_chart_to_chart_spec(chart)
+                png = chart_to_png_base64(chart_spec, rows, locale=locale)
                 if png:
                     images.append(png)
     except ImportError:

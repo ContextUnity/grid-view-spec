@@ -3,18 +3,36 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import math
+import re
 from decimal import Decimal
+from pathlib import Path
+from typing import Literal
 
 import pytest
+from django.test import RequestFactory
+from django.utils import translation
+from pytest_django.fixtures import SettingsWrapper
 
+from grid_view_spec.backends.django.host import DjangoGridViewHost
+from grid_view_spec.backends.fragment.html import render_block_fragment
+from grid_view_spec.export.payload import build_export_payload
 from grid_view_spec.hosts.memory import InMemoryHost
-from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.render import build_render_context, render_grid_view_spec
 from grid_view_spec.render.ag_grid import ag_grid_spec_config
-from grid_view_spec.render.bind import format_currency
+from grid_view_spec.render.bind import resolve_kpi_value
+from grid_view_spec.render.charts_bind import resolve_chart_data
+from grid_view_spec.search import parse_query, select_rows
+from grid_view_spec.types.chart_server import ChartSpec, ChartType, KpiAggregate
 from grid_view_spec.types.content import ColumnFormat, GridViewKpi, KpiSpec
+from grid_view_spec.types.date_time_formatter import DateTimeFormatter
+from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.formatters import CurrencyFormatter
+from grid_view_spec.types.host import GridViewHost, GridViewHostConfig
+from grid_view_spec.types.json import JsonObject, JsonValue, RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.numbers import numbers_in_text, read_number
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.spec_meta import GridViewConfig
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTableFooter
@@ -375,12 +393,6 @@ def test_ag_grid_spec_config_serializes_currency_formatter() -> None:
     ]
 
 
-def test_format_currency_helper_in_bind() -> None:
-    formatter = CurrencyFormatter()
-    assert format_currency(1234.5, formatter) == "1 234,50 ₴"
-    assert format_currency(None, formatter) == "—"
-
-
 def test_simple_table_renders_currency_formatter() -> None:
     table = GridViewTable(
         id="prices",
@@ -516,3 +528,253 @@ def test_mixed_currency_simple_table_preserves_numeric_sort_and_wire() -> None:
     assert "₴46" in html or "46₴" in html
     assert "&lt;missing&gt;" in html
     assert "<script>" not in html
+
+
+# --- One reading of a cell in every place -------------------------------------
+
+
+def _cells(column: GridViewColumn, row: RowDict, locale: str = "uk") -> list[str]:
+    """HTML of column ``v`` in the body and the footer, equal in a page and in a fragment."""
+    table = GridViewTable(
+        id="t",
+        columns=(GridViewColumn(id="name", label="Name"), column),
+        rows=(dict(row),),
+        footer=GridViewTableFooter(row=True, label="Total"),
+        extra={"footer_row": dict(row)},
+    )
+    spec = GridViewSpec(
+        id="s",
+        blocks=(table,),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=(table.id,))),
+    )
+    host = InMemoryHost(config=GridViewHostConfig(default_locale=locale))
+    page = render_grid_view_spec(spec, (), host=host, backend="html")
+    fragment = render_block_fragment(build_render_context(spec, (), host=host), "t", host=host)
+    found = [
+        re.findall(r'<td[^>]*data-cm-col-key="v".*?</td>', html, re.S) for html in (page, fragment)
+    ]
+    assert found[0] == found[1]
+    assert len(found[0]) == 2
+    return found[0]
+
+
+def _text(cell: str) -> str:
+    return " ".join(re.sub(r"<[^>]+>", "", cell).split())
+
+
+@pytest.mark.parametrize(
+    ("value", "shown", "tone", "number"),
+    [
+        ("-1 234,56", "-1 235 ₴", "cm-val-negative", -1234.56),
+        ("\u22121\u202f234,56 ₴", "-1 235 ₴", "cm-val-negative", -1234.56),
+        ("1,234.56", "1 235 ₴", "cm-val-positive", 1234.56),
+        ("1.234,56", "1 235 ₴", "cm-val-positive", 1234.56),
+        ("50 UAH", "50 ₴", "cm-val-positive", 50.0),
+        (1234, "1 234 ₴", "cm-val-positive", 1234.0),
+        (0, "0 ₴", "", 0.0),
+        ("free", "free", "", None),
+        ("1 23", "1 23", "", None),
+        ("2024-05-03", "2024-05-03", "", None),
+        ("  ", "—", "", None),
+        ("-", "—", "", None),
+        ("\u2013", "—", "", None),
+        ([], "—", "", None),
+        (None, "—", "", None),
+        (float("nan"), "nan", "", None),
+    ],
+)
+def test_a_cell_has_one_value_in_the_table_kpi_chart_and_search(
+    value: JsonValue, shown: str, tone: str, number: float | None
+) -> None:
+    row: RowDict = {"name": "a", "v": value}
+    column = GridViewColumn(id="v", label="V", type="currency", extra={"value_color": "signed"})
+    for cell in _cells(column, row):
+        assert _text(cell) == shown
+        assert "".join(re.findall(r"cm-val-\w+", cell)) == tone
+
+    total = KpiSpec(label="V", aggregate=KpiAggregate.SUM, column_key="v")
+    assert resolve_kpi_value(total, (row,)) == (number or 0)
+    chart = ChartSpec(id="c", chart_type=ChartType.PIE, label_key="name", value_key="v")
+    slices = [item.get("value") for item in resolve_chart_data(chart, (row,)).get("slices", [])]
+    assert slices == ([number] if number and number > 0 else [])
+    if number is not None:
+        assert _finds(value, f"={number}")
+
+
+@pytest.mark.parametrize(
+    ("kind", "row", "shown", "english"),
+    [
+        ("currency", {"v": 1234.5, "v_currency": "USD"}, "1 234,50 $", "$1,234.50"),
+        ("date", {"v": "2024-05-03T10:20:00Z"}, "03.05.2024", "05/03/2024"),
+        ("datetime", {"v": "2024-05-03T10:20:00Z"}, "03.05.2024 10:20:00", "05/03/2024 10:20:00"),
+        ("currency", {"v": "1,234"}, "1 ₴", "₴1,234"),
+        (
+            "datetime",
+            {"v": "2024-05-03T01:30:00+03:00"},
+            "03.05.2024 01:30:00",
+            "05/03/2024 01:30:00",
+        ),
+        ("date", {"v": "2024-05-03T01:30:00+03:00"}, "03.05.2024", "05/03/2024"),
+        ("date", {"v": "12 May"}, "12 May", "12 May"),
+        ("date", {"v": "—"}, "—", "—"),
+    ],
+)
+def test_columns_without_a_formatter_have_a_default_format(
+    kind: Literal["currency", "date", "datetime"], row: RowDict, shown: str, english: str
+) -> None:
+    column = GridViewColumn(id="v", label="V", type=kind)
+    for locale, text in (("uk", shown), ("en", english)):
+        assert [_text(cell) for cell in _cells(column, row, locale)] == [text, text]
+
+
+@pytest.mark.parametrize("django", [False, True], ids=["own", "django"])
+@pytest.mark.parametrize("data_locale", ["", "en", "de"])
+def test_the_language_of_the_visitor_changes_no_number(
+    settings: SettingsWrapper, django: bool, data_locale: str
+) -> None:
+    settings.LANGUAGE_CODE = "de"
+    column = GridViewColumn(id="v", label="V", type="number")
+    amount = GridViewColumn(id="c", label="C", field="v", type="currency")
+    kpi = KpiSpec(label="Total", aggregate=KpiAggregate.SUM, column_key="v")
+    spec = GridViewSpec(
+        id="s",
+        blocks=(GridViewKpi(id="k", items=(kpi,)), GridViewTable(id="t", columns=(column, amount))),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("k", "t"))),
+    )
+    rows: tuple[RowDict, ...] = ({"v": "1.234"}, {"v": "1,234"})
+    query = {"q": ">1000"}
+    for language in ("uk", "de"):
+        config = GridViewHostConfig(default_locale=language, data_locale=data_locale)
+        host: GridViewHost = InMemoryHost(config=config, filter_state=query)
+        used = data_locale or language
+        if django:
+            with translation.override(language):
+                host = DjangoGridViewHost(RequestFactory().get("/", query), config=config)
+            used = data_locale or "de"
+        found = {"en": "1,234", "de": "1.234", "uk": None}[used]
+        payload = build_export_payload(spec, rows, ExportRequestContext(query=query), host=host)
+        assert payload.resolved is not None
+        assert [row["v"] for row in payload.resolved.rows] == ([found] if found else [])
+        html = render_grid_view_spec(spec, rows, host=host, backend="html")
+        fragment = render_block_fragment(
+            build_render_context(spec, rows, host=host), "t", host=host
+        )
+        assert bool(re.search(r"1\s234<", html)) is (found is not None)
+        for output in (html, fragment):
+            assert bool(re.search(r"1[\s.]234\s₴", output)) is (found is not None)
+        chart = ChartSpec(id="c", chart_type=ChartType.PIE, value_key="v")
+        slices = resolve_chart_data(chart, rows, used).get("slices", [])
+        assert (1234.0 in [item.get("value") for item in slices]) is (found is not None)
+
+
+_MARKUP = '<img src=x>"&'
+_ESCAPED = "&lt;img src=x&gt;&#34;&amp;"
+
+
+@pytest.mark.parametrize(
+    ("column", "row", "texts"),
+    [
+        (GridViewColumn(id="v", label="V", type="currency"), {"v": _MARKUP}, [_ESCAPED] * 2),
+        (
+            GridViewColumn(id="v", label="V", type="currency"),
+            {"v": 5, "v_currency": _MARKUP},
+            ["5", "5"],
+        ),
+        (
+            GridViewColumn(
+                id="v",
+                label="V",
+                type="currency",
+                currency_formatter=CurrencyFormatter(empty_value=_MARKUP),
+            ),
+            {"v": "free", "v_currency": _MARKUP},
+            [_ESCAPED] * 2,
+        ),
+        (GridViewColumn(id="v", label="V", type="date"), {"v": _MARKUP}, [_ESCAPED] * 2),
+        (
+            GridViewColumn(
+                id="v",
+                label="V",
+                type="date",
+                date_time_formatter=DateTimeFormatter(empty_value=_MARKUP),
+            ),
+            {"v": _MARKUP},
+            [_ESCAPED] * 2,
+        ),
+    ],
+    ids=["amount", "currency-code", "amount-formatter", "date", "date-formatter"],
+)
+def test_currency_and_date_cells_escape_markup(
+    column: GridViewColumn, row: RowDict, texts: list[str]
+) -> None:
+    # A tone and a class are only text for the attribute, also when they hold a quote.
+    extra: JsonObject = {"css_class": _MARKUP, "value_color": _MARKUP}
+    cells = _cells(dataclasses.replace(column, extra=extra), row)
+    assert [_text(cell) for cell in cells] == texts
+    assert _ESCAPED in cells[0].split(">")[1]
+    assert not any("<img" in cell for cell in cells)
+
+
+@pytest.mark.parametrize(
+    ("text", "plain", "ukrainian", "german", "american"),
+    [
+        ("1.234", 1.234, 1.234, 1234, 1.234),
+        ("1,234", 1.234, 1.234, 1.234, 1234),
+        ("1,5", 1.5, 1.5, 1.5, 1.5),
+        ("1.234.567", 1234567, 1234567, 1234567, 1234567),
+        ("1e3", 1000, 1000, 1000, 1000),
+        (".5", 0.5, 0.5, 0.5, 0.5),
+        ("12,34,56", None, None, None, None),
+        ("50%", None, None, None, None),
+        ("inf", None, None, None, None),
+        (True, 1, 1, 1, 1),
+    ],
+)
+def test_separator_meaning_depends_on_the_named_locale(
+    text: object,
+    plain: float | None,
+    ukrainian: float | None,
+    german: float | None,
+    american: float | None,
+) -> None:
+    for locale, expected in (
+        ("", plain),
+        ("uk-UA", ukrainian),
+        ("de-DE", german),
+        ("en-US", american),
+    ):
+        number = read_number(text, locale)
+        assert (None if number is None else float(number)) == expected, locale
+
+
+def _finds(cell: JsonValue, query: str) -> bool:
+    table = GridViewTable(id="t", columns=(GridViewColumn(id="v", label="V"),))
+    return bool(select_rows(({"v": cell},), parse_query(table, {"q": query})))
+
+
+@pytest.mark.parametrize(
+    ("cell", "query", "expected"),
+    [
+        ("2024-05-03", "<0", False),
+        ("2024-05-03", "=2024", True),
+        ("on 03.05.2024", "=2024", True),
+        ("10-20", "<0", False),
+        ("from \u22125 to 7", "=-5", True),
+        ("rise 12.5%", ">12", True),
+        ("1 234,56 грн", ">1000", True),
+        ("sum 1\u00a0234 pcs", ">1000", True),
+        ("5", "=5 7", False),
+    ],
+)
+def test_search_finds_the_numbers_inside_a_text(cell: str, query: str, expected: bool) -> None:
+    assert _finds(cell, query) is expected
+
+
+def test_numbers_conformance_fixture() -> None:
+    fixture = Path(__file__).parent / "fixtures" / "numbers_conformance.json"
+    cases = json.loads(fixture.read_text(encoding="utf-8"))
+    for case in cases:
+        number = read_number(case["text"], case["locale"])
+        got = None if number is None else float(number)
+        assert got == case["number"], case
+        assert numbers_in_text(case["text"], case["locale"]) == case["in_text"], case

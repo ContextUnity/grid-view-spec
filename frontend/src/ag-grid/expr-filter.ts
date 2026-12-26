@@ -49,10 +49,11 @@ export class AgGridExprFilter
     return this.gui;
   }
 
-  _cellValue(params: { data?: Record<string, unknown> }): string {
+  _cellValue(params: { data?: Record<string, unknown> }): string | number {
     let val: unknown;
     if (this.params.valueGetter) val = this.params.valueGetter(params);
     if (val === undefined && params.data) val = params.data[this.field];
+    if (typeof val === "number") return val;
     return String(val === null || val === undefined ? "" : val).trim();
   }
 

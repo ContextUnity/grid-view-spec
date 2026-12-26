@@ -343,7 +343,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     });
 
     Object.keys(groups).forEach((g) => {
-      groups[g].sort((a, b) => String(a.label).localeCompare(String(b.label)));
+      groups[g].sort((a, b) => String(a.label).localeCompare(String(b.label), undefined, { numeric: true }));
     });
 
     const sectionNames: string[] = [];

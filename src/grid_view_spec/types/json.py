@@ -65,19 +65,3 @@ def is_json_object(value: object) -> TypeGuard[JsonObject]:
 
 def is_json_value_list(value: object) -> TypeGuard[list[JsonValue]]:
     return isinstance(value, list)
-
-
-def as_str_object_dict(value: object) -> dict[str, object]:
-    if not is_object_dict(value):
-        return {}
-    return {str(k): v for k, v in value.items()}
-
-
-def json_object_list_from(value: object | None) -> list[JsonObject]:
-    if value is None or not is_object_list(value):
-        return []
-    objects: list[JsonObject] = []
-    for item in value:
-        if is_json_object(item):
-            objects.append(item)
-    return objects

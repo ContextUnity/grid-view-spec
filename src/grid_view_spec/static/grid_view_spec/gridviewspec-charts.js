@@ -23,17 +23,6 @@
     return root.dataset.theme === "dark" || root.classList.contains("dark");
   }
 
-  // src/grid-view/format.ts
-  function num(value) {
-    if (value === null || value === void 0 || value === "") return null;
-    const parsed = Number(String(value).replace(/\s/g, "").replace(",", "."));
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  function uiLocale() {
-    if (typeof document === "undefined" || !document.documentElement) return void 0;
-    return document.documentElement.lang || void 0;
-  }
-
   // src/grid-view/page-config.ts
   var source = null;
   var config = {};
@@ -50,6 +39,92 @@
     return config;
   }
 
+  // src/grid-view/format.ts
+  var LOCALE_GROUPING = {
+    "uk-ua": " ",
+    "de-de": ".",
+    "pl-pl": " ",
+    "fr-fr": " ",
+    "en-us": ",",
+    "en-gb": ",",
+    "ja-jp": ","
+  };
+  var LOCALE_ALIASES = {
+    uk: "uk-ua",
+    en: "en-us",
+    de: "de-de",
+    pl: "pl-pl",
+    fr: "fr-fr",
+    ja: "ja-jp"
+  };
+  var SYMBOL_SRC = "\u20B4|\\$|\u20AC|\xA3|z\u0142|\xA5|CHF";
+  var HEAD_RE = new RegExp(
+    `^(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*([-+\\u2212]?)\\s*(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*`
+  );
+  var TAIL_RE = new RegExp(`(?:${SYMBOL_SRC}|(?<=\\s)[A-Z]{3})$`);
+  var BODY_RE = /^([\d\s.,]+)(?:[eE]([-+]?\d+))?$/;
+  var WHOLE_RE = /^(?:\d+|\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*)$/;
+  var IN_TEXT_RE = new RegExp(
+    `(?:(?<![^\\s(\\[=:])([-\\u2212])(?:${SYMBOL_SRC})?)?((?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d+)*)`,
+    "g"
+  );
+  function resolveLocale(locale) {
+    var _a;
+    if (locale !== void 0) return locale;
+    return typeof document === "undefined" ? "" : (_a = pageConfig().locale) != null ? _a : "";
+  }
+  function groupingForLocale(locale) {
+    var _a;
+    if (!locale) return "";
+    const normalized = locale.trim().replace(/_/g, "-").toLowerCase();
+    const name = normalized in LOCALE_GROUPING ? normalized : (_a = LOCALE_ALIASES[normalized.split("-")[0]]) != null ? _a : "";
+    return name ? LOCALE_GROUPING[name] : ",";
+  }
+  function plainDigits(body, grouping) {
+    const cut = Math.max(body.lastIndexOf(","), body.lastIndexOf("."));
+    const wholeMatch = WHOLE_RE.exec(body);
+    if (wholeMatch !== null && (cut < 0 || body[cut] === grouping || body.split(body[cut]).length - 1 > 1)) {
+      return body.replace(/[ .,]/g, "");
+    }
+    const integer = body.slice(0, cut);
+    const fraction = body.slice(cut + 1);
+    const intMatch = WHOLE_RE.exec(integer || "0");
+    if (cut < 0 || intMatch === null || intMatch[1] === body[cut]) {
+      return null;
+    }
+    if (fraction && !/^\d+$/.test(fraction) || !(integer || fraction)) {
+      return null;
+    }
+    return `${integer.replace(/[ .,]/g, "")}.${fraction}`;
+  }
+  function readNumberString(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (value === null || value === void 0) return null;
+    const text = String(value).trim().replace(TAIL_RE, "").replace(/\s+$/, "");
+    const head = HEAD_RE.exec(text);
+    if (!head) return null;
+    const body = BODY_RE.exec(text.slice(head[0].length));
+    if (!body) return null;
+    const grouping = groupingForLocale(resolveLocale(locale));
+    const digits = plainDigits(body[1].replace(/\s+$/, "").replace(/\s/g, " "), grouping);
+    if (digits === null) return null;
+    const sign = head[1] === "" || head[1] === "+" ? "" : "-";
+    return body[2] ? `${sign}${digits}e${body[2]}` : `${sign}${digits}`;
+  }
+  function readNumber(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    const exact = readNumberString(value, locale);
+    if (exact === null) return null;
+    const parsed = typeof exact === "number" ? exact : Number(exact);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  function uiLocale() {
+    if (typeof document === "undefined" || !document.documentElement) return void 0;
+    return document.documentElement.lang || void 0;
+  }
+
   // src/grid-view/i18n.ts
   function t(key, fallback) {
     var _a;
@@ -62,13 +137,6 @@
 
   // src/grid-view/resolve-chart.ts
   var PALETTE = ["#22c55e", "#f59e0b", "#ef4444", "#3b82f6", "#8b5cf6", "#06b6d4", "#ec4899", "#84cc16"];
-  function parseNumber(value) {
-    if (value === null || value === void 0 || value === "") return null;
-    if (typeof value === "boolean") return value ? 1 : 0;
-    if (typeof value === "number") return Number.isFinite(value) ? value : null;
-    const parsed = Number(String(value).replace(/\s/g, "").replace(",", "."));
-    return Number.isFinite(parsed) ? parsed : null;
-  }
   function paletteColor(index) {
     var _a;
     return (_a = PALETTE[index % PALETTE.length]) != null ? _a : PALETTE[0];
@@ -78,7 +146,7 @@
     const buckets = /* @__PURE__ */ new Map();
     for (const row of rows) {
       const label = String((_a = row[groupBy]) != null ? _a : "");
-      const parsed = parseNumber(row[valueKey]);
+      const parsed = readNumber(row[valueKey]);
       if (parsed === null) continue;
       const bucket = (_b = buckets.get(label)) != null ? _b : [];
       bucket.push(parsed);
@@ -105,7 +173,7 @@
     if (spec.group_by) {
       const totals = /* @__PURE__ */ new Map();
       for (const row of rows) {
-        const parsed = parseNumber(row[valueKey]);
+        const parsed = readNumber(row[valueKey]);
         const value = parsed === null ? 0 : parsed;
         if (value <= 0) continue;
         const label = String((_c = row[spec.group_by]) != null ? _c : "");
@@ -124,7 +192,7 @@
     }
     let sliceIndex = 0;
     for (const row of rows) {
-      const parsed = parseNumber(row[valueKey]);
+      const parsed = readNumber(row[valueKey]);
       const value = parsed === null ? 0 : parsed;
       if (value <= 0) continue;
       const rawColor = row.color;
@@ -180,7 +248,7 @@
         if (spec.tooltip_kind === "packages" && seriesSpec.key === "included" && row._loss_mode) {
           return 0;
         }
-        const parsed = parseNumber(row[seriesSpec.key]);
+        const parsed = readNumber(row[seriesSpec.key]);
         return parsed === null ? 0 : parsed;
       });
       return {
@@ -226,7 +294,7 @@
       return String((_a2 = row[categoryKey]) != null ? _a2 : "");
     });
     const values = rows.map((row) => {
-      const parsed = parseNumber(row[valueKey]);
+      const parsed = readNumber(row[valueKey]);
       return parsed === null ? 0 : parsed;
     });
     return {
@@ -328,7 +396,7 @@
       if (!row || typeof row !== "object") return false;
       return Object.keys(row).some(function(key) {
         if (key === "name" || key === "label" || key === "color") return false;
-        var n = num(row[key]);
+        var n = readNumber(row[key]);
         return n !== null && n !== 0;
       });
     });
@@ -382,7 +450,7 @@
     const tariff = i18n.t("chart.packages.tariff", "Tariff");
     const lossLabel = i18n.t("chart.packages.loss", "Loss");
     let tip = "<b>" + escapeHtml(params[0].name) + "</b><br/>" + included + ': <span style="color:var(--cm-success);font-weight:700;">' + escapeHtml((_d = pkg.included) != null ? _d : 0) + "</span><br/>" + rejected + ': <span style="color:var(--cm-danger);font-weight:700;">' + escapeHtml((_e = pkg.rejected) != null ? _e : 0) + "</span><br/>" + tariff + ": " + escapeHtml((_g = (_f = pkg.tariff_fmt) != null ? _f : pkg.tariff) != null ? _g : 0);
-    const loss = num(pkg.rejected_tariff);
+    const loss = readNumber(pkg.rejected_tariff);
     if (loss !== null && loss > 0) {
       tip += "<br/>" + lossLabel + ': <span style="color:var(--cm-danger);font-weight:700;">\u2212' + escapeHtml((_h = pkg.rejected_tariff_fmt) != null ? _h : pkg.rejected_tariff) + "</span>";
     }

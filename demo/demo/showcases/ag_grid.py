@@ -41,7 +41,6 @@ from demo.showcases.rows import (
     filter_grid_rows,
     grid_block,
     grid_dictionary,
-    sort_grid_rows,
 )
 from demo.showcases.shared import DATE, STATUS_BADGES, STATUS_LABELS, USD
 
@@ -217,10 +216,9 @@ def _grid_orders() -> tuple[Row, ...]:
 
 def _query_orders(request: HttpRequest, *, skip_column: str = "") -> list[Row]:
     columns = order_columns()
-    rows = filter_grid_rows(
+    return filter_grid_rows(
         _grid_orders(), request.GET, columns=columns, toolbar_params=_TOOLBAR_PARAMS, skip_column=skip_column
     )
-    return sort_grid_rows(rows, request.GET, columns=columns)
 
 
 def load_ag_grid_page(request: HttpRequest) -> tuple[GridViewSpec, tuple[Row, ...]]:

@@ -74,13 +74,19 @@ def _zone(timezone_name: object) -> ZoneInfo:
         raise ValueError(f"Unknown timezone: {timezone_name}") from exc
 
 
-def _as_local_datetime(value: datetime, zone: ZoneInfo) -> datetime:
-    """Interpret naive datetimes as UTC, then project the instant into its zone."""
+def _as_local_datetime(value: datetime, zone: ZoneInfo | None) -> datetime:
+    """Interpret naive datetimes as UTC, then project the instant into its zone, if any."""
+    if zone is None:
+        return value
     aware = value.replace(tzinfo=UTC) if value.utcoffset() is None else value
     try:
         return aware.astimezone(zone)
     except (OverflowError, OSError, ValueError) as exc:
         raise ValueError("Datetime is outside the supported timezone range") from exc
+
+
+def _date_locale(locale: str) -> str:
+    return "en-US" if locale.strip().replace("_", "-").lower() == "en-us" else "uk-UA"
 
 
 def _format_date(value: date, locale: str) -> str:
@@ -106,7 +112,7 @@ def _format_parsed(
     *,
     output_format: object,
     locale: str,
-    zone: ZoneInfo,
+    zone: ZoneInfo | None,
 ) -> str:
     if output_format == "date":
         if isinstance(value, time):
@@ -148,6 +154,16 @@ def _format_parsed(
     raise ValueError(f"Unsupported date and time format: {output_format}")
 
 
+def default_datetime_text(value: object, output_format: DateTimeFormat, locale: str) -> str:
+    """Text of a cell without a formatter: in the value's own time zone, or the value as it is."""
+    try:
+        return _format_parsed(
+            _parse_value(value), output_format=output_format, locale=_date_locale(locale), zone=None
+        )
+    except ValueError:
+        return str(value)
+
+
 def format_datetime_value(value: object, formatter: DateTimeFormatter) -> str:
     """Format a supported temporal value, returning or raising according to strict."""
     if value is None or (isinstance(value, str) and value == ""):
@@ -157,8 +173,7 @@ def format_datetime_value(value: object, formatter: DateTimeFormatter) -> str:
         output_format = formatter.format
         if output_format not in {"date", "datetime", "time", "iso"}:
             raise ValueError(f"Unsupported date and time format: {output_format}")
-        requested_locale = formatter.locale.strip().replace("_", "-").lower()
-        locale = "en-US" if requested_locale == "en-us" else "uk-UA"
+        locale = _date_locale(formatter.locale)
         timezone_name = formatter.timezone
         zone = _zone(timezone_name)
         parsed = _parse_value(value)

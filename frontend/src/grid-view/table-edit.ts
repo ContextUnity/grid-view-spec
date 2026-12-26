@@ -244,6 +244,8 @@ function syncCellData(cell: Element, input: EditInput): void {
   const raw = asCheckbox(input) ? (inputKey(input) ? "True" : "False") : input.value;
   if (td.dataset.cmSortVal !== undefined) td.dataset.cmSortVal = raw;
   if (td.dataset.cmExportRaw !== undefined) td.dataset.cmExportRaw = raw;
+  if (isDecimal(input) && raw && Number.isFinite(Number(raw))) td.dataset.cmSortNum = "1";
+  else delete td.dataset.cmSortNum;
 }
 
 /** Badge columns: the view carries the tone class of the selected option. */

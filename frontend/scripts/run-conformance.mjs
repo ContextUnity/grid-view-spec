@@ -8,6 +8,8 @@ import {
   matchSetFilter,
   matchSmartHaystack,
   matchToolbarQuery,
+  numbersInText,
+  readNumber,
   resolveKpis,
   verifyAgGridColumnStateFallback,
   verifyPageStateContract,
@@ -124,6 +126,23 @@ for (const case_ of load("kpi_conformance.json")) {
   }
 }
 
+for (const case_ of load("numbers_conformance.json")) {
+  const gotNum = readNumber(case_.text, case_.locale);
+  if (gotNum !== case_.number) {
+    console.error(
+      `number ${JSON.stringify(case_.text)} (${JSON.stringify(case_.locale)}): expected ${case_.number} got ${gotNum}`
+    );
+    failures += 1;
+  }
+  const gotInText = numbersInText(case_.text, case_.locale);
+  if (JSON.stringify(gotInText) !== JSON.stringify(case_.in_text)) {
+    console.error(
+      `in_text ${JSON.stringify(case_.text)} (${JSON.stringify(case_.locale)}): expected ${JSON.stringify(case_.in_text)} got ${JSON.stringify(gotInText)}`
+    );
+    failures += 1;
+  }
+}
+
 try {
   verifyPageStateContract();
   verifyAgGridColumnStateFallback();
@@ -137,4 +156,4 @@ if (failures) {
   process.exit(1);
 }
 
-console.log("JS conformance: filter + smart_search + column_scope + set_filter + kpi + page_state + link_url passed");
+console.log("JS conformance: filter + smart_search + column_scope + set_filter + kpi + numbers + page_state + link_url passed");

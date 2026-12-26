@@ -2,40 +2,65 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import replace
 
+from grid_view_spec.search.cells import is_empty_cell_value
 from grid_view_spec.types.content import (
     ColumnFormat,
     GridViewKpi,
     KpiSpec,
 )
 from grid_view_spec.types.date_time_formatter import (
-    DateTimeFormatter,
+    default_datetime_text,
     format_datetime_value,
 )
 from grid_view_spec.types.formatters import CurrencyFormatter
 from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.numbers import locale_name, read_float, read_number
 from grid_view_spec.types.spec import GridViewBlock
-from grid_view_spec.types.table_v2 import GridViewTable
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
 
 
-def format_currency(value: object, formatter: CurrencyFormatter, currency: object = None) -> str:
-    """Format numeric values using the typed CurrencyFormatter."""
-    return formatter.format(value, currency=currency)
-
-
-def format_datetime(value: object, formatter: DateTimeFormatter) -> str:
-    """Format date and time values using the canonical date-time formatter."""
-    return format_datetime_value(value, formatter)
-
-
-def format_currency_parts(
-    value: object, formatter: CurrencyFormatter, currency: object = None
+def currency_parts(
+    value: object, column: GridViewColumn, currency: object, locale: str, data_locale: str
 ) -> tuple[str, str, str, str]:
-    """Return display text and optional symbol color for an escaped template."""
+    """Text of a currency cell around its symbol, and the symbol color.
+
+    A column without a formatter reads the value in ``data_locale`` and shows ``currency`` or UAH
+    in ``locale``; a value that is no number is shown as it is.
+    """
+    formatter = column.currency_formatter
+    if formatter is None:
+        number, text = read_number(value, data_locale), str(value)
+        if number is None:
+            return (text, "", "", "")
+        value = number
+        formatter = CurrencyFormatter(
+            locale=locale, precision_by_currency={"UAH": 0}, empty_value=text
+        )
     return formatter.format_parts(value, currency=currency)
+
+
+def date_text(value: object, column: GridViewColumn, locale: str) -> str:
+    """Text of a date cell; without a formatter in ``locale`` and the value's own time zone."""
+    if column.date_time_formatter is not None:
+        return format_datetime_value(value, column.date_time_formatter)
+    kind = "date" if column.type == "date" else "datetime"
+    return default_datetime_text(value, kind, locale_name(locale))
+
+
+def tone_class(value: object, column: GridViewColumn, tone: str) -> str:
+    """CSS class for the ``value_color`` of a cell; zero and empty cells have none."""
+    signed = tone == "signed"
+    if signed or column.type in ("number", "currency"):
+        number = read_number(value) or 0  # the locale changes the size, never the sign
+        if signed and number:
+            return "cm-val-positive" if number > 0 else "cm-val-negative"
+        shown = bool(number) and not signed
+    else:
+        shown = not is_empty_cell_value(value) and value != "0"
+    return f"cm-val-{tone}" if tone and shown else ""
 
 
 def with_currency_default(block: GridViewBlock, default: CurrencyFormatter | None) -> GridViewBlock:
@@ -83,15 +108,14 @@ def format_kpi_value(
         return str(value)
     if fmt == ColumnFormat.CURRENCY and currency_formatter is not None:
         return currency_formatter.format(value)
-    n = float(value)
     if fmt == ColumnFormat.PERCENT:
-        return f"{n:.1f}%"
+        return f"{value:.1f}%"
     if fmt == ColumnFormat.CURRENCY:
-        return _group_number(round(n), 0)
+        return _group_number(round(value), 0)
     if fmt == ColumnFormat.NUMBER:
-        if abs(n - round(n)) < 1e-9:
-            return _group_number(round(n), 0)
-        return _group_number(n, 2)
+        if abs(value - round(value)) < 1e-9:
+            return _group_number(round(value), 0)
+        return _group_number(value, 2)
     return str(value)
 
 
@@ -104,12 +128,15 @@ def table_rows(
     return tuple(page_rows)
 
 
-def resolve_kpi_value(spec: KpiSpec, rows: Sequence[RowDict]) -> str | int | float:
+def resolve_kpi_value(
+    spec: KpiSpec, rows: Sequence[RowDict], locale: str = ""
+) -> str | int | float:
     if spec.aggregate == "count":
         return len(rows)
     if spec.column_key is None:
         return 0
-    values = _numeric_values(rows, spec.column_key)
+    numbers = (read_float(row.get(spec.column_key), locale) for row in rows)
+    values = [number for number in numbers if number is not None]
     if spec.aggregate == "sum":
         return sum(values) if values else 0
     if spec.aggregate == "avg":
@@ -123,21 +150,3 @@ def resolve_kpi_value(spec: KpiSpec, rows: Sequence[RowDict]) -> str | int | flo
 
 def kpi_block_rows(block: GridViewKpi, page_rows: Sequence[RowDict]) -> tuple[RowDict, ...]:
     return tuple(page_rows)
-
-
-def _numeric_values(rows: Sequence[RowDict], column_key: str) -> list[float]:
-    values: list[float] = []
-    for row in rows:
-        raw = row.get(column_key)
-        if isinstance(raw, bool):
-            continue
-        if isinstance(raw, (int, float)):
-            values.append(float(raw))
-        elif isinstance(raw, str):
-            try:
-                # Parity with JS num(): strip all whitespace, first comma -> decimal dot.
-                normalized = re.sub(r"\s", "", raw).replace(",", ".", 1)
-                values.append(float(normalized))
-            except ValueError:
-                continue
-    return values

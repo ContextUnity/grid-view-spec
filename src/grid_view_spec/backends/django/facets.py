@@ -9,14 +9,16 @@ faceting). Option building is shared with the row core via
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from typing import TYPE_CHECKING, Protocol, TypeGuard
+from collections import Counter
+from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING, TypeGuard
 
-from django.db.models import Count
+from django.db.models import Count, F, Model, QuerySet
+from grid_view_spec.backends.django.search import BadQueryError, ColumnSource, repeats_rows
 from grid_view_spec.search.facets import (
     FacetQuerySet,
     compute_facets,
-    facet_value,
+    facet_values,
     field_for_filter,
 )
 
@@ -26,29 +28,29 @@ if TYPE_CHECKING:
 __all__ = ["FacetQuerySet", "compute_queryset_facets", "queryset_value_counts"]
 
 
-class _GroupedRows(Protocol):
-    """Result of ``QuerySet.values(field)``, ready to count each group."""
-
-    def annotate(self, **kwargs: Count) -> Iterable[Mapping[str, object]]: ...
+def _is_queryset(value: object) -> TypeGuard[QuerySet[Model]]:
+    return isinstance(value, QuerySet)
 
 
-def _is_grouped_rows(value: object) -> TypeGuard[_GroupedRows]:
-    return callable(getattr(value, "annotate", None))
+def queryset_value_counts(qs: FacetQuerySet, field: str | ColumnSource) -> dict[str, int]:
+    """Count the records that have each value, by one grouped query.
 
-
-def queryset_value_counts(qs: FacetQuerySet, field: str) -> dict[str, int]:
-    """Distinct value counts for ``field`` via a single grouped DB aggregate."""
-    counts: dict[str, int] = {}
-    grouped = qs.values(field)
-    if not _is_grouped_rows(grouped):
+    A :class:`ColumnSource` counts by the words of its labels.
+    """
+    if not _is_queryset(qs):
         raise TypeError("a facet source must be a Django QuerySet or a sequence of rows")
-    for row in grouped.annotate(_facet_n=Count("pk")):
-        key = facet_value(row.get(field))
-        if not key:
-            continue
-        found = row.get("_facet_n")
-        counts[key] = counts.get(key, 0) + (found if isinstance(found, int) else 0)
-    return counts
+    source = field if isinstance(field, ColumnSource) else ColumnSource(field)
+    computed = qs.query.annotations.get(source.path)
+    if computed is not None and (computed.contains_aggregate or computed.contains_over_clause):
+        raise BadQueryError(f"{source.path}: a computed total has no value list")
+    words = source.words()
+    groups = qs.order_by().values(_facet=F(source.path))  # an order would be a part of each group
+    counted = groups.annotate(_facet_n=Count("pk", distinct=repeats_rows(groups.query)))
+    counts: Counter[str] = Counter()
+    for value, found in counted.values_list("_facet", "_facet_n"):
+        for text in facet_values(words.get(value, value) if words else value):
+            counts[text] += found
+    return dict(counts)
 
 
 def compute_queryset_facets(

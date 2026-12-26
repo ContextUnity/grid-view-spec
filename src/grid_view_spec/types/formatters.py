@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import dataclasses
-import math
 import re
 from collections.abc import Mapping
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
@@ -15,6 +14,7 @@ from grid_view_spec.types.date_time_formatter import (
 from grid_view_spec.types.date_time_formatter import (
     format_datetime_value as format_datetime_value,
 )
+from grid_view_spec.types.numbers import CURRENCY_SYMBOLS, locale_rule, read_number
 
 
 class CurrencyFormatterWire(TypedDict):
@@ -30,257 +30,8 @@ class CurrencyFormatterWire(TypedDict):
     precision_by_currency: NotRequired[dict[str, int]]
 
 
-CURRENCY_SYMBOLS: dict[str, str] = {
-    "UAH": "₴",
-    "USD": "$",
-    "EUR": "€",
-    "GBP": "£",
-    "PLN": "zł",
-    "JPY": "¥",
-    "CHF": "CHF",
-}
-
 _CURRENCY_CODE = re.compile(r"[A-Z]{3}\Z")
 _SYMBOL_COLOR = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?\Z")
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class _LocaleRule:
-    grouping: str
-    decimal: str
-    symbol_position: str  # "prefix" or "suffix"
-    space_before_suffix: bool
-    space_after_prefix: bool
-
-
-_LOCALE_RULES: dict[str, _LocaleRule] = {
-    "uk-ua": _LocaleRule(
-        grouping=" ",
-        decimal=",",
-        symbol_position="suffix",
-        space_before_suffix=True,
-        space_after_prefix=False,
-    ),
-    "de-de": _LocaleRule(
-        grouping=".",
-        decimal=",",
-        symbol_position="suffix",
-        space_before_suffix=True,
-        space_after_prefix=False,
-    ),
-    "pl-pl": _LocaleRule(
-        grouping=" ",
-        decimal=",",
-        symbol_position="suffix",
-        space_before_suffix=True,
-        space_after_prefix=False,
-    ),
-    "fr-fr": _LocaleRule(
-        grouping=" ",
-        decimal=",",
-        symbol_position="suffix",
-        space_before_suffix=True,
-        space_after_prefix=False,
-    ),
-    "en-us": _LocaleRule(
-        grouping=",",
-        decimal=".",
-        symbol_position="prefix",
-        space_before_suffix=False,
-        space_after_prefix=False,
-    ),
-    "en-gb": _LocaleRule(
-        grouping=",",
-        decimal=".",
-        symbol_position="prefix",
-        space_before_suffix=False,
-        space_after_prefix=False,
-    ),
-    "ja-jp": _LocaleRule(
-        grouping=",",
-        decimal=".",
-        symbol_position="prefix",
-        space_before_suffix=False,
-        space_after_prefix=False,
-    ),
-}
-
-_LOCALE_ALIASES: dict[str, str] = {
-    "uk": "uk-ua",
-    "en": "en-us",
-    "de": "de-de",
-    "pl": "pl-pl",
-    "fr": "fr-fr",
-    "ja": "ja-jp",
-}
-
-_DEFAULT_LOCALE_RULE = _LocaleRule(
-    grouping=",",
-    decimal=".",
-    symbol_position="prefix",
-    space_before_suffix=True,
-    space_after_prefix=False,
-)
-
-
-def _get_locale_rule(locale: str) -> _LocaleRule:
-    """Normalize locale string and resolve matching formatting rule."""
-    normalized = locale.strip().replace("_", "-").lower()
-    if normalized in _LOCALE_RULES:
-        return _LOCALE_RULES[normalized]
-    alias = _LOCALE_ALIASES.get(normalized)
-    if alias is not None and alias in _LOCALE_RULES:
-        return _LOCALE_RULES[alias]
-    prefix = normalized.split("-")[0]
-    prefix_alias = _LOCALE_ALIASES.get(prefix)
-    if prefix_alias is not None and prefix_alias in _LOCALE_RULES:
-        return _LOCALE_RULES[prefix_alias]
-    return _DEFAULT_LOCALE_RULE
-
-
-def _is_valid_grouping(groups: list[str]) -> bool:
-    """Validate that integer digit grouping conforms to standard 3-digit groups."""
-    if not groups or len(groups) < 2:
-        return False
-    first = groups[0]
-    if not (1 <= len(first) <= 3 and first.isdigit()):
-        return False
-    return all(len(g) == 3 and g.isdigit() for g in groups[1:])
-
-
-def _mixed_separator_number(body: str, *, thousands: str, decimal: str) -> str | None:
-    """Normalize a number that uses both a grouping and a decimal separator."""
-    int_part, dec_part = body.rsplit(decimal, 1)
-    if not dec_part.isdigit():
-        return None
-    if thousands in int_part:
-        groups = int_part.split(thousands)
-        if not _is_valid_grouping(groups):
-            return None
-        int_part = "".join(groups)
-    elif not int_part.isdigit():
-        return None
-    return f"{int_part}.{dec_part}"
-
-
-def _single_separator_number(body: str, separator: str, grouping: str) -> str | None:
-    """Normalize a number with one kind of separator, grouping or decimal by locale."""
-    groups = body.split(separator)
-    if len(groups) > 2 or (grouping == separator and _is_valid_grouping(groups)):
-        return "".join(groups) if _is_valid_grouping(groups) else None
-    if len(groups) == 2 and groups[0].isdigit() and groups[1].isdigit():
-        return f"{groups[0]}.{groups[1]}"
-    return None
-
-
-def _parse_number_to_decimal(
-    value: object,
-    *,
-    locale: str = "uk-UA",
-    strict: bool = False,
-) -> Decimal | None:
-    """Parse raw value to Decimal; returns None for non-numeric, NaN, and Inf."""
-    if value is None or isinstance(value, bool):
-        return None
-    if isinstance(value, int):
-        return Decimal(value)
-    if isinstance(value, float):
-        if math.isnan(value) or math.isinf(value):
-            return None
-        return Decimal(str(value))
-    if isinstance(value, Decimal):
-        if value.is_nan() or value.is_infinite():
-            return None
-        return value
-    if strict or not isinstance(value, str):
-        return None
-
-    cleaned = value.strip().replace("\u00a0", " ")
-    if not cleaned:
-        return None
-    # Remove known currency symbols
-    for sym in CURRENCY_SYMBOLS.values():
-        cleaned = cleaned.replace(sym, "")
-    cleaned = cleaned.strip()
-    # Clean currency codes if at start or end with space
-    cleaned = re.sub(r"^[A-Z]{3}\s+", "", cleaned)
-    cleaned = re.sub(r"\s+[A-Z]{3}$", "", cleaned)
-    cleaned = cleaned.strip()
-    if not cleaned:
-        return None
-
-    # Check for multiple signs e.g. "--12"
-    if cleaned.startswith(("-", "+")):
-        sign = "-" if cleaned.startswith("-") else ""
-        rest = cleaned[1:].strip()
-        if not rest or rest.startswith(("-", "+")):
-            return None
-        body_with_spaces = rest
-    else:
-        sign = ""
-        body_with_spaces = cleaned
-
-    # Space grouping validation
-    if " " in body_with_spaces:
-        int_part = body_with_spaces
-        if "," in body_with_spaces and "." in body_with_spaces:
-            last_comma = body_with_spaces.rfind(",")
-            last_dot = body_with_spaces.rfind(".")
-            dec_pos = max(last_comma, last_dot)
-            int_part = body_with_spaces[:dec_pos]
-            if " " in body_with_spaces[dec_pos:]:
-                return None
-        elif "," in body_with_spaces:
-            parts = body_with_spaces.split(",")
-            if len(parts) == 2:
-                int_part = parts[0]
-                if " " in parts[1]:
-                    return None
-        elif "." in body_with_spaces:
-            parts = body_with_spaces.split(".")
-            if len(parts) == 2:
-                int_part = parts[0]
-                if " " in parts[1]:
-                    return None
-
-        space_groups = int_part.split(" ")
-        if len(space_groups) > 1 and not _is_valid_grouping(space_groups):
-            return None
-
-    # Remove spaces used as grouping
-    cleaned_no_spaces = body_with_spaces.replace(" ", "")
-    body = cleaned_no_spaces
-    if not body:
-        return None
-
-    rule = _get_locale_rule(locale)
-    has_comma = "," in body
-    has_dot = "." in body
-
-    number: str | None
-    if has_comma and has_dot:
-        # Whichever separator comes last is the decimal one: 1.234,56 or 1,234.56.
-        if body.rfind(",") > body.rfind("."):
-            number = _mixed_separator_number(body, thousands=".", decimal=",")
-        else:
-            number = _mixed_separator_number(body, thousands=",", decimal=".")
-    elif has_comma:
-        number = _single_separator_number(body, ",", rule.grouping)
-    elif has_dot:
-        number = _single_separator_number(body, ".", rule.grouping)
-    else:
-        number = body if body.isdigit() else None
-    if number is None:
-        return None
-    normalized = f"{sign}{number}"
-
-    try:
-        parsed = Decimal(normalized)
-        if parsed.is_nan() or parsed.is_infinite():
-            return None
-        return parsed
-    except (InvalidOperation, ValueError):
-        return None
 
 
 def _format_currency(
@@ -292,7 +43,7 @@ def _format_currency(
     show_symbol: bool,
 ) -> str:
     """Format Decimal into locale-aware currency representation."""
-    rule = _get_locale_rule(locale)
+    rule = locale_rule(locale)
     prec = max(0, min(precision, 6))
     digits_count = len(value.as_tuple().digits) + prec + 4
     with localcontext() as ctx:
@@ -376,11 +127,13 @@ class CurrencyFormatter:
             precision = self.precision_by_currency.get(code, self.precision)
             if type(precision) is not int or not 0 <= precision <= 6:
                 return fallback
-            num = _parse_number_to_decimal(value, locale=self.locale, strict=self.strict)
+            if isinstance(value, bool) or (self.strict and isinstance(value, str)):
+                return fallback
+            num = read_number(value, self.locale)
             if num is None:
                 return fallback
             text = _format_currency(
-                num,
+                Decimal(str(num)),
                 currency=code,
                 locale=self.locale,
                 precision=precision,

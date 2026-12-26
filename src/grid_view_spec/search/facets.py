@@ -22,13 +22,17 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, TypeVar
 
+from grid_view_spec.search.cells import is_empty_cell_value, value_texts
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
+from grid_view_spec.types.table_v2 import GridViewColumn
 
 if TYPE_CHECKING:
     from grid_view_spec.types.json import RowDict
 
 # Facet types whose options are a discrete set we can count.
 FACETABLE_TYPES: frozenset[str] = frozenset({"select", "multiselect", "set"})
+
+_PLAIN_COLUMN = GridViewColumn(id="", label="")
 
 
 class FacetQuerySet(Protocol):
@@ -37,22 +41,17 @@ class FacetQuerySet(Protocol):
     def values(self, *fields: str) -> object: ...
 
 
-def facet_value(raw: object) -> str:
-    """Normalize a cell value to its facet key (mirrors set-filter trimming)."""
-    if raw is None:
-        return ""
-    if isinstance(raw, bool):
-        return "true" if raw else "false"
-    return str(raw).strip()
+def facet_values(value: object) -> set[str]:
+    """The texts of one cell in a value list; a chosen text finds the cells that gave it."""
+    texts = value_texts(value, _PLAIN_COLUMN)
+    return {text for text in texts if not is_empty_cell_value(text)}
 
 
 def count_row_values(rows: Sequence[RowDict], field: str) -> dict[str, int]:
-    """Count distinct non-empty values of ``field`` across ``rows``."""
+    """Count the rows that have each non-empty value of ``field``."""
     counter: Counter[str] = Counter()
     for row in rows:
-        value = facet_value(row.get(field))
-        if value:
-            counter[value] += 1
+        counter.update(facet_values(row.get(field)))
     return dict(counter)
 
 
@@ -189,7 +188,7 @@ __all__ = [
     "compute_facets",
     "compute_row_facets",
     "count_row_values",
-    "facet_value",
+    "facet_values",
     "faceted_options_by_predicate",
     "field_for_filter",
 ]

@@ -6,6 +6,7 @@ export {
   matchAgGridQuickFilter,
 } from "../src/grid-view/search/filter-engine";
 export { resolveKpis } from "../src/grid-view/kpi";
+export { numbersInText, readNumber } from "../src/grid-view/format";
 export { verifyPageStateContract } from "./page-state-conformance";
 
 import { createAgGridColumnAdapter } from "../src/column-settings/ag-grid-adapter";

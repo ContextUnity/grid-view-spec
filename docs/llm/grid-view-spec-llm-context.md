@@ -1145,7 +1145,8 @@ GridViewTable(
 ## Footer row
 
 `footer` enables the footer and `extra["footer_row"]` supplies its values, keyed by column `field`.
-Both are needed. `label` spans the first `label_span` columns.
+Both are needed. `label` spans the first `label_span` columns. Its values are for all rows, so an export that a
+search or a column filter has narrowed leaves the footer out. A sort or a filter of your own page does not.
 
 ```python
 from grid_view_spec.types import GridViewColumn, GridViewTable, GridViewTableFooter
@@ -1384,22 +1385,18 @@ Text filter of a host-defined column:
 { "sku": { "filterType": "text", "type": "contains", "filter": "abc" } }
 ```
 
-Supported text `type` values in `apply_grid_filters`: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
+Supported text `type` values: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
 
-`apply_grid_filters` translates one expression per column: `!negation`, `^prefix`, `suffix$`, and `%`
-wildcards on text columns; comparisons, `10..20` ranges, and plain numbers on numeric columns. A blank
-or `-` text value and a `0` numeric value count as empty. It ignores columns missing from `field_map`.
-
-Pass `format_filter_value(col_id, display_value)` when DB values differ from filter labels.
+An expression has the [toolbar syntax](../filtering/semantics.md#toolbar-search-q) without `label:term`. On the
+server the type of the column decides whether it is a number; the server does not read `numeric`.
 
 ### Sort JSON (`sort` param)
 
 ```json
-[{ "colId": "registered_esoz", "sort": "desc" }]
+[{ "colId": "registered_esoz", "sort": "desc" }, { "colId": "name", "sort": "asc" }]
 ```
 
-`apply_grid_sort` applies the first entry, keeps nulls last, and breaks ties by `-id`
-(`tie_breaker`). The host supplies `field_map: colId → ORM path`.
+Every entry applies, in this order. Empty cells are last in both directions.
 
 ### Dictionary action
 
@@ -1433,41 +1430,42 @@ source and count distinct values — see Faceted filtering (see section: filteri
 full callback contract and an example. Mount the route via
 `include("grid_view_spec.backends.django.urls")` — Django integration (see section: integration/django.md).
 
-### Python: `InfiniteGridParams`
+### Python: rows from a queryset
 
 ```python
 from django.http import HttpRequest, JsonResponse
 
-from grid_view_spec.backends.django.ag_grid import (
-    apply_grid_filters,
-    apply_grid_sort,
-    parse_infinite_params,
-)
-from grid_view_spec.backends.django.search import apply_queryset_search
-from grid_view_spec.types import GridViewColumn
+from grid_view_spec.backends.django.ag_grid import parse_infinite_params
+from grid_view_spec.backends.django.search import ColumnSource, select_queryset
+from grid_view_spec.types import GridViewColumn, GridViewDataSource, GridViewTable
 
-FIELD_MAP = {"sku": "sku", "name": "name", "cost": "cost"}
-PRODUCT_COLUMNS = (
-    GridViewColumn(id="sku", label="SKU"),
-    GridViewColumn(id="name", label="Name"),
-    GridViewColumn(id="cost", label="Cost", type="currency"),
+PRODUCTS = GridViewTable(
+    id="products",
+    backend="ag_grid",
+    datasource=GridViewDataSource(endpoint="/api/products/"),
+    columns=(
+        GridViewColumn(id="sku", label="SKU"),
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="cost", label="Cost", type="currency"),
+    ),
 )
+SOURCES = {name: ColumnSource(name) for name in ("sku", "name", "cost")}
 
 
 def products_data(request: HttpRequest) -> JsonResponse:
-    params = parse_infinite_params(request)  # at most max_page_size=1000 rows
-    qs = Product.objects.all()
-    qs = apply_queryset_search(
-        qs, params.search_query, columns=PRODUCT_COLUMNS, field_map=FIELD_MAP
-    )
-    qs = apply_grid_filters(qs, params.filters, FIELD_MAP)
-    qs = apply_grid_sort(qs, params.sort_model, FIELD_MAP)
+    params = parse_infinite_params(request, PRODUCTS)  # at most max_page_size=1000 rows
+    qs = select_queryset(Product.objects.all(), params.plan, SOURCES)
     page = qs[params.start_row : params.end_row]
     return JsonResponse({
         "data": list(page.values("id", "sku", "name", "cost")),
         "lastRow": qs.count(),
     })
 ```
+
+`params.plan` holds the search, the column filters, and the sort; the search box searches the columns in `cols`.
+[Querysets](../filtering/server.md#querysets) explains `ColumnSource`, its labels for stored codes, and the
+errors. `params.plan.without("sku")` leaves out the filter of one column, for a dictionary answer:
+`queryset_value_counts(qs, SOURCES["sku"])` from `grid_view_spec.backends.django.facets` counts its values.
 
 `params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
 raises `BadRequest`, which Django answers with status 400.
@@ -1715,8 +1713,7 @@ See [KPI and charts](../visualization/kpi-charts.md#bind-to-ag-grid-rows).
 
 Toolbar search and column filters share one expression syntax. The browser engine
 (`frontend/src/grid-view/search/`) and the Python engine (`grid_view_spec.search`) implement it. A Django queryset
-supports the toolbar syntax when the search receives the table columns; see
-[Server filtering](server.md#toolbar-search-q).
+gives the same rows, with [a few differences](server.md#differences-from-rows-in-memory).
 
 ## Search profiles
 
@@ -1730,8 +1727,9 @@ supports the toolbar syntax when the search receives the table columns; see
 | `list` | `type="set"` | value checklist |
 | `nosearch` | `None` with `searchable=False` | no filter control |
 
-The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query
-with syntax outside the profile is not applied: a `numeric` column takes `=20`, not a plain `20`.
+The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query with syntax
+outside the profile is not applied and hides no row. On the server a column of type `number` or `currency` without
+a `text` filter has the `numeric` profile too, and a plain `20` means `=20`; the browser takes only `=20`.
 
 ## Filter channels
 
@@ -1752,7 +1750,40 @@ host loader before rows, KPIs, charts, and exports are built.
 3. Toolbar `q` on the row
 
 The simple table applies `col_q` and then `q` in the browser. Server rendering and export of a simple
-table do the same through `grid_view_spec.search.row_filter.filter_rows_for_export`.
+table do the same with one plan:
+
+```python
+from grid_view_spec.search import parse_query, select_rows
+
+plan = parse_query(table, {"q": "beds:>10", "col_q": '{"city": {"values": ["Lviv"]}}'}, locale="uk")
+rows = select_rows(rows, plan)
+```
+
+`parse_query` reads `q`, the column filters, and `sort` once; `select_rows` filters and sorts rows of dictionaries.
+`plan.without("city")` leaves out the filter of one column, for the list of its values.
+
+| `plan.state` | Meaning |
+|--------------|---------|
+| `ready` | Every part of the query applies |
+| `incomplete` | A part is still being typed (`>`, `10..`, `"abc`, `beds:`) and is left out |
+| `not_allowed` | A column filter does not fit the type of its column, such as text on a number, and is left out |
+
+A value that no user can type, such as broken JSON or a list in place of text, raises `InvalidQueryError`. The package answers it with status 400.
+
+## Sorting
+
+`sort` is a JSON list as AG Grid sends it: `[{"colId": "price", "sort": "desc"}]`. `select_rows` applies every
+column in the list, so rows that are equal in the first one follow the second one. Unknown columns and columns with
+`sortable=False` are ignored, and so is a `sort` parameter that is not a JSON list. Numbers come before texts, equal rows keep their order, and empty cells are last in both directions.
+In a number or currency column a cell with one number sorts by it, as the search reads it: `900 грн` stands before
+`1 200 грн`. In every other column groups of digits compare one after another as whole numbers: `3.9` stands before
+`3.10`, and `A-2` before `A-10`.
+Letters follow the default order of the Unicode Collation Algorithm for every language, without regard to case.
+Only the first 200 characters of a text are compared.
+Rows of a section stay in it.
+
+A date sorts right as a `date` value or as ISO text. A text such as `03.05.2024` sorts by its day, so give the
+row the ISO date in `<field>__sort_val`. For an amount, `<field>__sort_val` is a number, not a text.
 
 ## Toolbar search (`q`)
 
@@ -1778,6 +1809,22 @@ Grid column filter.
 Column scope is toolbar-only: `beds:10..20` limits that term to columns whose label matches.
 Column popovers do not use `:` scoping because they are already bound to one column.
 
+## Numbers in cells
+
+Server tables, KPIs, charts, and the Python search read the number in a cell by one rule:
+
+- Spaces between groups of three digits separate thousands: `1 234,56`.
+- When a comma and a point are both present, the last one is the decimal separator.
+- One separator alone is decimal. Only when the locale of the number groups with it and exactly three digits
+  follow does it separate thousands: `1.234` is 1234 for `de-DE`. The locale is the column's
+  `CurrencyFormatter.locale`, else `GridViewHostConfig.data_locale`. That is `LANGUAGE_CODE` on Django and
+  `default_locale` elsewhere, never the language of the visitor.
+- A leading `-` or `−` is a minus sign, and a currency symbol or code is allowed.
+- Text with another unit, such as `50%`, is not a number. The search still finds the numbers inside a
+  text; a hyphen after a digit is not a minus sign there, so `2024-05-03` holds no negative number.
+
+An empty cell is `None`, blank text, `-`, `–`, `—`, or an empty list.
+
 ## Column filters (`col_q`)
 
 `col_q` is a JSON object keyed by column id. Values are expression strings or set/list models:
@@ -1798,7 +1845,6 @@ null
 {"mode": "empty"}
 {"mode": "non_empty"}
 {"values": ["Alpha", "Beta"]}
-{"values": ["Alpha"], "match": "any_token"}
 ```
 
 | Model | Matches |
@@ -1806,10 +1852,11 @@ null
 | `null` / missing | Filter inactive |
 | `{"mode": "empty"}` | Blank, dash, or null cells |
 | `{"mode": "non_empty"}` | Non-empty cells |
-| `{"values": [...]}` | Selected values (`exact` or `any_token`); an empty list matches nothing |
+| `{"values": [...]}` | Cells with one of the values; an empty list matches nothing |
 
-In the simple table, `GridViewColumn.extra={"filter_match": "any_token"}` compares a cell that holds
-several values; the row lists them as a JSON array in `<field>__filter_tokens`.
+A cell whose value is a list holds several values: one of them is enough for a match, and an empty list is an
+empty cell. The items of a `chip` column count by their shown text. The checklist compares the texts of the
+cells as `str()` writes them, also in a number column: `45.0`, `True`, `2024-05-03`. There zero counts as empty.
 
 `GridViewFilterState` values of a `set` filter in Python always name both keys, for example
 `{"values": ["Open"], "match": "exact"}`.
@@ -1817,9 +1864,9 @@ several values; the row lists them as a JSON array in `<field>__filter_tokens`.
 ## Export parity
 
 Export links carry the same GET parameters as the page: FilterBar params, `q`, `col_q`, and
-`export_cols` for column visibility. For a simple table the export pipeline applies `col_q` and `q` to
-the builder's rows. It reads a `col_q` expression as plain contained text and does not apply value
-lists, so a page that depends on column expressions or checklists filters its rows in the loader.
+`export_cols` for column visibility. For a simple table the export pipeline applies `col_q`, `q`, and `sort` to
+the builder's rows, also when the spec has no search block, and leaves out a footer row while a search or a column
+filter is active. `q` searches the exported columns.
 
 ## Related
 
@@ -1831,7 +1878,7 @@ lists, so a page that depends on column expressions or checklists filters its ro
 ## Conformance
 
 The expected results live in JSON fixtures under `tests/fixtures/`. When behaviour changes, update the
-Python and TypeScript engines and run `tests/test_search_operators.py` and
+Python and TypeScript code and run `tests/test_search_operators.py` and
 `npm run test:conformance` in `frontend/`.
 
 
@@ -1983,22 +2030,62 @@ href = DjangoGridViewHost(request).url_for(
 )
 ```
 
+## Rows of an export
+
+`GridViewExportJob.rows` takes one of these:
+
+| Rows | What the package does |
+|------|-----------------------|
+| A list or tuple of all rows | Applies the search, column filters, and sort of the address |
+| `QuerySource(queryset, columns, row)` on Django | The same in the database, then reads all rows that match |
+| `RowPage(rows, total)` | Nothing: the project has done it, also the footer row |
+
+```python
+from grid_view_spec.backends.django.search import ColumnSource, QuerySource
+
+def _entity_row(entity):
+    return {"name": entity.name, "city": entity.city.name}
+
+def _entity_list_job(host, ctx):
+    rows = QuerySource(
+        Entity.objects.select_related("city"),
+        {"name": ColumnSource("name"), "city": ColumnSource("city__name")},
+        _entity_row,
+    )
+    return GridViewExportJob(spec=entity_list_spec(), rows=rows, table_id="entities_table")
+```
+
+For a queryset with `values()`, `row=dict` is enough. [Querysets](../filtering/server.md#querysets) explains the
+columns.
+
+An export of a `QuerySource` holds at most 1,000,000 rows; a sheet of Excel holds 1,048,576. A larger one is
+answered with status 400 before a row is read. `GRID_VIEW_SPEC_MAX_ROWS` in Django or
+`GridViewHostConfig(max_rows=…)` sets another limit, and `None` switches it off. The rows are held in memory:
+200,000 rows with ten columns take about 220 MiB, so a small server needs a lower limit. The limit does not hold
+for a list, which your code has read already.
+
+`RowPage` comes from `grid_view_spec.search`. With fewer rows than its `total` the export fails, because a file
+with a part of the rows would look complete.
+
 ## AG Grid export
 
 The export pipeline prints only tables with `backend="simple"`. For an AG Grid page, the builder
-returns a spec with a simple table that reuses the same columns, and loads the rows itself:
+returns a spec with a simple table that reuses the same columns, and applies the filters of the grid itself:
 
 ```python
 from dataclasses import replace
 
-from grid_view_spec.types import GridViewTable
+from grid_view_spec.backends.django.ag_grid import parse_infinite_params
+from grid_view_spec.backends.django.search import QuerySource, select_queryset
 
 def _stock_job(host, ctx):
     page = load_stock_page(ctx.request)
-    export_table = GridViewTable(id="stock", columns=STOCK_COLUMNS)  # backend="simple"
+    plan = parse_infinite_params(ctx.request, STOCK_GRID).plan
+    stock = select_queryset(Stock.objects.all(), plan, STOCK_SOURCES)
+    export_table = replace(STOCK_GRID, backend="simple", datasource=None)
     return GridViewExportJob(
         spec=replace(page.spec, blocks=(export_table,)),
-        rows=tuple(query_stock_rows(ctx.request)),
+        rows=QuerySource(stock, STOCK_SOURCES, stock_row),
         table_id="stock",
     )
 ```
@@ -2144,12 +2231,10 @@ from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.django.ag_grid import (
     InfiniteGridParams,
     parse_infinite_params,
-    apply_grid_filters,
-    apply_grid_sort,
     parse_active_col_ids,
     resolve_export_columns,
 )
-from grid_view_spec.backends.django.facets import compute_queryset_facets
+from grid_view_spec.backends.django.facets import compute_queryset_facets, queryset_value_counts
 from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
 from grid_view_spec.backends.django.models import GridPreference
@@ -2178,12 +2263,13 @@ See Host contract (see section: integration/host-contract.md).
 
 ```python
 from grid_view_spec.backends.django.search import (
+    BadQueryError,
+    ColumnSource,
+    QuerySource,
     apply_queryset_search,
-    parse_column_filters_from_request,
+    select_queryset,
 )
-from grid_view_spec.backends.django.queryset_search import apply_smart_queryset_search
-from grid_view_spec.search.smart import parse_smart_query
-from grid_view_spec.search.column import parse_column_filters
+from grid_view_spec.search import InvalidQueryError, QueryPlan, RowPage, parse_query, select_rows
 from grid_view_spec.search.facet_registry import FacetSource, register_facet_source
 from grid_view_spec.search.facets import apply_faceted_options, compute_row_facets
 ```
@@ -2800,6 +2886,17 @@ doc_type: guide
 - Overlay `close_on_backdrop` and `close_on_escape` accept only booleans.
 - A row value cannot move a link to another site: put the site in the link template.
 
+### Breaking: search, filters, and exports
+
+- The matching functions of `search.engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, and `row_filter` → `search.parse_query` and `search.select_rows`. `parse_number`, `format_currency`, and `format_currency_parts` are gone.
+- `build_expr_q`, `empty_field_q`, `apply_grid_filters`, `apply_grid_sort`, `parse_column_filters_from_request`, and `backends.django.queryset_search` → `backends.django.search.select_queryset(qs, plan, columns)` with a `ColumnSource(path, labels)` for each column.
+- `parse_infinite_params(request, table)` needs the table and returns the `plan`; `facet_value` → `facet_values`, which writes `True` and `False`.
+- Row keys `<field>__export_raw` and `<field>__filter_tokens`, and `extra["filter_match"]`, are gone; a cell with several values is a list.
+- Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
+- An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
+- `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
+- New dependency: `pyuca`.
+
 ### Breaking: browser
 
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
@@ -2821,6 +2918,11 @@ doc_type: guide
 
 ### Fixed
 
+- A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
+- The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
+- An export follows the search and the sort of the page, and a filtered one has no footer row.
+- The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.
 - Templates of a project replace the asset templates of the package.

@@ -39,6 +39,15 @@ in wire payloads.
 | `current_subject_id()` | Opaque user/subject id (`user pk`, token subject, …) |
 | `hidden_form_fields()` | Names and values that a `post` form on the same site sends, such as a CSRF token; an empty mapping for none |
 
+A host also has the attribute `config`, a `GridViewHostConfig`:
+
+| Field | Default | Meaning |
+|-------|---------|---------|
+| `default_locale` | `"en"` | Language and number format of the output. `DjangoGridViewHost` puts the active language here |
+| `data_locale` | `default_locale`; on Django `LANGUAGE_CODE` | How a number that is stored as text is read. Never the language of the visitor |
+| `max_rows` | `1000000`; on Django `GRID_VIEW_SPEC_MAX_ROWS` | Most rows that an [export](../export/page-pattern.md#rows-of-an-export) reads from a queryset; `None` for no limit |
+| `ag_grid_cdn_url`, `echarts_cdn_url`, `htmx_cdn_url` | `""` | Addresses of your own copies |
+
 **Host rules (renderer):**
 
 - Domain **rows** come from host `page_data` — the renderer does not query ORM for table bodies.

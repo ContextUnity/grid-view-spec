@@ -62,6 +62,17 @@ doc_type: guide
 - Overlay `close_on_backdrop` and `close_on_escape` accept only booleans.
 - A row value cannot move a link to another site: put the site in the link template.
 
+### Breaking: search, filters, and exports
+
+- The matching functions of `search.engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, and `row_filter` → `search.parse_query` and `search.select_rows`. `parse_number`, `format_currency`, and `format_currency_parts` are gone.
+- `build_expr_q`, `empty_field_q`, `apply_grid_filters`, `apply_grid_sort`, `parse_column_filters_from_request`, and `backends.django.queryset_search` → `backends.django.search.select_queryset(qs, plan, columns)` with a `ColumnSource(path, labels)` for each column.
+- `parse_infinite_params(request, table)` needs the table and returns the `plan`; `facet_value` → `facet_values`, which writes `True` and `False`.
+- Row keys `<field>__export_raw` and `<field>__filter_tokens`, and `extra["filter_match"]`, are gone; a cell with several values is a list.
+- Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
+- An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
+- `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
+- New dependency: `pyuca`.
+
 ### Breaking: browser
 
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
@@ -83,6 +94,11 @@ doc_type: guide
 
 ### Fixed
 
+- A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
+- The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
+- An export follows the search and the sort of the page, and a filtered one has no footer row.
+- The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.
 - Templates of a project replace the asset templates of the package.

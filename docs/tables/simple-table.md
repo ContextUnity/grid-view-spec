@@ -91,7 +91,8 @@ GridViewTable(
 ## Footer row
 
 `footer` enables the footer and `extra["footer_row"]` supplies its values, keyed by column `field`.
-Both are needed. `label` spans the first `label_span` columns.
+Both are needed. `label` spans the first `label_span` columns. Its values are for all rows, so an export that a
+search or a column filter has narrowed leaves the footer out. A sort or a filter of your own page does not.
 
 ```python
 from grid_view_spec.types import GridViewColumn, GridViewTable, GridViewTableFooter

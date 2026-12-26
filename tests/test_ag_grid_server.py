@@ -1,27 +1,31 @@
 """Tests for AG-Grid infinite-model server helpers."""
 
-from django.contrib.auth.models import User
 from django.core.exceptions import BadRequest
 from django.test import RequestFactory, TestCase
 
-from grid_view_spec.backends.django.ag_grid.server import (
-    apply_grid_filters,
-    apply_grid_sort,
-    parse_infinite_params,
+from grid_view_spec.backends.django.ag_grid import parse_infinite_params
+from grid_view_spec.search.plan import QueryPlan
+from grid_view_spec.types import GridViewColumn, GridViewTable
+
+TABLE = GridViewTable(
+    id="grid",
+    columns=(
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="status", label="Status"),
+        GridViewColumn(id="cost", label="Cost", type="number"),
+        GridViewColumn(id="a", label="A"),
+    ),
 )
-from grid_view_spec.backends.django.models import GridPreference
 
 
 class ParseInfiniteParamsTests(TestCase):
     def test_defaults(self):
         request = RequestFactory().get("/api/grid/")
-        params = parse_infinite_params(request)
+        params = parse_infinite_params(request, TABLE)
         self.assertEqual(params.start_row, 0)
         self.assertEqual(params.end_row, 100)
-        self.assertEqual(params.search_query, "")
         self.assertEqual(params.visible_cols, ())
-        self.assertEqual(params.filters, {})
-        self.assertEqual(params.sort_model, [])
+        self.assertEqual(params.plan, QueryPlan(locale="en-us"))
 
     def test_full_query_string(self):
         request = RequestFactory().get(
@@ -32,18 +36,21 @@ class ParseInfiniteParamsTests(TestCase):
                 "q": "test",
                 "cols": "name,status",
                 "filters": '{"name":{"filterType":"text","type":"contains","filter":"abc"}}',
-                "sort": '[{"colId":"name","sort":"desc"}]',
+                "sort": '[{"colId":"name","sort":"desc"},{"colId":"cost","sort":"asc"}]',
                 "action": "dictionary",
                 "field": "status",
             },
         )
-        params = parse_infinite_params(request)
+        params = parse_infinite_params(request, TABLE)
         self.assertEqual(params.start_row, 50)
         self.assertEqual(params.end_row, 150)
-        self.assertEqual(params.search_query, "test")
         self.assertEqual(params.visible_cols, ("name", "status"))
-        self.assertIn("name", params.filters)
-        self.assertEqual(params.sort_model[0]["colId"], "name")
+        column_filter, search = params.plan.filters
+        self.assertEqual((column_filter.column_id, search.column_id), ("name", ""))
+        # the search box looks where the user looks
+        self.assertEqual([col.id for col in search.alternatives[0][0].columns], ["name", "status"])
+        sort = [(entry.column.id, entry.descending) for entry in params.plan.sort]
+        self.assertEqual(sort, [("name", True), ("cost", False)])
         self.assertEqual(params.action, "dictionary")
         self.assertEqual(params.action_field, "status")
 
@@ -58,7 +65,10 @@ class ParseInfiniteParamsTests(TestCase):
             {"filters": '{"a": 1e999}'},
             {"sort": '[{"a": ' + "[" * 200 + "]" * 200 + "}]"},
             {"sort": "["},
-            {"sort": "{}"},
+            {"filters": '{"name": {"values": [{"a": 1}]}}'},
+            {"filters": '{"name": {"filterType": "cm-expr", "expr": 5}}'},
+            {"filters": '{"name": {"filterType": "text", "filter": {"a": 1}}}'},
+            {"filters": '{"name": ["zebra"]}'},
             {"sort": "[1]"},
             {"startRow": "abc"},
             {"endRow": "1.5"},
@@ -68,7 +78,7 @@ class ParseInfiniteParamsTests(TestCase):
             {"startRow": "2147483600", "endRow": "2147483648"},
         ):
             with self.subTest(param=str(query)[:60]), self.assertRaises(BadRequest):
-                parse_infinite_params(RequestFactory().get("/api/grid/", query))
+                parse_infinite_params(RequestFactory().get("/api/grid/", query), TABLE)
 
     def test_limits_of_the_row_range(self):
         for query, limit, rows in (
@@ -80,71 +90,5 @@ class ParseInfiniteParamsTests(TestCase):
         ):
             with self.subTest(param=str(query)):
                 request = RequestFactory().get("/api/grid/", query)
-                params = parse_infinite_params(request, max_page_size=limit)
+                params = parse_infinite_params(request, TABLE, max_page_size=limit)
                 self.assertEqual(params.end_row - params.start_row, rows)
-
-
-class ApplyGridHelpersTests(TestCase):
-    def setUp(self):
-        self.user = User.objects.create_user(username="gridtest", password="x")
-        GridPreference.objects.create(user=self.user, grid_id="zebra", col_presets={}, searches=[])
-        GridPreference.objects.create(user=self.user, grid_id="alpha", col_presets={}, searches=[])
-
-    def test_text_contains(self):
-        qs = GridPreference.objects.filter(user=self.user)
-        filtered = apply_grid_filters(
-            qs,
-            {"grid_id": {"filterType": "text", "type": "contains", "filter": "lph"}},
-            {"grid_id": "grid_id"},
-        )
-        self.assertEqual(filtered.count(), 1)
-        first = filtered.first()
-        assert first is not None
-        self.assertEqual(first.grid_id, "alpha")
-
-    def test_set_filter(self):
-        qs = GridPreference.objects.filter(user=self.user)
-        filtered = apply_grid_filters(
-            qs,
-            {"grid_id": {"values": ["zebra"]}},
-            {"grid_id": "grid_id"},
-        )
-        self.assertEqual(filtered.count(), 1)
-        first = filtered.first()
-        assert first is not None
-        self.assertEqual(first.grid_id, "zebra")
-
-    def test_set_filter_empty_mode(self):
-        GridPreference.objects.create(user=self.user, grid_id="", col_presets={}, searches=[])
-        qs = GridPreference.objects.filter(user=self.user)
-        filtered = apply_grid_filters(
-            qs,
-            {"grid_id": {"mode": "empty"}},
-            {"grid_id": "grid_id"},
-        )
-        self.assertEqual(filtered.count(), 1)
-        first = filtered.first()
-        assert first is not None
-        self.assertEqual(first.grid_id, "")
-
-    def test_set_filter_non_empty_mode(self):
-        GridPreference.objects.create(user=self.user, grid_id="", col_presets={}, searches=[])
-        qs = GridPreference.objects.filter(user=self.user)
-        filtered = apply_grid_filters(
-            qs,
-            {"grid_id": {"mode": "non_empty"}},
-            {"grid_id": "grid_id"},
-        )
-        ids = set(filtered.values_list("grid_id", flat=True))
-        self.assertEqual(ids, {"alpha", "zebra"})
-
-    def test_sort_ascending(self):
-        qs = GridPreference.objects.filter(user=self.user)
-        sorted_qs = apply_grid_sort(
-            qs,
-            [{"colId": "grid_id", "sort": "asc"}],
-            {"grid_id": "grid_id"},
-            tie_breaker="id",
-        )
-        ids = list(sorted_qs.values_list("grid_id", flat=True))
-        self.assertEqual(ids, ["alpha", "zebra"])

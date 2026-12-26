@@ -494,7 +494,6 @@ class OrdersGridEndpointTests(SimpleTestCase):
             "numeric expression": ({"filters": {"amount": {"filterType": "cm-expr", "expr": ">2000"}}}, big),
             "scoped search": ({"q": "region:Europe"}, europe),
             "unknown column filter is ignored": ({"filters": {"nope": {"values": ["x"]}}}, list(orders)),
-            "malformed filter json is ignored": ({"filters": "{not json"}, list(orders)),
         }
         for name, (params, expected) in cases.items():
             with self.subTest(case=name):
@@ -502,6 +501,8 @@ class OrdersGridEndpointTests(SimpleTestCase):
                 payload = self.rows(startRow="0", endRow="3000", **params)
                 self.assertEqual(payload["lastRow"], len(expected))
                 self.assertEqual([row["id"] for row in payload["data"]], [order["id"] for order in expected])
+        for filters in ("{not json", '{"region": 5}'):
+            self.assertEqual(self.client.get("/data-grid/rows/", {"filters": filters}).status_code, 400)
 
     def test_free_text_search_matches_any_searchable_column(self) -> None:
         payload = self.rows(startRow="0", endRow="3000", q="ridgeline")

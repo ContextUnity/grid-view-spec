@@ -12,14 +12,17 @@ from pathlib import Path
 import pytest
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
+from django.core.exceptions import BadRequest
 from django.http import HttpRequest, HttpResponseBase
-from django.test import Client
+from django.template import RequestContext, Template
+from django.test import Client, RequestFactory
 from fastapi import FastAPI
 from jinja2 import Environment, PackageLoader
 from openpyxl import load_workbook
 from pytest_django.fixtures import SettingsWrapper
 from starlette.applications import Starlette
 from starlette.requests import Request
+from starlette.responses import Response
 from starlette.testclient import TestClient
 from weasyprint.urls import URLFetcherResponse
 
@@ -39,6 +42,7 @@ from grid_view_spec.export.registry import (
 from grid_view_spec.hosts.guard import allow_all
 from grid_view_spec.hosts.lazy import LazyPage, clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.hosts.memory import MemoryPrefs
+from grid_view_spec.search import QueryPlan, RowPage
 from grid_view_spec.search.facet_registry import (
     FacetSource,
     clear_facet_sources,
@@ -119,6 +123,24 @@ def _build_lost(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJ
     return GridViewExportJob(ORDERS, ({"name": "secret"},), table_id="recrods")
 
 
+class _ManyOrders:
+    """A source with too many rows; an export must not read one of them."""
+
+    def count(self, _plan: QueryPlan, /) -> int:
+        return 1_000_001
+
+    def rows(self, _plan: QueryPlan, /) -> Iterator[RowDict]:
+        raise AssertionError("the export reads a row")
+
+
+def _build_many(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+    return GridViewExportJob(ORDERS, _ManyOrders())
+
+
+def _build_page(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+    return GridViewExportJob(ORDERS, RowPage(({"name": "one"},), total=2))
+
+
 def _file_name(_host: GridViewHost, ctx: ExportContextLike, payload: GridViewExportPayload) -> str:
     return f"{ctx.subtitle}-{payload.spec.id}.file"
 
@@ -158,6 +180,8 @@ def _register(asynchronous: bool) -> None:
     register_pdf_export("named", orders, filename_fn=_file_name)
     register_xlsx_export("orders", orders)
     register_pdf_export("closed", _build_closed)
+    register_pdf_export("many", _build_many)
+    register_pdf_export("page", _build_page)
     register_pdf_export("lost", _build_lost)
     register_xlsx_export("lost", _build_lost)
     register_xlsx_export("closed", _build_closed)
@@ -215,6 +239,10 @@ TABLE = "/grid/lazy/?page=table&block_id=records"  # without a toolbar that asks
 VALUES = "/grid/filter-dictionary/?grid=orders"
 MARKUP = "%3Cb%3E"
 
+PDF = "/grid/export/pdf/?builder=orders"
+ORDER_ROWS = "/grid/export/xlsx/?builder=orders&status=new&status=paid"
+NAME_UP = "%5B%7B%22colId%22%3A%22name%22%2C%22sort%22%3A%22asc%22%7D%5D"
+
 SCENARIOS: dict[str, list[Call]] = {
     "xlsx": [
         Call(
@@ -234,6 +262,9 @@ SCENARIOS: dict[str, list[Call]] = {
             disposition='attachment; filename="____-orders.file"; '
             "filename*=UTF-8''%D0%97%0D%0A%22-orders.file",
         ),
+        Call(f"{ORDER_ROWS}&q=-paid", 200, json=[['Search: "-paid"'], [None], ["Name"], ["new"]]),
+        Call(f"{ORDER_ROWS}&sort={NAME_UP}", 200, json=[["Name"], ["new"], ["new+paid"]]),
+        Call(f"{ORDER_ROWS}&sort=[5]", 400, has="sort: not a list"),
         Call("/grid/export/xlsx/?builder=ag", 400, has="simple table"),
         Call("/grid/export/xlsx/?builder=lost", 400, has="no simple table 'recrods'"),
         Call("/grid/export/xlsx/?builder=closed", 400, has="'records' has no exportable column"),
@@ -262,6 +293,9 @@ SCENARIOS: dict[str, list[Call]] = {
         ),
         Call("/grid/export/pdf/?builder=orders&fail=1", 500),
         Call("/grid/export/pdf/?builder=ag", 404),
+        Call("/grid/export/pdf/?builder=many", 400, has="1000001 rows match"),
+        Call("/grid/export/pdf/?builder=page", 500),  # a part of the rows is no export
+        Call(f"{PDF}&col_q=%7B%22name%22:%22%5Cud800%22%7D", 400, has="col_q: invalid JSON"),
         Call("/grid/export/pdf/?builder=lost", 400, has="no simple table 'recrods'"),
         Call("/grid/export/pdf/?builder=closed", 400, has="'records' has no exportable column"),
     ],
@@ -273,6 +307,7 @@ SCENARIOS: dict[str, list[Call]] = {
         Call("/grid/lazy/?page=orders&block_id=file", 200, has='href="/a&amp;b.css"'),
         # Every host keeps the last value of a repeated parameter for the search box.
         Call(f"{BAR}&q=first&q=last", 200, has='value="last"'),
+        Call(f"{TABLE}&col_q=%7B%22name%22:5%7D", 400, has="name: not a filter"),
         Call("/grid/lazy/", 400, has="missing page query parameter"),
         Call("/grid/lazy/?page=%20", 400, has="missing page query parameter"),
         Call(f"/grid/lazy/?page={MARKUP}", 404, has="<b>"),
@@ -475,6 +510,25 @@ def test_every_host_gives_the_same_answers(hosts: None, name: str) -> None:
     _register(asynchronous=True)
     ask = _asgi_client(Starlette())
     assert [ask(call) for call in calls] == expected
+
+
+def test_a_page_with_a_wrong_filter_is_a_bad_request() -> None:
+    url = "/page?col_q=[]"
+    spec = GridViewSpec(id="table", blocks=ORDERS.blocks[1:2])
+    app = Starlette()
+    grid = GridView(app)
+
+    async def page(request: Request) -> Response:
+        return grid.page(request, spec=spec)
+
+    app.router.add_route("/page", page)
+    response = TestClient(app).get(url)
+    assert (response.status_code, response.text) == (400, "col_q: not an object")
+    assert response.headers["cache-control"] == "private, no-store"
+
+    template = Template("{% load grid_view_spec %}{% render_grid_view_spec spec rows %}")
+    with pytest.raises(BadRequest, match="col_q: not an object"):
+        template.render(RequestContext(RequestFactory().get(url), {"spec": spec, "rows": ()}))
 
 
 @pytest.mark.parametrize("library", ["weasyprint", "xlsxwriter"])

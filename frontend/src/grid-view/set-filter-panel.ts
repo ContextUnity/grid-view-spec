@@ -322,7 +322,7 @@ export class SetFilterPanel {
       const bChecked = this.isValueChecked(b);
       if (aChecked && !bChecked) return -1;
       if (!aChecked && bChecked) return 1;
-      return a.localeCompare(b);
+      return a.localeCompare(b, undefined, { numeric: true });
     });
 
     if (!filteredValues.length) {

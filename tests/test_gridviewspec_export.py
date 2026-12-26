@@ -45,17 +45,19 @@ from grid_view_spec.export.xlsx import (
 )
 from grid_view_spec.hosts.export import xlsx_file
 from grid_view_spec.hosts.memory import InMemoryHost
+from grid_view_spec.search import RowPage
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilters, GridViewFilterState
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.json import JsonValue, RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
     GridViewColumn,
     GridViewColumnGroup,
     GridViewTable,
+    GridViewTableFooter,
     GridViewTableHeader,
 )
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
@@ -181,6 +183,7 @@ def test_django_export_context_delegates_export_context_like() -> None:
         ({"q": "Alpha", "period": "2024-01"}, ("Alpha",)),
         ({"col_q": '{"name": {"values": ["Alpha"], "match": "exact"}}'}, ("Alpha",)),
         ({"col_q": '{"name": {"values": []}}'}, ()),
+        ({"q": "2000"}, ()),  # only the hidden column holds it
         ({"col_q": '{"name": "^al"}'}, ("Alpha",)),
         ({"col_q": '{"name": "ta$"}'}, ("Beta",)),
         ({"col_q": '{"name": "!alpha"}'}, ("Beta", "Gamma")),
@@ -214,7 +217,6 @@ def test_resolve_export_table_honors_export_cols_and_search(
                 field="tags",
                 hidden=True,
                 filter=GridViewFilter(id="tags", label="Tags", param="tags", type="set"),
-                extra={"filter_match": "any_token"},
             ),
         ),
     )
@@ -223,10 +225,10 @@ def test_resolve_export_table_honors_export_cols_and_search(
         blocks=(table,),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("records",))),
     )
-    rows: tuple[dict[str, int | str], ...] = (
-        {"name": "Alpha", "amount": 0, "tags__filter_tokens": '["lab"]'},
-        {"name": "Beta", "amount": 2000, "tags__filter_tokens": '["xray"]'},
-        {"name": "Gamma", "amount": 500, "tags__filter_tokens": '["xray", "lab"]'},
+    rows: tuple[RowDict, ...] = (
+        {"name": "Alpha", "amount": 0, "tags": ["lab"]},
+        {"name": "Beta", "amount": 2000, "tags": ["xray"]},
+        {"name": "Gamma", "amount": 500, "tags": ["xray", "lab"]},
     )
     ctx = ExportRequestContext(query={"export_cols": "name", **query}, table_id="records")
 
@@ -235,6 +237,40 @@ def test_resolve_export_table_honors_export_cols_and_search(
     assert resolved is not None
     assert [col.id for col in resolved.columns] == ["name"]
     assert tuple(row["name"] for row in resolved.rows) == names
+
+
+@pytest.mark.parametrize(
+    ("query", "page", "names", "footer"),
+    [
+        ({}, False, ["Beta", "Alpha"], True),
+        ({"sort": '[{"colId": "name", "sort": "asc"}]'}, False, ["Alpha", "Beta"], True),
+        ({"q": ">"}, False, ["Beta", "Alpha"], True),
+        ({"period": "2024-01"}, False, ["Beta", "Alpha"], True),
+        ({"q": "beta"}, False, ["Beta"], False),
+        ({"col_q": '{"name": "a"}'}, False, ["Beta", "Alpha"], False),
+        # the project has searched and summed the rows of a RowPage itself
+        ({"q": "gamma"}, True, ["Beta", "Alpha"], True),
+    ],
+)
+def test_an_export_of_a_part_has_no_footer_row_for_all(
+    query: dict[str, str], page: bool, names: list[str], footer: bool
+) -> None:
+    table = GridViewTable(
+        id="records",
+        columns=(GridViewColumn(id="name", label="Name"), GridViewColumn(id="sum", label="Sum")),
+        footer=GridViewTableFooter(label="Total"),
+        extra={"footer_row": {"sum": 3}},
+    )
+    rows: tuple[RowDict, ...] = ({"name": "Beta"}, {"name": "Alpha"})
+    job = GridViewExportJob(
+        GridViewSpec(id="records", blocks=(table,)), RowPage(rows, total=2) if page else rows
+    )
+    report, _payload = render_xlsx_report(
+        InMemoryHost(), ExportRequestContext(query=query), XlsxExportEntry(lambda _host, _ctx: job)
+    )
+    sheet = report.sheets[0]
+    assert [row[0] for row in sheet.data_rows] == names
+    assert bool(sheet.footer_rows) is footer
 
 
 def test_build_export_meta_lines_from_filters_and_search() -> None:
@@ -480,6 +516,21 @@ def test_print_context_builds_grouped_header_rows() -> None:
     assert print_ctx["header_rows"][0][0]["label"] == "Group"
     assert print_ctx["header_rows"][0][0]["colspan"] == 2
     assert print_ctx["header_rows"][1][0]["label"] == "A"
+
+
+def test_print_context_keeps_raw_values_and_marks_empty_cells() -> None:
+    values: list[JsonValue] = ["2024-05-03T01:30:00+03:00", "1,234", None, " ", "\u2013", []]
+    column = GridViewColumn(id="a", label="A", type="datetime")
+    table = GridViewTable(id="records", columns=(column,))
+    resolved = ResolvedExportTable(
+        table=table, columns=table.columns, rows=tuple({"a": value} for value in values)
+    )
+    rows = grid_table_print_context(resolved)["rows"]
+    assert [row["cells"] for row in rows] == [
+        ["2024-05-03T01:30:00+03:00"],
+        ["1,234"],
+        *[["—"]] * 4,
+    ]
 
 
 @pytest.mark.parametrize("backend", ["ag_grid", "simple"])

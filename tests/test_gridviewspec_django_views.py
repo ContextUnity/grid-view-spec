@@ -37,7 +37,7 @@ from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import clear_lazy_page_loaders, register_lazy_page_loader
 from grid_view_spec.backends.django.models import GridPreference
 from grid_view_spec.backends.django.prefs import DjangoOrmPrefs
-from grid_view_spec.backends.django.search import parse_column_filters_from_request
+from grid_view_spec.backends.django.search import ColumnSource, QuerySource
 from grid_view_spec.backends.django.views import (
     column_filter_dictionary,
     django_host,
@@ -57,7 +57,7 @@ from grid_view_spec.hosts import lazy as shared_lazy
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.types.form import GridViewForm
-from grid_view_spec.types.host import GridPrefs, GridViewHost
+from grid_view_spec.types.host import GridPrefs, GridViewHost, GridViewHostConfig
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
@@ -184,13 +184,6 @@ def test_post_form_on_the_same_site_carries_the_csrf_token_of_its_user(
     assert _csrf_token(ada, method="get") == ""
     for endpoint in ("https://evil.example/", "//evil.example/", "/\\evil.example/"):
         assert _csrf_token(ada, endpoint=endpoint) == ""
-
-
-def test_django_search_helpers_importable() -> None:
-    factory = RequestFactory()
-    request = factory.get("/page/?col_q=%7B%22name%22%3A%22a%22%7D")
-    filters = parse_column_filters_from_request(request)
-    assert filters["name"] == "a"
 
 
 _STORED_PRESETS = {"name": {"visible": True}}
@@ -661,6 +654,47 @@ def test_xlsx_endpoint_sends_a_named_workbook(order_pages: None, prebuilt: bool)
     assert response["Content-Type"] == XLSX_CONTENT_TYPE
     assert response["Content-Disposition"] == 'attachment; filename="daily_orders.xlsx"'
     assert response.content.startswith(b"PK")
+
+
+@pytest.mark.parametrize(
+    ("limit", "query", "status", "queries"),
+    [(2, "", 400, 1), (2, "user-1", 200, 2), (3, "", 200, 2), (None, "", 200, 1)],
+)
+def test_an_export_of_a_queryset_obeys_the_row_limit(
+    settings: SettingsWrapper,
+    order_pages: None,
+    django_assert_num_queries: DjangoAssertNumQueries,
+    limit: int | None,
+    query: str,
+    status: int,
+    queries: int,
+) -> None:
+    User.objects.bulk_create(User(username=f"user-{number}") for number in range(3))
+    settings.GRID_VIEW_SPEC_MAX_ROWS = limit
+
+    def row(user: User) -> RowDict:
+        return {"name": user.username}
+
+    source = QuerySource(User.objects.all(), {"name": ColumnSource("username")}, row)
+    register_xlsx_export("users", lambda _host, _ctx: GridViewExportJob(_ORDERS, source))
+    request = RequestFactory().get("/", {"builder": "users", "q": query})
+    request.user = AnonymousUser()
+    with django_assert_num_queries(queries):
+        response = export_xlsx(request)
+    assert isinstance(response, HttpResponse)
+    assert response.status_code == status
+    if status == 400:
+        assert response.content == b"3 rows match; an export holds at most 2"
+
+
+def test_a_host_has_the_limit_of_the_setting_or_its_own(settings: SettingsWrapper) -> None:
+    settings.GRID_VIEW_SPEC_MAX_ROWS = 500
+    request = RequestFactory().get("/")
+    assert django_host(request).config.max_rows == 500
+    for own in (7, 1_000_000, None):
+        assert django_host(request, config=GridViewHostConfig(max_rows=own)).config.max_rows == own
+    with pytest.raises(ValueError, match="above 0"):
+        GridViewHostConfig(max_rows=0)
 
 
 _CDN = "https://cdn.example/"

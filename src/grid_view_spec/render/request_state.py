@@ -1,9 +1,11 @@
-"""Host request state → row filtering and toolbar search values."""
+"""Host request state → rows of a table and toolbar search values."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from grid_view_spec.search.plan import parse_query
+from grid_view_spec.search.rows import select_rows
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
@@ -26,12 +28,6 @@ def query_from_filter_state(filter_state: Mapping[str, object]) -> dict[str, str
             continue
         normalized[key] = str(value)
     return normalized
-
-
-def export_context_from_filter_state(
-    filter_state: Mapping[str, object],
-) -> ExportRequestContext:
-    return ExportRequestContext(query=query_from_filter_state(filter_state))
 
 
 def search_backend_for_table(
@@ -79,9 +75,7 @@ def table_rows_for_render(
         return tuple(page_rows)
     if search_backend == "server":
         return tuple(page_rows)
-    from grid_view_spec.search.row_filter import filter_rows_for_export
-
-    return filter_rows_for_export(page_rows, table, export_ctx)
+    return select_rows(page_rows, parse_query(table, export_ctx.query, locale=export_ctx.locale))
 
 
 def display_rows_for_bind(

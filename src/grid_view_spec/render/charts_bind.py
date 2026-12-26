@@ -21,7 +21,7 @@ from grid_view_spec.types.chart_wire import (
     SeriesBindDict,
 )
 from grid_view_spec.types.json import RowDict
-from grid_view_spec.types.numbers import parse_number
+from grid_view_spec.types.numbers import read_float
 
 __all__ = [
     "aggregate_grouped",
@@ -46,9 +46,14 @@ def build_chart_runtime(spec: ChartSpec, rows: Sequence[RowDict]) -> ChartRuntim
     return runtime
 
 
-def resolve_chart_data(spec: ChartSpec, rows: Sequence[RowDict]) -> ResolvedChartData:
-    """Normalize ``ChartSpec`` + rows into categories, series, or pie slices."""
-    row_list = list(rows)
+def resolve_chart_data(
+    spec: ChartSpec, rows: Sequence[RowDict], locale: str = ""
+) -> ResolvedChartData:
+    """Normalize ``ChartSpec`` + rows into categories, series, or pie slices.
+
+    ``locale`` is that of numbers that the rows hold as text.
+    """
+    row_list = [_with_numbers(row, spec, locale) for row in rows]
     overlay = spec.overlay.to_dict() if spec.overlay is not None else None
 
     if spec.chart_type in (ChartType.PIE, ChartType.DONUT):
@@ -63,10 +68,16 @@ def resolve_chart_data(spec: ChartSpec, rows: Sequence[RowDict]) -> ResolvedChar
     return _resolve_simple_value_chart(spec, row_list, overlay)
 
 
+def _with_numbers(row: RowDict, spec: ChartSpec, locale: str) -> RowDict:
+    keys = (spec.value_key or "value", *(series.key for series in spec.series))
+    texts = [key for key in keys if isinstance(row.get(key), str)]
+    return {**row, **{key: read_float(row[key], locale) for key in texts}} if texts else row
+
+
 def _positive_rows(rows: Sequence[RowDict], value_key: str) -> Iterator[tuple[RowDict, float]]:
     """Rows that can form a slice, with their parsed value."""
     for row in rows:
-        value = parse_number(row.get(value_key))
+        value = read_float(row.get(value_key))
         if value is not None and value > 0:
             yield row, value
 
@@ -137,7 +148,7 @@ def _group_totals(
     rows: Sequence[RowDict], group_by: str, value_key: str, aggregate: KpiAggregate
 ) -> dict[str, float]:
     return {
-        str(item["label"]): parse_number(item["value"]) or 0.0
+        str(item["label"]): read_float(item["value"]) or 0.0
         for item in aggregate_grouped(rows, group_by, value_key, aggregate)
     }
 
@@ -163,7 +174,7 @@ def _resolve_series_chart(
             if packages_loss:
                 values.append(0.0)
                 continue
-            parsed = parse_number(row.get(series_spec.key))
+            parsed = read_float(row.get(series_spec.key))
             values.append(0.0 if parsed is None else parsed)
         series.append(
             ChartSeriesPointDict(
@@ -198,7 +209,7 @@ def _resolve_simple_value_chart(
     categories = [str(row.get(category_key, "")) for row in rows]
     values: list[float] = []
     for row in rows:
-        parsed = parse_number(row.get(value_key))
+        parsed = read_float(row.get(value_key))
         values.append(0.0 if parsed is None else parsed)
     return _category_result(
         spec, categories, [ChartSeriesPointDict(name=value_key, values=values, color=None)], overlay
@@ -305,7 +316,7 @@ def aggregate_grouped(
     buckets: dict[str, list[float]] = {}
     for row in rows:
         label = str(row.get(group_by, ""))
-        parsed = parse_number(row.get(value_key))
+        parsed = read_float(row.get(value_key))
         if parsed is None:
             continue
         buckets.setdefault(label, []).append(parsed)

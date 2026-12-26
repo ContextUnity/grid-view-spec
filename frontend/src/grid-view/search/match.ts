@@ -1,15 +1,15 @@
 /** Column filter + smart search matching (mirror of grid_view_spec.search). */
 
-import type { ColumnSearchMeta } from "./column-scope";
+import { NumberCell, numbersInText } from "../format";
+import type { CellValue, ColumnSearchMeta } from "./column-scope";
 import { cellsForScope, parseScopedTerm } from "./column-scope";
 import { SearchProfile, defaultSearchProfile, guardQueryForProfile } from "./contract";
 import { tokenizeSmartQuery } from "./smart-query";
 import {
-  extractNumericValues,
   isNumericExpression,
+  numericExprMatchesValue,
   matchColumnExpression,
   matchQueryTerm,
-  parseNumberForColumnFilter,
   termIsExpression,
 } from "./term-match";
 
@@ -17,26 +17,29 @@ export {
   hasSmartSyntax,
   matchColumnExpression,
   matchQueryTerm,
-  parseNumberForColumnFilter,
   termIsExpression,
 } from "./term-match";
+
+function isNumber(cell: unknown): cell is number | NumberCell {
+  return typeof cell === "number" || cell instanceof NumberCell;
+}
 
 type SmartAndTerm = ReturnType<typeof tokenizeSmartQuery>[number][number];
 
 /** One number of the cell satisfies every expression. */
-function cellMatchesNumericTerms(cell: string, terms: string[]): boolean {
-  return extractNumericValues(cell).some((value) =>
-    terms.every((term) => matchColumnExpression(String(value), term))
+function cellMatchesNumericTerms(cell: CellValue, terms: string[]): boolean {
+  return numbersInText(cell).some((value) =>
+    terms.every((term) => numericExprMatchesValue(value, term))
   );
 }
 
 /** Inner term, the cells it searches, and whether a `label:` chose them. */
 function scopedCellsForTerm(
   item: SmartAndTerm,
-  cells: string[],
-  cellsByKey: Readonly<Record<string, string>> | undefined,
+  cells: CellValue[],
+  cellsByKey: Readonly<Record<string, CellValue>> | undefined,
   columns: readonly ColumnSearchMeta[] | undefined
-): { inner: string; scopedCells: string[]; hasScope: boolean } {
+): { inner: string; scopedCells: CellValue[]; hasScope: boolean } {
   const everyCell = { inner: item.term, scopedCells: cells, hasScope: false };
   if (item.quoted || !cellsByKey || !columns?.length) return everyCell;
   const { scope, inner } = parseScopedTerm(item.term, columns);
@@ -45,7 +48,7 @@ function scopedCellsForTerm(
 }
 
 /** An expression reads each cell on its own; plain text reads the joined cells. */
-function matchTermInCells(cells: string[], term: string, quoted: boolean): boolean {
+function matchTermInCells(cells: CellValue[], term: string, quoted: boolean): boolean {
   if (!quoted) {
     if (term.length > 1 && term.startsWith("!")) {
       return !matchTermInCells(cells, term.slice(1).trim(), false);
@@ -58,8 +61,8 @@ function matchTermInCells(cells: string[], term: string, quoted: boolean): boole
 /** AND one group; its unscoped comparisons must hold for one number of one cell. */
 function matchSmartGroup(
   andTerms: SmartAndTerm[],
-  cells: string[],
-  cellsByKey?: Readonly<Record<string, string>>,
+  cells: CellValue[],
+  cellsByKey?: Readonly<Record<string, CellValue>>,
   columns?: readonly ColumnSearchMeta[]
 ): boolean {
   const sameCell: string[] = [];
@@ -75,8 +78,8 @@ function matchSmartGroup(
 }
 
 export interface SmartHaystackOptions {
-  cells?: readonly string[];
-  cellsByKey?: Readonly<Record<string, string>>;
+  cells?: readonly CellValue[];
+  cellsByKey?: Readonly<Record<string, CellValue>>;
   columns?: readonly ColumnSearchMeta[];
   profile?: SearchProfile;
 }
@@ -89,7 +92,7 @@ export function matchSmartHaystackClient(
   const raw = String(query ?? "").trim();
   if (!raw) return true;
   const hay = String(haystack ?? "");
-  const cells = options?.cells ? [...options.cells] : [hay];
+  const cells = options?.cells ? [...options.cells] : [isNumber(haystack) ? haystack : hay];
   const groups = tokenizeSmartQuery(raw);
   if (!groups.length) return matchQueryTerm(hay, raw);
 
@@ -119,5 +122,6 @@ export function matchColumnFilter(
   ) {
     return false;
   }
-  return matchSmartHaystackClient(String(cellText ?? "").trim(), q, options);
+  const cell = isNumber(cellText) ? cellText : String(cellText ?? "").trim();
+  return matchSmartHaystackClient(cell, q, options);
 }

@@ -1,7 +1,7 @@
 import type { ChartBindDict, ChartRuntimeDict } from "../types/chart-bind";
 import { escapeHtml } from "./escape-html";
 import { isDarkTheme } from "./dom-utils";
-import { num, uiLocale } from "./format";
+import { readNumber, uiLocale } from "./format";
 import { i18n } from "./i18n";
 import { resolveChartDataFromRuntime } from "./resolve-chart";
 import type { ResolvedChartData } from "./resolve-chart";
@@ -60,7 +60,7 @@ export function chartRowsHaveData(rows: RowDict[]) {
     if (!row || typeof row !== "object") return false;
     return Object.keys(row).some(function (key) {
       if (key === "name" || key === "label" || key === "color") return false;
-      var n = num(row[key]);
+      var n = readNumber(row[key]);
       return n !== null && n !== 0;
     });
   });
@@ -106,7 +106,7 @@ export function setChartEmptyState(wrap: HTMLElement | null, isEmpty: boolean) {
   }
 }
 
-export { num, uiLocale } from "./format";
+export { readNumber, uiLocale } from "./format";
 interface ChartTooltipParam {
   dataIndex?: number;
   name?: string;
@@ -122,7 +122,7 @@ export function packagesTooltip(params: ChartTooltipParam[], dataRows: RowDict[]
   let tip = "<b>" + escapeHtml(params[0].name) + "</b><br/>" + included + ": <span style=\"color:var(--cm-success);font-weight:700;\">" +
     escapeHtml(pkg.included ?? 0) + "</span><br/>" + rejected + ": <span style=\"color:var(--cm-danger);font-weight:700;\">" +
     escapeHtml(pkg.rejected ?? 0) + "</span><br/>" + tariff + ": " + escapeHtml(pkg.tariff_fmt ?? pkg.tariff ?? 0);
-  const loss = num(pkg.rejected_tariff);
+  const loss = readNumber(pkg.rejected_tariff);
   if (loss !== null && loss > 0) {
     tip += "<br/>" + lossLabel + ": <span style=\"color:var(--cm-danger);font-weight:700;\">−" +
       escapeHtml(pkg.rejected_tariff_fmt ?? pkg.rejected_tariff) + "</span>";

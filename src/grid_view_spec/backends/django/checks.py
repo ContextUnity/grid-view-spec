@@ -13,6 +13,7 @@ _READERS = (
     ("E002", conf.EXPORT_LIMIT_KEY, lambda: conf.function_setting(conf.EXPORT_LIMIT_KEY)),
     ("E003", conf.PDF_ENGINE, lambda: get_pdf_backend(conf.pdf_engine())),
     ("E004", conf.XLSX_ENGINE, lambda: get_xlsx_backend(conf.xlsx_engine())),
+    ("E006", conf.MAX_ROWS, conf.max_rows),
 )
 _REPLACED = {
     "GRID_VIEW_PDF_BACKEND": conf.PDF_ENGINE,

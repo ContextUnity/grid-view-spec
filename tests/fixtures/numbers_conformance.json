@@ -1,0 +1,21 @@
+[
+  { "text": "1 234,56", "locale": "", "number": 1234.56, "in_text": [1234.56] },
+  { "text": "1,234.56", "locale": "", "number": 1234.56, "in_text": [1234.56] },
+  { "text": "1.234,56", "locale": "", "number": 1234.56, "in_text": [1234.56] },
+  { "text": "1.234", "locale": "", "number": 1.234, "in_text": [1.234] },
+  { "text": "1.234", "locale": "de-de", "number": 1234, "in_text": [1234] },
+  { "text": "-50", "locale": "", "number": -50, "in_text": [-50] },
+  { "text": "\u221250", "locale": "", "number": -50, "in_text": [-50] },
+  { "text": "1 200 \u0433\u0440\u043d", "locale": "", "number": null, "in_text": [1200] },
+  { "text": "45.0", "locale": "", "number": 45, "in_text": [45] },
+  { "text": "2024-05-03", "locale": "", "number": null, "in_text": [2024, 5, 3] },
+  { "text": "10-20", "locale": "", "number": null, "in_text": [10, 20] },
+  { "text": "A-10", "locale": "", "number": null, "in_text": [10] },
+  { "text": "", "locale": "", "number": null, "in_text": [] },
+  { "text": "\u2014", "locale": "", "number": null, "in_text": [] },
+  { "text": "1e3", "locale": "", "number": 1000, "in_text": [1000] },
+  { "text": "$1,234.50", "locale": "", "number": 1234.5, "in_text": [1234.5] },
+  { "text": "1\u00a0234,56", "locale": "", "number": 1234.56, "in_text": [1234.56] },
+  { "text": "1\u202f234,56", "locale": "", "number": 1234.56, "in_text": [1234.56] },
+  { "text": "\u0663", "locale": "", "number": null, "in_text": [] }
+]

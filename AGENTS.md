@@ -59,5 +59,5 @@ For architecture design, refactors, or component changes, read the [maintainer a
 
 ## Lint configuration
 
-- `.acdd/lint/`: `zones.yaml`, `rules.yaml` (layer and typing boundaries), `settings.yaml` (built-in rule settings), `allow.yaml` (baseline; regenerate only with `acdd lint --categories all --write-allow` after owner approval).
+- `.acdd/lint/`: `zones.yaml`, `rules.yaml` (layer and typing boundaries), `owners.yaml` (the one owner of each data rule), `settings.yaml` (built-in rule settings), `allow.yaml` (baseline; regenerate only with `acdd lint --categories all --write-allow` after owner approval).
 - `.acdd/frameworks/grid-view-spec.yaml`: host and backend protocols whose implementers are entry points. Bundle entry points are the `exports` of `frontend/package.json`; keep them equal to `frontend/asset-manifest.json` bundles.

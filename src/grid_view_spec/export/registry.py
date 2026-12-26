@@ -9,8 +9,8 @@ from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.payload import GridViewExportPayload
 from grid_view_spec.export.pdf.backends import UrlFetcher
 from grid_view_spec.export.xlsx import XlsxReport
+from grid_view_spec.search.source import TableData
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 
 # Only ASGI hosts accept an asynchronous builder.
@@ -28,7 +28,7 @@ class GridViewExportJob:
     """Builder output — canonical export input before resolution."""
 
     spec: GridViewSpec
-    rows: tuple[RowDict, ...]
+    rows: TableData
     table_id: str = ""
     chart_images: tuple[str, ...] = ()
     extra_meta_lines: tuple[str, ...] = ()

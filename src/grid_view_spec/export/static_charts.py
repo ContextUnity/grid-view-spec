@@ -66,10 +66,11 @@ def chart_to_png_base64(
     rows: Sequence[RowDict],
     *,
     options: ChartExportOptions | None = None,
+    locale: str = "",
 ) -> str:
     """Render ``ChartSpec`` + rows to a base64 PNG, or ``""`` if not renderable."""
     opts = options or ChartExportOptions()
-    resolved = resolve_chart_data(spec, rows)
+    resolved = resolve_chart_data(spec, rows, locale)
     if spec.chart_type in (ChartType.PIE, ChartType.DONUT):
         return _render_donut(resolved, opts)
     if spec.chart_type in (ChartType.BAR, ChartType.LINE, ChartType.AREA):
@@ -167,7 +168,7 @@ def _render_donut(resolved: ResolvedChartData, opts: ChartExportOptions) -> str:
     slices = list(resolved.get("slices") or [])
     if not slices:
         return ""
-    values = [float(s.get("value") or 0) for s in slices]
+    values = [s.get("value") or 0.0 for s in slices]
     colors = [s.get("color") or _GREEN for s in slices]
     total = sum(values) or 1.0
 

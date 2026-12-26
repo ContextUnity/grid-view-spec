@@ -2,6 +2,7 @@
  * Default AG-Grid cell renderers — wired from column spec `renderer` + `extra`.
  */
 import { escapeHtml } from "../../grid-view/escape-html";
+import { readNumberString } from "../../grid-view/format";
 import { isSafeLinkUrl } from "../../grid-view/link-url";
 import type { CurrencyParts } from "../../types/currency";
 import { registerRenderer } from "../../grid-view/registry-api";
@@ -45,122 +46,6 @@ function isCurrencyFormatterConfig(value: unknown): value is CurrencyFormatterCo
   );
 }
 
-function isValidGrouping(groups: string[]): boolean {
-  if (!groups || groups.length < 2) return false;
-  const first = groups[0];
-  if (first.length < 1 || first.length > 3 || !/^\d+$/.test(first)) return false;
-  return groups.slice(1).every((g) => g.length === 3 && /^\d+$/.test(g));
-}
-
-/** Normalize a number that uses both a grouping and a decimal separator. */
-function mixedSeparatorNumber(body: string, thousands: string, decimal: string): string | null {
-  const split = body.lastIndexOf(decimal);
-  let intPart = body.slice(0, split);
-  const decPart = body.slice(split + 1);
-  if (!/^\d+$/.test(decPart)) return null;
-  if (intPart.includes(thousands)) {
-    const groups = intPart.split(thousands);
-    if (!isValidGrouping(groups)) return null;
-    intPart = groups.join("");
-  } else if (!/^\d+$/.test(intPart)) {
-    return null;
-  }
-  return `${intPart}.${decPart}`;
-}
-
-/** Normalize a number with one kind of separator, grouping or decimal by locale. */
-function singleSeparatorNumber(body: string, separator: string, groupingLocale: boolean): string | null {
-  const groups = body.split(separator);
-  if (groups.length > 2 || (groupingLocale && isValidGrouping(groups))) {
-    return isValidGrouping(groups) ? groups.join("") : null;
-  }
-  if (groups.length === 2 && /^\d+$/.test(groups[0]) && /^\d+$/.test(groups[1])) {
-    return `${groups[0]}.${groups[1]}`;
-  }
-  return null;
-}
-
-function parseFormattedNumber(value: unknown, locale: string): number | string | null {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value !== "string") {
-    return null;
-  }
-  let cleaned = value.trim().replace(/\u00a0/g, " ");
-  if (!cleaned) return null;
-  cleaned = cleaned.replace(/[\$€£₴¥]/g, "").trim();
-  cleaned = cleaned.replace(/^[A-Z]{3}\s+/, "").replace(/\s+[A-Z]{3}$/, "").trim();
-  if (!cleaned) return null;
-
-  let sign = "";
-  let bodyWithSpaces = cleaned;
-  if (cleaned.startsWith("-") || cleaned.startsWith("+")) {
-    sign = cleaned.startsWith("-") ? "-" : "";
-    const rest = cleaned.slice(1).trim();
-    if (!rest || rest.startsWith("+") || rest.startsWith("-")) {
-      return null;
-    }
-    bodyWithSpaces = rest;
-  }
-
-  // Space grouping validation
-  if (bodyWithSpaces.includes(" ")) {
-    let intPart = bodyWithSpaces;
-    if (bodyWithSpaces.includes(",") && bodyWithSpaces.includes(".")) {
-      const lastComma = bodyWithSpaces.lastIndexOf(",");
-      const lastDot = bodyWithSpaces.lastIndexOf(".");
-      const decPos = Math.max(lastComma, lastDot);
-      intPart = bodyWithSpaces.slice(0, decPos);
-      if (bodyWithSpaces.slice(decPos).includes(" ")) return null;
-    } else if (bodyWithSpaces.includes(",")) {
-      const parts = bodyWithSpaces.split(",");
-      if (parts.length === 2) {
-        intPart = parts[0];
-        if (parts[1].includes(" ")) return null;
-      }
-    } else if (bodyWithSpaces.includes(".")) {
-      const parts = bodyWithSpaces.split(".");
-      if (parts.length === 2) {
-        intPart = parts[0];
-        if (parts[1].includes(" ")) return null;
-      }
-    }
-
-    const spaceGroups = intPart.split(" ");
-    if (spaceGroups.length > 1 && !isValidGrouping(spaceGroups)) {
-      return null;
-    }
-  }
-
-  const noSpaces = bodyWithSpaces.replace(/ /g, "");
-  const body = noSpaces;
-  if (!body) return null;
-
-  const hasComma = body.includes(",");
-  const hasDot = body.includes(".");
-  const loc = locale.toLowerCase();
-  const isDotGroupingLocale = loc.startsWith("de");
-  const isCommaGroupingLocale = loc.startsWith("en") || loc.startsWith("ja");
-
-  let number: string | null;
-  if (hasComma && hasDot) {
-    // Whichever separator comes last is the decimal one: 1.234,56 or 1,234.56.
-    number = body.lastIndexOf(",") > body.lastIndexOf(".")
-      ? mixedSeparatorNumber(body, ".", ",")
-      : mixedSeparatorNumber(body, ",", ".");
-  } else if (hasComma) {
-    number = singleSeparatorNumber(body, ",", isCommaGroupingLocale);
-  } else if (hasDot) {
-    number = singleSeparatorNumber(body, ".", isDotGroupingLocale);
-  } else {
-    number = /^\d+$/.test(body) ? body : null;
-  }
-
-  return number === null ? null : `${sign}${number}`;
-}
-
-
 export function formatCurrencyParts(
   value: unknown, formatter: unknown, currencyOverride: unknown = null,
 ): CurrencyParts {
@@ -177,7 +62,7 @@ export function formatCurrencyParts(
     if (!Number.isInteger(precision) || precision < 0 || precision > 6) return fallback;
     const color = formatter.symbolColors?.[code] ?? "";
     if (typeof color !== "string" || (color && !/^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(color))) return fallback;
-    const number = parseFormattedNumber(value, formatter.locale);
+    const number = readNumberString(value, formatter.locale);
     if (number === null) return fallback;
     const formatted = new Intl.NumberFormat(
       formatter.locale,

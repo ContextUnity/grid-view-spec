@@ -1,5 +1,5 @@
 import { escapeHtml } from "./escape-html";
-import { num, uiLocale } from "./format";
+import { readNumber, uiLocale } from "./format";
 import type { KpiSpecDict, ResolvedKpiDict, RowDict } from "./types";
 
 interface KpiCardInput extends ResolvedKpiDict {
@@ -37,7 +37,7 @@ export function aggregateKpi(spec: KpiSpecDict, rows: RowDict[]): number {
   if (!key) return 0;
   const nums: number[] = [];
   rows.forEach((row) => {
-    const parsed = num(row[key]);
+    const parsed = readNumber(row[key]);
     if (parsed !== null) nums.push(parsed);
   });
   if (agg === "sum")

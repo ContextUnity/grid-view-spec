@@ -1213,6 +1213,126 @@
   var gv2 = window.GridView = window.GridView || {};
   installAgGridTooltip(gv2);
 
+  // src/grid-view/format.ts
+  var NumberCell = class {
+    constructor(number, text) {
+      this.number = number;
+      this.text = text;
+    }
+    toString() {
+      return this.text;
+    }
+  };
+  var LOCALE_GROUPING = {
+    "uk-ua": " ",
+    "de-de": ".",
+    "pl-pl": " ",
+    "fr-fr": " ",
+    "en-us": ",",
+    "en-gb": ",",
+    "ja-jp": ","
+  };
+  var LOCALE_ALIASES = {
+    uk: "uk-ua",
+    en: "en-us",
+    de: "de-de",
+    pl: "pl-pl",
+    fr: "fr-fr",
+    ja: "ja-jp"
+  };
+  var SYMBOL_SRC = "\u20B4|\\$|\u20AC|\xA3|z\u0142|\xA5|CHF";
+  var HEAD_RE = new RegExp(
+    `^(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*([-+\\u2212]?)\\s*(?:${SYMBOL_SRC}|[A-Z]{3}(?=\\s))?\\s*`
+  );
+  var TAIL_RE = new RegExp(`(?:${SYMBOL_SRC}|(?<=\\s)[A-Z]{3})$`);
+  var BODY_RE = /^([\d\s.,]+)(?:[eE]([-+]?\d+))?$/;
+  var WHOLE_RE = /^(?:\d+|\d{1,3}(?:([ .,])\d{3})(?:\1\d{3})*)$/;
+  var IN_TEXT_RE = new RegExp(
+    `(?:(?<![^\\s(\\[=:])([-\\u2212])(?:${SYMBOL_SRC})?)?((?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3}(?!\\d))+|\\d+)(?:[.,]\\d+)*)`,
+    "g"
+  );
+  function resolveLocale(locale) {
+    var _a;
+    if (locale !== void 0) return locale;
+    return typeof document === "undefined" ? "" : (_a = pageConfig().locale) != null ? _a : "";
+  }
+  function groupingForLocale(locale) {
+    var _a;
+    if (!locale) return "";
+    const normalized = locale.trim().replace(/_/g, "-").toLowerCase();
+    const name = normalized in LOCALE_GROUPING ? normalized : (_a = LOCALE_ALIASES[normalized.split("-")[0]]) != null ? _a : "";
+    return name ? LOCALE_GROUPING[name] : ",";
+  }
+  function plainDigits(body, grouping) {
+    const cut = Math.max(body.lastIndexOf(","), body.lastIndexOf("."));
+    const wholeMatch = WHOLE_RE.exec(body);
+    if (wholeMatch !== null && (cut < 0 || body[cut] === grouping || body.split(body[cut]).length - 1 > 1)) {
+      return body.replace(/[ .,]/g, "");
+    }
+    const integer = body.slice(0, cut);
+    const fraction = body.slice(cut + 1);
+    const intMatch = WHOLE_RE.exec(integer || "0");
+    if (cut < 0 || intMatch === null || intMatch[1] === body[cut]) {
+      return null;
+    }
+    if (fraction && !/^\d+$/.test(fraction) || !(integer || fraction)) {
+      return null;
+    }
+    return `${integer.replace(/[ .,]/g, "")}.${fraction}`;
+  }
+  function readNumberString(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    if (value === null || value === void 0) return null;
+    const text = String(value).trim().replace(TAIL_RE, "").replace(/\s+$/, "");
+    const head = HEAD_RE.exec(text);
+    if (!head) return null;
+    const body = BODY_RE.exec(text.slice(head[0].length));
+    if (!body) return null;
+    const grouping = groupingForLocale(resolveLocale(locale));
+    const digits = plainDigits(body[1].replace(/\s+$/, "").replace(/\s/g, " "), grouping);
+    if (digits === null) return null;
+    const sign = head[1] === "" || head[1] === "+" ? "" : "-";
+    return body[2] ? `${sign}${digits}e${body[2]}` : `${sign}${digits}`;
+  }
+  function readNumber(value, locale) {
+    if (typeof value === "boolean") return value ? 1 : 0;
+    if (typeof value === "number") return Number.isFinite(value) ? value : null;
+    const exact = readNumberString(value, locale);
+    if (exact === null) return null;
+    const parsed = typeof exact === "number" ? exact : Number(exact);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  function numbersInText(text, locale) {
+    var _a;
+    if (text instanceof NumberCell) return [text.number];
+    if (typeof text === "number") return Number.isFinite(text) ? [text] : [];
+    const hay = String(text != null ? text : "");
+    if (!/\d/.test(hay)) return [];
+    const loc = resolveLocale(locale);
+    const whole = readNumber(hay, loc);
+    if (whole !== null) return [whole];
+    const values = [];
+    IN_TEXT_RE.lastIndex = 0;
+    let match;
+    while ((match = IN_TEXT_RE.exec(hay)) !== null) {
+      const num = readNumber(match[2], loc);
+      if (num === null) {
+        for (const digits of (_a = match[2].match(/\d+/g)) != null ? _a : []) {
+          const part = readNumber(digits, loc);
+          if (part !== null) values.push(part);
+        }
+      } else {
+        values.push(match[1] ? num === 0 ? 0 : -num : num);
+      }
+    }
+    return values;
+  }
+  function singleNumber(text, locale) {
+    const values = numbersInText(text, locale);
+    return values.length === 1 ? values[0] : null;
+  }
+
   // src/grid-view/search/column-scope.ts
   function normalizeColumnLabel(text) {
     return String(text != null ? text : "").toLowerCase().replace(/\s+/g, "");
@@ -1246,7 +1366,7 @@
     const scoped = [];
     for (const key of keys) {
       const val = cellsByKey[key];
-      if (val) scoped.push(val);
+      if (val !== void 0 && val !== "") scoped.push(val);
     }
     return scoped;
   }
@@ -1335,35 +1455,13 @@
   // src/grid-view/search/term-match.ts
   var NUMERIC_OPS = [">=", "<=", ">", "<", "="];
   var RANGE_SPLIT = "..";
-  function parseNumberForColumnFilter(text) {
-    const cleaned = String(text != null ? text : "").replace(/\u00a0/g, " ").replace(/[^\d.,-]/g, "").replace(",", ".");
-    if (!cleaned || cleaned === "-" || cleaned === ".") return null;
-    const n = parseFloat(cleaned);
-    return Number.isFinite(n) ? n : null;
-  }
-  function extractNumericValues(text) {
-    const hay = String(text != null ? text : "").replace(/\u00a0/g, " ");
-    const values = [];
-    const pattern = /[\d]+(?:[ \u00a0.,][\d]{3})*(?:[.,][\d]+)?|[\d]+(?:[.,][\d]+)?/g;
-    let match;
-    while ((match = pattern.exec(hay)) !== null) {
-      const chunk = match[0].replace(/[ \u00a0]/g, "");
-      const parsed = parseNumberForColumnFilter(chunk);
-      if (parsed !== null) values.push(parsed);
-    }
-    if (!values.length) {
-      const parsed = parseNumberForColumnFilter(hay);
-      if (parsed !== null) values.push(parsed);
-    }
-    return values;
-  }
   function numericExprMatchesValue(value, query) {
     const q = String(query != null ? query : "").trim();
     const bounds = parseRangeBounds(q);
     if (bounds !== null) return value >= bounds[0] && value <= bounds[1];
     for (const op of NUMERIC_OPS) {
       if (!q.startsWith(op)) continue;
-      const right = parseNumberForColumnFilter(q.slice(op.length).trim());
+      const right = singleNumber(q.slice(op.length).trim());
       if (right === null) return false;
       if (op === ">") return value > right;
       if (op === ">=") return value >= right;
@@ -1378,8 +1476,8 @@
     if (t2.indexOf(RANGE_SPLIT) < 0) return null;
     const parts = t2.split(RANGE_SPLIT);
     if (parts.length !== 2) return null;
-    const lo = parseNumberForColumnFilter(parts[0]);
-    const hi = parseNumberForColumnFilter(parts[1]);
+    const lo = singleNumber(parts[0]);
+    const hi = singleNumber(parts[1]);
     if (lo === null || hi === null) return null;
     return [Math.min(lo, hi), Math.max(lo, hi)];
   }
@@ -1431,14 +1529,14 @@
     }
     const bounds = parseRangeBounds(q);
     if (bounds !== null) {
-      const numbers = extractNumericValues(hay);
+      const numbers = numbersInText(cellText);
       if (!numbers.length) return false;
       return numbers.some((val) => val >= bounds[0] && val <= bounds[1]);
     }
     for (const op of NUMERIC_OPS) {
       if (q.startsWith(op)) {
-        if (parseNumberForColumnFilter(q.slice(op.length).trim()) === null) return false;
-        const numbers = extractNumericValues(hay);
+        if (singleNumber(q.slice(op.length).trim()) === null) return false;
+        const numbers = numbersInText(cellText);
         if (!numbers.length) return false;
         return numbers.some((val) => numericExprMatchesValue(val, q));
       }
@@ -1626,9 +1724,12 @@
   }
 
   // src/grid-view/search/match.ts
+  function isNumber(cell) {
+    return typeof cell === "number" || cell instanceof NumberCell;
+  }
   function cellMatchesNumericTerms(cell, terms) {
-    return extractNumericValues(cell).some(
-      (value) => terms.every((term) => matchColumnExpression(String(value), term))
+    return numbersInText(cell).some(
+      (value) => terms.every((term) => numericExprMatchesValue(value, term))
     );
   }
   function scopedCellsForTerm(item, cells, cellsByKey, columns) {
@@ -1663,7 +1764,7 @@
     const raw = String(query != null ? query : "").trim();
     if (!raw) return true;
     const hay = String(haystack != null ? haystack : "");
-    const cells = (options == null ? void 0 : options.cells) ? [...options.cells] : [hay];
+    const cells = (options == null ? void 0 : options.cells) ? [...options.cells] : [isNumber(haystack) ? haystack : hay];
     const groups = tokenizeSmartQuery(raw);
     if (!groups.length) return matchQueryTerm(hay, raw);
     for (const andTerms of groups) {
@@ -1684,7 +1785,8 @@
     })) {
       return false;
     }
-    return matchSmartHaystackClient(String(cellText != null ? cellText : "").trim(), q, options);
+    const cell = isNumber(cellText) ? cellText : String(cellText != null ? cellText : "").trim();
+    return matchSmartHaystackClient(cell, q, options);
   }
 
   // src/grid-view/search/filter-engine.ts
@@ -1715,7 +1817,7 @@
     const match = normalizeFilterMatch((_a = options == null ? void 0 : options.match) != null ? _a : "match" in model ? model.match : void 0);
     const tokens = resolveSetFilterTokens(cellText, match, options);
     if ("mode" in model) {
-      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && parseNumberForColumnFilter(cellText) === 0;
+      const isEmpty = tokens.length === 0 || (options == null ? void 0 : options.numeric) === true && readNumber(cellText) === 0;
       if (model.mode === "empty") return isEmpty;
       if (model.mode === "non_empty") return !isEmpty;
     }
@@ -1984,7 +2086,7 @@
         const bChecked = this.isValueChecked(b);
         if (aChecked && !bChecked) return -1;
         if (!aChecked && bChecked) return 1;
-        return a.localeCompare(b);
+        return a.localeCompare(b, void 0, { numeric: true });
       });
       if (!filteredValues.length) {
         this.listContainer.innerHTML = '<div class="cm-set-filter-message">' + this.noMatchesLabel() + "</div>";
@@ -2420,6 +2522,7 @@
       let val;
       if (this.params.valueGetter) val = this.params.valueGetter(params);
       if (val === void 0 && params.data) val = params.data[this.field];
+      if (typeof val === "number") return val;
       return String(val === null || val === void 0 ? "" : val).trim();
     }
     doesFilterPass(params) {

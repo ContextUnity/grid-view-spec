@@ -176,6 +176,18 @@ HOST_PROTOCOL: dict[str, object] = {
             "purpose": "Names and values that a POST form on the same site sends, such as CSRF",
         },
     ],
+    "config": {
+        "type": "GridViewHostConfig",
+        "default_locale": "language and number format of the output (Django: the active language)",
+        "data_locale": (
+            "how a number stored as text is read (default: default_locale; Django: LANGUAGE_CODE)"
+        ),
+        "max_rows": (
+            "most rows that an export reads from a queryset, default 1000000, None for no limit; "
+            "above it 400 (Django: GRID_VIEW_SPEC_MAX_ROWS)"
+        ),
+        "cdn_urls": "ag_grid_cdn_url, echarts_cdn_url, htmx_cdn_url",
+    },
     "host_responsibilities": [
         "Rows and KPI/chart values from host page_data only — not from spec layout",
         "Permissions resolved before spec build — package does not call tenant/Brain APIs",
@@ -302,6 +314,9 @@ HTTP_ROUTES: dict[str, object] = {
             "export limit (default: user, session, or client address)"
         ),
         "GRID_VIEW_SPEC_URL_NAMESPACE": "URL namespace of the routes (default grid_view_spec)",
+        "GRID_VIEW_SPEC_MAX_ROWS": (
+            "most rows that an export reads from a queryset (default 1000000; None: no limit)"
+        ),
         "GRID_VIEW_SPEC_PDF_ENGINE": "weasyprint (default and only engine)",
         "GRID_VIEW_SPEC_XLSX_ENGINE": "xlsxwriter (default) or openpyxl",
     },

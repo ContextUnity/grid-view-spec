@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -18,17 +18,10 @@ from grid_view_spec.export.registry import (
     XlsxExportEntry,
 )
 from grid_view_spec.types.export_context import ExportRequestContext
-from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.host import GridViewHost, host_locale
 
 if TYPE_CHECKING:
     from grid_view_spec.export.xlsx import XlsxReport
-
-
-def _language_code(host: GridViewHost) -> str:
-    locale = getattr(host, "config", None)
-    if locale is not None and hasattr(locale, "default_locale"):
-        return str(locale.default_locale).split("-")[0] or "en"
-    return "en"
 
 
 def build_export_job_payload(
@@ -99,7 +92,7 @@ def render_pdf_html(
         payload,
         host=host,
         template_name=entry.template,
-        language_code=_language_code(host),
+        language_code=host_locale(host).split("-")[0],
     )
     return html, payload
 
@@ -136,7 +129,7 @@ def render_xlsx_report(
     if job.prebuilt_xlsx is not None:
         payload = GridViewExportPayload(
             spec=job.spec,
-            rows=job.rows,
+            rows=tuple(job.rows) if isinstance(job.rows, Sequence) else (),
             title=ctx.subtitle or job.spec.id,
             subtitle=ctx.subtitle,
         )

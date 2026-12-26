@@ -129,7 +129,7 @@ GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current filter/searc
 1. Resolves `FacetSource` via `get_facet_source(grid)`; an unknown or missing `grid` answers `404`.
 2. Accepts `field` only if it is a key of `column_field` or the data field of a filter in `schema(ctx)`; any other field answers `400` before a query runs. The path itself (`brand__name`) is not accepted.
 3. Computes `exclude = exclude_for_field(source, schema, field)`.
-4. Counts `apply_filters(req, exclude)` by the value path of the field: `count_row_values` for a row `Sequence`, `queryset_value_counts` for a queryset.
+4. Counts `apply_filters(req, exclude)` by the value path of the field: `count_row_values` for a row `Sequence`, `queryset_value_counts` for a queryset. A row counts once for each of its values, and empty cells do not count. The texts are those that a value list compares, so a chosen one finds its rows.
 
 The values are sorted by name. Wire it on the table (see [AG-Grid](../tables/ag-grid.md)):
 

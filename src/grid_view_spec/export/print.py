@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import NotRequired, TypedDict
 
 from grid_view_spec.export.columns import ResolvedExportTable
+from grid_view_spec.search.cells import is_empty_cell_value, item_text
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewColumnGroup
 
@@ -43,11 +44,10 @@ def _cell_text(row: RowDict, column_id: str, resolved: ResolvedExportTable) -> s
             continue
         field = col.field or col.id
         value = row.get(field)
-        if value in (None, ""):
+        if is_empty_cell_value(value):
             return "—"
         if col.renderer == "chip" and isinstance(value, (list, tuple)):
-            display_key = str(col.extra.get("display_key", "name")) if col.extra else "name"
-            parts = [str(item.get(display_key, "")) for item in value if isinstance(item, dict)]
+            parts = [item_text(item, col) for item in value if isinstance(item, dict)]
             return ", ".join(p for p in parts if p) or "—"
         return str(value)
     return "—"
@@ -140,7 +140,7 @@ def grid_table_print_context(resolved: ResolvedExportTable) -> GridViewTablePrin
         for col in resolved.columns[label_span:]:
             field = col.field or col.id
             raw = footer_row.get(field)
-            text = "—" if raw in (None, "") else str(raw)
+            text = "—" if is_empty_cell_value(raw) else str(raw)
             cells.append({"text": text, "align": col.align or "left", "colspan": 1})
         if cells:
             footer_cells = cells

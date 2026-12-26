@@ -110,8 +110,8 @@ def test_configured_table_dates_render_with_formatter_before_empty_handling() ->
     assert "05.03.2024 00:00:00" in html
     assert "&lt;i&gt;missing date&lt;/i&gt;" in html
     assert "&lt;b&gt;missing time&lt;/b&gt;" in html
-    assert "2024-03-06" in html
-    assert "2024-03-07" in html
+    assert ">03/06/2024<" in html
+    assert ">03/07/2024<" in html
 
 
 def test_native_temporal_values_keep_their_components() -> None:

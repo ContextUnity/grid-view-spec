@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from grid_view_spec.export.columns import ResolvedExportTable, resolve_export_table
 from grid_view_spec.export.meta import build_export_meta_lines
 from grid_view_spec.export.print import GridViewTablePrintContext, grid_table_print_context
+from grid_view_spec.search.plan import QueryPlan
+from grid_view_spec.search.source import TableData, read_all_rows
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.header import GridViewHeader
-from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.host import GridViewHost, data_locale, row_limit
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTable
@@ -44,30 +46,30 @@ def _spec_title(spec: GridViewSpec) -> str:
 
 def build_export_payload(
     spec: GridViewSpec,
-    rows: Sequence[RowDict],
+    rows: TableData,
     ctx: ExportRequestContext,
     *,
     host: GridViewHost,
     chart_images: Sequence[str] | None = None,
 ) -> GridViewExportPayload:
     """Resolve export table, meta lines, and printable table context."""
-    bound_rows = tuple(rows)
-    resolved = resolve_export_table(spec, bound_rows, ctx)
+    ctx = replace(ctx, locale=data_locale(host), max_rows=row_limit(host))
+    resolved = resolve_export_table(spec, rows, ctx)
+    shown = resolved.rows if resolved else read_all_rows(rows, QueryPlan(), ctx.max_rows)
     meta_lines = build_export_meta_lines(spec, ctx, host, resolved=resolved)
     table_ctx = grid_table_print_context(resolved) if resolved is not None else None
     # Charts render client-side (ECharts); for PDF the server rasterizes each
     # GridViewCharts chart from the SAME resolved rows the table uses, so the chart
     # matches the (filtered) table exactly. Host-supplied images win.
-    chart_rows = resolved.rows if resolved is not None else bound_rows
     images = tuple(chart_images or ())
     if not images:
         from grid_view_spec.export.charts_png import chart_images_for_spec
 
-        images = chart_images_for_spec(spec, chart_rows)
+        images = chart_images_for_spec(spec, shown, ctx.locale)
     title = ctx.title.strip() if ctx.title.strip() else _spec_title(spec)
     return GridViewExportPayload(
         spec=spec,
-        rows=bound_rows,
+        rows=shown,
         title=title,
         subtitle=ctx.subtitle,
         meta_lines=meta_lines,

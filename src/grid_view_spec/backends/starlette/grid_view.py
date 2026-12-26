@@ -26,12 +26,13 @@ from grid_view_spec.hosts.assets import (
     required_bundles,
 )
 from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
-from grid_view_spec.hosts.responses import PRIVATE_HEADERS
+from grid_view_spec.hosts.responses import PRIVATE_HEADERS, error_answer
 from grid_view_spec.i18n import get_js_i18n_catalog
 from grid_view_spec.render.block_registry import blocks_require_htmx
 from grid_view_spec.render.spec_renderer import build_render_context
+from grid_view_spec.search.plan import InvalidQueryError
 from grid_view_spec.types.content import GridViewTemplate
-from grid_view_spec.types.host import GridViewHostConfig
+from grid_view_spec.types.host import GridViewHostConfig, data_locale
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.validate.refs import build_block_index, iter_all_blocks
@@ -39,7 +40,7 @@ from starlette.applications import Starlette
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware import Middleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse
+from starlette.responses import HTMLResponse, PlainTextResponse
 from starlette.routing import Mount
 from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -91,7 +92,12 @@ class _RenderedResponse(HTMLResponse):
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         await self._load()
-        self.body = self.render(await run_in_threadpool(self._render))
+        try:
+            self.body = self.render(await run_in_threadpool(self._render))
+        except InvalidQueryError as exc:
+            status, text = error_answer(exc)
+            await PlainTextResponse(text, status, PRIVATE_HEADERS)(scope, receive, send)
+            return
         self.headers["content-length"] = str(len(self.body))
         await super().__call__(scope, receive, send)
 
@@ -269,7 +275,8 @@ def _asset_tags(
         context["include"] = True
     elif part == "js":
         context.update(
-            include_scripts=True, page_config=plan.page_config(get_js_i18n_catalog(host))
+            include_scripts=True,
+            page_config=plan.page_config(get_js_i18n_catalog(host), data_locale(host)),
         )
     else:
         raise ValueError(f"grid_view_assets part must be 'css' or 'js': {part!r}")

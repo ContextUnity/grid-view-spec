@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import urlencode
 
 from grid_view_spec.types.json import JsonObject, empty_json_map
@@ -23,16 +23,31 @@ class GridPrefs:
     searches: tuple[JsonScalar, ...] = ()
 
 
+DEFAULT_MAX_ROWS = 1_000_000  # a sheet of Excel holds 1,048,576
+
+
 @dataclass(frozen=True, slots=True)
 class GridViewHostConfig:
     default_locale: str = "en"
+    # Locale of numbers that are stored as text; empty means ``default_locale``.
+    data_locale: str = ""
+    # Most rows that an export reads from a source; None means no limit.
+    max_rows: int | Literal["default"] | None = "default"
     ag_grid_cdn_url: str = ""
     echarts_cdn_url: str = ""
     htmx_cdn_url: str = ""
 
+    def __post_init__(self) -> None:
+        limit: object = self.max_rows
+        is_number = isinstance(limit, int) and not isinstance(limit, bool)
+        if limit not in (None, "default") and not (is_number and limit > 0):
+            raise ValueError(f"max_rows is {limit!r}; use a number above 0, or None for no limit")
+
 
 class GridViewHost(Protocol):
     """Framework adapter — not part of the spec contract."""
+
+    config: GridViewHostConfig
 
     def translate(self, key: str, /) -> str: ...
 
@@ -61,3 +76,19 @@ class GridViewHost(Protocol):
     def current_subject_id(self) -> str | None: ...
 
     def hidden_form_fields(self) -> Mapping[str, str]: ...
+
+
+def host_locale(host: GridViewHost) -> str:
+    """Locale in which ``host`` shows a page."""
+    return host.config.default_locale or "en"
+
+
+def row_limit(host: GridViewHost) -> int | None:
+    """Most rows that an export of ``host`` reads from a source."""
+    limit = host.config.max_rows
+    return DEFAULT_MAX_ROWS if limit == "default" else limit
+
+
+def data_locale(host: GridViewHost) -> str:
+    """Locale in which ``host`` reads a number from text; never that of the visitor."""
+    return host.config.data_locale or host_locale(host)

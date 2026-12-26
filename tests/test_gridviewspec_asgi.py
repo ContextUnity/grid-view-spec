@@ -331,6 +331,7 @@ def test_page_config_and_configured_library_urls() -> None:
     config = GridViewHostConfig(
         ag_grid_cdn_url="https://cdn.example/ag'grid.js?a=1&b=</script>",
         echarts_cdn_url="https://cdn.example/echarts.js",
+        data_locale="de",
     )
     pages = {
         name: _Page(TestClient(_serve(GridView(Starlette(), config=c), spec)).get("/page").text)
@@ -347,6 +348,7 @@ def test_page_config_and_configured_library_urls() -> None:
     assert defaults.pop("i18n")["table.save_error"]
     assert defaults == {
         "preferencesUrl": "/grid/preferences/",
+        "locale": "en",
         "agGridCdn": f"{static}/{AG_GRID}",
         "agGridPlugin": f"{static}/{AG_GRID_PLUGINS}",
         "agGridCss": [
@@ -360,6 +362,7 @@ def test_page_config_and_configured_library_urls() -> None:
         "filterWorkspaceCss": f"{static}/gridviewspec-filter-workspace.min.css",
     }
     assert pages["cdn"].config["agGridCdn"] == config.ag_grid_cdn_url
+    assert pages["cdn"].config["locale"] == "de"
     assert pages["cdn"].script_urls[0] == config.ag_grid_cdn_url
     assert f"{static}/vendor/ag-grid.css" in pages["cdn"].stylesheets
     assert config.echarts_cdn_url in pages["cdn-charts"].script_urls

@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from grid_view_spec.types.host import DEFAULT_MAX_ROWS
+
 EXPORT_COLS_PARAM = "export_cols"
 SEARCH_COLS_PARAM = "search_cols"
 COLS_PARAM = "cols"
@@ -42,6 +44,8 @@ class ExportRequestContext:
     table_id: str = ""
     builder: str = ""
     title: str = ""
+    locale: str = ""  # of the numbers in the rows
+    max_rows: int | None = DEFAULT_MAX_ROWS
 
     def builder_key(self) -> str:
         return self.builder.strip()

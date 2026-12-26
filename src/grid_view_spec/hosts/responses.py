@@ -10,6 +10,8 @@ from grid_view_spec.search.facet_registry import (
     FacetFieldNotDeclaredError,
     FacetSourceNotFoundError,
 )
+from grid_view_spec.search.plan import InvalidQueryError
+from grid_view_spec.search.source import TooManyRowsError
 
 # The answers hold data of one user, so no cache may keep them.
 PRIVATE_HEADERS = {"Cache-Control": "private, no-store"}
@@ -22,6 +24,8 @@ _STATUS: dict[type[Exception], int] = {
     ExportTableNotFoundError: 400,
     LazyRequestError: 400,
     FacetFieldNotDeclaredError: 400,
+    InvalidQueryError: 400,
+    TooManyRowsError: 400,
     ExportLimitReachedError: 429,
     ExportLibraryMissingError: 501,
 }

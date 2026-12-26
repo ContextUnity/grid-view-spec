@@ -99,9 +99,7 @@ A row can carry extra keys next to `<field>`:
 |-----|--------|
 | `<field>_currency` | Currency code of this cell |
 | `<field>__url` | Link target of a `link` column |
-| `<field>__sort_val` | Sort value; simple table |
-| `<field>__export_raw` | Raw value for search in the browser; simple table |
-| `<field>__filter_tokens` | JSON list of set-filter values of the cell; simple table |
+| `<field>__sort_val` | Value for sorting and number comparisons; text search and checklists use the cell |
 | `<field>__value_color` | Tone of this cell, as in `extra["value_color"]`; simple table |
 | `__row_url__` | Row link when the table has no `row_action`; simple table |
 | `__section__`, `section_label` | [Section row](simple-table.md#section-rows) |
@@ -112,7 +110,6 @@ A row can carry extra keys next to `<field>`:
 |---------|-----|--------|
 | simple | `css_class` | CSS class of the cell |
 | simple | `value_color` | `signed` colors positive and negative numbers; any other value is a `cm-val-*` tone |
-| simple | `filter_match` | `exact` or `any_token`; how a set filter compares a cell |
 | ag_grid | `ag_filter` | `none` removes the column filter, `smart` forces the checklist |
 | ag_grid | `checkbox_selection`, `header_checkbox_selection` | Row selection checkboxes |
 | ag_grid | `row_drag`, `dnd_source` | Row dragging |
@@ -180,8 +177,10 @@ currency; invalid explicit metadata renders `empty_value`. AG Grid and the simpl
 row convention; sort and export use the raw amount.
 
 A column without its own formatter uses `GridViewConfig.currency_formatter` when the spec sets one.
-Without any formatter the simple table shows a rounded amount with the `₴` symbol, and AG Grid uses
-`<field>_currency` or `UAH`; set a formatter for every other currency.
+Without any formatter both table types use `<field>_currency` or `UAH`. The simple table writes the
+amount in the host's `default_locale`, with no decimals for `UAH` and two for other currencies, and
+shows a value that is not a number as it is. How text becomes a number:
+[Numbers in cells](../filtering/semantics.md#numbers-in-cells).
 
 Custom AG Grid renderers can call `GridView.formatCurrencyParts(value, formatterConfig, rowCurrency)`
 to obtain plain-text `[prefix, symbol, suffix, color]` parts and must escape them before placing them
@@ -209,7 +208,8 @@ GridViewColumn(
 ```
 
 Values are ISO strings, native date values, or Unix timestamps. Without a formatter the simple table
-shows the raw value. See [Date and time formatting](../reference/python-types.md#date-and-time-formatting).
+shows a `date` or `datetime` in the host's `default_locale`, in the time zone that the value has, and
+other text as it is. Exports keep the raw value. See [Date and time formatting](../reference/python-types.md#date-and-time-formatting).
 
 ## Dynamic columns
 

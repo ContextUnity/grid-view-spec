@@ -58,6 +58,11 @@ def test_echarts_url(settings: SettingsWrapper) -> None:
         ("GRID_VIEW_SPEC_PDF_ENGINE", "chrome", {"E003": "known engines: weasyprint"}),
         ("GRID_VIEW_SPEC_XLSX_ENGINE", "openpyxl", {}),
         ("GRID_VIEW_SPEC_XLSX_ENGINE", "excel", {"E004": "known engines: xlsxwriter, openpyxl"}),
+        ("GRID_VIEW_SPEC_MAX_ROWS", 5_000_000, {}),
+        ("GRID_VIEW_SPEC_MAX_ROWS", None, {}),
+        ("GRID_VIEW_SPEC_MAX_ROWS", 0, {"E006": "a number above 0"}),
+        ("GRID_VIEW_SPEC_MAX_ROWS", True, {"E006": "a number above 0"}),
+        ("GRID_VIEW_SPEC_MAX_ROWS", "1000", {"E006": "a number above 0"}),
         ("GRID_VIEW_PDF_BACKEND", "weasyprint", {"E005": "GRID_VIEW_SPEC_PDF_ENGINE"}),
         ("GRID_VIEW_XLSX_ENGINE", "openpyxl", {"E005": "GRID_VIEW_SPEC_XLSX_ENGINE"}),
         ("GRID_VIEW_SPEC_EXPORT_PDF_URL", "x", {"E005": "GRID_VIEW_SPEC_URL_NAMESPACE"}),
@@ -69,7 +74,7 @@ def test_echarts_url(settings: SettingsWrapper) -> None:
     ],
 )
 def test_a_start_up_check_names_a_wrong_setting(
-    settings: SettingsWrapper, setting: str, value: str, errors: dict[str, str]
+    settings: SettingsWrapper, setting: str, value: object, errors: dict[str, str]
 ) -> None:
     setattr(settings, setting, value)
     found = {str(error.id).removeprefix("grid_view_spec."): error.msg for error in run_checks()}

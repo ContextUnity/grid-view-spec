@@ -162,31 +162,9 @@ def test_wire_round_trip_count_disabled() -> None:
     assert (opts[1].count, opts[1].disabled) == (0, True)
 
 
-# ---- Django ORM adapter (fake queryset, no DB) ----
+# ---- Django ORM adapter ----
 
 pytest.importorskip("django")
-
-
-class _FakeFacetQuerySet:
-    """Minimal stand-in supporting ``.values(field).annotate(...)`` grouping."""
-
-    def __init__(self, grouped: dict[str, int]) -> None:
-        self._grouped = grouped
-        self._field = ""
-
-    def values(self, *fields: str) -> _FakeFacetQuerySet:
-        self._field = fields[0] if fields else ""
-        return self
-
-    def annotate(self, **_kwargs: object) -> list[dict[str, object]]:
-        return [{self._field: value, "_facet_n": n} for value, n in self._grouped.items()]
-
-
-def test_queryset_value_counts_groups() -> None:
-    from grid_view_spec.backends.django.facets import queryset_value_counts
-
-    qs = _FakeFacetQuerySet({"A": 2, "B": 1, "": 5})
-    assert queryset_value_counts(qs, "brand") == {"A": 2, "B": 1}
 
 
 @pytest.mark.django_db
@@ -222,22 +200,31 @@ def test_dictionary_counts_only_declared_fields_of_a_queryset(
     clear_facet_sources()
 
 
+@pytest.mark.django_db
 def test_compute_queryset_facets_uses_exclude() -> None:
+    from django.contrib.auth.models import Group
+    from django.db.models import QuerySet
+
     from grid_view_spec.backends.django.facets import compute_queryset_facets
 
     seen: list[str | None] = []
+    Group.objects.bulk_create(Group(name=name) for name in "ABC")
 
-    def apply(exclude: str | None) -> _FakeFacetQuerySet:
+    def apply(exclude: str | None) -> QuerySet[Group]:
         seen.append(exclude)
-        return _FakeFacetQuerySet({"A": 1, "B": 1, "C": 1})
+        return Group.objects.order_by("-id")
 
-    facets = compute_queryset_facets((_brand(),), apply_filters=apply)
+    facets = compute_queryset_facets(
+        (_brand(),), apply_filters=apply, field_for=lambda _filter: "name"
+    )
     assert seen == ["brand"]  # exclude-own passed for the facet
     brand = {o.value: o.count for o in facets["brand"]}
     assert brand == {"A": 1, "B": 1, "C": 1, "Z": 0}
 
 
 def test_facet_registry_register_resolve_and_exclude() -> None:
+    from django.contrib.auth.models import User
+
     clear_facet_sources()
     source: FacetSource[object] = FacetSource(
         schema=lambda _ctx: (_brand(), _status()),
@@ -266,7 +253,7 @@ def test_facet_registry_register_resolve_and_exclude() -> None:
         "orm",
         FacetSource(
             schema=lambda _ctx: (_brand(),),
-            apply_filters=lambda _ctx, _exclude: _FakeFacetQuerySet({"A": 1}),
+            apply_filters=lambda _ctx, _exclude: User.objects.all(),
         ),
     )
     with pytest.raises(TypeError, match="'orm' must return a sequence of rows"):

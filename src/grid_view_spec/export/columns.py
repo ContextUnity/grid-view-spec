@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
+from grid_view_spec.search.plan import parse_query
+from grid_view_spec.search.source import RowPage, TableData, read_all_rows
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
@@ -62,27 +64,22 @@ def _pick_table_block(spec: GridViewSpec, table_id: str) -> GridViewTable | None
     return None
 
 
-def _table_rows(table: GridViewTable, page_rows: Sequence[RowDict]) -> tuple[RowDict, ...]:
-    if table.rows:
-        return table.rows
-    return tuple(page_rows)
-
-
 def resolve_export_table(
     spec: GridViewSpec,
-    page_rows: Sequence[RowDict],
+    page_rows: TableData,
     ctx: ExportRequestContext,
 ) -> ResolvedExportTable | None:
     """Resolve a simple table block and apply export column selection."""
-    from grid_view_spec.search.row_filter import filter_rows_for_export
-
     table = _pick_table_block(spec, ctx.table_id)
     if table is None:
         return None
     active_ids = resolve_export_column_ids(table, ctx.export_col_ids())
     by_id = {col.id: col for col in table.columns}
     columns = tuple(by_id[col_id] for col_id in active_ids if col_id in by_id)
-    narrowed = replace(table, columns=columns)
-    source_rows = _table_rows(narrowed, page_rows)
-    filtered = filter_rows_for_export(source_rows, table, ctx, search_table=narrowed)
-    return ResolvedExportTable(table=narrowed, columns=columns, rows=filtered)
+    data = table.rows or page_rows
+    plan = parse_query(table, ctx.query, locale=ctx.locale, search_columns=columns)
+    # The project made its footer row for all rows, or for the rows of a RowPage.
+    is_part = bool(plan.filters) and not isinstance(data, RowPage)
+    narrowed = replace(table, columns=columns, footer=None if is_part else table.footer)
+    rows = read_all_rows(data, plan, ctx.max_rows)
+    return ResolvedExportTable(table=narrowed, columns=columns, rows=rows)

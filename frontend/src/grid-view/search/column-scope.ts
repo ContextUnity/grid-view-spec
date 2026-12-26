@@ -1,5 +1,10 @@
 /** Column label scoping for toolbar ``q`` — mirror of grid_view_spec.search.column_scope */
 
+import type { NumberCell } from "../format";
+
+/** A cell in the search; a number is no text of some locale. */
+export type CellValue = string | number | NumberCell;
+
 export interface ColumnSearchMeta {
   key: string;
   label: string;
@@ -43,17 +48,17 @@ export function parseScopedTerm(
 
 export function cellsForScope(
   hint: string | null,
-  cellsByKey: Readonly<Record<string, string>>,
+  cellsByKey: Readonly<Record<string, CellValue>>,
   columns: readonly ColumnSearchMeta[],
-  allCells: readonly string[]
-): string[] {
+  allCells: readonly CellValue[]
+): CellValue[] {
   if (!hint) return [...allCells];
   const keys = columnKeysForHint(hint, columns);
   if (!keys.length) return [...allCells];
-  const scoped: string[] = [];
+  const scoped: CellValue[] = [];
   for (const key of keys) {
     const val = cellsByKey[key];
-    if (val) scoped.push(val);
+    if (val !== undefined && val !== "") scoped.push(val);
   }
   return scoped;
 }

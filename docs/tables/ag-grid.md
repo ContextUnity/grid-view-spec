@@ -178,22 +178,18 @@ Text filter of a host-defined column:
 { "sku": { "filterType": "text", "type": "contains", "filter": "abc" } }
 ```
 
-Supported text `type` values in `apply_grid_filters`: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
+Supported text `type` values: `contains`, `notContains`, `equals`, `notEqual`, `startsWith`, `endsWith`.
 
-`apply_grid_filters` translates one expression per column: `!negation`, `^prefix`, `suffix$`, and `%`
-wildcards on text columns; comparisons, `10..20` ranges, and plain numbers on numeric columns. A blank
-or `-` text value and a `0` numeric value count as empty. It ignores columns missing from `field_map`.
-
-Pass `format_filter_value(col_id, display_value)` when DB values differ from filter labels.
+An expression has the [toolbar syntax](../filtering/semantics.md#toolbar-search-q) without `label:term`. On the
+server the type of the column decides whether it is a number; the server does not read `numeric`.
 
 ### Sort JSON (`sort` param)
 
 ```json
-[{ "colId": "registered_esoz", "sort": "desc" }]
+[{ "colId": "registered_esoz", "sort": "desc" }, { "colId": "name", "sort": "asc" }]
 ```
 
-`apply_grid_sort` applies the first entry, keeps nulls last, and breaks ties by `-id`
-(`tie_breaker`). The host supplies `field_map: colId → ORM path`.
+Every entry applies, in this order. Empty cells are last in both directions.
 
 ### Dictionary action
 
@@ -227,41 +223,42 @@ source and count distinct values — see [Faceted filtering](../filtering/facets
 full callback contract and an example. Mount the route via
 `include("grid_view_spec.backends.django.urls")` — [Django integration](../integration/django.md).
 
-### Python: `InfiniteGridParams`
+### Python: rows from a queryset
 
 ```python
 from django.http import HttpRequest, JsonResponse
 
-from grid_view_spec.backends.django.ag_grid import (
-    apply_grid_filters,
-    apply_grid_sort,
-    parse_infinite_params,
-)
-from grid_view_spec.backends.django.search import apply_queryset_search
-from grid_view_spec.types import GridViewColumn
+from grid_view_spec.backends.django.ag_grid import parse_infinite_params
+from grid_view_spec.backends.django.search import ColumnSource, select_queryset
+from grid_view_spec.types import GridViewColumn, GridViewDataSource, GridViewTable
 
-FIELD_MAP = {"sku": "sku", "name": "name", "cost": "cost"}
-PRODUCT_COLUMNS = (
-    GridViewColumn(id="sku", label="SKU"),
-    GridViewColumn(id="name", label="Name"),
-    GridViewColumn(id="cost", label="Cost", type="currency"),
+PRODUCTS = GridViewTable(
+    id="products",
+    backend="ag_grid",
+    datasource=GridViewDataSource(endpoint="/api/products/"),
+    columns=(
+        GridViewColumn(id="sku", label="SKU"),
+        GridViewColumn(id="name", label="Name"),
+        GridViewColumn(id="cost", label="Cost", type="currency"),
+    ),
 )
+SOURCES = {name: ColumnSource(name) for name in ("sku", "name", "cost")}
 
 
 def products_data(request: HttpRequest) -> JsonResponse:
-    params = parse_infinite_params(request)  # at most max_page_size=1000 rows
-    qs = Product.objects.all()
-    qs = apply_queryset_search(
-        qs, params.search_query, columns=PRODUCT_COLUMNS, field_map=FIELD_MAP
-    )
-    qs = apply_grid_filters(qs, params.filters, FIELD_MAP)
-    qs = apply_grid_sort(qs, params.sort_model, FIELD_MAP)
+    params = parse_infinite_params(request, PRODUCTS)  # at most max_page_size=1000 rows
+    qs = select_queryset(Product.objects.all(), params.plan, SOURCES)
     page = qs[params.start_row : params.end_row]
     return JsonResponse({
         "data": list(page.values("id", "sku", "name", "cost")),
         "lastRow": qs.count(),
     })
 ```
+
+`params.plan` holds the search, the column filters, and the sort; the search box searches the columns in `cols`.
+[Querysets](../filtering/server.md#querysets) explains `ColumnSource`, its labels for stored codes, and the
+errors. `params.plan.without("sku")` leaves out the filter of one column, for a dictionary answer:
+`queryset_value_counts(qs, SOURCES["sku"])` from `grid_view_spec.backends.django.facets` counts its values.
 
 `params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
 raises `BadRequest`, which Django answers with status 400.

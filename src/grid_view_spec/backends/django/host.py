@@ -6,10 +6,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch, reverse
 from django.utils.translation import get_language, gettext
-from grid_view_spec.backends.django.conf import URL_NAMESPACE, url_namespace
+from grid_view_spec.backends.django.conf import URL_NAMESPACE, max_rows, url_namespace
 from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
 from grid_view_spec.types.host import (
     GridPrefs,
@@ -31,7 +32,13 @@ class DjangoGridViewHost(GridViewHost):
         self.request = request
         config = config or GridViewHostConfig()
         # ``translate`` answers in the active language, so an export must name that language.
-        self.config = replace(config, default_locale=get_language() or config.default_locale)
+        # The language of the visitor must not change a number, so data has a locale of its own.
+        self.config = replace(
+            config,
+            default_locale=get_language() or config.default_locale,
+            data_locale=config.data_locale or settings.LANGUAGE_CODE,
+            max_rows=max_rows() if config.max_rows == "default" else config.max_rows,
+        )
 
     def translate(self, key: str, /) -> str:
         return str(gettext(key))

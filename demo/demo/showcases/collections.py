@@ -40,7 +40,7 @@ from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 from demo.data import get_products
 from demo.nav import DOCS_URL
-from demo.showcases.rows import Row, filter_grid_rows, grid_block, sort_grid_rows
+from demo.showcases.rows import Row, filter_grid_rows, grid_block
 from demo.showcases.shared import USD
 
 ROWS_ENDPOINT = "/collections/products/rows/"
@@ -274,7 +274,7 @@ def load_collection_rows(request: HttpRequest) -> dict[str, object]:
     rows = filter_grid_rows(
         _rows(request), request.GET, columns=columns, toolbar_params={"collection": "collection_id"}
     )
-    return grid_block(sort_grid_rows(rows, request.GET, columns=columns), request.GET, default_size=50)
+    return grid_block(rows, request.GET, default_size=50)
 
 
 def assign_products(request: HttpRequest, product_ids: object, collection_id: object) -> dict[str, str]:

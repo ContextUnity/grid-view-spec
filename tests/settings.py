@@ -32,15 +32,10 @@ TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "APP_DIRS": True,
-        "DIRS": [str(_PKG_ROOT / "grid_view_spec" / "templates")],
         "OPTIONS": {
             "context_processors": [
                 "django.template.context_processors.request",
             ],
-            "libraries": {
-                "grid_view_spec": "grid_view_spec.backends.django.templatetags",
-                "static": "django.templatetags.static",
-            },
         },
     }
 ]

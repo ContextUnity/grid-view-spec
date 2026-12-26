@@ -12,10 +12,7 @@ class GridViewSpecDjangoConfig(AppConfig):
     verbose_name = "Grid View Spec (Django)"
 
     def ready(self) -> None:
-        from django.conf import settings
         from django.core.checks import register
-        from grid_view_spec.backends.django.checks import check_functions
-        from grid_view_spec.backends.django.wire_templates import wire_grid_view_spec_templates
+        from grid_view_spec.backends.django.checks import check_settings
 
-        register(check_functions)
-        wire_grid_view_spec_templates(settings.TEMPLATES)
+        register(check_settings)

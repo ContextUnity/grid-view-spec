@@ -2,7 +2,7 @@
 id: GV-306
 title: Safe data routes and one way to do each thing in the hosts
 doc_type: contract
-status: planned
+status: completed
 owners:
 - src/grid_view_spec/backends/
 - src/grid_view_spec/hosts/

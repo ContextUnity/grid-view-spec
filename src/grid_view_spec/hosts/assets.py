@@ -24,9 +24,9 @@ from grid_view_spec.validate.refs import iter_all_blocks
 
 DEFAULT_AG_GRID_VERSION = "31.3.4"
 DEFAULT_ECHARTS_VERSION = "5.5.1"
-DEFAULT_ECHARTS_URL = (
-    f"https://cdn.jsdelivr.net/npm/echarts@{DEFAULT_ECHARTS_VERSION}/dist/echarts.min.js"
-)
+AG_GRID_STYLES_URL = "https://cdn.jsdelivr.net/npm/ag-grid-community@{}/styles"
+ECHARTS_URL = "https://cdn.jsdelivr.net/npm/echarts@{}/dist/echarts.min.js"
+DEFAULT_ECHARTS_URL = ECHARTS_URL.format(DEFAULT_ECHARTS_VERSION)
 DEFAULT_HTMX_URL = "https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"
 
 _CORE_JS = "gridviewspec.min.js"

@@ -285,14 +285,14 @@ def test_gridview_catalog_exposes_host_integration() -> None:
     django_defaults = _obj(http_routes["django_defaults"])
     included = _list(django_defaults["included_routes"])
     prefs_route = next(
-        _obj(route) for route in included if _obj(route)["name"] == "api_grid_preferences"
+        _obj(route) for route in included if _obj(route)["name"] == "grid_view_spec:grid_prefs"
     )
     assert prefs_route["auth"] == (
         "guard if set; authenticated subjects persist server-side, "
         "anonymous requests return local_only"
     )
-    assert any(_obj(route)["name"] == "api_export_xlsx" for route in included)
-    assert any(_obj(route)["name"] == "lazy" for route in included)
+    assert any(_obj(route)["name"] == "grid_view_spec:export_xlsx" for route in included)
+    assert any(_obj(route)["name"] == "grid_view_spec:lazy" for route in included)
     backend_ids = [_obj(item)["id"] for item in _list(data["host_backends"])]
     assert backend_ids == ["django", "jinja2", "starlette", "fastapi", "fragment", "wire"]
 
@@ -314,7 +314,7 @@ def test_gridview_catalog_exposes_facet_dictionary_route_and_rules() -> None:
     django_defaults = _obj(http_routes["django_defaults"])
     included = _list(django_defaults["included_routes"])
     dict_route = next(
-        _obj(r) for r in included if _obj(r)["name"] == "api_column_filter_dictionary"
+        _obj(r) for r in included if _obj(r)["name"] == "grid_view_spec:filter_dictionary"
     )
     assert dict_route["view"] == "column_filter_dictionary"
     assert dict_route["path"] == "grid/filter-dictionary/"

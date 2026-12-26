@@ -17,7 +17,7 @@ pip install "grid-view-spec[django,pdf]"
 WeasyPrint 68 is the minimum version.
 
 ```python
-GRID_VIEW_PDF_BACKEND = "weasyprint"  # default and only engine; another name is a ValueError
+GRID_VIEW_SPEC_PDF_ENGINE = "weasyprint"  # default and only engine; manage.py check reports another name
 ```
 
 Mount routes — [Django integration](../integration/django.md):
@@ -25,10 +25,6 @@ Mount routes — [Django integration](../integration/django.md):
 ```python
 path("", include("grid_view_spec.backends.django.urls")),
 # GET /grid/export/pdf/?builder=<key>&…
-```
-
-```python
-GRID_VIEW_SPEC_EXPORT_PDF_URL = "api_export_pdf"
 ```
 
 ## Register a builder

@@ -16,7 +16,7 @@ One tag loads CSS or JS; `render_grid_view_spec` marks AG Grid and chart require
 |----------|---------|--------|
 | `part` | `'js'` | `'css'`, `'js'`, or `'ag_grid'` |
 | `force_core` | `False` | Emit the core bundle even when nothing on the request asked for it |
-| `force_ag_grid` | `False` | Emit AG Grid assets without the request mark |
+| `force_ag_grid` | `False` | Emit AG Grid assets without the request mark, for example for your own grid |
 | `force_charts` | `False` | Emit ECharts and the chart bundle without the request mark |
 
 Each part is emitted once per request; a repeated call emits nothing.
@@ -32,7 +32,7 @@ Partial that brings an AG Grid table after the main JS bundle already ran:
 {% grid_view_spec_assets part='ag_grid' %}
 ```
 
-It emits scripts only, no CSS, and only when the request is marked or `force_ag_grid=True` is set.
+It loads AG Grid once per request, also together with `part='js'`. It emits scripts only, no CSS, and only when the request is marked or `force_ag_grid=True` is set.
 
 ## GridViewSpec
 
@@ -46,30 +46,13 @@ It emits scripts only, no CSS, and only when the request is marked or `force_ag_
 
 Lazy blocks: `/grid/lazy/` — [Django integration](../integration/django.md#lazy-blocks).
 
-## CDN helpers
-
-| Tag | Purpose |
-|-----|---------|
-| `{% ag_grid_cdn_url %}` | AG Grid Community; the vendored static file unless a CDN URL is configured |
-| `{% echarts_cdn_url %}` | Apache ECharts |
-
-`grid_view_spec_assets` already loads AG Grid and ECharts. Use their URL tags only on pages
-that need the libraries on their own.
-
 ## Export URLs
 
-| Tag | Purpose |
-|-----|---------|
-| `{% export_pdf_href builder … %}` | PDF export GET URL |
-| `{% export_xlsx_href builder … %}` | XLSX export GET URL |
-
-Keyword arguments become query parameters; empty values are dropped:
+Prefer **`GridViewExportAction`** in the spec. For your own link, use Django's `url` tag:
 
 ```django
-<a href="{% export_xlsx_href 'orders' q=request.GET.q %}">Excel</a>
+<a href="{% url 'grid_view_spec:export_xlsx' %}?builder=orders&amp;q={{ request.GET.q|urlencode }}">Excel</a>
 ```
-
-Prefer **`GridViewExportAction`** in the spec. Python: `grid_view_spec.backends.django.hrefs`.
 
 ## Related
 

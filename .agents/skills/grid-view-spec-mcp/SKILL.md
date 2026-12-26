@@ -37,8 +37,8 @@ Install: `pip install grid-view-spec` or `./scripts/install-mcp-cli.sh` — see 
 ### Django checklist (after spec validates)
 
 1. `INSTALLED_APPS += "grid_view_spec.backends.django"` + `migrate grid_view_spec_django`
-2. Mount routes: `include("grid_view_spec.backends.django.urls")` or explicit `name="api_grid_preferences"`
-3. Export (optional): `register_pdf_export` / `register_xlsx_export` in `AppConfig.ready()` + mount export views **with auth**
+2. Mount routes: `include("grid_view_spec.backends.django.urls")` or your own paths, with the names of the package in the namespace `grid_view_spec`
+3. Export (optional): `register_pdf_export` / `register_xlsx_export` in `AppConfig.ready()`; the guard below opens the views
 4. Template: `{% load grid_view_spec %}` + `{% grid_view_spec_assets %}` + `{% render_grid_view_spec %}`
 
 ### Starlette / FastAPI

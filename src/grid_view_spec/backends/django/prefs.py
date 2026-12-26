@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
+from grid_view_spec.hosts.preferences import search_items
 from grid_view_spec.types.host import GridPrefs
 from grid_view_spec.types.json import JsonObject, JsonScalar
 
@@ -37,7 +38,7 @@ class DjangoOrmPrefs:
             pref = GridPreference.objects.get(user=user, grid_id=grid_id)
         except GridPreference.DoesNotExist:
             return GridPrefs()
-        return GridPrefs(col_presets=pref.col_presets, searches=tuple(pref.searches or ()))
+        return GridPrefs(pref.col_presets, tuple(search_items(pref.searches)))
 
     def save(
         self,

@@ -39,7 +39,7 @@ control rather than declaring a non-functional action.
 |-------|---------|
 | Current layout | [Page state](../persistence/page-state.md) in `localStorage`, namespace `grid.<block-id>.columns` |
 | Named presets, browser copy | Page state, namespace `grid.<block-id>.presets` |
-| Named presets, account | `GridPreference.col_presets` via `POST api_grid_preferences` |
+| Named presets, account | `GridPreference.col_presets` via `POST` to `grid_view_spec:grid_prefs` |
 
 Both table types load the presets of the signed-in user with the page and post changes to the same
 endpoint. An anonymous visitor has only the browser copy.

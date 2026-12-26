@@ -1514,6 +1514,7 @@ class GridViewHost(Protocol):
     ) -> None: ...  # None keeps the stored part
     def filter_state_from_request(self, spec: object, /) -> Mapping[str, object]: ...
     def current_subject_id(self) -> str | None: ...
+    def hidden_form_fields(self) -> Mapping[str, str]: ...
 ```
 
 Rules:
@@ -1525,8 +1526,10 @@ Rules:
 - `GridViewHost` does not fetch domain rows; host `page_data` supplies `rows` / chart `data`.
 - `GridViewHostConfig` and `append_query` (route URL with a stable query order) live in the same module.
 - `render_host_template` serves `GridViewTemplate(mode="file")` paths owned by the host app.
-- `url_for` names are backend-defined (`export_pdf`, `export_xlsx`, `grid_prefs`, `lazy`, …); the
-  package documents the route contract, not Django URL names.
+- `url_for` takes a route id of `hosts/base.py` (`grid_prefs`, `export_pdf`, `export_xlsx`, `lazy`,
+  `filter_dictionary`). `backends/django/urls.py` uses the ids as URL names in the namespace
+  `grid_view_spec`. A host never returns the address of a route that it does not serve: a missing
+  `grid_prefs` gives an empty address, any other missing route is an error.
 - `subject_id` is opaque (`user pk`, `ContextToken` subject, service account, …).
 - Permissions and tenant scope are resolved by the host **before** spec creation; the renderer does
   not call ORM or Brain APIs.
@@ -1552,7 +1555,7 @@ Package templates resolve every string through `GridViewHost.translate`.
 `get_js_i18n_catalog(host)` resolves each key through the same method, so the Jinja2/Starlette
 path needs no Django translation machinery. `DjangoGridViewHost.translate` calls `gettext`.
 
-`GridViewHostConfig` carries the locale, route names, and CDN URLs of a non-Django host. The Django
+`GridViewHostConfig` carries the locale and the library URLs of a non-Django host. The Django
 backend reads `GRID_VIEW_SPEC_*` settings through `backends/django/conf.py`.
 
 ### Core renderer API
@@ -1974,7 +1977,7 @@ Top-level modules under `src/grid_view_spec/`:
 | `search/` | Framework-agnostic search: `engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, `syntax_tips`, `row_filter` (`q` + `col_q` over rows), `facets` (`compute_facets`, `compute_row_facets`), `facet_registry` (facet sources and `dictionary_values`). |
 | `render/` | Framework-agnostic core: `spec_renderer` (`build_render_context`, `render_grid_view_spec`), `context`, `context_wire` (JSON form of the context), `block_registry`, `bind`, `charts_bind`, `chart_runtime`, `chart_spec`, `table_chart`, `column_settings`, `table_edit`, `row_template`, `tab_panes`, `ag_grid`, `action_urls`, `refs`, `request_state`, `a2ui`, `jinja`. |
 | `export/` | `GridViewSpec`-driven export: `columns`, `meta`, `payload`, `html`, `print`, `charts_png`, `static_charts`, `pdf/`, `xlsx` (`render_xlsx_workbook`, no Django), builder `registry`, `pipeline`, `context`. |
-| `hosts/` | Default `GridViewHostConfig` and route names, `MemoryPrefs`, `InMemoryHost`. Services shared by the host adapters: `preferences` (payload parsing and merge), `lazy` (loader registry and block resolution), `export` (request context and PDF/XLSX files), `assets` (ordered tags and the runtime manifest). |
+| `hosts/` | Route ids, `MemoryPrefs`, `InMemoryHost`. Services shared by the host adapters: `guard` (access to the data routes), `responses` (one table of errors and private answers), `preferences` (payload parsing and storage of the given parts), `lazy` (loader registry and block resolution), `export` (request context and PDF/XLSX files), `assets` (library versions, ordered tags, and the runtime manifest). |
 | `i18n.py` | JavaScript i18n key list and host-resolved catalog. |
 | `backends/` | Host adapters: `jinja2/` (canonical HTML), `django/` (template tags, host, prefs, views, search, facets, lazy, export, AG Grid), `starlette/`, `fastapi/`, `json/` (context wire), `fragment/` (HTMX partials). |
 | `mcp/` | Read-mostly MCP server: `server` (tools and flags), `stdio` (the protocol), `catalog`, `contracts`, `schema`, `validate`, `normalize`, `examples`, `fixtures`, `a2ui`, `envelope`. |

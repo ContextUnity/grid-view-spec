@@ -17,8 +17,9 @@ INSTALLED_APPS = ["grid_view_spec.backends.django"]
 python manage.py migrate grid_view_spec_django
 ```
 
-The app registers its templates and the `grid_view_spec` tag library; no `TEMPLATES` change is
-needed.
+Django finds the templates and the `grid_view_spec` tag library in the app (`APP_DIRS`, on by default in a new
+project). To replace a template of `grid_view/assets/`, put your own file under the same name in a
+`DIRS` folder or in an app listed before the package.
 
 The Django app label is **`grid_view_spec_django`**. Saved column presets use ORM table **`grid_view_spec_gridpreference`**.
 
@@ -39,10 +40,10 @@ urlpatterns = [
 ]
 ```
 
-**Explicit mount (same URL name contract):**
+**Your own paths.** Keep the names and the namespace:
 
 ```python
-from django.urls import path
+from django.urls import include, path
 from grid_view_spec.backends.django.views import (
     column_filter_dictionary,
     export_pdf,
@@ -51,20 +52,30 @@ from grid_view_spec.backends.django.views import (
     save_grid_prefs,
 )
 
-urlpatterns = [
-    path("grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
-    path("grid/export/pdf/", export_pdf, name="api_export_pdf"),
-    path("grid/export/xlsx/", export_xlsx, name="api_export_xlsx"),
-    path("grid/lazy/", load_lazy_block, name="lazy"),
-    path(
-        "grid/filter-dictionary/",
-        column_filter_dictionary,
-        name="api_column_filter_dictionary",
-    ),
+grid_routes = [
+    path("columns/", save_grid_prefs, name="grid_prefs"),
+    path("pdf/", export_pdf, name="export_pdf"),
+    path("xlsx/", export_xlsx, name="export_xlsx"),
+    path("block/", load_lazy_block, name="lazy"),
+    path("values/", column_filter_dictionary, name="filter_dictionary"),
 ]
+urlpatterns = [path("api/grid/", include((grid_routes, "grid_view_spec")))]
 ```
 
-Paths are yours to choose; the package resolves the URL **names**.
+The package builds every address from these names, and so can you:
+`reverse("grid_view_spec:export_pdf")` or `{% url 'grid_view_spec:export_pdf' %}`.
+
+Leave out a route that you do not need. Without `grid_prefs`, the browser still keeps named presets,
+but saved toolbar searches last only until the page is reloaded. A page that needs another missing route raises `ImproperlyConfigured`.
+
+If the routes are inside another namespace, name the whole path:
+
+```python
+GRID_VIEW_SPEC_URL_NAMESPACE = "shop:grid_view_spec"
+```
+
+Include the package list once. A second include gives the warning `urls.W005`, and `reverse()` finds
+only one of them.
 
 ### Access
 
@@ -155,30 +166,20 @@ that needs all rows, such as an export, must not send a range through this parse
 
 ## Settings
 
-URL **names** (not paths) are configurable:
-
-```python
-GRID_VIEW_SPEC_EXPORT_PDF_URL = "api_export_pdf"
-GRID_VIEW_SPEC_EXPORT_XLSX_URL = "api_export_xlsx"
-GRID_VIEW_SPEC_GRID_PREFERENCES_URL = "api_grid_preferences"
-GRID_VIEW_SPEC_LAZY_URL = "lazy"
-```
-
-Access, libraries, and engines:
+`manage.py check` reports a setting that has a new name, and an unknown engine.
 
 | Setting | Default | Purpose |
 |---------|---------|---------|
 | `GRID_VIEW_SPEC_GUARD` | none: data views closed | [Access](#access) to the package views |
 | `GRID_VIEW_SPEC_EXPORT_LIMIT_KEY` | user, session, or address | Function that names a visitor for the [export limit](../export/pdf.md#export-limit) |
+| `GRID_VIEW_SPEC_URL_NAMESPACE` | `"grid_view_spec"` | Namespace of the [package routes](#urls-host-mounted) |
 | `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | vendored file | AG Grid script URL |
-| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | vendored files | AG Grid stylesheets; set both together |
+| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | vendored files | AG Grid stylesheets |
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `"31.3.4"` | Version in the default stylesheet URLs when a CDN script URL is set; does not change the script |
 | `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | jsDelivr | ECharts script URL |
 | `GRID_VIEW_SPEC_ECHARTS_VERSION` | `"5.5.1"` | Version in the default ECharts URL |
-| `GRID_VIEW_PDF_BACKEND` | `"weasyprint"` | [PDF export](../export/pdf.md) backend |
-| `GRID_VIEW_XLSX_ENGINE` | `"xlsxwriter"` | [XLSX export](../export/xlsx.md) engine; `"openpyxl"` is the alternative |
-
-Python helpers: `grid_view_spec.backends.django.conf` — `ag_grid_cdn_url()`, `echarts_cdn_url()`.
+| `GRID_VIEW_SPEC_PDF_ENGINE` | `"weasyprint"` | [PDF export](../export/pdf.md) engine |
+| `GRID_VIEW_SPEC_XLSX_ENGINE` | `"xlsxwriter"` | [XLSX export](../export/xlsx.md) engine; `"openpyxl"` is the alternative |
 
 Static assets ship under `grid_view_spec/static/grid_view_spec/` (`gridviewspec.min.js`, vendor AG-Grid, …).
 
@@ -187,7 +188,7 @@ Static assets ship under `grid_view_spec/static/grid_view_spec/` (`gridviewspec.
 Faceted filters recompute each filter's options + counts on the currently filtered table
 (exclude-own). Two surfaces share one `FacetSource` registry and one counting core:
 
-- **AG-Grid column set filter** → package route `GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>` (mounted by `include("grid_view_spec.backends.django.urls")` as `api_column_filter_dictionary`). The [guard](#access) decides who can read it. An unknown grid answers `404`, and a field that the source does not declare answers `400`.
+- **AG-Grid column set filter** → package route `GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>` (mounted by `include("grid_view_spec.backends.django.urls")` as `grid_view_spec:filter_dictionary`). The [guard](#access) decides who can read it. An unknown grid answers `404`, and a field that the source does not declare answers `400`.
 - **Toolbar `GridViewFilters` bar** → host HTMX fragment endpoint (`GridViewFilters.facets=True` + `fragment_endpoint`) that re-renders the spec with counted options.
 
 Register a `FacetSource` per grid at startup (e.g. in `AppConfig.ready()`):

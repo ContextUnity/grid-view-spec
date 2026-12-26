@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from grid_view_spec.hosts.base import load_json
 from grid_view_spec.types.grid_settings import GridSettingsPayload
 from grid_view_spec.types.host import GridViewHost
-from grid_view_spec.types.json import JsonObject, is_json_object
+from grid_view_spec.types.json import JsonObject, JsonScalar, is_json_object
 from grid_view_spec.types.wire import is_object_list
 
 MAX_BODY_BYTES = 2_621_440
@@ -39,6 +39,12 @@ class PreferenceSave:
     data: GridSettingsPayload
 
 
+def search_items(value: object) -> list[JsonScalar]:
+    """The plain values of a posted or stored list; nothing else can be a saved search."""
+    items = value if is_object_list(value) else []
+    return [item for item in items if item is None or isinstance(item, (str, int, float))]
+
+
 def _posted_object(body: bytes) -> JsonObject:
     raw = load_json(body)
     text = json.dumps(raw, ensure_ascii=False)
@@ -66,9 +72,7 @@ def read_preference_save(body: bytes) -> PreferenceSave | Answer:
     if is_json_object(col_presets):
         data["colPresets"] = col_presets
     if is_object_list(searches):
-        data["searches"] = [
-            item for item in searches if item is None or isinstance(item, (str, int, float))
-        ]
+        data["searches"] = search_items(searches)
     return PreferenceSave(grid_id, data)
 
 

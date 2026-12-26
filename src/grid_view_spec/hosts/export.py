@@ -144,7 +144,6 @@ def xlsx_file(
 ) -> ExportFile:
     """Run an XLSX builder; ``ExportTableNotFoundError`` means the spec has no simple table."""
     get_xlsx_backend(engine)  # an unknown engine fails before the builder runs
-    require_library(engine)
     report, payload = render_xlsx_report(host, ctx, entry)
     filename = (entry.filename_fn or default_xlsx_filename)(host, ctx, payload)
     return ExportFile(render_xlsx_workbook(report, engine=engine), XLSX_CONTENT_TYPE, filename)

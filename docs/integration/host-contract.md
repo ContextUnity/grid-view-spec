@@ -51,7 +51,7 @@ in wire payloads.
 ### Logical route names (`url_for`)
 
 Constants for these ids are in `grid_view_spec.hosts` (`ROUTE_GRID_PREFS`, `ROUTE_EXPORT_PDF`,
-`ROUTE_EXPORT_XLSX`, `ROUTE_LAZY`):
+`ROUTE_EXPORT_XLSX`, `ROUTE_LAZY`, `ROUTE_FILTER_DICTIONARY`):
 
 | Route id | Purpose |
 |----------|---------|
@@ -59,10 +59,12 @@ Constants for these ids are in `grid_view_spec.hosts` (`ROUTE_GRID_PREFS`, `ROUT
 | `export_pdf` | GET PDF export |
 | `export_xlsx` | GET XLSX export |
 | `lazy` | Lazy block fragment, fetched by the runtime |
+| `filter_dictionary` | GET values for AG Grid set filters |
 
-Django maps these to URL **names** via `GRID_VIEW_SPEC_*` settings. When a route is not mounted,
-`DjangoGridViewHost` and `InMemoryHost` return `/<route id>`. The host of
-`GridView` returns its own routes, and an unknown name is an error.
+In Django, the ids are URL names in the namespace `grid_view_spec`. An unmounted `grid_prefs` gives an
+empty address: the browser still keeps named presets, but saved toolbar searches last only until the
+page is reloaded. Any other unmounted or unknown id is an error. The host of `GridView` returns its own routes, and an unknown id is an error.
+`InMemoryHost` has no routes and returns `/<route id>`.
 `GridViewHostConfig.default_locale` sets the PDF language; `DjangoGridViewHost` uses the active Django
 language.
 
@@ -86,14 +88,14 @@ language.
 
 ```python
 path("", include("grid_view_spec.backends.django.urls"))
-# → POST /grid/preferences/     (name api_grid_preferences)
-# → GET  /grid/export/pdf/      (name api_export_pdf)
-# → GET  /grid/export/xlsx/     (name api_export_xlsx)
-# → GET  /grid/lazy/            (name lazy)
-# → GET  /grid/filter-dictionary/ (name api_column_filter_dictionary)
+# → POST /grid/preferences/     (name grid_view_spec:grid_prefs)
+# → GET  /grid/export/pdf/      (name grid_view_spec:export_pdf)
+# → GET  /grid/export/xlsx/     (name grid_view_spec:export_xlsx)
+# → GET  /grid/lazy/            (name grid_view_spec:lazy)
+# → GET  /grid/filter-dictionary/ (name grid_view_spec:filter_dictionary)
 ```
 
-Or register views explicitly (same URL **name** contract). `GRID_VIEW_SPEC_GUARD` decides on every
+Or choose [your own paths](django.md#urls-host-mounted) for the views. `GRID_VIEW_SPEC_GUARD` decides on every
 request to them; without it only the preferences view is open. See
 [Django integration](django.md#access).
 
@@ -344,7 +346,7 @@ page state continues to work.
 | | |
 |---|---|
 | Method | `POST` |
-| URL name | `api_grid_preferences` (configurable) |
+| URL name | `grid_view_spec:grid_prefs` |
 | Auth | Authenticated users write their own `GridPreference`; anonymous requests return `local_only: true` |
 | Body | `{ "grid_id", "colPresets", "searches" }`; invalid JSON or a missing `grid_id` returns `400` |
 
@@ -398,7 +400,7 @@ Import laziness: optional PDF/XLSX deps load only when export views run.
 ## Checklist — new Django host page
 
 1. `INSTALLED_APPS` + `migrate grid_view_spec_django`
-2. Mount prefs: `include("grid_view_spec.backends.django.urls")` or explicit `api_grid_preferences`
+2. Mount prefs: `include("grid_view_spec.backends.django.urls")` or your own path for `grid_prefs`
 3. `{% grid_view_spec_assets part='css' %}` in `<head>` + `part='js' force_core=True` before `</body>`
 4. `page_data` → `GridViewSpec` + rows; `{% render_grid_view_spec page.spec page.rows %}`
 5. Optional export: register builders + mount `export_pdf` / `export_xlsx` + auth

@@ -121,7 +121,6 @@ from grid_view_spec.backends.django.ag_grid import (
 from grid_view_spec.backends.django.facets import compute_queryset_facets
 from grid_view_spec.backends.django.lazy import register_lazy_page_loader
 from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
-from grid_view_spec.backends.django.hrefs import export_pdf_href, export_xlsx_href
 from grid_view_spec.backends.django.models import GridPreference
 ```
 

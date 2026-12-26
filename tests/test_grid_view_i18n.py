@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from django.http import HttpRequest
 from django.test import SimpleTestCase, override_settings
 from django.utils.translation import gettext
 
-from grid_view_spec.backends.django.i18n import JS_I18N_KEYS, get_js_i18n_catalog
+from grid_view_spec.backends.django.host import DjangoGridViewHost
+from grid_view_spec.i18n import JS_I18N_KEYS, get_js_i18n_catalog
 
 # msgids resolved through host.translate() in templates/exports, not the JS catalog.
 SERVER_ONLY_KEYS = (
@@ -29,7 +31,7 @@ SERVER_ONLY_KEYS = (
 class GridViewI18nTests(SimpleTestCase):
     @override_settings(LANGUAGE_CODE="uk")
     def test_catalog_uses_translated_column_settings_labels(self) -> None:
-        catalog = get_js_i18n_catalog()
+        catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
         self.assertEqual(catalog["column_settings.title"], "Налаштування колонок")
         self.assertEqual(catalog["column_settings.all"], "Усі")
         self.assertEqual(catalog["column_settings.main_group"], "Основні")
@@ -39,7 +41,7 @@ class GridViewI18nTests(SimpleTestCase):
 
     @override_settings(LANGUAGE_CODE="uk")
     def test_filter_mode_labels_uk(self) -> None:
-        catalog = get_js_i18n_catalog()
+        catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
         self.assertEqual(catalog["filter.select_all"], "Усі")
         self.assertEqual(catalog["filter.only_empty"], "Порожні")
         self.assertEqual(catalog["filter.non_empty"], "Не порожні")
@@ -52,20 +54,20 @@ class GridViewI18nTests(SimpleTestCase):
 
     @override_settings(LANGUAGE_CODE="en")
     def test_search_tip_examples_en(self) -> None:
-        catalog = get_js_i18n_catalog()
+        catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
         self.assertEqual(catalog["search.tip_ex_word"], "word1")
         self.assertEqual(catalog["search.tip_ex_column_scope"], "sales:>10, qty:10..20")
         self.assertEqual(catalog["search.tip_ex_quote"], '"search -1 +2"')
 
     @override_settings(LANGUAGE_CODE="uk")
     def test_search_tip_examples_uk(self) -> None:
-        catalog = get_js_i18n_catalog()
+        catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
         self.assertEqual(catalog["search.tip_ex_word"], "слово1")
         self.assertEqual(catalog["search.tip_ex_column_scope"], "лікарів:>10, записів:10..20")
 
     @override_settings(LANGUAGE_CODE="uk")
     def test_modal_msgids_exist_in_catalog(self) -> None:
-        catalog = get_js_i18n_catalog()
+        catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
         expected = (
             "column_settings.title",
             "column_settings.hint",
@@ -88,7 +90,7 @@ class GridViewI18nTests(SimpleTestCase):
         """Every JS catalog msgid must resolve (≠ raw key) in en and uk."""
         for lang in ("en", "uk"):
             with override_settings(LANGUAGE_CODE=lang):
-                catalog = get_js_i18n_catalog()
+                catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
                 untranslated = sorted(k for k in JS_I18N_KEYS if catalog[k] == k)
                 self.assertEqual(untranslated, [], msg=f"[{lang}] untranslated: {untranslated}")
 
@@ -97,7 +99,7 @@ class GridViewI18nTests(SimpleTestCase):
         self.assertIn("toolbar.clear_all_filters", JS_I18N_KEYS)
         for lang in ("en", "uk"):
             with override_settings(LANGUAGE_CODE=lang):
-                catalog = get_js_i18n_catalog()
+                catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
                 self.assertIn("toolbar.clear_all_filters", catalog)
                 self.assertNotEqual(
                     catalog["toolbar.clear_all_filters"],

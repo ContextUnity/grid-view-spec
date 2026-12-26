@@ -134,9 +134,11 @@ Without a `builder` parameter the link uses `spec.id` as the key. `include_state
 Or build URLs in Python:
 
 ```python
-from grid_view_spec.backends.django.hrefs import export_xlsx_href
+from grid_view_spec.backends.django.host import DjangoGridViewHost
 
-href = export_xlsx_href("entities_list", q=request.GET.get("q", ""))
+href = DjangoGridViewHost(request).url_for(
+    "export_xlsx", builder="entities_list", q=request.GET.get("q", "")
+)
 ```
 
 ## AG Grid export

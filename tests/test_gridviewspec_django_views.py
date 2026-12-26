@@ -268,6 +268,9 @@ def test_parallel_first_saves_keep_both_parts(file_database: None) -> None:
     store, barrier = DjangoOrmPrefs(request), Barrier(6)
 
     def save(part: int) -> None:
+        # Without this, a busy disk makes a writer wait longer than SQLite's lock timeout.
+        with connections["file"].cursor() as cursor:
+            cursor.execute("PRAGMA synchronous = OFF")
         barrier.wait(timeout=30)
         for grid in range(10):
             if part % 2:
@@ -663,27 +666,31 @@ def test_xlsx_endpoint_sends_a_named_workbook(order_pages: None, prebuilt: bool)
 _CDN = "https://cdn.example/"
 
 
-@pytest.mark.parametrize("cdn", [False, True], ids=["vendored", "cdn"])
+@pytest.mark.parametrize("own_parts", ["", "JS CSS THEME_CSS", "CSS THEME_CSS", "THEME_CSS"])
 def test_asset_tags_load_in_order_once_in_both_engines(
-    settings: SettingsWrapper, cdn: bool
+    settings: SettingsWrapper, own_parts: str
 ) -> None:
     settings.GRID_VIEW_SPEC_ECHARTS_CDN_URL = f"{_CDN}echarts.js"
-    if cdn:
-        settings.GRID_VIEW_SPEC_AG_GRID_CDN_URL = f"{_CDN}ag.js"
-        settings.GRID_VIEW_SPEC_AG_GRID_CSS_URL = f"{_CDN}ag.css"
-        settings.GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL = f"{_CDN}theme.css"
     own = "/static/grid_view_spec/"
-    vendor = f"{own}vendor/"
+    ag_grid = {
+        "JS": f"{own}vendor/ag-grid-community.min.js",
+        "CSS": f"{own}vendor/ag-grid.css",
+        "THEME_CSS": f"{own}vendor/ag-theme-quartz.css",
+    }
+    for name in own_parts.split():
+        ag_grid[name] = f"{_CDN}{name}"
+        setting = "CDN" if name == "JS" else name
+        setattr(settings, f"GRID_VIEW_SPEC_AG_GRID_{setting}_URL", ag_grid[name])
     urls = {
         "css": [
             f"{own}gridviewspec.min.css",
             f"{own}gridviewspec-filter-workspace.min.css",
-            f"{_CDN}ag.css" if cdn else f"{vendor}ag-grid.css",
-            f"{_CDN}theme.css" if cdn else f"{vendor}ag-theme-quartz.css",
+            ag_grid["CSS"],
+            ag_grid["THEME_CSS"],
             f"{own}gridviewspec-ag-grid-theme.min.css",
         ],
         "js": [
-            f"{_CDN}ag.js" if cdn else f"{vendor}ag-grid-community.min.js",
+            ag_grid["JS"],
             f"{own}gridviewspec.min.js",
             f"{own}gridviewspec-filter-workspace.min.js",
             f"{own}gridviewspec-ag-grid.min.js",
@@ -705,3 +712,37 @@ def test_asset_tags_load_in_order_once_in_both_engines(
         assert jinja.get_template(name).render(context).split() == html.split()
         repeated = build_assets_context(request, part=part)
         assert engines["django"].get_template(name).render(repeated).strip() == ""
+
+
+@pytest.mark.parametrize(
+    "parts", ["js", "js ag_grid", "ag_grid js", "ag_grid", "ag_grid js ag_grid js"]
+)
+def test_ag_grid_loads_once_on_a_page(parts: str) -> None:
+    request = RequestFactory().get("/")
+    mark_ag_grid_needed(request)
+    tags = "".join(f"{{% grid_view_spec_assets part='{part}' %}}" for part in parts.split())
+    html = engines["django"].from_string(f"{{% load grid_view_spec %}}{tags}").render({}, request)
+    scripts = re.findall(r'<script src="[^"]*/([^"?/]+)', html)
+    core = ["gridviewspec.min.js"] if "js" in parts.split() else []
+    assert sorted(scripts) == sorted(
+        ["ag-grid-community.min.js", "gridviewspec-ag-grid.min.js", *core]
+    )
+
+
+def test_an_unknown_asset_part_is_an_error() -> None:
+    with pytest.raises(ValueError, match="'styles'"):
+        build_assets_context(None, part="styles")
+
+
+@pytest.mark.parametrize("stored", [5, "alpha", {"alpha": 1}, [["alpha"], "ok"]])
+def test_a_hand_edited_preference_row_does_not_break_the_page(stored: object) -> None:
+    user = User.objects.create_user(username="ada")
+    GridPreference.objects.create(user=user, grid_id="records", col_presets=stored, searches=stored)
+    request = RequestFactory().get("/")
+    request.user = user
+    bar = GridViewToolbar(id="bar", search=GridViewSearch(bind="records"))
+    layout = GridViewLayout(root=GridViewArea(id="root", blocks=("bar",)))
+    spec = GridViewSpec(id="p", blocks=(bar, *_ORDERS.blocks), layout=layout)
+    html = unescape(render_grid_view_spec(spec, (), host=django_host(request)))
+    saved = '["ok"]' if isinstance(stored, list) else "[]"
+    assert f"data-cm-saved-searches='{saved}'" in html

@@ -123,7 +123,7 @@ GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current filter/searc
 → { "values": [{"value": "Adult", "count": 42}, …] }
 ```
 
-`grid_view_spec.backends.django.urls` mounts it as `api_column_filter_dictionary`; its
+`grid_view_spec.backends.django.urls` mounts it as `grid_view_spec:filter_dictionary`; its
 [guard](../integration/django.md#access) decides who can read it. The view:
 
 1. Resolves `FacetSource` via `get_facet_source(grid)`; an unknown or missing `grid` answers `404`.

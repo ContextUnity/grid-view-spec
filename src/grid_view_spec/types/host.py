@@ -26,10 +26,6 @@ class GridPrefs:
 @dataclass(frozen=True, slots=True)
 class GridViewHostConfig:
     default_locale: str = "en"
-    export_pdf_route: str = "export_pdf"
-    export_xlsx_route: str = "export_xlsx"
-    grid_prefs_route: str = "grid_prefs"
-    lazy_route: str = "lazy"
     ag_grid_cdn_url: str = ""
     echarts_cdn_url: str = ""
     htmx_cdn_url: str = ""

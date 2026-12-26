@@ -1,88 +1,78 @@
-"""Tests for grid_view_spec.backends.django.conf CDN and URL settings."""
+"""The ``GRID_VIEW_SPEC_*`` settings: library addresses and start-up checks."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
+import pytest
+from django.core.checks import run_checks
 from pytest_django.fixtures import SettingsWrapper
 
-from grid_view_spec.backends.django.conf import (
-    DEFAULT_AG_GRID_VERSION,
-    ag_grid_cdn_url,
-    ag_grid_stylesheet_urls,
-    ag_grid_use_bundled_assets,
-    ag_grid_version,
-    export_pdf_url_name,
+from grid_view_spec.backends.django.conf import ag_grid_urls, echarts_url
+from grid_view_spec.hosts.assets import DEFAULT_ECHARTS_URL, AgGridUrls
+
+_JSDELIVR = "https://cdn.jsdelivr.net/npm/ag-grid-community@"
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({}, AgGridUrls()),
+        ({"CDN_URL": ""}, AgGridUrls()),
+        ({"VERSION": "32.0.0"}, AgGridUrls()),
+        ({"CSS_URL": "/a.css", "THEME_CSS_URL": "/t.css"}, AgGridUrls("", "/a.css", "/t.css")),
+        ({"THEME_CSS_URL": "/t.css"}, AgGridUrls("", "", "/t.css")),
+        (
+            {"CDN_URL": "/a.js"},
+            AgGridUrls(
+                "/a.js",
+                f"{_JSDELIVR}31.3.4/styles/ag-grid.css",
+                f"{_JSDELIVR}31.3.4/styles/ag-theme-quartz.css",
+            ),
+        ),
+        (
+            {"CDN_URL": "/a.js", "VERSION": "32.0.0", "CSS_URL": "/a.css"},
+            AgGridUrls("/a.js", "/a.css", f"{_JSDELIVR}32.0.0/styles/ag-theme-quartz.css"),
+        ),
+    ],
 )
-
-_PKG_TEMPLATES = Path(__file__).resolve().parents[1] / "src/grid_view_spec/templates"
-
-
-def test_ag_grid_cdn_url_default():
-    assert ag_grid_version() == DEFAULT_AG_GRID_VERSION
-    assert ag_grid_use_bundled_assets() is True
-    assert ag_grid_cdn_url() == "grid_view_spec/vendor/ag-grid-community.min.js"
-    css, theme = ag_grid_stylesheet_urls()
-    assert css == "grid_view_spec/vendor/ag-grid.css"
-    assert theme == "grid_view_spec/vendor/ag-theme-quartz.css"
+def test_ag_grid_urls(
+    settings: SettingsWrapper, values: dict[str, str], expected: AgGridUrls
+) -> None:
+    """An empty address keeps the vendored file."""
+    for name, value in values.items():
+        setattr(settings, f"GRID_VIEW_SPEC_AG_GRID_{name}", value)
+    assert ag_grid_urls() == expected
 
 
-def test_echarts_cdn_url_default():
-    from grid_view_spec.backends.django.conf import (
-        DEFAULT_ECHARTS_VERSION,
-        echarts_cdn_url,
-        echarts_version,
-    )
-
-    assert echarts_version() == DEFAULT_ECHARTS_VERSION
-    assert echarts_cdn_url().endswith(f"echarts@{DEFAULT_ECHARTS_VERSION}/dist/echarts.min.js")
+def test_echarts_url(settings: SettingsWrapper) -> None:
+    assert echarts_url() == DEFAULT_ECHARTS_URL
+    settings.GRID_VIEW_SPEC_ECHARTS_VERSION = "5.6.0"
+    assert echarts_url() == "https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"
+    settings.GRID_VIEW_SPEC_ECHARTS_CDN_URL = "/echarts.js"
+    assert echarts_url() == "/echarts.js"
 
 
-def test_grid_view_spec_settings(settings: SettingsWrapper) -> None:
-    settings.GRID_VIEW_SPEC_EXPORT_PDF_URL = "custom_pdf"
-    assert export_pdf_url_name() == "custom_pdf"
-
-
-def test_ag_grid_cdn_url_override(settings: SettingsWrapper) -> None:
-    settings.GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://static.example/ag-grid.js"
-    assert ag_grid_cdn_url() == "https://static.example/ag-grid.js"
-
-
-def test_ag_grid_cdn_url_custom_version(settings: SettingsWrapper) -> None:
-    settings.GRID_VIEW_SPEC_AG_GRID_VERSION = "32.0.0"
-    assert ag_grid_cdn_url() == "grid_view_spec/vendor/ag-grid-community.min.js"
-    css, theme = ag_grid_stylesheet_urls()
-    assert css == "grid_view_spec/vendor/ag-grid.css"
-    assert theme == "grid_view_spec/vendor/ag-theme-quartz.css"
-
-
-def test_ag_grid_stylesheet_urls_cdn_when_script_override(settings: SettingsWrapper) -> None:
-    settings.GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://cdn.example/ag-grid.js"
-    settings.GRID_VIEW_SPEC_AG_GRID_VERSION = "32.0.0"
-    css, theme = ag_grid_stylesheet_urls()
-    assert css.endswith("ag-grid-community@32.0.0/styles/ag-grid.css")
-    assert theme.endswith("ag-theme-quartz.css")
-
-
-def test_assets_template_injects_configured_ag_grid_url(settings: SettingsWrapper) -> None:
-    settings.GRID_VIEW_SPEC_AG_GRID_CDN_URL = "https://cdn.example/custom-ag-grid.min.js"
-    from django.template import Context, Engine
-    from django.test import RequestFactory
-
-    from grid_view_spec.backends.django.assets import AG_GRID_REQUEST_FLAG
-
-    engine = Engine(
-        dirs=[str(_PKG_TEMPLATES)],
-        libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
-            "static": "django.templatetags.static",
-        },
-    )
-    request = RequestFactory().get("/")
-    setattr(request, AG_GRID_REQUEST_FLAG, True)
-    html = engine.from_string(
-        "{% load grid_view_spec %}{% grid_view_spec_assets part='js' force_core=True %}"
-    ).render(Context({"request": request}))
-    assert "cdn.example" in html
-    assert "custom" in html and "ag" in html and "grid.min.js" in html
-    assert html.index("cdn.example") < html.index("gridviewspec.min.js")
+@pytest.mark.parametrize(
+    ("setting", "value", "errors"),
+    [
+        ("GRID_VIEW_SPEC_PDF_ENGINE", "weasyprint", {}),
+        ("GRID_VIEW_SPEC_PDF_ENGINE", "chrome", {"E003": "known engines: weasyprint"}),
+        ("GRID_VIEW_SPEC_XLSX_ENGINE", "openpyxl", {}),
+        ("GRID_VIEW_SPEC_XLSX_ENGINE", "excel", {"E004": "known engines: xlsxwriter, openpyxl"}),
+        ("GRID_VIEW_PDF_BACKEND", "weasyprint", {"E005": "GRID_VIEW_SPEC_PDF_ENGINE"}),
+        ("GRID_VIEW_XLSX_ENGINE", "openpyxl", {"E005": "GRID_VIEW_SPEC_XLSX_ENGINE"}),
+        ("GRID_VIEW_SPEC_EXPORT_PDF_URL", "x", {"E005": "GRID_VIEW_SPEC_URL_NAMESPACE"}),
+        ("GRID_VIEW_SPEC_EXPORT_XLSX_URL", "x", {"E005": "GRID_VIEW_SPEC_URL_NAMESPACE"}),
+        ("GRID_VIEW_SPEC_GRID_PREFERENCES_URL", "x", {"E005": "GRID_VIEW_SPEC_URL_NAMESPACE"}),
+        ("GRID_VIEW_SPEC_LAZY_URL", "x", {"E005": "GRID_VIEW_SPEC_URL_NAMESPACE"}),
+        ("GRID_VIEW_SPEC_SORTABLE_CDN_URL", "x", {"E005": "nothing replaces it"}),
+        ("GRID_VIEW_SPEC_SORTABLE_VERSION", "1", {"E005": "nothing replaces it"}),
+    ],
+)
+def test_a_start_up_check_names_a_wrong_setting(
+    settings: SettingsWrapper, setting: str, value: str, errors: dict[str, str]
+) -> None:
+    setattr(settings, setting, value)
+    found = {str(error.id).removeprefix("grid_view_spec."): error.msg for error in run_checks()}
+    assert found.keys() == errors.keys()
+    for number, text in errors.items():
+        assert setting in found[number] and text in found[number]

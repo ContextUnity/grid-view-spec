@@ -1,35 +1,30 @@
-"""Optional default routes for Django hosts.
+"""Package routes; the names are the route ids that every host shares.
 
-Mount at a host-chosen prefix, e.g.::
+Mount them at any prefix::
 
     path("", include("grid_view_spec.backends.django.urls"))
-    # → POST /grid/preferences/
-    # → GET  /grid/export/pdf/?builder=…
-    # → GET  /grid/export/xlsx/?builder=…
-    # → GET  /grid/lazy/?page=…&block_id=…
+    # POST /grid/preferences/, GET /grid/export/pdf/?builder=…, …
 
-URL **names** are the contract (``api_grid_preferences``, ``api_export_pdf``,
-``api_export_xlsx``, ``lazy``). Override paths freely; keep names or set
-``GRID_VIEW_SPEC_*_URL`` settings.
+Inside another namespace, name the whole path in ``GRID_VIEW_SPEC_URL_NAMESPACE``.
 """
 
 from __future__ import annotations
 
 from django.urls import URLPattern, URLResolver, path
-from grid_view_spec.backends.django.views import (
-    column_filter_dictionary,
-    export_pdf,
-    export_xlsx,
-    load_lazy_block,
-    save_grid_prefs,
+from grid_view_spec.backends.django import views
+from grid_view_spec.hosts.base import (
+    ROUTE_EXPORT_PDF,
+    ROUTE_EXPORT_XLSX,
+    ROUTE_FILTER_DICTIONARY,
+    ROUTE_GRID_PREFS,
+    ROUTE_LAZY,
 )
 
+app_name = "grid_view_spec"
 urlpatterns: list[URLPattern | URLResolver] = [
-    path("grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
-    path("grid/export/pdf/", export_pdf, name="api_export_pdf"),
-    path("grid/export/xlsx/", export_xlsx, name="api_export_xlsx"),
-    path("grid/lazy/", load_lazy_block, name="lazy"),
-    path("grid/filter-dictionary/", column_filter_dictionary, name="api_column_filter_dictionary"),
+    path("grid/preferences/", views.save_grid_prefs, name=ROUTE_GRID_PREFS),
+    path("grid/export/pdf/", views.export_pdf, name=ROUTE_EXPORT_PDF),
+    path("grid/export/xlsx/", views.export_xlsx, name=ROUTE_EXPORT_XLSX),
+    path("grid/lazy/", views.load_lazy_block, name=ROUTE_LAZY),
+    path("grid/filter-dictionary/", views.column_filter_dictionary, name=ROUTE_FILTER_DICTIONARY),
 ]
-
-save_grid_settings = save_grid_prefs

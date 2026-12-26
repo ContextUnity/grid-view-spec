@@ -1,4 +1,4 @@
-"""Django template tags for vNext GridViewSpec rendering and asset loading."""
+"""Template tags that render a spec and load its assets."""
 
 from __future__ import annotations
 
@@ -6,26 +6,12 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from django import template
-from django.templatetags.static import static
 from django.utils.safestring import SafeString, mark_safe
 from grid_view_spec.backends.django.assets import (
     build_assets_context,
     mark_assets_from_spec,
 )
-from grid_view_spec.backends.django.conf import (
-    ag_grid_cdn_url as conf_ag_grid_cdn_url,
-)
-from grid_view_spec.backends.django.conf import (
-    ag_grid_use_bundled_assets,
-)
-from grid_view_spec.backends.django.conf import (
-    echarts_cdn_url as conf_echarts_cdn_url,
-)
 from grid_view_spec.backends.django.host import DjangoGridViewHost
-from grid_view_spec.backends.django.hrefs import (
-    export_pdf_href,
-    export_xlsx_href,
-)
 from grid_view_spec.backends.jinja2.renderer import render_html
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
@@ -79,23 +65,3 @@ def grid_view_spec_assets(
         raise ValueError("grid_view_spec_assets requires a template context with an engine")
     html = tmpl.engine.get_template(template_name).render(template.Context(ctx))
     return mark_safe(html)
-
-
-# ``{% export_pdf_href builder %}`` / ``{% export_xlsx_href builder %}`` download links.
-register.simple_tag(export_pdf_href)
-register.simple_tag(export_xlsx_href)
-
-
-@register.simple_tag
-def ag_grid_cdn_url() -> str:
-    """AG-Grid Community script URL (static path when bundled)."""
-    url = conf_ag_grid_cdn_url()
-    if ag_grid_use_bundled_assets():
-        return str(static(url))
-    return url
-
-
-@register.simple_tag
-def echarts_cdn_url() -> str:
-    """Apache ECharts script URL for chart blocks."""
-    return conf_echarts_cdn_url()

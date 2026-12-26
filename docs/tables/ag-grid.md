@@ -63,7 +63,7 @@ sources:
 | Setting | Default | Purpose |
 |---------|---------|---------|
 | `GRID_VIEW_SPEC_AG_GRID_CDN_URL` | bundled file | AG Grid script URL |
-| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | bundled files | AG Grid stylesheet URLs; set both |
+| `GRID_VIEW_SPEC_AG_GRID_CSS_URL`, `GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL` | bundled files | AG Grid stylesheet URLs |
 | `GRID_VIEW_SPEC_AG_GRID_VERSION` | `31.3.4` | Version of the jsDelivr stylesheets used when only the script URL is replaced |
 | `GRID_VIEW_SPEC_ECHARTS_VERSION` | `5.5.1` | ECharts version |
 | `GRID_VIEW_SPEC_ECHARTS_CDN_URL` | *(built from version)* | ECharts script URL |
@@ -76,9 +76,7 @@ GRID_VIEW_SPEC_AG_GRID_THEME_CSS_URL = "https://static.myapp.example/vendor/ag-t
 GRID_VIEW_SPEC_ECHARTS_VERSION = "5.5.1"
 ```
 
-`{% grid_view_spec_assets %}` emits the tags. A base template that loads a script itself uses the
-template tags `{% ag_grid_cdn_url %}` and `{% echarts_cdn_url %}`. The Python helpers of the same
-names live in `grid_view_spec.backends.django.conf`.
+`{% grid_view_spec_assets %}` emits the tags.
 
 ## Architecture
 
@@ -213,7 +211,7 @@ rows.
 ### Faceted set filter (package dictionary endpoint)
 
 For counts that stay in sync with every other filter and search (exclude-own), use the
-package-provided `api_column_filter_dictionary` route plus a registered `FacetSource`:
+package-provided `grid_view_spec:filter_dictionary` route plus a registered `FacetSource`:
 
 ```
 GET /grid/filter-dictionary/?grid=<grid_id>&field=<col_id>&<current params>
@@ -421,23 +419,13 @@ them to the grid. The view does not add them to the template context.
 
 ### Save preferences URL (host-mounted)
 
-Include `grid_view_spec.backends.django.urls`, or register the view under the name
-**`api_grid_preferences`**:
-
-```python
-from django.urls import path
-
-from grid_view_spec.backends.django.views import save_grid_prefs
-
-urlpatterns = [
-    path("api/grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
-]
-```
+Include `grid_view_spec.backends.django.urls`, or give the views
+[your own paths](../integration/django.md#urls-host-mounted).
 
 ### XLSX link
 
 ```django
-<a href="{% export_xlsx_href 'products' period=period_filter %}"
+<a href="{% url 'grid_view_spec:export_xlsx' %}?builder=products&amp;period={{ period_filter|urlencode }}"
    data-cm-export-sync data-cm-grid-id="products">XLSX</a>
 ```
 
@@ -467,7 +455,7 @@ The URL is not a persistence mechanism. It carries shareable request state. URL
 `GridView.PageState` stores shared column layout in `grid.<block-id>.columns` and
 AG-Grid-specific state in `grid.<block-id>.ag_grid`. It keeps the last browser-local
 layout without writing it to Django. Named presets and searches use
-`POST api_grid_preferences` when the host provides that endpoint.
+the `grid_prefs` route when the host provides that endpoint.
 
 ### Restore precedence
 

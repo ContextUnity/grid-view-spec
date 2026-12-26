@@ -39,13 +39,12 @@ pip install "grid-view-spec[django]"
 
 ```python
 INSTALLED_APPS += ["grid_view_spec.backends.django"]
-GRID_VIEW_SPEC_EXPORT_PDF_URL = "api_export_pdf"
-GRID_VIEW_SPEC_EXPORT_XLSX_URL = "api_export_xlsx"
+GRID_VIEW_SPEC_GUARD = "myapp.access.grid_guard"  # opens export, lazy, and filter values
 ```
 
 ```python
 urlpatterns = [
-    path("", include("grid_view_spec.backends.django.urls")),  # POST grid/preferences/
+    path("", include("grid_view_spec.backends.django.urls")),  # names grid_view_spec:*
 ]
 ```
 
@@ -65,8 +64,8 @@ https://gridview.contextunity.com/docs/getting-started/quickstart/
 ## Host wiring invariants
 
 1. **`GridViewHost`** supplies translate, url_for, prefs, filters — never embedded in spec JSON.
-2. **Prefs:** `migrate grid_view_spec_django`; URL name `api_grid_preferences`.
-3. **Export:** register builders in host `AppConfig.ready()`; mount export routes with **host auth**.
+2. **Prefs:** `migrate grid_view_spec_django`; URL name `grid_view_spec:grid_prefs`.
+3. **Export:** register builders in host `AppConfig.ready()`; `GRID_VIEW_SPEC_GUARD` decides who can export.
 4. **Assets:** `{% grid_view_spec_assets %}` once per page (CSS + JS).
 5. KPI/chart values only from Python `rows`, not from layout JSON.
 6. AG Grid ships as a vendored static file; `GRID_VIEW_SPEC_AG_GRID_CDN_URL` overrides it. Use `part='ag_grid'` for a partial that brings an AG Grid table after the main JS ran.

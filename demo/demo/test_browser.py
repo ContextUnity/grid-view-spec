@@ -7,7 +7,7 @@ from collections import Counter
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import modify_settings
-from grid_view_spec.backends.django.conf import echarts_cdn_url
+from grid_view_spec.backends.django.conf import echarts_url
 from selenium import webdriver
 from selenium.common.exceptions import TimeoutException
 from selenium.webdriver.chrome.options import Options
@@ -33,7 +33,7 @@ return document.readyState === "complete"
 STRICT_POLICY = "; ".join(
     (
         "default-src 'self'",
-        f"script-src 'self' https://unpkg.com/htmx.org@2.0.4 {echarts_cdn_url()}",
+        f"script-src 'self' https://unpkg.com/htmx.org@2.0.4 {echarts_url()}",
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data:",
         "font-src 'self' data:",

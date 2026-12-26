@@ -148,6 +148,10 @@ def test_a_slot_belongs_to_one_builder_and_format(
     monkeypatch.setattr("grid_view_spec.hosts.guard.allow_all", Mock(return_value=False))
     assert [_export(client) for _ in range(6)] == [403] * 6
     monkeypatch.undo()
+    monkeypatch.setattr("grid_view_spec.hosts.export.find_spec", Mock(return_value=None))
+    for kind in ("pdf", "xlsx"):
+        assert [_export(client, kind=kind) for _ in range(6)] == [501] * 6
+    monkeypatch.undo()
     assert [_export(client, "nothing") for _ in range(6)] == [404] * 6
     names = ("orders", " orders", "orders ", " orders ", "orders", " orders")
     assert [_export(client, name) for name in names] == [200] * 5 + [429]

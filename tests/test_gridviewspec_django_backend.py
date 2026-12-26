@@ -7,7 +7,7 @@ from django.template import Context
 from django.test import RequestFactory
 
 from grid_view_spec.backends.django.host import DjangoGridViewHost
-from grid_view_spec.backends.django.templatetags import render_grid_view_spec
+from grid_view_spec.backends.django.templatetags.grid_view_spec import render_grid_view_spec
 from tests.gridviewspec_fixtures import minimal_valid_spec
 
 pytestmark = pytest.mark.django_db

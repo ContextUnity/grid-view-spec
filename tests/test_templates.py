@@ -1,6 +1,7 @@
 from importlib.resources import files
 from pathlib import Path
 
+from django.http import HttpRequest
 from django.template import Context, Engine
 from django.test import RequestFactory
 
@@ -9,14 +10,15 @@ from grid_view_spec.backends.django.assets import (
     grid_view_asset_version,
     mark_assets_from_spec,
 )
-from grid_view_spec.backends.django.i18n import get_js_i18n_catalog
+from grid_view_spec.backends.django.host import DjangoGridViewHost
+from grid_view_spec.i18n import get_js_i18n_catalog
 from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
 
 _PKG_TEMPLATES = Path(__file__).resolve().parents[1] / "src/grid_view_spec/templates"
 _ENGINE_LIBS = {
-    "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+    "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
     "static": "django.templatetags.static",
 }
 
@@ -61,7 +63,7 @@ def test_grid_view_spec_public_assets_exist():
 
 
 def test_js_i18n_catalog_has_table_keys():
-    catalog = get_js_i18n_catalog()
+    catalog = get_js_i18n_catalog(DjangoGridViewHost(HttpRequest()))
     assert "tables.search" in catalog
     assert catalog["tables.search"]
 

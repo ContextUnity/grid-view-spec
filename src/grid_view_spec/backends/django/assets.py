@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
+from django.http import HttpRequest
 from django.templatetags.static import static
-from grid_view_spec.hosts.assets import AgGridUrls, AssetTagPlan, grid_view_asset_version
+from grid_view_spec.backends.django import conf
+from grid_view_spec.backends.django.host import DjangoGridViewHost
+from grid_view_spec.hosts.assets import AssetTagPlan, grid_view_asset_version, required_bundles
+from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
+from grid_view_spec.i18n import get_js_i18n_catalog
 from grid_view_spec.render.block_registry import (
     AG_GRID_PLUGINS_BUNDLE_ID,
     CHARTS_BUNDLE_ID,
-    CORE_BUNDLE_ID,
     FILTER_WORKSPACE_BUNDLE_ID,
-    blocks_require_ag_grid,
-    blocks_require_charts,
-    blocks_require_filter_workspace,
 )
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.validate.refs import build_block_index
 
 # Request flags set by ``render_grid_view_spec``; read by ``grid_view_spec_assets``.
 AG_GRID_REQUEST_FLAG = "_grid_view_spec_needs_ag_grid"
@@ -23,14 +23,19 @@ FILTER_WORKSPACE_REQUEST_FLAG = "_grid_view_spec_needs_filter_workspace"
 
 _ASSETS_CSS_FLAG = "_grid_view_spec_assets_css_emitted"
 _ASSETS_JS_FLAG = "_grid_view_spec_assets_js_emitted"
-_AG_GRID_JS_SUPPLEMENT_FLAG = "_grid_view_spec_ag_grid_js_emitted"
+_AG_GRID_JS_FLAG = "_grid_view_spec_ag_grid_js_emitted"
+
+_BUNDLE_FLAGS = {
+    AG_GRID_PLUGINS_BUNDLE_ID: AG_GRID_REQUEST_FLAG,
+    CHARTS_BUNDLE_ID: CHARTS_REQUEST_FLAG,
+    FILTER_WORKSPACE_BUNDLE_ID: FILTER_WORKSPACE_REQUEST_FLAG,
+}
 
 __all__ = [
     "AG_GRID_REQUEST_FLAG",
     "CHARTS_REQUEST_FLAG",
     "FILTER_WORKSPACE_REQUEST_FLAG",
     "build_assets_context",
-    "grid_view_asset_version",
     "mark_ag_grid_needed",
     "mark_assets_from_spec",
     "mark_charts_needed",
@@ -52,41 +57,17 @@ def mark_filter_workspace_needed(request: object) -> None:
 
 def mark_assets_from_spec(request: object, spec: GridViewSpec) -> None:
     """Mark optional bundle requirements on ``request`` before template ``<head>`` renders."""
-    blocks = tuple(build_block_index(spec).values())
-    if blocks_require_ag_grid(blocks):
-        mark_ag_grid_needed(request)
-    if blocks_require_charts(blocks):
-        mark_charts_needed(request)
-    if blocks_require_filter_workspace(blocks):
-        mark_filter_workspace_needed(request)
+    for bundle in required_bundles([spec]):
+        setattr(request, _BUNDLE_FLAGS[bundle], True)
 
 
-def _request_flag(request: object | None, name: str) -> bool:
-    if request is None:
+def _first_use(request: object | None, flag: str) -> bool:
+    """Whether the tags of ``flag`` are new on this page; without a request they always are."""
+    if getattr(request, flag, False):
         return False
-    return bool(getattr(request, name, False))
-
-
-def _asset_tag_plan(
-    *, ag_grid: bool = False, charts: bool = False, filter_workspace: bool = False, version: str
-) -> AssetTagPlan:
-    from grid_view_spec.backends.django import conf
-    from grid_view_spec.backends.django.grid_preferences import grid_preferences_url
-
-    needed = {
-        AG_GRID_PLUGINS_BUNDLE_ID: ag_grid,
-        CHARTS_BUNDLE_ID: charts,
-        FILTER_WORKSPACE_BUNDLE_ID: filter_workspace,
-    }
-    configured = AgGridUrls(conf.ag_grid_cdn_url(), *conf.ag_grid_stylesheet_urls())
-    return AssetTagPlan(
-        bundles=frozenset(bundle for bundle, wanted in needed.items() if wanted),
-        static_url=static,
-        echarts_url=conf.echarts_cdn_url(),
-        preferences_url=grid_preferences_url(),
-        ag_grid=None if conf.ag_grid_stylesheets_bundled() else configured,
-        version=version,
-    )
+    if request is not None:
+        setattr(request, flag, True)
+    return True
 
 
 def build_assets_context(
@@ -96,117 +77,40 @@ def build_assets_context(
     force_core: bool = False,
     force_ag_grid: bool = False,
     force_charts: bool = False,
-) -> dict[str, str | bool | tuple[str, ...] | AssetTagPlan]:
-    """Build inclusion-tag context for CSS or JS asset partials.
-
-    The package templates render ``assets``; the other keys serve project overrides.
-    """
-    from grid_view_spec.backends.django.conf import (
-        ag_grid_cdn_url,
-        ag_grid_stylesheet_urls,
-        ag_grid_stylesheets_bundled,
-        echarts_cdn_url,
-    )
-    from grid_view_spec.backends.django.i18n import get_js_i18n_catalog
+) -> dict[str, object]:
+    """Build the context of ``templates/grid_view/assets`` for one part of the page."""
+    bundles = {name for name, flag in _BUNDLE_FLAGS.items() if getattr(request, flag, False)}
+    if force_ag_grid:
+        bundles.add(AG_GRID_PLUGINS_BUNDLE_ID)
+    if force_charts:
+        bundles.add(CHARTS_BUNDLE_ID)
 
     if part == "css":
-        if request is not None and getattr(request, _ASSETS_CSS_FLAG, False):
-            return {
-                "include": False,
-                "load_ag_grid": False,
-                "load_filter_workspace": False,
-                "ag_grid_css_url": "",
-                "ag_grid_theme_css_url": "",
-                "grid_view_asset_version": grid_view_asset_version(),
-            }
-        if request is not None:
-            setattr(request, _ASSETS_CSS_FLAG, True)
-        load_ag_grid_css = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
-        load_workspace_css = _request_flag(request, FILTER_WORKSPACE_REQUEST_FLAG)
-        version = grid_view_asset_version()
-        ag_grid_css, ag_grid_theme_css = ("", "")
-        if load_ag_grid_css:
-            from grid_view_spec.backends.django.conf import ag_grid_stylesheet_urls
+        include = _first_use(request, _ASSETS_CSS_FLAG)
+    elif part == "ag_grid":
+        include = AG_GRID_PLUGINS_BUNDLE_ID in bundles and _first_use(request, _AG_GRID_JS_FLAG)
+    elif part != "js":
+        raise ValueError(f"grid_view_spec_assets part must be 'css', 'js' or 'ag_grid': {part!r}")
+    else:
+        include = _first_use(request, _ASSETS_JS_FLAG) and (
+            force_core or request is not None or bool(bundles)
+        )
+        if include and AG_GRID_PLUGINS_BUNDLE_ID in bundles:
+            if not _first_use(request, _AG_GRID_JS_FLAG):
+                bundles.remove(AG_GRID_PLUGINS_BUNDLE_ID)
+    if not include:
+        return {}
 
-            ag_grid_css, ag_grid_theme_css = ag_grid_stylesheet_urls()
-        return {
-            "include": True,
-            "assets": _asset_tag_plan(
-                ag_grid=load_ag_grid_css, filter_workspace=load_workspace_css, version=version
-            ),
-            "load_ag_grid": load_ag_grid_css,
-            "load_filter_workspace": load_workspace_css,
-            "ag_grid_bundled": ag_grid_stylesheets_bundled(),
-            "ag_grid_css_url": ag_grid_css,
-            "ag_grid_theme_css_url": ag_grid_theme_css,
-            "grid_view_asset_version": version,
-        }
-
-    if part == "ag_grid":
-        load_ag_grid = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
-        empty_ag_grid: dict[str, str | bool | tuple[str, ...] | AssetTagPlan] = {
-            "include_scripts": False,
-            "load_ag_grid": False,
-            "ag_grid_bundled": False,
-            "ag_grid_cdn_url": "",
-            "grid_view_asset_version": grid_view_asset_version(),
-        }
-        if not load_ag_grid:
-            return empty_ag_grid
-        if request is not None and getattr(request, _AG_GRID_JS_SUPPLEMENT_FLAG, False):
-            return empty_ag_grid
-        if request is not None:
-            setattr(request, _AG_GRID_JS_SUPPLEMENT_FLAG, True)
-        return {
-            "include_scripts": True,
-            "assets": _asset_tag_plan(ag_grid=True, version=""),
-            "load_ag_grid": True,
-            "ag_grid_bundled": ag_grid_stylesheets_bundled(),
-            "ag_grid_cdn_url": ag_grid_cdn_url(),
-        }
-
-    if request is not None and getattr(request, _ASSETS_JS_FLAG, False):
-        return {
-            "include_scripts": False,
-            "load_charts": False,
-            "load_ag_grid": False,
-            "load_filter_workspace": False,
-            "ag_grid_cdn_url": "",
-            "echarts_cdn_url": "",
-            "core_bundle": CORE_BUNDLE_ID,
-            "charts_bundle": CHARTS_BUNDLE_ID,
-            "ag_grid_bundles": (),
-        }
-
-    load_ag_grid = force_ag_grid or _request_flag(request, AG_GRID_REQUEST_FLAG)
-    load_charts = force_charts or _request_flag(request, CHARTS_REQUEST_FLAG)
-    load_filter_workspace = _request_flag(request, FILTER_WORKSPACE_REQUEST_FLAG)
-    include_scripts = (
-        force_core or request is not None or load_ag_grid or load_charts or load_filter_workspace
+    host = DjangoGridViewHost(HttpRequest())  # the URL and the labels do not depend on the request
+    plan = AssetTagPlan(
+        bundles=frozenset(bundles),
+        static_url=static,
+        echarts_url=conf.echarts_url(),
+        preferences_url=host.url_for(ROUTE_GRID_PREFS),
+        ag_grid=conf.ag_grid_urls(),
+        version=grid_view_asset_version(),
     )
-    if request is not None:
-        setattr(request, _ASSETS_JS_FLAG, True)
-
-    version = grid_view_asset_version()
-    assets = _asset_tag_plan(
-        ag_grid=load_ag_grid,
-        charts=load_charts,
-        filter_workspace=load_filter_workspace,
-        version=version,
-    )
-    return {
-        "include_scripts": include_scripts,
-        "assets": assets,
-        "load_charts": load_charts,
-        "load_ag_grid": load_ag_grid,
-        "load_filter_workspace": load_filter_workspace,
-        "ag_grid_bundled": ag_grid_stylesheets_bundled(),
-        "page_config": assets.page_config(get_js_i18n_catalog()),
-        "ag_grid_cdn_url": ag_grid_cdn_url(),
-        "echarts_cdn_url": echarts_cdn_url(),
-        "core_bundle": CORE_BUNDLE_ID,
-        "charts_bundle": CHARTS_BUNDLE_ID,
-        "filter_workspace_bundle": FILTER_WORKSPACE_BUNDLE_ID,
-        "grid_view_asset_version": version,
-        "ag_grid_bundles": (AG_GRID_PLUGINS_BUNDLE_ID,) if load_ag_grid else (),
-    }
+    context: dict[str, object] = {"assets": plan, "include": True, "include_scripts": True}
+    if part == "js":
+        context["page_config"] = plan.page_config(get_js_i18n_catalog(host))
+    return context

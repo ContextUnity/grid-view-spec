@@ -9,7 +9,7 @@ sequenceDiagram
   participant U as User
   participant M as GridView runtime
   participant LS as localStorage
-  participant API as POST api_grid_preferences
+  participant API as POST grid_prefs
   participant DB as GridPreference
 
   U->>M: save named preset
@@ -46,20 +46,9 @@ urlpatterns = [
 ]
 ```
 
-To choose another path, register the view under the same name:
-
-```python
-from django.urls import path
-
-from grid_view_spec.backends.django.views import save_grid_prefs
-
-urlpatterns = [
-    path("api/grid/preferences/", save_grid_prefs, name="api_grid_preferences"),
-]
-```
-
-The package finds the endpoint by the URL name `api_grid_preferences`; the setting
-`GRID_VIEW_SPEC_GRID_PREFERENCES_URL` selects another name.
+To choose another path, see [your own paths](../integration/django.md#urls-host-mounted). Without this
+route, the browser still keeps named presets, but saved toolbar searches last only until the page is
+reloaded.
 
 ## Initial load
 

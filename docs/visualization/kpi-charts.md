@@ -131,12 +131,7 @@ unknown key is `UNKNOWN_CHART_OPTION`.
 ### ECharts
 
 `{% grid_view_spec_assets part='js' %}` adds ECharts and the charts bundle on pages with a charts
-block. A base template that loads ECharts itself uses the template tag:
-
-```django
-{% load grid_view_spec %}
-<script src="{% echarts_cdn_url %}"></script>
-```
+block. On a page without one, `force_charts=True` adds them for your own charts.
 
 Version and URL settings: [Script and style sources](../tables/ag-grid.md#script-and-style-sources).
 

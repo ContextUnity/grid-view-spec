@@ -28,6 +28,7 @@ Rendering does not validate. Call `validate_spec` first.
 | Charts | `INVALID_CHART_OPTION_VALUE`, `UNKNOWN_CHART_OPTION` |
 | Images | `IMAGE_NO_URL`, `GALLERY_NO_SOURCE` (warning) |
 | Forms | `FORM_*`, `FIELDSET_UNKNOWN_FIELD`, `UNKNOWN_VALIDATOR_KIND`, `PATTERN_REQUIRES_VALUE`, `CUSTOM_VALIDATOR_MISSING_NAME` |
+| Links and policy | `UNSAFE_LINK_URL`, `POLICY_DENIED` |
 | Trusted style | `TRUSTED_CSS_VARS_DENIED` |
 
 `gridview_catalog` returns the full list in `diagnostic_codes`.

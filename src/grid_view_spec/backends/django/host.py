@@ -6,7 +6,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from django.core.exceptions import ImproperlyConfigured
+from django.urls import NoReverseMatch, reverse
 from django.utils.translation import get_language, gettext
+from grid_view_spec.backends.django.conf import URL_NAMESPACE, url_namespace
+from grid_view_spec.hosts.base import ROUTE_GRID_PREFS
 from grid_view_spec.types.host import (
     GridPrefs,
     GridViewHost,
@@ -33,25 +37,17 @@ class DjangoGridViewHost(GridViewHost):
         return str(gettext(key))
 
     def url_for(self, route: str, /, **params: str) -> str:
-        from django.urls import NoReverseMatch, reverse
-        from grid_view_spec.backends.django.conf import (
-            export_pdf_url_name,
-            export_xlsx_url_name,
-            grid_preferences_url_name,
-            lazy_url_name,
-        )
-
-        route_names = {
-            "export_pdf": export_pdf_url_name(),
-            "export_xlsx": export_xlsx_url_name(),
-            "grid_prefs": grid_preferences_url_name(),
-            "lazy": lazy_url_name(),
-        }
-        name = route_names.get(route, route)
+        """Address of a package route in the namespace of the project."""
+        namespace = url_namespace()
         try:
-            base = reverse(name)
-        except NoReverseMatch:
-            base = f"/{name}"
+            base = reverse(f"{namespace}:{route}")
+        except NoReverseMatch as exc:
+            if route == ROUTE_GRID_PREFS:
+                return ""  # the browser still keeps presets, but no searches
+            raise ImproperlyConfigured(
+                f"No URL for the package route {route!r} in the namespace {namespace!r}: include "
+                f"grid_view_spec.backends.django.urls, or name its namespace in {URL_NAMESPACE}"
+            ) from exc
         return append_query(base, params)
 
     def template_exists(self, name: str, /) -> bool:

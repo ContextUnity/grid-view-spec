@@ -1,4 +1,4 @@
-"""Default host configuration, route names, client JSON, and the synchronous callback rule."""
+"""Route ids of all hosts, client JSON, and the synchronous callback rule."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ import math
 from collections.abc import Awaitable
 from typing import TypeVar
 
-from grid_view_spec.types.host import GridViewHostConfig
 from grid_view_spec.wire_decode import check_wire_depth
 
 T = TypeVar("T")
@@ -18,13 +17,6 @@ ROUTE_EXPORT_XLSX = "export_xlsx"
 ROUTE_GRID_PREFS = "grid_prefs"
 ROUTE_LAZY = "lazy"
 ROUTE_FILTER_DICTIONARY = "filter_dictionary"
-
-DEFAULT_HOST_CONFIG = GridViewHostConfig(
-    export_pdf_route=ROUTE_EXPORT_PDF,
-    export_xlsx_route=ROUTE_EXPORT_XLSX,
-    grid_prefs_route=ROUTE_GRID_PREFS,
-    lazy_route=ROUTE_LAZY,
-)
 
 
 def _finite(number: str) -> float:

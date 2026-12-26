@@ -99,8 +99,8 @@ class _RenderedResponse(HTMLResponse):
 class GridView:
     """Serve GridViewSpec pages from one Starlette or FastAPI application.
 
-    ``prefix`` holds everything that the package serves; the ``*_route`` names of ``config`` do not
-    apply. ``jinja_env`` renders page templates and template blocks that name a file.
+    ``prefix`` holds everything that the package serves. ``jinja_env`` renders page templates and
+    template blocks that name a file.
     ``translate`` receives the request and a label key, is synchronous, and returns a string; a key
     that it returns unchanged shows the shipped text.
 

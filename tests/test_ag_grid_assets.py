@@ -15,7 +15,7 @@ from grid_view_spec.backends.django.assets import (
     CHARTS_REQUEST_FLAG,
     mark_assets_from_spec,
 )
-from grid_view_spec.backends.django.templatetags import render_grid_view_spec
+from grid_view_spec.backends.django.templatetags.grid_view_spec import render_grid_view_spec
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.mcp.fixtures import rich_spec
 from grid_view_spec.render import build_render_context
@@ -110,7 +110,7 @@ def _asset_engine():
     return Engine(
         dirs=[str(pkg_templates)],
         libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+            "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
             "static": "django.templatetags.static",
         },
     )
@@ -178,7 +178,7 @@ def test_grid_view_spec_assets_css_includes_ag_grid_when_flagged() -> None:
     engine = Engine(
         dirs=[str(pkg_templates)],
         libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+            "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
             "static": "django.templatetags.static",
         },
     )
@@ -204,7 +204,7 @@ def test_grid_view_spec_assets_css_omits_ag_grid_without_flag() -> None:
     engine = Engine(
         dirs=[str(pkg_templates)],
         libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+            "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
             "static": "django.templatetags.static",
         },
     )
@@ -227,7 +227,7 @@ def test_grid_view_spec_assets_js_includes_manifest_and_core_before_optional() -
     engine = Engine(
         dirs=[str(pkg_templates)],
         libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+            "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
             "static": "django.templatetags.static",
         },
     )
@@ -270,7 +270,7 @@ def test_page_config_is_data_that_no_host_value_can_break(monkeypatch: pytest.Mo
     def translate(key: str) -> str:
         return f"{key} {hostile}"
 
-    monkeypatch.setattr("grid_view_spec.backends.django.i18n.gettext", translate)
+    monkeypatch.setattr("grid_view_spec.backends.django.host.gettext", translate)
     with override_settings(GRID_VIEW_SPEC_ECHARTS_CDN_URL=hostile):
         html = (
             _asset_engine()
@@ -302,7 +302,7 @@ def test_grid_view_spec_assets_js_loads_charts_when_flagged() -> None:
     engine = Engine(
         dirs=[str(pkg_templates)],
         libraries={
-            "grid_view_spec": "grid_view_spec.backends.django.templatetags",
+            "grid_view_spec": "grid_view_spec.backends.django.templatetags.grid_view_spec",
             "static": "django.templatetags.static",
         },
     )

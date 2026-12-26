@@ -75,7 +75,7 @@ string longer than 32767 characters is truncated to the Excel cell limit.
 ## Engine
 
 ```python
-GRID_VIEW_XLSX_ENGINE = "xlsxwriter"  # default; or "openpyxl"; another name is a ValueError
+GRID_VIEW_SPEC_XLSX_ENGINE = "xlsxwriter"  # default; or "openpyxl"; manage.py check reports another name
 ```
 
 ## Related

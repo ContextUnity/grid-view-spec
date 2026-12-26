@@ -61,7 +61,7 @@ HOST_BACKENDS: tuple[dict[str, str], ...] = (
             "default POST /grid/preferences/ is local_only for anonymous requests"
         ),
         "export_http": (
-            "include grid_view_spec.backends.django.urls or mount same names; "
+            "include grid_view_spec.backends.django.urls; "
             "register_pdf_export / register_xlsx_export in AppConfig.ready()"
         ),
         "docs": "docs/integration/django.md, docs/integration/django-host-extensions.md",
@@ -136,7 +136,10 @@ HOST_PROTOCOL: dict[str, object] = {
         },
         {
             "name": "url_for",
-            "purpose": "Resolve logical routes: grid_prefs, export_pdf, export_xlsx, lazy",
+            "purpose": (
+                "Resolve logical routes: grid_prefs, export_pdf, export_xlsx, lazy, "
+                "filter_dictionary"
+            ),
         },
         {
             "name": "template_exists",
@@ -207,14 +210,14 @@ HTTP_ROUTES: dict[str, object] = {
         "export_pdf": "GET PDF via ?builder=<registry_key>",
         "export_xlsx": "GET XLSX via ?builder=<registry_key>",
         "lazy": "GET HTMX lazy block fragment",
-        "filter_dictionary": "GET distinct values + counts of one column (GridView.url_for only)",
+        "filter_dictionary": "GET distinct values + counts of one column",
     },
     "django_defaults": {
         "module": "grid_view_spec.backends.django.urls",
         "included_routes": [
             {
                 "path": "grid/preferences/",
-                "name": "api_grid_preferences",
+                "name": "grid_view_spec:grid_prefs",
                 "view": "save_grid_prefs",
                 "auth": (
                     "guard if set; authenticated subjects persist server-side, "
@@ -223,25 +226,25 @@ HTTP_ROUTES: dict[str, object] = {
             },
             {
                 "path": "grid/export/pdf/",
-                "name": "api_export_pdf",
+                "name": "grid_view_spec:export_pdf",
                 "view": "export_pdf",
                 "auth": "guard; 5 exports in 60 s for each visitor, then 429",
             },
             {
                 "path": "grid/export/xlsx/",
-                "name": "api_export_xlsx",
+                "name": "grid_view_spec:export_xlsx",
                 "view": "export_xlsx",
                 "auth": "guard; 5 exports in 60 s for each visitor, then 429",
             },
             {
                 "path": "grid/lazy/",
-                "name": "lazy",
+                "name": "grid_view_spec:lazy",
                 "view": "load_lazy_block",
                 "auth": "guard",
             },
             {
                 "path": "grid/filter-dictionary/",
-                "name": "api_column_filter_dictionary",
+                "name": "grid_view_spec:filter_dictionary",
                 "view": "column_filter_dictionary",
                 "auth": "guard",
                 "purpose": (
@@ -257,7 +260,7 @@ HTTP_ROUTES: dict[str, object] = {
         "not_included_by_default": [],
         "mount_patterns": [
             'path("", include("grid_view_spec.backends.django.urls"))',
-            "Explicit path() with same name=api_grid_preferences contract",
+            "Own paths: include((patterns, 'grid_view_spec')) with the route ids as names",
         ],
     },
     "starlette_fastapi": {
@@ -298,12 +301,9 @@ HTTP_ROUTES: dict[str, object] = {
             "import path of a function from the request to the text that names a visitor for the "
             "export limit (default: user, session, or client address)"
         ),
-        "GRID_VIEW_SPEC_EXPORT_PDF_URL": "URL name for export_pdf (default api_export_pdf)",
-        "GRID_VIEW_SPEC_EXPORT_XLSX_URL": "URL name for export_xlsx (default api_export_xlsx)",
-        "GRID_VIEW_SPEC_GRID_PREFERENCES_URL": (
-            "URL name for save_grid_prefs (default api_grid_preferences)"
-        ),
-        "GRID_VIEW_SPEC_LAZY_URL": "URL name for load_lazy_block (default lazy)",
+        "GRID_VIEW_SPEC_URL_NAMESPACE": "URL namespace of the routes (default grid_view_spec)",
+        "GRID_VIEW_SPEC_PDF_ENGINE": "weasyprint (default and only engine)",
+        "GRID_VIEW_SPEC_XLSX_ENGINE": "xlsxwriter (default) or openpyxl",
     },
     "facets": {
         "enable": (
@@ -349,7 +349,7 @@ RULES: tuple[str, ...] = (
     (
         "faceting: GridViewFilters.facets=True makes the host recompute each filter's "
         "options + counts on the currently filtered table (exclude-own); register a "
-        "FacetSource per grid for the api_column_filter_dictionary endpoint — "
+        "FacetSource per grid for the filter_dictionary route — "
         "see docs/filtering/facets.md"
     ),
     "custom cells use GridViewColumn.renderer (registry id), never inline JS",
@@ -380,13 +380,10 @@ RULES: tuple[str, ...] = (
     ),
     "GridViewHost is runtime-only — never serialize host methods into spec JSON",
     (
-        "Django prefs: migrate grid_view_spec.backends.django; mount api_grid_preferences "
-        "(include grid_view_spec.backends.django.urls or explicit path)"
+        "Django prefs: migrate grid_view_spec.backends.django; include "
+        "grid_view_spec.backends.django.urls"
     ),
-    (
-        "Export: include grid_view_spec.backends.django.urls or mount same URL names; "
-        "register builders in AppConfig.ready()"
-    ),
+    ("Export: include grid_view_spec.backends.django.urls; register builders in AppConfig.ready()"),
     (
         "Starlette/FastAPI: GridView(app) serves pages, export, lazy blocks, the filter "
         "dictionary, and preferences; pass guard=, preferences=, and current_user="

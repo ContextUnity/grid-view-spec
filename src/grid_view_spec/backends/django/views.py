@@ -8,7 +8,7 @@ from typing import Concatenate, ParamSpec, TypeVar
 
 from django.http import HttpRequest, HttpResponse, HttpResponseBase, JsonResponse
 from django.views.decorators.http import require_http_methods
-from grid_view_spec.backends.django.conf import GUARD, function_setting
+from grid_view_spec.backends.django.conf import GUARD, function_setting, pdf_engine, xlsx_engine
 from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.backends.django.lazy import resolve_lazy_block
@@ -140,7 +140,7 @@ def export_pdf(
     *,
     host: DjangoGridViewHost | None = None,
 ) -> HttpResponse:
-    from grid_view_spec.backends.django.pdf_response import pdf_engine, pdf_response_from_html
+    from grid_view_spec.backends.django.pdf_response import pdf_response_from_html
     from grid_view_spec.export.pdf.backends import get_pdf_backend
     from grid_view_spec.export.registry import get_pdf_export
 
@@ -160,14 +160,16 @@ def export_xlsx(
     *,
     host: DjangoGridViewHost | None = None,
 ) -> HttpResponse:
-    from django.conf import settings
     from grid_view_spec.backends.django.pdf_response import export_file_response
     from grid_view_spec.export.registry import get_xlsx_export
+    from grid_view_spec.export.xlsx import get_xlsx_backend
 
     host = host or django_host(request)
     ctx = DjangoExportContext.from_request(request)
     entry = get_xlsx_export(ctx.builder_key())
-    engine = str(getattr(settings, "GRID_VIEW_XLSX_ENGINE", "xlsxwriter"))
+    engine = xlsx_engine()
+    get_xlsx_backend(engine)
+    require_library(engine)
     count_export(request, host.current_subject_id(), "xlsx", ctx.builder_key())
     file = xlsx_file(host, ctx, entry, engine=engine)
     return export_file_response(file, disposition="attachment")
@@ -188,6 +190,3 @@ def column_filter_dictionary(req: HttpRequest) -> JsonResponse:
     grid, field = req.GET.get("grid", ""), req.GET.get("field", "")
     values = dictionary_values(grid, field, req, count_queryset=queryset_value_counts)
     return JsonResponse({"values": values})
-
-
-save_grid_settings = save_grid_prefs

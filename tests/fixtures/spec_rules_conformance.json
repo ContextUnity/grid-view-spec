@@ -458,6 +458,26 @@
       ]
     },
     {
+      "name": "chart options: unknown and empty words",
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"aggregate": "total", "pie_variant": "ring", "tooltip_kind": "box", "y_axis_format": "currency"}}, {"id": "two", "options": {"aggregate": ""}}, {"id": "three", "options": {"aggregate": "max", "pie_variant": "center-total", "tooltip_kind": "packages", "y_axis_format": "percent"}}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "denied": [],
+      "diagnostics": [
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.one.options.aggregate", "unknown chart aggregate 'total'"],
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.one.options.pie_variant", "unknown chart pie_variant 'ring'"],
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.one.options.tooltip_kind", "unknown chart tooltip_kind 'box'"],
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.one.options.y_axis_format", "unknown chart y_axis_format 'currency'"],
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.two.options.aggregate", "unknown chart aggregate ''"]
+      ]
+    },
+    {
+      "name": "chart options: a pie or donut only sums",
+      "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "bar", "type": "bar", "options": {"aggregate": "avg"}}, {"id": "pie", "type": "pie", "options": {"aggregate": "count"}}, {"id": "donut", "type": "donut", "options": {"aggregate": "sum"}}, {"id": "none", "type": "pie"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
+      "denied": [],
+      "diagnostics": [
+        ["error", "INVALID_CHART_OPTION_VALUE", "blocks.c.charts.pie.options.aggregate", "a pie chart always sums; aggregate count is not supported"]
+      ]
+    },
+    {
       "name": "chart options: unknown keys under the strict policy",
       "input": {"id": "page", "blocks": [{"type": "charts", "id": "c", "charts": [{"id": "one", "options": {"zz": 1, "data_source": "bogus", "height": 1, "it's": 2}}, {"id": "two", "options": {"data_source": ""}}, {"id": "four", "options": {"data_source": "static"}}, {"id": "five"}]}], "layout": {"root": {"id": "root", "blocks": ["c"]}}},
       "policy": {"strict_unknown_config": true},

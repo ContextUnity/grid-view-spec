@@ -91,7 +91,8 @@
       else if (aggregate === "avg") value = values.reduce((a, b) => a + b, 0) / values.length;
       else if (aggregate === "min") value = Math.min(...values);
       else if (aggregate === "max") value = Math.max(...values);
-      else value = values.reduce((a, b) => a + b, 0);
+      else if (aggregate === "sum") value = values.reduce((a, b) => a + b, 0);
+      else throw new Error(`Unknown chart aggregate: ${aggregate}`);
       result.push({ label, value });
     }
     return result;

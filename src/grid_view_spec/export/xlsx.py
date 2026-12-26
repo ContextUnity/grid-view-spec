@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import io
-from collections.abc import Sequence
+import re
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
@@ -96,7 +97,7 @@ def report_from_print_context(
         normalized_title_rows = tuple(merged_rows)
 
     sheet = XlsxSheet(
-        name=sheet_name[:31],
+        name=sheet_name,
         title_rows=normalized_title_rows,
         header_rows=tuple(header_rows),
         data_rows=tuple(data_rows),
@@ -121,6 +122,29 @@ def get_xlsx_backend(name: str = "xlsxwriter") -> XlsxBackend:
     raise ValueError(f"unknown XLSX engine {name!r}; known engines: xlsxwriter, openpyxl")
 
 
+def _cut(text: str, units: int) -> str:
+    """The start of ``text`` that fits in ``units`` UTF-16 units, without half a character."""
+    return text.encode("utf-16-le", "replace")[: units * 2].decode("utf-16-le", "ignore")
+
+
+def _named_sheets(report: XlsxReport) -> Iterator[tuple[str, XlsxSheet]]:
+    """Each sheet with a name that Excel accepts, made from the name the host gave.
+
+    Excel allows 1 to 31 UTF-16 units without ``[]:*?/\\`` or an apostrophe at either end,
+    compares names without case, and keeps "History" for itself.
+    """
+    used = {"history"}
+    for sheet in report.sheets:
+        base = re.sub(r"[\x00-\x1f\[\]:*?/\\]", "_", _cut(sheet.name, 31)).strip("'") or "Sheet1"
+        name, number = base, 1
+        while name.lower() in used:
+            number += 1
+            suffix = f" ({number})"
+            name = _cut(base, 31 - len(suffix)) + suffix
+        used.add(name.lower())
+        yield name, sheet
+
+
 def _write_cell(
     ws: Worksheet, row: int, col: int, value: XlsxCell, fmt: Format | None = None
 ) -> None:
@@ -142,20 +166,20 @@ class XlsxWriterBackend(XlsxBackend):
         header_fmt = workbook.add_format({"bold": True, "bg_color": "#E8EEF4", "border": 1})
         title_fmt = workbook.add_format({"bold": True, "font_size": 12})
         footer_fmt = workbook.add_format({"bold": True, "top": 2})
-        for sheet_def in report.sheets:
-            self._write_sheet(workbook, sheet_def, header_fmt, title_fmt, footer_fmt)
+        for name, sheet_def in _named_sheets(report):
+            self._write_sheet(workbook, name, sheet_def, header_fmt, title_fmt, footer_fmt)
         workbook.close()
         return buffer.getvalue()
 
     def _write_sheet(
         self,
         workbook: xlsxwriter.Workbook,
+        name: str,
         sheet_def: XlsxSheet,
         header_fmt: Format,
         title_fmt: Format,
         footer_fmt: Format,
     ) -> None:
-        name = (sheet_def.name or "Sheet1")[:31]
         ws = workbook.add_worksheet(name)
         row_idx = 0
 
@@ -226,8 +250,10 @@ class OpenpyxlBackend(XlsxBackend):
         title_font = Font(bold=True, size=12)
         footer_font = Font(bold=True)
 
-        for sheet_def in report.sheets:
-            self._write_sheet(wb, sheet_def, header_font, header_fill, title_font, footer_font)
+        for name, sheet_def in _named_sheets(report):
+            self._write_sheet(
+                wb, name, sheet_def, header_font, header_fill, title_font, footer_font
+            )
 
         buffer = io.BytesIO()
         wb.save(buffer)
@@ -236,6 +262,7 @@ class OpenpyxlBackend(XlsxBackend):
     def _write_sheet(
         self,
         wb: Workbook,
+        name: str,
         sheet_def: XlsxSheet,
         header_font: Font,
         header_fill: PatternFill,
@@ -244,7 +271,6 @@ class OpenpyxlBackend(XlsxBackend):
     ) -> None:
         from openpyxl.utils import get_column_letter
 
-        name = (sheet_def.name or "Sheet1")[:31]
         ws = wb.create_sheet(title=name)
         row_idx = 1
 

@@ -598,15 +598,15 @@ export interface GridViewChartOptions {
   label_key?: string;
   value_key?: string;
   group_by?: string;
-  aggregate?: string;
+  aggregate?: "count" | "sum" | "avg" | "min" | "max";
   height?: number;
   orientation?: "vertical" | "horizontal";
   stacked?: boolean;
   data_source?: "static" | "grid_filtered";
   overlay?: {};
-  pie_variant?: string;
-  tooltip_kind?: string;
-  y_axis_format?: string;
+  pie_variant?: "center-total";
+  tooltip_kind?: "packages";
+  y_axis_format?: "number" | "percent" | "symbol";
   y_axis_symbol?: string;
   /**
    * auto follows the page theme; light, dark, or a registered ECharts theme name.

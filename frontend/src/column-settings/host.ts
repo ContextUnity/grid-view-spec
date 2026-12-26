@@ -1,5 +1,6 @@
 import { enableDragReorder, DragReorderHandle } from "../grid-view/drag-drop";
 import { colPanelIsHidden, getColSelectorPanel, setColPanelHidden } from "./helpers";
+import { cssEscape } from "../grid-view/dom-utils";
 import { t } from "../grid-view/i18n";
 import { postPreferences } from "../page-state/page-state";
 import type {
@@ -95,7 +96,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
         const gridId = dd.id.replace("col-presets-dropdown-", "");
         const btn =
           document.getElementById("col-selector-btn-" + gridId) ||
-          document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${gridId}"]`);
+          document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${cssEscape(gridId)}"]`);
         if (target instanceof Element && (dd.contains(target) || (btn && btn.contains(target)))) return;
         dd.classList.add("is-hidden");
       });
@@ -181,7 +182,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     }
     const btn =
       document.getElementById("col-selector-btn-" + this.gridId) ||
-      document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${this.gridId}"]`);
+      document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${cssEscape(this.gridId)}"]`);
     if (!btn) {
       this.openColSelectorModal();
       return;
@@ -585,7 +586,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     }
 
     const moreContainer = document.querySelector<HTMLElement>(
-      `[data-cm-more-presets="${this.gridId}"]`
+      `[data-cm-more-presets="${cssEscape(this.gridId)}"]`
     );
     if (moreContainer) {
       moreContainer.innerHTML = "";
@@ -679,7 +680,7 @@ export class ColumnSettingsHost implements ColumnSettingsHandle {
     const gridId = this.gridId;
     const adapter = this.adapter;
     document
-      .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + gridId + '"]')
+      .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(gridId) + '"]')
       .forEach((link) => {
         if (!(link instanceof HTMLAnchorElement) || !link.href) return;
         if (syncFn) {

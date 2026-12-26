@@ -51,12 +51,6 @@ def grid_view_chart_to_chart_spec(chart: GridViewChart) -> ChartSpec:
     except ValueError:
         data_source = ChartDataSource.STATIC
 
-    aggregate_raw = str(opts.get("aggregate", KpiAggregate.SUM.value))
-    try:
-        aggregate = KpiAggregate(aggregate_raw)
-    except ValueError:
-        aggregate = KpiAggregate.SUM
-
     overlay: ChartOverlay | None = None
     overlay_raw = opts.get("overlay")
     if is_wire_mapping(overlay_raw):
@@ -84,7 +78,7 @@ def grid_view_chart_to_chart_spec(chart: GridViewChart) -> ChartSpec:
         label_key=str(opts["label_key"]) if opts.get("label_key") else None,
         value_key=str(opts["value_key"]) if opts.get("value_key") else None,
         group_by=str(opts["group_by"]) if opts.get("group_by") else None,
-        aggregate=aggregate,
+        aggregate=KpiAggregate(opts.get("aggregate", KpiAggregate.SUM)),
         height=height,
         data_source=data_source,
         overlay=overlay,

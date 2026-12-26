@@ -891,14 +891,14 @@ Documented `GridViewChart.options` keys:
 | `label_key` | `str` | pie/donut label field |
 | `value_key` | `str` | pie/donut value field |
 | `group_by` | `str` | Group rows before aggregate; with `series`/`y`, each series is aggregated per group |
-| `aggregate` | `str` | sum, count, … |
+| `aggregate` | `KpiAggregate` | `count` \| `sum` \| `avg` \| `min` \| `max`; pie and donut only `sum` |
 | `height` | `int` | Chart height px |
 | `orientation` | `"vertical"` \| `"horizontal"` | Bar orientation |
 | `stacked` | `bool` | Stacked series |
 | `data_source` | `"static"` \| `"grid_filtered"` | Bind mode; defaults to `grid_filtered` when the parent `GridViewCharts.filters` is set, else `static`. Explicit value wins. |
 | `overlay` | `{title, value, tone?}` | Center annotation |
-| `pie_variant` | `str` | e.g. `center-total` |
-| `tooltip_kind` | `str` | e.g. `packages` |
+| `pie_variant` | `"center-total"` | Total inside the ring |
+| `tooltip_kind` | `"packages"` | Package-tariff tooltip |
 | `y_axis_format` | `str` | `number` \| `percent` \| `symbol` |
 | `y_axis_symbol` | `str` | with `y_axis_format=symbol` |
 | `echarts_theme` | `str` | runtime default `auto` (follows `<html data-theme>`) |

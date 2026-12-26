@@ -948,7 +948,8 @@ _CHART_OPTION_READERS: dict[str, Callable[[Mapping[str, object], str], object]] 
 def _chart_options(raw: Mapping[str, object]) -> JsonObject:
     """Decode chart options.
 
-    ``validate_spec`` judges ``data_source`` and, under the strict policy, unknown keys.
+    ``validate_spec`` judges the words that ``wire_str`` reads here and, under the strict
+    policy, unknown keys.
     """
     for key in raw.keys() & _CHART_OPTION_READERS.keys():
         _CHART_OPTION_READERS[key](raw, key)

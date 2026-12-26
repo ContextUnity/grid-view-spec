@@ -6,6 +6,7 @@ import { initAllSimpleTables } from "./simple-table-boot";
 import { initButtonEllipsisTips } from "./table-cell-ui";
 import { initTableEdit } from "./table-edit";
 import { asHTMLElement } from "./dom-guards";
+import { cssEscape } from "./dom-utils";
 import type { GridInitOptions } from "./types";
 
 export function init(opts?: GridInitOptions): (() => void) | undefined {
@@ -22,7 +23,7 @@ export function init(opts?: GridInitOptions): (() => void) | undefined {
       }
     }
     (artifact.charts ?? []).forEach((chartCfg) => {
-      const el = scope.querySelector(`[data-cm-chart-id="${chartCfg.id}"]`);
+      const el = scope.querySelector(`[data-cm-chart-id="${cssEscape(chartCfg.id ?? "")}"]`);
       if (el) {
         const chartRoot = el.querySelector("[data-cm-chart-root]") ?? el;
         ChartsBridge.initChart(chartRoot, chartCfg, artifact.rows ?? []);

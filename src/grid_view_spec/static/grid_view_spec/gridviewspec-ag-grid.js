@@ -997,7 +997,7 @@
       );
       if (!isColumnSettingsHandle(created)) return;
       this._colSettings = created;
-      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + this.gridId + '"]').forEach((link) => {
+      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(this.gridId) + '"]').forEach((link) => {
         if (!(link instanceof HTMLElement)) return;
         if (link.dataset.cmExportClickBound) return;
         link.dataset.cmExportClickBound = "1";

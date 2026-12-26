@@ -1,3 +1,4 @@
+import { cssEscape } from "../grid-view/dom-utils";
 import type {
   ColumnAdapter,
   ColumnDescriptor,
@@ -44,7 +45,7 @@ export function createDomTableColumnAdapter(
   }
 
   function cellsForKey(colId: string): NodeListOf<Element> {
-    return tableEl.querySelectorAll('[data-cm-col-key="' + colId + '"]');
+    return tableEl.querySelectorAll('[data-cm-col-key="' + cssEscape(colId) + '"]');
   }
 
   function findGroupIdForLeafKey(key: string): string | null {
@@ -60,8 +61,8 @@ export function createDomTableColumnAdapter(
 
   function isLeafHidden(colId: string): boolean {
     const leaf =
-      tableEl.querySelector('thead tr:last-child [data-cm-col-key="' + colId + '"]') ||
-      tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+      tableEl.querySelector('thead tr:last-child [data-cm-col-key="' + cssEscape(colId) + '"]') ||
+      tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
     return !leaf || leaf.classList.contains("cm-col-hidden");
   }
 
@@ -70,7 +71,7 @@ export function createDomTableColumnAdapter(
   }
 
   function readPin(colId: string): string | null {
-    const cell = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+    const cell = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
     if (!cell) return null;
     if (cell.classList.contains("cm-col-pin-left")) return "left";
     if (cell.classList.contains("cm-col-pin-right")) return "right";
@@ -122,7 +123,7 @@ export function createDomTableColumnAdapter(
     if (groupedMode) {
       const meta = metaById[unitId];
       if (meta && meta.isGroup) {
-        const groupTh = tableEl.querySelector('[data-cm-col-group-id="' + unitId + '"]');
+        const groupTh = tableEl.querySelector('[data-cm-col-group-id="' + cssEscape(unitId) + '"]');
         if (groupTh) groupTh.classList.toggle("cm-col-hidden", !visible);
       }
       syncGroupHeaders();
@@ -156,9 +157,9 @@ export function createDomTableColumnAdapter(
   }
 
   function readWidth(colId: string): string | null {
-    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + colId + '"]');
+    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
     if (col instanceof HTMLElement && col.style && col.style.width) return col.style.width;
-    const th = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+    const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
     if (th instanceof HTMLElement) {
       if (th.dataset && th.dataset.cmColWidth) return th.dataset.cmColWidth + "px";
       if (th.style && th.style.width) return th.style.width;
@@ -177,13 +178,13 @@ export function createDomTableColumnAdapter(
     if (isLeafHidden(colId)) return;
     const px = typeof width === "number" ? width + "px" : String(width);
     tableEl.classList.add("cm-table--has-col-widths");
-    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + colId + '"]');
+    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
     if (col instanceof HTMLElement) {
       col.style.width = px;
       col.style.minWidth = "";
       delete col.dataset.cmColZero;
     }
-    const th = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+    const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
     if (th instanceof HTMLElement) {
       th.style.width = px;
       th.style.minWidth = "";
@@ -219,7 +220,7 @@ export function createDomTableColumnAdapter(
     if (!groupedMode) {
       state.forEach((item) => {
         if (!item || !item.colId) return;
-        const col = cg.querySelector('[data-cm-col-key="' + item.colId + '"]');
+        const col = cg.querySelector('[data-cm-col-key="' + cssEscape(item.colId) + '"]');
         if (col) cg.appendChild(col);
       });
       return;
@@ -227,7 +228,7 @@ export function createDomTableColumnAdapter(
     state.forEach((item) => {
       if (!item || !item.colId) return;
       expandKeys(item.colId).forEach((key) => {
-        const col = cg.querySelector('[data-cm-col-key="' + key + '"]');
+        const col = cg.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
         if (col) cg.appendChild(col);
       });
     });
@@ -268,17 +269,17 @@ export function createDomTableColumnAdapter(
     function appendUnit(unitId: string): void {
       const meta = metaById[unitId];
       if (meta && meta.isGroup && meta.columnKeys) {
-        const groupTh = row1El.querySelector('[data-cm-col-group-id="' + unitId + '"]');
+        const groupTh = row1El.querySelector('[data-cm-col-group-id="' + cssEscape(unitId) + '"]');
         if (groupTh) row1El.appendChild(groupTh);
         meta.columnKeys.forEach((key) => {
-          const th = row2El.querySelector('[data-cm-col-key="' + key + '"]');
+          const th = row2El.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
           if (th) row2El.appendChild(th);
         });
         return;
       }
-      const th1 = row1El.querySelector('[data-cm-col-key="' + unitId + '"]');
+      const th1 = row1El.querySelector('[data-cm-col-key="' + cssEscape(unitId) + '"]');
       if (th1) row1El.appendChild(th1);
-      const th2 = row2El.querySelector('[data-cm-col-key="' + unitId + '"]');
+      const th2 = row2El.querySelector('[data-cm-col-key="' + cssEscape(unitId) + '"]');
       if (th2) row2El.appendChild(th2);
     }
 
@@ -290,7 +291,7 @@ export function createDomTableColumnAdapter(
       state.forEach((item) => {
         if (!item || !item.colId) return;
         expandKeys(item.colId).forEach((key) => {
-          const td = tr.querySelector('[data-cm-col-key="' + key + '"]');
+          const td = tr.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
           if (td) tr.appendChild(td);
         });
       });
@@ -315,7 +316,7 @@ export function createDomTableColumnAdapter(
     },
     getLeafLabel(leafKey: string): string {
       const th = tableEl.querySelector(
-        'thead [data-cm-col-key="' + leafKey + '"] .cm-th-label'
+        'thead [data-cm-col-key="' + cssEscape(leafKey) + '"] .cm-th-label'
       );
       if (th && th.textContent) return th.textContent.trim();
       const leaf = leafMetaByKey[leafKey];

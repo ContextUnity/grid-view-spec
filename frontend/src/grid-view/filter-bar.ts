@@ -189,7 +189,7 @@ function tableFragmentConfig(gridId: string, bar?: Element | null): {
   if (!endpoint) return null;
   return {
     endpoint,
-    target: b?.dataset?.cmFragmentTarget || shell?.dataset?.cmFragmentTarget || "#block-" + gridId,
+    target: b?.dataset?.cmFragmentTarget || shell?.dataset?.cmFragmentTarget || "#block-" + cssEscape(gridId),
     swap: b?.dataset?.cmFragmentSwap || shell?.dataset?.cmFragmentSwap || "outerHTML",
     gridId,
   };
@@ -1012,7 +1012,7 @@ async function refreshFacetsInPlace(
 function syncToolbarCounterFromTable(gridId: string): void {
   if (!gridId) return;
   const block = document.getElementById("block-" + gridId);
-  const counter = asHTMLElement(document.querySelector('[data-cm-count-for="' + gridId + '"]'));
+  const counter = asHTMLElement(document.querySelector('[data-cm-count-for="' + cssEscape(gridId) + '"]'));
   if (!block || !counter) return;
   const footer = asHTMLElement(block.querySelector("[data-cm-pagination-total]"));
   const total = footer?.dataset?.cmPaginationTotal || counter.dataset.cmCountTotal || "";
@@ -1457,7 +1457,7 @@ export function setSavedSearchPanelOpen(dropdown: HTMLElement | null, open: bool
     : null;
   const root = scopeId
     ? document.querySelector<HTMLElement>(
-        '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + scopeId + '"]'
+        '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + cssEscape(scopeId) + '"]'
       )
     : null;
   if (open && loadBtn instanceof HTMLElement) {
@@ -1694,7 +1694,7 @@ function toolbarSearchFilterBinding(searchInput: HTMLInputElement) {
     document;
   const filterBar = shell.querySelector("[data-cm-filter-bar]");
   const searchName = searchInput.name || "q";
-  const hiddenSearch = filterBar?.querySelector('input[data-cm-search][name="' + searchName + '"]');
+  const hiddenSearch = filterBar?.querySelector('input[data-cm-search][name="' + cssEscape(searchName) + '"]');
   return { filterBar, searchName, hiddenSearch };
 }
 

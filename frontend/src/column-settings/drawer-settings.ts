@@ -1,4 +1,5 @@
 import { enableDragReorder } from "../grid-view/drag-drop";
+import { cssEscape } from "../grid-view/dom-utils";
 import { t } from "../grid-view/i18n";
 import type { ColumnAdapter, ColumnStateItem, StoredColumnPreset } from "./types";
 export interface DrawerSettingsActions {
@@ -178,7 +179,7 @@ export function renderDrawerColumnSettings(container: HTMLElement, actions: Draw
   actions.getColumnState().forEach((state) => list.appendChild(columnRow(actions, state)));
 
   const externalPresetsContainer = container.parentElement?.querySelector<HTMLElement>(
-    `[data-cm-filter-drawer-presets][data-cm-grid-id="${actions.gridId}"]`
+    `[data-cm-filter-drawer-presets][data-cm-grid-id="${cssEscape(actions.gridId)}"]`
   );
   if (externalPresetsContainer) {
     container.replaceChildren(header, list);

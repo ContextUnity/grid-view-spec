@@ -536,7 +536,7 @@ export class AgGridHost implements GridHandle {
     this._colSettings = created;
 
     document
-      .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + this.gridId + '"]')
+      .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(this.gridId) + '"]')
       .forEach((link) => {
         if (!(link instanceof HTMLElement)) return;
         if (link.dataset.cmExportClickBound) return;

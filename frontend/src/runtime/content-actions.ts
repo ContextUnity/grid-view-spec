@@ -1,11 +1,12 @@
 /** Content dismiss + pseudo-toast (show_content) runtime for GridViewSpec. */
 
 import { confirmAndInvokeFromElement } from "../grid-view/action-confirmation";
+import { cssEscape } from "../grid-view/dom-utils";
 
 function resolveContentBlock(targetId: string): HTMLElement | null {
   return (
     document.getElementById(`block-${targetId}`) ??
-    document.querySelector<HTMLElement>(`[data-block-id="${targetId}"]`)
+    document.querySelector<HTMLElement>(`[data-block-id="${cssEscape(targetId)}"]`)
   );
 }
 

@@ -40,6 +40,10 @@ answers with HTTP 400. A table whose columns are all hidden or not exportable gi
 (`NoExportableColumnError`, a subclass). For AG Grid pages see
 [AG Grid export](page-pattern.md#ag-grid-export).
 
+The sheet takes its name from `spec.id`. In every `XlsxSheet` name, `_` replaces a character that Excel
+refuses (`[]:*?/\`), a longer name is cut to 31 characters, and a repeated name, or the reserved
+`History`, gets a number.
+
 The response is an attachment named `<builder>_<spec.id>.xlsx`. Pass
 `filename_fn=(host, ctx, payload) → str` to change the name. Throttling, `404` for unknown
 builders, and host-owned authentication work [as for PDF](pdf.md#http-handler).

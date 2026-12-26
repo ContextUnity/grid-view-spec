@@ -7,6 +7,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from grid_view_spec.backends.fragment.html import render_block_fragment
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import build_render_context, render_grid_view_spec
@@ -1120,8 +1122,9 @@ window.addEventListener("load", async () => {
     }
 
 
-def test_filter_navigation_finds_the_spec_by_any_id(tmp_path: Path) -> None:
-    """A change and a step back in history address the spec by an id with a dot and a space."""
+@pytest.mark.parametrize("fragment_endpoint", ["", "/rows"])
+def test_filter_navigation_finds_the_spec_by_any_id(tmp_path: Path, fragment_endpoint: str) -> None:
+    """A change and a step back in history address elements by an id with a dot and a space."""
     chromium = require_chromium()
     kind = GridViewFilter(
         id="kind",
@@ -1132,8 +1135,16 @@ def test_filter_navigation_finds_the_spec_by_any_id(tmp_path: Path) -> None:
     )
     spec = GridViewSpec(
         id="звіт 2026.липень",
-        blocks=(GridViewFilters(id="filters", schema=(kind,)),),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("filters",))),
+        blocks=(
+            GridViewFilters(
+                id="filters",
+                schema=(kind,),
+                target="записи 1.а",
+                fragment_endpoint=fragment_endpoint,
+            ),
+            GridViewTable(id="записи 1.а", columns=(GridViewColumn(id="a", label="A", field="a"),)),
+        ),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("filters", "записи 1.а"))),
     )
     package_root = Path(__file__).resolve().parents[1]
     bundle = package_root / "src/grid_view_spec/static/grid_view_spec/gridviewspec.min.js"
@@ -1165,4 +1176,5 @@ window.addEventListener("load", () => {
     result = re.search(r'<pre id="result">(.*?)</pre>', completed.stdout, re.DOTALL)
     assert result is not None
     ids = ["cm-spec-wrap-звіт 2026.липень", "cm-spec-звіт 2026.липень"]
-    assert json.loads(html.unescape(result.group(1))) == [ids, ids]
+    changed = ["block-записи 1.а", None] if fragment_endpoint else ids
+    assert json.loads(html.unescape(result.group(1))) == [changed, ids]

@@ -3702,7 +3702,7 @@
     if (!endpoint) return null;
     return {
       endpoint,
-      target: ((_d = b == null ? void 0 : b.dataset) == null ? void 0 : _d.cmFragmentTarget) || ((_e = shell == null ? void 0 : shell.dataset) == null ? void 0 : _e.cmFragmentTarget) || "#block-" + gridId,
+      target: ((_d = b == null ? void 0 : b.dataset) == null ? void 0 : _d.cmFragmentTarget) || ((_e = shell == null ? void 0 : shell.dataset) == null ? void 0 : _e.cmFragmentTarget) || "#block-" + cssEscape(gridId),
       swap: ((_f = b == null ? void 0 : b.dataset) == null ? void 0 : _f.cmFragmentSwap) || ((_g = shell == null ? void 0 : shell.dataset) == null ? void 0 : _g.cmFragmentSwap) || "outerHTML",
       gridId
     };
@@ -4356,7 +4356,7 @@
     var _a2;
     if (!gridId) return;
     const block = document.getElementById("block-" + gridId);
-    const counter = asHTMLElement(document.querySelector('[data-cm-count-for="' + gridId + '"]'));
+    const counter = asHTMLElement(document.querySelector('[data-cm-count-for="' + cssEscape(gridId) + '"]'));
     if (!block || !counter) return;
     const footer = asHTMLElement(block.querySelector("[data-cm-pagination-total]"));
     const total = ((_a2 = footer == null ? void 0 : footer.dataset) == null ? void 0 : _a2.cmPaginationTotal) || counter.dataset.cmCountTotal || "";
@@ -4730,7 +4730,7 @@
     var scopeId = dropdown.dataset.cmSavedDropdownFor || "";
     var loadBtn = scopeId ? document.getElementById("cm-saved-searches-btn-" + scopeId) : null;
     const root = scopeId ? document.querySelector(
-      '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + scopeId + '"]'
+      '[data-cm-toolbar-search-root][data-cm-search-scope-id="' + cssEscape(scopeId) + '"]'
     ) : null;
     if (open && loadBtn instanceof HTMLElement) {
       document.body.appendChild(dropdown);
@@ -4934,7 +4934,7 @@
     const shell = searchInput.closest(".cm-dashboard-page, .cm-page-table-layout, .cm-simple-wrapper, .cm-table-shell") || document;
     const filterBar = shell.querySelector("[data-cm-filter-bar]");
     const searchName = searchInput.name || "q";
-    const hiddenSearch = filterBar == null ? void 0 : filterBar.querySelector('input[data-cm-search][name="' + searchName + '"]');
+    const hiddenSearch = filterBar == null ? void 0 : filterBar.querySelector('input[data-cm-search][name="' + cssEscape(searchName) + '"]');
     return { filterBar, searchName, hiddenSearch };
   }
   function serverToolbarSearchNavigate(searchInput) {
@@ -5656,7 +5656,7 @@
     const selectRef = actBtn.getAttribute("data-cm-action-select-ref");
     if (!selectRef) return void 0;
     return (_b = (_a2 = actBtn.parentElement) == null ? void 0 : _a2.querySelector(
-      `[data-cm-action-select="${selectRef}"]`
+      `[data-cm-action-select="${cssEscape(selectRef)}"]`
     )) == null ? void 0 : _b.value;
   }
   function handleBatchActionClick(e, target) {
@@ -7157,11 +7157,11 @@
         }
       }
       ((_d = artifact.charts) != null ? _d : []).forEach((chartCfg) => {
-        var _a3, _b2;
-        const el = scope.querySelector(`[data-cm-chart-id="${chartCfg.id}"]`);
+        var _a3, _b2, _c2;
+        const el = scope.querySelector(`[data-cm-chart-id="${cssEscape((_a3 = chartCfg.id) != null ? _a3 : "")}"]`);
         if (el) {
-          const chartRoot = (_a3 = el.querySelector("[data-cm-chart-root]")) != null ? _a3 : el;
-          ChartsBridge.initChart(chartRoot, chartCfg, (_b2 = artifact.rows) != null ? _b2 : []);
+          const chartRoot = (_b2 = el.querySelector("[data-cm-chart-root]")) != null ? _b2 : el;
+          ChartsBridge.initChart(chartRoot, chartCfg, (_c2 = artifact.rows) != null ? _c2 : []);
         }
       });
     }
@@ -7414,7 +7414,7 @@
   // src/runtime/content-actions.ts
   function resolveContentBlock(targetId) {
     var _a2;
-    return (_a2 = document.getElementById(`block-${targetId}`)) != null ? _a2 : document.querySelector(`[data-block-id="${targetId}"]`);
+    return (_a2 = document.getElementById(`block-${targetId}`)) != null ? _a2 : document.querySelector(`[data-block-id="${cssEscape(targetId)}"]`);
   }
   function showContentBlock(targetId, autoHideMs) {
     const block = resolveContentBlock(targetId);
@@ -9802,7 +9802,7 @@
       return rows.length ? rows[0] : null;
     }
     function cellsForKey(colId) {
-      return tableEl.querySelectorAll('[data-cm-col-key="' + colId + '"]');
+      return tableEl.querySelectorAll('[data-cm-col-key="' + cssEscape(colId) + '"]');
     }
     function findGroupIdForLeafKey(key) {
       const leaf = leafMetaByKey[key];
@@ -9814,14 +9814,14 @@
       return [unitId];
     }
     function isLeafHidden(colId) {
-      const leaf = tableEl.querySelector('thead tr:last-child [data-cm-col-key="' + colId + '"]') || tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+      const leaf = tableEl.querySelector('thead tr:last-child [data-cm-col-key="' + cssEscape(colId) + '"]') || tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
       return !leaf || leaf.classList.contains("cm-col-hidden");
     }
     function isUnitVisible(unitId) {
       return expandKeys(unitId).some((key) => !isLeafHidden(key));
     }
     function readPin(colId) {
-      const cell = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+      const cell = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
       if (!cell) return null;
       if (cell.classList.contains("cm-col-pin-left")) return "left";
       if (cell.classList.contains("cm-col-pin-right")) return "right";
@@ -9870,7 +9870,7 @@
       if (groupedMode) {
         const meta = metaById[unitId];
         if (meta && meta.isGroup) {
-          const groupTh = tableEl.querySelector('[data-cm-col-group-id="' + unitId + '"]');
+          const groupTh = tableEl.querySelector('[data-cm-col-group-id="' + cssEscape(unitId) + '"]');
           if (groupTh) groupTh.classList.toggle("cm-col-hidden", !visible);
         }
         syncGroupHeaders();
@@ -9900,9 +9900,9 @@
       return order;
     }
     function readWidth(colId) {
-      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + colId + '"]');
+      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
       if (col instanceof HTMLElement && col.style && col.style.width) return col.style.width;
-      const th = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+      const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
       if (th instanceof HTMLElement) {
         if (th.dataset && th.dataset.cmColWidth) return th.dataset.cmColWidth + "px";
         if (th.style && th.style.width) return th.style.width;
@@ -9919,13 +9919,13 @@
       if (isLeafHidden(colId)) return;
       const px = typeof width === "number" ? width + "px" : String(width);
       tableEl.classList.add("cm-table--has-col-widths");
-      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + colId + '"]');
+      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
       if (col instanceof HTMLElement) {
         col.style.width = px;
         col.style.minWidth = "";
         delete col.dataset.cmColZero;
       }
-      const th = tableEl.querySelector('thead [data-cm-col-key="' + colId + '"]');
+      const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
       if (th instanceof HTMLElement) {
         th.style.width = px;
         th.style.minWidth = "";
@@ -9959,7 +9959,7 @@
       if (!groupedMode) {
         state.forEach((item) => {
           if (!item || !item.colId) return;
-          const col = cg.querySelector('[data-cm-col-key="' + item.colId + '"]');
+          const col = cg.querySelector('[data-cm-col-key="' + cssEscape(item.colId) + '"]');
           if (col) cg.appendChild(col);
         });
         return;
@@ -9967,7 +9967,7 @@
       state.forEach((item) => {
         if (!item || !item.colId) return;
         expandKeys(item.colId).forEach((key) => {
-          const col = cg.querySelector('[data-cm-col-key="' + key + '"]');
+          const col = cg.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
           if (col) cg.appendChild(col);
         });
       });
@@ -10005,17 +10005,17 @@
       function appendUnit(unitId) {
         const meta = metaById[unitId];
         if (meta && meta.isGroup && meta.columnKeys) {
-          const groupTh = row1El.querySelector('[data-cm-col-group-id="' + unitId + '"]');
+          const groupTh = row1El.querySelector('[data-cm-col-group-id="' + cssEscape(unitId) + '"]');
           if (groupTh) row1El.appendChild(groupTh);
           meta.columnKeys.forEach((key) => {
-            const th = row2El.querySelector('[data-cm-col-key="' + key + '"]');
+            const th = row2El.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
             if (th) row2El.appendChild(th);
           });
           return;
         }
-        const th1 = row1El.querySelector('[data-cm-col-key="' + unitId + '"]');
+        const th1 = row1El.querySelector('[data-cm-col-key="' + cssEscape(unitId) + '"]');
         if (th1) row1El.appendChild(th1);
-        const th2 = row2El.querySelector('[data-cm-col-key="' + unitId + '"]');
+        const th2 = row2El.querySelector('[data-cm-col-key="' + cssEscape(unitId) + '"]');
         if (th2) row2El.appendChild(th2);
       }
       state.forEach((item) => {
@@ -10025,7 +10025,7 @@
         state.forEach((item) => {
           if (!item || !item.colId) return;
           expandKeys(item.colId).forEach((key) => {
-            const td = tr.querySelector('[data-cm-col-key="' + key + '"]');
+            const td = tr.querySelector('[data-cm-col-key="' + cssEscape(key) + '"]');
             if (td) tr.appendChild(td);
           });
         });
@@ -10049,7 +10049,7 @@
       },
       getLeafLabel(leafKey) {
         const th = tableEl.querySelector(
-          'thead [data-cm-col-key="' + leafKey + '"] .cm-th-label'
+          'thead [data-cm-col-key="' + cssEscape(leafKey) + '"] .cm-th-label'
         );
         if (th && th.textContent) return th.textContent.trim();
         const leaf = leafMetaByKey[leafKey];
@@ -10526,7 +10526,7 @@
     list.dataset.cmColSettingsDrawerList = actions.gridId;
     actions.getColumnState().forEach((state) => list.appendChild(columnRow(actions, state)));
     const externalPresetsContainer = (_a2 = container.parentElement) == null ? void 0 : _a2.querySelector(
-      `[data-cm-filter-drawer-presets][data-cm-grid-id="${actions.gridId}"]`
+      `[data-cm-filter-drawer-presets][data-cm-grid-id="${cssEscape(actions.gridId)}"]`
     );
     if (externalPresetsContainer) {
       container.replaceChildren(header, list);
@@ -10604,7 +10604,7 @@
         const target = e.target;
         document.querySelectorAll(".cm-col-presets-dropdown:not(.is-hidden)").forEach((dd) => {
           const gridId = dd.id.replace("col-presets-dropdown-", "");
-          const btn = document.getElementById("col-selector-btn-" + gridId) || document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${gridId}"]`);
+          const btn = document.getElementById("col-selector-btn-" + gridId) || document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${cssEscape(gridId)}"]`);
           if (target instanceof Element && (dd.contains(target) || btn && btn.contains(target))) return;
           dd.classList.add("is-hidden");
         });
@@ -10676,7 +10676,7 @@
         dd.classList.add("is-hidden");
         return;
       }
-      const btn = document.getElementById("col-selector-btn-" + this.gridId) || document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${this.gridId}"]`);
+      const btn = document.getElementById("col-selector-btn-" + this.gridId) || document.querySelector(`[data-cm-col-action="toggle"][data-cm-grid-id="${cssEscape(this.gridId)}"]`);
       if (!btn) {
         this.openColSelectorModal();
         return;
@@ -11042,7 +11042,7 @@
         }
       }
       const moreContainer = document.querySelector(
-        `[data-cm-more-presets="${this.gridId}"]`
+        `[data-cm-more-presets="${cssEscape(this.gridId)}"]`
       );
       if (moreContainer) {
         moreContainer.innerHTML = "";
@@ -11129,7 +11129,7 @@
       const syncFn = (_b = (_a2 = window.GridView) == null ? void 0 : _a2.AgGrid) == null ? void 0 : _b.syncExportHref;
       const gridId = this.gridId;
       const adapter = this.adapter;
-      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + gridId + '"]').forEach((link) => {
+      document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(gridId) + '"]').forEach((link) => {
         if (!(link instanceof HTMLAnchorElement) || !link.href) return;
         if (syncFn) {
           try {
@@ -11227,7 +11227,7 @@
       window.GridView.byId.register(host.gridId, host);
     }
     if (typeof adapter.syncGroupHeaders === "function") adapter.syncGroupHeaders();
-    document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + host.gridId + '"]').forEach((link) => {
+    document.querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(host.gridId) + '"]').forEach((link) => {
       if (link instanceof HTMLElement && !link.dataset.cmExportClickBound) {
         link.dataset.cmExportClickBound = "1";
         link.addEventListener("click", () => {

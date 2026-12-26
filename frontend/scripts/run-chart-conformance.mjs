@@ -58,8 +58,10 @@ let failures = 0;
 for (const case_ of cases) {
   try {
     const got = resolveChartData(case_.spec, case_.rows);
+    if (case_.error) throw new Error(`${case_.id}: expected "${case_.error}"`);
     assertEqual(got, case_.expect, case_.id);
   } catch (err) {
+    if (case_.error && err.message === case_.error) continue;
     console.error(String(err));
     failures += 1;
   }

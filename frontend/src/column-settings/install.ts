@@ -1,5 +1,6 @@
 import { createAgGridColumnAdapter } from "./ag-grid-adapter";
 import { createDomTableColumnAdapter } from "./dom-table-adapter";
+import { cssEscape } from "../grid-view/dom-utils";
 import { getColSelectorPanel } from "./helpers";
 import { ColumnSettingsHost } from "./host";
 import type {
@@ -134,7 +135,7 @@ export function initSimpleTableColumnSettings(
   }
   if (typeof adapter.syncGroupHeaders === "function") adapter.syncGroupHeaders();
   document
-    .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + host.gridId + '"]')
+    .querySelectorAll('[data-cm-export-sync][data-cm-grid-id="' + cssEscape(host.gridId) + '"]')
     .forEach((link) => {
       if (link instanceof HTMLElement && !link.dataset.cmExportClickBound) {
         link.dataset.cmExportClickBound = "1";

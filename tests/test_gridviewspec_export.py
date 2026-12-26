@@ -345,6 +345,38 @@ def test_xlsx_merged_cell_keeps_its_text(engine: str) -> None:
     ]
 
 
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_xlsx_exports_any_sheet_name(engine: str) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    pytest.importorskip(engine)
+    names = [
+        "a[b]:c*d?e/f\\g",
+        "'quoted'",
+        "",
+        "''",
+        "x" * 40,
+        "X" * 31,
+        "x" * 32,
+        "звіт",
+        "HISTORY",
+        "a" + "😀" * 16,
+    ]
+    report = XlsxReport(sheets=[XlsxSheet(name=name) for name in names])
+    workbook = openpyxl.load_workbook(io.BytesIO(render_xlsx_workbook(report, engine=engine)))
+    assert workbook.sheetnames == [
+        "a_b__c_d_e_f_g",
+        "quoted",
+        "Sheet1",
+        "Sheet1 (2)",
+        "x" * 31,
+        "X" * 27 + " (2)",
+        "x" * 27 + " (3)",
+        "звіт",
+        "HISTORY (2)",
+        "a" + "😀" * 15,
+    ]
+
+
 def test_unknown_engine_is_an_error_that_names_the_known_ones() -> None:
     with pytest.raises(ValueError, match="'chrome'; known engines: weasyprint"):
         get_pdf_backend("chrome")

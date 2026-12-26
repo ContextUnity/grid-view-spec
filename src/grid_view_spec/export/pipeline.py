@@ -151,7 +151,7 @@ def render_xlsx_report(
         raise ExportTableNotFoundError(msg)
     report = report_from_print_context(
         payload.table,
-        sheet_name=payload.spec.id[:31] or "Data",
+        sheet_name=payload.spec.id or "Data",
         meta_lines=payload.meta_lines,
     )
     return report, payload

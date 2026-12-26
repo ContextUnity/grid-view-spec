@@ -252,7 +252,7 @@ function batchSelectedValue(actBtn: HTMLElement): string | undefined {
   const selectRef = actBtn.getAttribute("data-cm-action-select-ref");
   if (!selectRef) return undefined;
   return actBtn.parentElement?.querySelector<HTMLSelectElement>(
-    `[data-cm-action-select="${selectRef}"]`
+    `[data-cm-action-select="${cssEscape(selectRef)}"]`
   )?.value;
 }
 

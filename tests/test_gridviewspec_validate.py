@@ -28,6 +28,7 @@ from grid_view_spec.types.content import (
 )
 from grid_view_spec.types.filters_v2 import GridViewFilters, GridViewFilterState
 from grid_view_spec.types.form import GridViewField, GridViewForm
+from grid_view_spec.types.json import JsonObject
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.nav import GridViewNav, GridViewNavItem
 from grid_view_spec.types.overlay import GridViewOverlay
@@ -328,8 +329,16 @@ def test_filters_target_must_reference_table_or_chart() -> None:
     assert any(d.code == "INVALID_BLOCK_TARGET" for d in result2.diagnostics)
 
 
-def test_chart_data_source_invalid_value_error() -> None:
-    """V3: chart options data_source must be 'static' or 'grid_filtered'."""
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"data_source": "rows"},
+        *({key: None} for key in ("aggregate", "pie_variant", "tooltip_kind", "y_axis_format")),
+        {"aggregate": ["sum"]},
+    ],
+)
+def test_chart_data_source_invalid_value_error(options: JsonObject) -> None:
+    """A Python chart reports a word outside the list, null, or another type."""
     from grid_view_spec.types.content import GridViewChart, GridViewCharts
 
     spec = GridViewSpec(
@@ -337,7 +346,7 @@ def test_chart_data_source_invalid_value_error() -> None:
         blocks=(
             GridViewCharts(
                 id="charts",
-                charts=(GridViewChart(id="c1", options={"data_source": "rows"}),),
+                charts=(GridViewChart(id="c1", options=options),),
             ),
         ),
         layout=GridViewLayout(root=GridViewArea(id="root", blocks=("charts",))),

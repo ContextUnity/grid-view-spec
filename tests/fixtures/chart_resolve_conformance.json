@@ -230,5 +230,11 @@
       ],
       "slices": []
     }
+  },
+  {
+    "id": "unknown_aggregate",
+    "spec": {"id": "typo", "chart_type": "bar", "group_by": "dept", "aggregate": "total"},
+    "rows": [{"dept": "A", "value": 1}],
+    "error": "Unknown chart aggregate: total"
   }
 ]

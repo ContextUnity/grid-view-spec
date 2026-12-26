@@ -105,8 +105,8 @@
     "filter": ["id"],
     "filter_entry": ["key", "value", "definition", "definition.type"],
     "charts": ["id", "charts", "filters"],
-    "chart": ["id", "options", "options.data_source"],
-    "option": ["key"],
+    "chart": ["id", "type", "options", "options.aggregate", "options.data_source"],
+    "option": ["key", "value"],
     "table": ["id", "backend", "columns", "header.groups", "settings", "edit", "edit.commit_endpoint", "edit.commit_callback", "assets"],
     "column": ["id", "field", "renderer", "editable", "editor.type", "editor.options", "extra.thumb_field"],
     "column_group": ["id"],
@@ -354,6 +354,18 @@
           "when": {"type": ["chart.options.data_source", "nonempty_string"]},
           "code": "INVALID_CHART_OPTION_VALUE", "path": "blocks.{charts.id}.charts.{chart.id}.options.data_source",
           "message": "chart data_source {chart.options.data_source!r} must be one of {sets.chart_data_sources!r}"},
+        {"kind": "one_of", "value": "chart.options.aggregate", "by": "chart.type", "values": {"pie": ["sum"], "donut": ["sum"]},
+          "when": {"type": ["chart.options.aggregate", "nonempty_string"]},
+          "code": "INVALID_CHART_OPTION_VALUE", "path": "blocks.{charts.id}.charts.{chart.id}.options.aggregate",
+          "message": "a {chart.type} chart always sums; aggregate {chart.options.aggregate} is not supported"},
+        {"each": "chart_options", "rules": [
+          {"kind": "one_of", "value": "option.value", "by": "option.key", "values": {
+              "aggregate": ["count", "sum", "avg", "min", "max"], "pie_variant": ["center-total"], "tooltip_kind": ["packages"],
+              "y_axis_format": ["number", "percent", "symbol"]
+            },
+            "code": "INVALID_CHART_OPTION_VALUE", "path": "blocks.{charts.id}.charts.{chart.id}.options.{option.key}",
+            "message": "unknown chart {option.key} {option.value!r}"}
+        ]},
         {"each": "chart_options", "when": {"set": "policy.strict_unknown_config"}, "rules": [
           {"kind": "one_of", "value": "option.key", "values": "sets.chart_option_keys",
             "code": "UNKNOWN_CHART_OPTION", "path": "blocks.{charts.id}.charts.{chart.id}.options.{option.key}",

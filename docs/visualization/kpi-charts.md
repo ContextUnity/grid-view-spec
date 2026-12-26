@@ -111,7 +111,7 @@ and follows that table's filters in the browser; without such a table it shows t
 |---------------|---------|---------|
 | `series` | from `y` | List of `{"key", "label", "color", "series_type"}`; replaces `y` |
 | `group_by` | — | Row key; one category or slice per value |
-| `aggregate` | `sum` | `count`, `sum`, `avg`, `min`, `max` of each `group_by` group; pie and donut always sum |
+| `aggregate` | `sum` | `count`, `sum`, `avg`, `min`, `max` of each `group_by` group; pie and donut support only `sum` |
 | `label_key`, `value_key` | `label`, `value` | Slice label and value of `pie` and `donut`; `value_key` also feeds a chart without series |
 | `height` | `300` | Height in pixels |
 | `orientation` | vertical | `horizontal` for horizontal bars |
@@ -124,7 +124,8 @@ and follows that table's filters in the browser; without such a table it shows t
 | `data_source` | `static` | `grid_filtered` waits for `GridView.bindGridFilteredCharts` |
 
 `pie` and `donut` skip zero and negative values, and a row `color` key colors its slice. An unknown
-`data_source` is `INVALID_CHART_OPTION_VALUE`; with `GridViewPolicy(strict_unknown_config=True)` an
+`aggregate`, `data_source`, `pie_variant`, `tooltip_kind`, or `y_axis_format`, or a pie or donut `aggregate`
+other than `sum`, is `INVALID_CHART_OPTION_VALUE`; with `GridViewPolicy(strict_unknown_config=True)` an
 unknown key is `UNKNOWN_CHART_OPTION`.
 
 ### ECharts

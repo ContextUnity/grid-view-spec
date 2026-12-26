@@ -1645,7 +1645,7 @@ mcp = []
 starlette = ["starlette>=0.40"]
 fastapi = ["fastapi>=0.115", "starlette>=0.40"]
 static-charts = ["matplotlib>=3.8"]
-pdf = ["weasyprint>=62", "jinja2>=3.1"]
+pdf = ["weasyprint>=68", "jinja2>=3.1"]
 xlsx = ["xlsxwriter>=3.2.0"]
 xlsx-all = ["xlsxwriter>=3.2.0", "openpyxl>=3.1"]
 ```

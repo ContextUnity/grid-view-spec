@@ -76,3 +76,6 @@ class InMemoryHost(GridViewHost):
 
     def current_subject_id(self) -> str | None:
         return self._subject_id
+
+    def hidden_form_fields(self) -> Mapping[str, str]:
+        return {}

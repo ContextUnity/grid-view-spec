@@ -45,18 +45,29 @@ Pass `validate_spec(spec, policy=GridViewPolicy(…))` to change the defaults:
 | `allow_template_file` | `True` | A2UI patches may add `mode="file"` template blocks |
 | `allow_raw_html` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept `mode="raw"` template blocks only when this is `True` |
 | `allow_template_assets` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept `config.assets` and block `assets` only when this is `True` |
-| `allow_external_endpoints` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept a form `endpoint` or table `commit_endpoint` on another host only when this is `True` |
+| `allow_external_endpoints` | `False` | `spec_from_wire`, the MCP tools, and A2UI patches accept a data address or table `commit_endpoint` on another host only when this is `True` |
 
 Wire input is untrusted. `spec_from_wire`, the MCP tools, A2UI intents, and A2UI patches answer
 `POLICY_DENIED`, also for content inside an overlay, to:
 
 - a `mode="raw"` template block, whose `html` renders unescaped (`allow_raw_html`);
 - template assets, which the page loads as scripts and stylesheets (`allow_template_assets`);
-- a form `endpoint` or table `commit_endpoint` with a scheme or a host, such as
+- a data address or table `commit_endpoint` with a scheme or a host, such as
   `https://host/save` or `//host/save` (`allow_external_endpoints`). Backslashes count as slashes,
   and tab, newline, and leading control characters are ignored, as browsers read a URL. A
   `commit_endpoint` must stay on the site with `{id}` empty or filled, so `/{id}/save` and
   `{id}:save` are refused; `/orders/{id}/` and `{id}/save` are accepted.
+
+A data address is one that the page loads data or HTML from, or sends a form to:
+
+| Block | Data addresses |
+|---|---|
+| any | `lazy.endpoint` |
+| table, gallery | `datasource.endpoint` |
+| table | `column_source.endpoint`, `pagination.fragment_endpoint`, `extra.dictionary_url`, `options_endpoint` of a column filter |
+| filters | `fragment_endpoint`, `facets_endpoint`, `options_endpoint` of a filter |
+| nav | `extra.hx_get` and `extra.action_url` of an item, `extra.create_url`, `hx_get` of `extra.create_options` |
+| form | `endpoint` |
 
 Pass `policy=GridViewPolicy(…)` with the matching field only for wire data that the host wrote
 itself. A spec built in Python is host code: `validate_spec` and the renderer do not apply these rules.
@@ -75,6 +86,14 @@ cards, row links, pagination endpoints, and form endpoints.
 `validate_spec` reports `UNSAFE_LINK_URL`, for wire and Python specs alike. The renderer and the
 browser runtime apply the same rule to URLs from row data, such as `{field}` values, `<field>__url`,
 and `__row_url__`: the text is shown without a link.
+
+A row link `href` such as `/orders/{id}/?tab={tab}` takes its values from the row:
+
+- Each value is percent-encoded as one part of the path or query, so `a/b` becomes `a%2Fb`.
+- An `href` that is one placeholder, such as `{url}`, takes a complete path of the same site from the
+  row, not an absolute address.
+- A row gets no link when its values change the site of the address or add a `.` or `..` part.
+- A link to another site names the host in the `href` itself: `https://partner.example/{id}`.
 
 ## Wire JSON
 

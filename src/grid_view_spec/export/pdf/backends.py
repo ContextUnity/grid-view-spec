@@ -2,43 +2,38 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Callable
+from typing import Protocol
 
-if TYPE_CHECKING:
-    import weasyprint
-
-
-@dataclass(frozen=True, slots=True)
-class PdfOptions:
-    dpi: int = 150
+# Gets an address and returns a ``weasyprint.urls.URLFetcherResponse``.
+UrlFetcher = Callable[[str], object]
 
 
 class PdfBackend(Protocol):
-    def render_html(self, html: str, *, options: PdfOptions | None = None) -> bytes: ...
+    def render_html(self, html: str, *, url_fetcher: UrlFetcher | None = None) -> bytes: ...
 
 
 class WeasyPrintBackend(PdfBackend):
-    def render_html(self, html: str, *, options: PdfOptions | None = None) -> bytes:
+    def render_html(self, html: str, *, url_fetcher: UrlFetcher | None = None) -> bytes:
         import weasyprint
+        from weasyprint.urls import URLFetcher
 
-        _ = options
-        return _weasy_html_to_pdf(weasyprint.HTML(string=html))
+        def fetch(url: str) -> object:
+            # Not ``allowed_protocols=("data",)``: WeasyPrint 68.0 then refuses every data: address.
+            if url[:5].lower() == "data:":
+                return URLFetcher()(url)
+            if url_fetcher is None:  # WeasyPrint's own fetcher reads local files and any server
+                raise ValueError("only data: addresses load without a url_fetcher")
+            return url_fetcher(url)
 
-
-def _weasy_html_to_pdf(document: weasyprint.HTML) -> bytes:
-    pdf_bytes = document.write_pdf()
-    if pdf_bytes is None:
-        msg = "WeasyPrint write_pdf() returned no bytes"
-        raise RuntimeError(msg)
-    return pdf_bytes
-
-
-_BACKENDS: dict[str, type[WeasyPrintBackend]] = {
-    "weasyprint": WeasyPrintBackend,
-}
+        pdf_bytes = weasyprint.HTML(string=html, url_fetcher=fetch).write_pdf()
+        if pdf_bytes is None:
+            msg = "WeasyPrint write_pdf() returned no bytes"
+            raise RuntimeError(msg)
+        return pdf_bytes
 
 
 def get_pdf_backend(name: str = "weasyprint") -> PdfBackend:
-    cls = _BACKENDS.get(name, WeasyPrintBackend)
-    return cls()
+    if name != "weasyprint":
+        raise ValueError(f"unknown PDF engine {name!r}; known engines: weasyprint")
+    return WeasyPrintBackend()

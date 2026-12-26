@@ -62,8 +62,6 @@ def spec_to_html(
         "meta_lines": list(meta_lines if meta_lines is not None else payload.meta_lines),
         "table": payload.table,
         "chart_images": list(payload.chart_images),
-        "has_table_fallback": payload.table is None and bool(payload.rows),
-        "fallback_rows": list(payload.rows) if payload.table is None else [],
         "language_code": language_code,
         "host": host,
         "extra": dict(payload.extra),

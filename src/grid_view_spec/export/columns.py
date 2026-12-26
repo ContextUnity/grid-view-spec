@@ -82,8 +82,6 @@ def resolve_export_table(
     active_ids = resolve_export_column_ids(table, ctx.export_col_ids())
     by_id = {col.id: col for col in table.columns}
     columns = tuple(by_id[col_id] for col_id in active_ids if col_id in by_id)
-    if not columns:
-        columns = table.columns
     narrowed = replace(table, columns=columns)
     source_rows = _table_rows(narrowed, page_rows)
     filtered = filter_rows_for_export(source_rows, table, ctx, search_table=narrowed)

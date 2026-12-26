@@ -13,11 +13,13 @@ from grid_view_spec.types.actions import (
     GridViewMenuAction,
 )
 from grid_view_spec.types.content import GridViewCards
-from grid_view_spec.types.filters_v2 import GridViewFilter
+from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilters
 from grid_view_spec.types.form import GridViewField, GridViewForm
 from grid_view_spec.types.header import GridViewHeader as HeaderBlock
 from grid_view_spec.types.layout import GridViewArea
-from grid_view_spec.types.nav import GridViewNav
+from grid_view_spec.types.link_url import is_safe_link_url
+from grid_view_spec.types.media import GridViewGallery
+from grid_view_spec.types.nav import GridViewNav, GridViewNavItem
 from grid_view_spec.types.overlay import GridViewOverlay
 from grid_view_spec.types.spec import GridViewBlock, GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTable
@@ -115,32 +117,97 @@ def iter_bound_searches(spec: GridViewSpec) -> Iterator[BoundSearch]:
         yield BoundSearch(table, ids, ids[0])
 
 
-class LinkUrl(NamedTuple):
+class BlockUrl(NamedTuple):
     path: str
     url: str
 
 
-def iter_link_urls(block: GridViewBlock) -> Iterator[LinkUrl]:
+def _nav_items(block: GridViewNav) -> Iterator[GridViewNavItem]:
+    pending = list(block.items)
+    while pending:
+        item = pending.pop()
+        pending.extend(item.children)
+        yield item
+
+
+def iter_link_urls(block: GridViewBlock) -> Iterator[BlockUrl]:
     """Every link URL written in ``block``, with its path inside the block."""
     for action in iter_actions(block):
         if isinstance(action, GridViewLinkAction):
-            yield LinkUrl(f"actions.{action.id}.href", action.href)
+            yield BlockUrl(f"actions.{action.id}.href", action.href)
         elif isinstance(action, GridViewExportAction):
-            yield LinkUrl(f"actions.{action.id}.endpoint", action.endpoint)
+            yield BlockUrl(f"actions.{action.id}.endpoint", action.endpoint)
     if isinstance(block, GridViewNav):
-        pending = list(block.items)
-        while pending:
-            item = pending.pop()
-            pending.extend(item.children)
-            yield LinkUrl(f"items.{item.id}.href", item.href)
+        for item in _nav_items(block):
+            yield BlockUrl(f"items.{item.id}.href", item.href)
     elif isinstance(block, GridViewCards):
         for card in block.cards:
-            yield LinkUrl(f"cards.{card.id}.href", card.href)
+            yield BlockUrl(f"cards.{card.id}.href", card.href)
     elif isinstance(block, GridViewForm):
-        yield LinkUrl("endpoint", block.endpoint)
+        yield BlockUrl("endpoint", block.endpoint)
     elif isinstance(block, GridViewTable) and block.pagination is not None:
-        yield LinkUrl("pagination.fragment_endpoint", block.pagination.fragment_endpoint)
-        yield LinkUrl("pagination.page_endpoint", block.pagination.page_endpoint)
+        yield BlockUrl("pagination.fragment_endpoint", block.pagination.fragment_endpoint)
+        yield BlockUrl("pagination.page_endpoint", block.pagination.page_endpoint)
+
+
+def _table_addresses(table: GridViewTable) -> Iterator[tuple[str, object]]:
+    if table.column_source is not None:
+        yield "column_source.endpoint", table.column_source.endpoint
+    if table.pagination is not None:
+        yield "pagination.fragment_endpoint", table.pagination.fragment_endpoint
+    yield "extra.dictionary_url", table.extra.get("dictionary_url")
+    for column in table.columns:
+        if column.filter is not None:
+            path = f"columns.{column.id}.filter.options_endpoint"
+            yield path, column.filter.options_endpoint
+
+
+def _filters_addresses(filters: GridViewFilters) -> Iterator[tuple[str, object]]:
+    yield "fragment_endpoint", filters.fragment_endpoint
+    yield "facets_endpoint", filters.facets_endpoint
+    for item in filters.schema:
+        yield f"schema.{item.id}.options_endpoint", item.options_endpoint
+
+
+def _nav_addresses(nav: GridViewNav) -> Iterator[tuple[str, object]]:
+    for item in _nav_items(nav):
+        yield f"items.{item.id}.extra.hx_get", item.extra.get("hx_get")
+        yield f"items.{item.id}.extra.action_url", item.extra.get("action_url")
+    yield "extra.create_url", nav.extra.get("create_url")
+    options = nav.extra.get("create_options")
+    for index, option in enumerate(options if isinstance(options, (list, tuple)) else ()):
+        if isinstance(option, Mapping):
+            yield f"extra.create_options.{index}.hx_get", option.get("hx_get")
+
+
+def _data_addresses(block: GridViewBlock) -> Iterator[tuple[str, object]]:
+    if block.lazy is not None:
+        yield "lazy.endpoint", block.lazy.endpoint
+    if isinstance(block, (GridViewTable, GridViewGallery)) and block.datasource is not None:
+        yield "datasource.endpoint", block.datasource.endpoint
+    if isinstance(block, GridViewTable):
+        yield from _table_addresses(block)
+    elif isinstance(block, GridViewFilters):
+        yield from _filters_addresses(block)
+    elif isinstance(block, GridViewNav):
+        yield from _nav_addresses(block)
+    elif isinstance(block, GridViewForm):
+        yield "endpoint", block.endpoint
+
+
+def iter_data_urls(block: GridViewBlock) -> Iterator[BlockUrl]:
+    """Every address that ``block`` loads data or HTML from or sends a form to.
+
+    ``table.edit.commit_endpoint`` is a row template and has its own check.
+    """
+    links = {link.path for link in iter_link_urls(block)}
+    for path, url in _data_addresses(block):
+        # The renderer and the runtime trim some of them, so "\u00a0//host" would name a host.
+        if not isinstance(url, str) or not (address := url.strip()):
+            continue
+        # The rule for link URLs reports a wrong scheme of the addresses that it also covers.
+        if path not in links or is_safe_link_url(address):
+            yield BlockUrl(path, address)
 
 
 class Entry(NamedTuple):
@@ -225,6 +292,7 @@ SOURCES: dict[str, Callable[..., Iterable[object]]] = {
     "action_targets": iter_action_targets,
     "bound_searches": iter_bound_searches,
     "link_urls": iter_link_urls,
+    "data_urls": iter_data_urls,
     "distinct_ids": _distinct_ids,
     "field_entries": _field_entries,
     "filter_entries": _filter_entries,

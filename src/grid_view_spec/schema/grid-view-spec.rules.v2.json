@@ -49,6 +49,7 @@
     "action_targets": {"args": ["action"], "about": "The 'target' of the action when it is not empty, then the same for the items of a menu, at every depth. The target of a link action is skipped when it is _blank, _self, _parent or _top."},
     "bound_searches": {"args": ["spec"], "about": "For all blocks: a toolbar with 'search' is bound to 'search.bind', or to 'target' when that is empty; null is not bound. One item for each bound id, in the order of the first toolbar: 'table' (the id), 'toolbars' (toolbar ids in document order), 'first' (the first of them)."},
     "link_urls": {"args": ["block"], "about": "'path' and 'url'. For each of 'actions': actions.ID.href of a link, actions.ID.endpoint of an export. Then nav: items.ID.href of every item at every depth; take the last item of a stack that starts as 'items', then push its children. cards: cards.ID.href. form: endpoint. table with pagination: pagination.fragment_endpoint, pagination.page_endpoint."},
+    "data_urls": {"args": ["block"], "about": "'path' and 'url' of each address that the block loads data or HTML from or sends a form to, without white space at both ends; an empty one, a value that is not text, and an address of 'link_urls' that is not a safe_url are skipped. Any block: lazy.endpoint. table, gallery: datasource.endpoint. table: column_source.endpoint, pagination.fragment_endpoint, extra.dictionary_url, columns.ID.filter.options_endpoint. filters: fragment_endpoint, facets_endpoint, schema.ID.options_endpoint. nav: items.ID.extra.hx_get and items.ID.extra.action_url in the item order of 'link_urls', extra.create_url, extra.create_options.INDEX.hx_get. form: endpoint."},
     "distinct_ids": {"args": ["list"], "about": "The 'id' of the items, each once, at its first place."},
     "field_entries": {"args": ["fields", "names"], "about": "For each entry of a map, or item of a list: 'key', 'value' (null for a list), and 'definition', the first form field with that name or null."},
     "filter_entries": {"args": ["filters", "names"], "about": "As field_entries, with the last filter whose id is the key."}
@@ -123,7 +124,8 @@
     "action_target": [],
     "bound_search": ["table", "toolbars", "first"],
     "link_url": ["path", "url"],
-    "form": ["id", "endpoint", "fields", "fields[].name", "fieldsets", "values", "errors", "translations"],
+    "data_url": ["path", "url"],
+    "form": ["id", "fields", "fields[].name", "fieldsets", "values", "errors", "translations"],
     "field": ["name", "type", "localized", "widget", "options", "default", "validators", "visible_when", "visible_when.field"],
     "field_option": ["value"],
     "validator": ["kind", "value", "name"],
@@ -140,6 +142,7 @@
     "layout_blocks": {"item": "layout_block", "source": "layout_blocks", "args": ["document"]},
     "bound_searches": {"item": "bound_search", "source": "bound_searches", "args": ["document"]},
     "link_urls": {"item": "link_url", "source": "link_urls", "args": ["block"]},
+    "data_urls": {"item": "data_url", "source": "data_urls", "args": ["block"]},
     "header": {"item": "header", "source": "block", "type": "header", "args": ["block"]},
     "toolbar": {"item": "toolbar", "source": "block", "type": "toolbar", "args": ["block"]},
     "filters": {"item": "filters", "source": "block", "type": "filters", "args": ["block"]},
@@ -200,11 +203,10 @@
               "path": "blocks.{block.id}.edit.commit_endpoint",
               "message": "external commit_endpoint of block {block.id!r} requires allow_external_endpoints"}
           ]},
-          {"each": "form", "rules": [
-            {"check": "same_site_url", "args": ["form.endpoint"],
-              "when": {"equals": ["policy.allow_external_endpoints", false], "check": ["safe_url", "form.endpoint"]},
-              "path": "blocks.{block.id}.endpoint",
-              "message": "external form endpoint of block {block.id!r} requires allow_external_endpoints"}
+          {"each": "data_urls", "rules": [
+            {"check": "same_site_url", "args": ["data_url.url"], "when": {"equals": ["policy.allow_external_endpoints", false]},
+              "path": "blocks.{block.id}.{data_url.path}",
+              "message": "external {data_url.path} of block {block.id!r} requires allow_external_endpoints"}
           ]}
         ]}
       ]}

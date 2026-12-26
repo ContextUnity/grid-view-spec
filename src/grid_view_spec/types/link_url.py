@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import unquote
 
 _LINK_SCHEMES = frozenset({"http", "https", "mailto", "tel"})
-# Browsers drop tab and line breaks anywhere in a URL, and leading controls and spaces.
+# Browsers drop tab and line breaks anywhere in a URL, and controls and spaces at both ends.
 _DROPPED = str.maketrans("", "", "\t\r\n")
-_LEADING = "".join(map(chr, range(33)))
+_OUTER = "".join(map(chr, range(33)))
 _SCHEME = re.compile(r"([^/?#:]*):")
+_SITE = re.compile(r"(?:https?:/*|//+)[^/?#]*|[^/?#:]*:|/|", re.IGNORECASE)
 
 
 def _as_browser_reads(url: str) -> str:
-    return url.translate(_DROPPED).lstrip(_LEADING)
+    return url.translate(_DROPPED).strip(_OUTER)
 
 
 def is_safe_link_url(url: str) -> bool:
@@ -21,13 +23,25 @@ def is_safe_link_url(url: str) -> bool:
     return scheme is None or scheme.group(1).lower() in _LINK_SCHEMES
 
 
-def is_same_site_url(url: str) -> bool:
+def url_site(url: str) -> str:
+    """The scheme and host that ``url`` names, ``/`` for a path from the root, or ``""``."""
+    site = _SITE.match(_as_browser_reads(url).replace("\\", "/"))
+    return site[0] if site else ""
+
+
+def dot_parts(url: str) -> list[bool]:
+    """For each part of the path of ``url``, whether it is ``.`` or ``..``."""
+    path = re.split(r"[?#]", _as_browser_reads(url).replace("\\", "/"), maxsplit=1)[0]
+    return [unquote(part) in (".", "..") for part in path.split("/")]
+
+
+def is_same_site_url(value: str) -> bool:
     """Return ``True`` for a URL that stays on the site that serves the page.
 
     Absolute URLs (any scheme) and protocol-relative ones are not: browsers read a backslash
     as a slash, so ``/\\host`` and ``\\\\host`` name another host like ``//host``.
     """
-    text = _as_browser_reads(url).replace("\\", "/")
+    text = _as_browser_reads(value).replace("\\", "/")
     return _SCHEME.match(text) is None and not text.startswith("//")
 
 

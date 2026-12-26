@@ -12,6 +12,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.http import Http404, HttpRequest, HttpResponse
 from django.template import engines
 from django.test import Client, RequestFactory
+from django.urls import path
 from jinja2 import Environment, PackageLoader
 from pytest_django.fixtures import SettingsWrapper
 
@@ -37,12 +38,55 @@ from grid_view_spec.export.registry import (
 )
 from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, XlsxReport, XlsxSheet
 from grid_view_spec.hosts import lazy as shared_lazy
+from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.types.form import GridViewForm
 from grid_view_spec.types.host import GridPrefs, GridViewHost
 from grid_view_spec.types.json import RowDict
+from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
 
 pytestmark = pytest.mark.django_db
+
+
+def _form_page(request: HttpRequest) -> HttpResponse:
+    if request.method == "POST":
+        return HttpResponse("saved")
+    method = "get" if request.GET.get("method") == "get" else "post"
+    form = GridViewForm(id="f", method=method, endpoint=request.GET.get("endpoint", ""))
+    spec = GridViewSpec(
+        id="p", blocks=(form,), layout=GridViewLayout(root=GridViewArea(id="r", blocks=("f",)))
+    )
+    return HttpResponse(render_grid_view_spec(spec, (), host=django_host(request)))
+
+
+urlpatterns = [path("form/", _form_page)]
+
+
+def _csrf_token(client: Client, **query: str) -> str:
+    found = re.search(
+        r'<input type="hidden" name="csrfmiddlewaretoken" value="(\w+)">',
+        client.get("/form/", query).content.decode(),
+    )
+    return found[1] if found else ""
+
+
+@pytest.mark.urls(__name__)
+def test_post_form_on_the_same_site_carries_the_csrf_token_of_its_user(
+    settings: SettingsWrapper,
+) -> None:
+    settings.MIDDLEWARE = ["django.middleware.csrf.CsrfViewMiddleware"]
+    ada, bob = Client(enforce_csrf_checks=True), Client(enforce_csrf_checks=True)
+    token = _csrf_token(ada, endpoint="/form/")
+    _csrf_token(bob)
+
+    assert ada.post("/form/", {"csrfmiddlewaretoken": token}).content == b"saved"
+    assert ada.post("/form/").status_code == 403
+    assert bob.post("/form/", {"csrfmiddlewaretoken": token}).status_code == 403
+    assert "Cookie" in ada.get("/form/")["Vary"]
+    assert _csrf_token(ada, method="get") == ""
+    for endpoint in ("https://evil.example/", "//evil.example/", "/\\evil.example/"):
+        assert _csrf_token(ada, endpoint=endpoint) == ""
 
 
 def test_django_search_helpers_importable() -> None:
@@ -303,10 +347,11 @@ def test_load_lazy_block_rejects_unknown_block_id() -> None:
 
     clear_lazy_page_loaders()
     register_lazy_page_loader("demo", loader)
-    request = RequestFactory().get("/lazy/?page=demo&block_id=missing")
+    request = RequestFactory().get("/lazy/", {"page": "demo", "block_id": "<script>x</script>"})
     response = load_lazy_block(request, host=DjangoGridViewHost(request))
     assert response.status_code == 400
     assert b"unknown block_id" in response.content
+    assert response["Content-Type"] == "text/plain; charset=utf-8"
     clear_lazy_page_loaders()
 
 

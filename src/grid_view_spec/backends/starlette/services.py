@@ -134,12 +134,15 @@ def service_routes(
             return PlainTextResponse(message, 501)
         host = open_host(request)
         await host.load()
-        job = await call_host(entry.builder, host, ctx)
+        try:
+            job = await call_host(entry.builder, host, ctx)
 
-        def built(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
-            return job
+            def built(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+                return job
 
-        file = await run_in_threadpool(write, host, ctx, replace(entry, builder=built))
+            file = await run_in_threadpool(write, host, ctx, replace(entry, builder=built))
+        except ExportTableNotFoundError as exc:
+            return PlainTextResponse(str(exc), 400)
         headers = {"content-disposition": content_disposition(disposition, file.filename)}
         return Response(file.content, media_type=file.content_type, headers=headers)
 
@@ -148,7 +151,9 @@ def service_routes(
             request,
             get_pdf_export,
             lambda host, ctx, entry: pdf_file(
-                *render_pdf_document(host, ctx, entry), backend="weasyprint"
+                *render_pdf_document(host, ctx, entry),
+                backend="weasyprint",
+                url_fetcher=entry.url_fetcher,
             ),
             library="weasyprint",
             extra="pdf",
@@ -156,17 +161,14 @@ def service_routes(
         )
 
     async def export_xlsx(request: Request) -> Response:
-        try:
-            return await export(
-                request,
-                get_xlsx_export,
-                lambda host, ctx, entry: xlsx_file(host, ctx, entry, engine="xlsxwriter"),
-                library="xlsxwriter",
-                extra="xlsx",
-                disposition="attachment",
-            )
-        except ExportTableNotFoundError as exc:
-            return PlainTextResponse(str(exc), 400)
+        return await export(
+            request,
+            get_xlsx_export,
+            lambda host, ctx, entry: xlsx_file(host, ctx, entry, engine="xlsxwriter"),
+            library="xlsxwriter",
+            extra="xlsx",
+            disposition="attachment",
+        )
 
     async def lazy(request: Request) -> Response:
         query = request.query_params

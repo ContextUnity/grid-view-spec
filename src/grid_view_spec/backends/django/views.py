@@ -74,7 +74,7 @@ def load_lazy_block(
     except LazyPageLoaderNotFoundError as exc:
         raise Http404(str(exc)) from exc
     except ValueError as exc:
-        return HttpResponse(str(exc), status=400)
+        return HttpResponse(str(exc), status=400, content_type="text/plain; charset=utf-8")
     return render_lazy_block_response(request, spec, rows, block_id, host=host)
 
 
@@ -90,8 +90,13 @@ def export_pdf(
     host: DjangoGridViewHost | None = None,
 ) -> HttpResponse:
     from django.http import Http404
-    from grid_view_spec.backends.django.pdf_response import pdf_response_from_html
-    from grid_view_spec.export.registry import ExportBuilderNotFoundError, get_pdf_export
+    from grid_view_spec.backends.django.pdf_response import pdf_engine, pdf_response_from_html
+    from grid_view_spec.export.pdf.backends import get_pdf_backend
+    from grid_view_spec.export.registry import (
+        ExportBuilderNotFoundError,
+        ExportTableNotFoundError,
+        get_pdf_export,
+    )
 
     host = host or django_host(request)
     ctx = DjangoExportContext.from_request(request)
@@ -99,8 +104,12 @@ def export_pdf(
         entry = get_pdf_export(ctx.builder_key())
     except ExportBuilderNotFoundError as exc:
         raise Http404(str(exc)) from exc
-    html, filename = render_pdf_document(host, ctx, entry)
-    return pdf_response_from_html(html, filename)
+    get_pdf_backend(pdf_engine())  # an unknown engine fails before the builder runs
+    try:
+        html, filename = render_pdf_document(host, ctx, entry)
+    except ExportTableNotFoundError as exc:
+        return HttpResponse(str(exc), status=400, content_type="text/plain; charset=utf-8")
+    return pdf_response_from_html(html, filename, url_fetcher=entry.url_fetcher)
 
 
 @require_GET

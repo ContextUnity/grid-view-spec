@@ -13,6 +13,7 @@ from grid_view_spec.export.registry import (
     ExportBuilderFn,
     ExportTableNotFoundError,
     GridViewExportJob,
+    NoExportableColumnError,
     PdfExportEntry,
     XlsxExportEntry,
 )
@@ -40,6 +41,7 @@ def build_export_job_payload(
         subtitle=ctx.subtitle,
         table_id=job.table_id or ctx.table_id,
         builder=ctx.builder,
+        title=ctx.title,
     )
     payload = build_export_payload(
         job.spec,
@@ -48,6 +50,12 @@ def build_export_job_payload(
         host=host,
         chart_images=job.chart_images,
     )
+    if payload.resolved is None and export_ctx.table_id:
+        raise ExportTableNotFoundError(f"no simple table {export_ctx.table_id!r} to export")
+    if payload.resolved is not None and not payload.resolved.columns:
+        raise NoExportableColumnError(
+            f"table {payload.resolved.table.id!r} has no exportable column"
+        )
     changes: dict[str, object] = {}
     if job.extra_meta_lines:
         merged = list(payload.meta_lines)

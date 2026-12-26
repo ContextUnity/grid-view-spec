@@ -37,6 +37,7 @@ in wire payloads.
 | `save_grid_prefs(subject_id, grid_id, prefs)` | Persist prefs (optional per host) |
 | `filter_state_from_request(spec)` | Read filter selection from request (no ORM) |
 | `current_subject_id()` | Opaque user/subject id (`user pk`, token subject, …) |
+| `hidden_form_fields()` | Names and values that a `post` form on the same site sends, such as a CSRF token; an empty mapping for none |
 
 **Host rules (renderer):**
 
@@ -62,7 +63,8 @@ Constants for these ids are in `grid_view_spec.hosts` (`ROUTE_GRID_PREFS`, `ROUT
 Django maps these to URL **names** via `GRID_VIEW_SPEC_*` settings. When a route is not mounted,
 `DjangoGridViewHost` and `InMemoryHost` return `/<route id>`. The host of
 `GridView` returns its own routes, and an unknown name is an error.
-`GridViewHostConfig.default_locale` sets the PDF language.
+`GridViewHostConfig.default_locale` sets the PDF language; `DjangoGridViewHost` uses the active Django
+language.
 
 ---
 

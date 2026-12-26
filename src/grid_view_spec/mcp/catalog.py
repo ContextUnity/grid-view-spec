@@ -167,6 +167,10 @@ HOST_PROTOCOL: dict[str, object] = {
                 "anonymous requests"
             ),
         },
+        {
+            "name": "hidden_form_fields",
+            "purpose": "Names and values that a POST form on the same site sends, such as CSRF",
+        },
     ],
     "host_responsibilities": [
         "Rows and KPI/chart values from host page_data only — not from spec layout",

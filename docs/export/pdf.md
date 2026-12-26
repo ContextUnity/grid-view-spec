@@ -14,8 +14,10 @@ HTML and PDF share the same **`GridViewSpec` + rows** from your page loader.
 pip install "grid-view-spec[django,pdf]"
 ```
 
+WeasyPrint 68 is the minimum version.
+
 ```python
-GRID_VIEW_PDF_BACKEND = "weasyprint"  # default
+GRID_VIEW_PDF_BACKEND = "weasyprint"  # default and only engine; another name is a ValueError
 ```
 
 Mount routes — [Django integration](../integration/django.md):
@@ -56,6 +58,7 @@ Builder signature: `(GridViewHost, ExportContextLike) → GridViewExportJob`.
 | `builder` | Returns `GridViewExportJob` |
 | `template` | Jinja template name (default `spec_report.html`) |
 | `filename_fn` | Optional `(host, ctx, payload) → str`; the default is `<builder>_<spec.id>.pdf` |
+| `url_fetcher` | Optional source for images, fonts, and stylesheets — see [Images and stylesheets](#images-and-stylesheets) |
 
 `GridViewExportJob` fields:
 
@@ -82,12 +85,34 @@ register_export_template_dir(Path(__file__).parent / "export_templates")
 register_pdf_export("orders", builder, template="orders_report.html")
 ```
 
+## Images and stylesheets
+
+The PDF loads only `data:` addresses. A local file or an address on a server is left out, because data
+in a row could name a private one. To load your own files, pass a WeasyPrint `url_fetcher`; it serves
+only the builder that you register it with:
+
+```python
+from weasyprint.urls import URLFetcherResponse
+
+def fetch_asset(url):
+    if url != "app:logo":
+        raise ValueError(f"unknown asset {url!r}")
+    return URLFetcherResponse(url, LOGO_PNG, {"Content-Type": "image/png"})
+
+register_pdf_export("orders", builder, template="orders_report.html", url_fetcher=fetch_asset)
+```
+
+Accept only the addresses that you know. `data:` addresses do not reach the function.
+
 ## HTTP handler
 
 Implemented in `grid_view_spec.backends.django.views.export_pdf`:
 
 - Allows 5 requests per 60 seconds for each user and path, then answers `429`
 - Answers `404` for an unknown builder
+- Answers `400` when `table_id` names no simple table, or when every column of the table is hidden or
+  not exportable. Without a `table_id`, a page that has no simple table prints its charts and no rows
+- Uses the `title` query parameter as the report title
 - Returns the PDF with an `inline` disposition through
   `grid_view_spec.backends.django.pdf_response.pdf_response_from_html`
 

@@ -6,6 +6,7 @@ import io
 import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import pytest
 from django.contrib.auth.models import AnonymousUser, User
@@ -19,11 +20,14 @@ from pytest_django.fixtures import SettingsWrapper
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.testclient import TestClient
+from weasyprint.urls import URLFetcherResponse
 
 from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.starlette import GridView, StarletteExportContext, allow_all
 from grid_view_spec.export.context import ExportContextLike
+from grid_view_spec.export.html import register_export_template_dir
 from grid_view_spec.export.payload import GridViewExportPayload
+from grid_view_spec.export.pdf.backends import UrlFetcher, WeasyPrintBackend
 from grid_view_spec.export.registry import (
     GridViewExportJob,
     clear_pdf_exports,
@@ -40,7 +44,7 @@ from grid_view_spec.search.facet_registry import (
 )
 from grid_view_spec.types.content import GridViewTemplate
 from grid_view_spec.types.filters_v2 import GridViewFilter
-from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.host import GridViewHost, GridViewHostConfig
 from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewDataSource, GridViewTable
@@ -100,6 +104,19 @@ def _build_ag_grid(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExpo
     return GridViewExportJob(AG_GRID_ONLY, ())
 
 
+def _build_closed(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+    columns = (
+        GridViewColumn(id="name", label="Name", field="name", hidden=True),
+        GridViewColumn(id="note", label="Note", field="note", exportable=False),
+    )
+    spec = GridViewSpec(id="closed", blocks=(GridViewTable(id="records", columns=columns),))
+    return GridViewExportJob(spec, ({"name": "secret", "note": "secret"},))
+
+
+def _build_lost(_host: GridViewHost, _ctx: ExportContextLike) -> GridViewExportJob:
+    return GridViewExportJob(ORDERS, ({"name": "secret"},), table_id="recrods")
+
+
 def _file_name(_host: GridViewHost, ctx: ExportContextLike, payload: GridViewExportPayload) -> str:
     return f"{ctx.subtitle}-{payload.spec.id}.file"
 
@@ -134,6 +151,10 @@ def _register(asynchronous: bool) -> None:
     register_pdf_export("orders", orders)
     register_pdf_export("named", orders, filename_fn=_file_name)
     register_xlsx_export("orders", orders)
+    register_pdf_export("closed", _build_closed)
+    register_pdf_export("lost", _build_lost)
+    register_xlsx_export("lost", _build_lost)
+    register_xlsx_export("closed", _build_closed)
     register_xlsx_export("named", orders, filename_fn=_file_name)
     register_xlsx_export("ag", ag_grid_async if asynchronous else _build_ag_grid)
     register_lazy_page_loader("orders", load_async if asynchronous else _load_orders)
@@ -190,6 +211,8 @@ SCENARIOS: dict[str, list[Call]] = {
             disposition='attachment; filename="May-orders.file"',
         ),
         Call("/grid/export/xlsx/?builder=ag", 400, has="simple table"),
+        Call("/grid/export/xlsx/?builder=lost", 400, has="no simple table 'recrods'"),
+        Call("/grid/export/xlsx/?builder=closed", 400, has="'records' has no exportable column"),
         Call("/grid/export/xlsx/?builder=orders&fail=1", 500),
         Call("/grid/export/xlsx/?builder=unknown", 404),
         Call("/grid/export/xlsx/", 404),
@@ -209,6 +232,8 @@ SCENARIOS: dict[str, list[Call]] = {
         ),
         Call("/grid/export/pdf/?builder=orders&fail=1", 500),
         Call("/grid/export/pdf/?builder=ag", 404),
+        Call("/grid/export/pdf/?builder=lost", 400, has="no simple table 'recrods'"),
+        Call("/grid/export/pdf/?builder=closed", 400, has="'records' has no exportable column"),
     ],
     "lazy": [
         Call("/grid/lazy/?page=orders", 200, has="&lt;day-1&gt;"),
@@ -373,3 +398,42 @@ def test_every_host_gives_the_same_answers(hosts: None, name: str) -> None:
     _register(asynchronous=True)
     ask = _asgi_client(Starlette())
     assert [ask(call) for call in calls] == expected
+
+
+def test_pdf_has_the_title_language_and_own_source_of_its_request(
+    hosts: None, settings: SettingsWrapper, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings.LANGUAGE_CODE = "uk"
+    (tmp_path / "logo.html").write_text(
+        "{{ language_code }}|{{ title }}<link rel=attachment href=app:logo>"
+    )
+    monkeypatch.setattr("grid_view_spec.export.html._EXTRA_TEMPLATE_DIRS", [])
+    register_export_template_dir(str(tmp_path))
+    pages: list[str] = []
+    render = WeasyPrintBackend.render_html
+
+    def spy(self: WeasyPrintBackend, html: str, *, url_fetcher: UrlFetcher | None = None) -> bytes:
+        pages.append(html.partition("<")[0])
+        return render(self, html, url_fetcher=url_fetcher)
+
+    monkeypatch.setattr(WeasyPrintBackend, "render_html", spy)
+    asked: list[str] = []
+
+    def source(url: str) -> URLFetcherResponse:
+        asked.append(url)
+        return URLFetcherResponse(url, "logo", {"Content-Type": "text/plain"})
+
+    register_pdf_export("own", _build_orders, template="logo.html", url_fetcher=source)
+    register_pdf_export("other", _build_orders, template="logo.html")
+    app = Starlette()
+    grid_host = GridViewHostConfig(default_locale="uk")
+    GridView(app, guard=allow_all, config=grid_host)
+    for client in (Client(), TestClient(app)):
+        for builder, count in (("own", 1), ("other", 0)):
+            asked.clear()
+            pages.clear()
+            url = f"/grid/export/pdf/?builder={builder}"
+            assert b"/EmbeddedFile" in client.get(f"{url}&title=May").content or not count
+            assert asked == ["app:logo"] * count
+            client.get(url)
+            assert pages == ["uk|May", "uk|orders"]

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.payload import GridViewExportPayload
+from grid_view_spec.export.pdf.backends import UrlFetcher
 from grid_view_spec.export.xlsx import XlsxReport
 from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.json import RowDict
@@ -42,6 +43,7 @@ class PdfExportEntry:
     builder: PdfBuilderFn
     template: str = "spec_report.html"
     filename_fn: PdfFilenameFn | None = None
+    url_fetcher: UrlFetcher | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,17 +64,23 @@ class ExportTableNotFoundError(ValueError):
     """Raised when a spec has no simple table to write into a workbook."""
 
 
+class NoExportableColumnError(ExportTableNotFoundError):
+    """Raised when every column of the export table is hidden or not exportable."""
+
+
 def register_pdf_export(
     name: str,
     builder: PdfBuilderFn,
     *,
     template: str = "spec_report.html",
     filename_fn: PdfFilenameFn | None = None,
+    url_fetcher: UrlFetcher | None = None,
 ) -> None:
     _PDF[name] = PdfExportEntry(
         builder=builder,
         template=template,
         filename_fn=filename_fn,
+        url_fetcher=url_fetcher,
     )
 
 

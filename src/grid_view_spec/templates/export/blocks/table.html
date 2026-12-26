@@ -36,25 +36,6 @@
   </tfoot>
   {% endif %}
 </table>
-{% elif has_table_fallback and fallback_rows %}
-<table class="data-table">
-  <thead>
-    <tr>
-      {% for key in fallback_rows[0].keys() %}
-      <th>{{ key }}</th>
-      {% endfor %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for row in fallback_rows %}
-    <tr>
-      {% for key, val in row.items() %}
-      <td>{{ val }}</td>
-      {% endfor %}
-    </tr>
-    {% endfor %}
-  </tbody>
-</table>
 {% elif table and table.empty_message %}
 <p class="empty">{{ table.empty_message }}</p>
 {% endif %}

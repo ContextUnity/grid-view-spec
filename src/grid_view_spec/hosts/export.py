@@ -9,7 +9,7 @@ from typing import Generic, Self, TypeVar
 from urllib.parse import quote
 
 from grid_view_spec.export.context import ExportContextLike, normalize_query_params
-from grid_view_spec.export.pdf.backends import get_pdf_backend
+from grid_view_spec.export.pdf.backends import UrlFetcher, get_pdf_backend
 from grid_view_spec.export.pipeline import (
     default_pdf_filename,
     default_xlsx_filename,
@@ -17,7 +17,7 @@ from grid_view_spec.export.pipeline import (
     render_xlsx_report,
 )
 from grid_view_spec.export.registry import PdfExportEntry, XlsxExportEntry
-from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, render_xlsx_workbook
+from grid_view_spec.export.xlsx import XLSX_CONTENT_TYPE, get_xlsx_backend, render_xlsx_workbook
 from grid_view_spec.types.export_context import EXPORT_COLS_PARAM, ExportRequestContext
 from grid_view_spec.types.host import GridViewHost
 
@@ -112,14 +112,19 @@ def render_pdf_document(
     return html, (entry.filename_fn or default_pdf_filename)(host, ctx, payload)
 
 
-def pdf_file(html: str, filename: str, *, backend: str) -> ExportFile:
-    return ExportFile(get_pdf_backend(backend).render_html(html), "application/pdf", filename)
+def pdf_file(
+    html: str, filename: str, *, backend: str, url_fetcher: UrlFetcher | None = None
+) -> ExportFile:
+    """Write the PDF; only ``url_fetcher`` of the registered entry loads more than ``data:``."""
+    content = get_pdf_backend(backend).render_html(html, url_fetcher=url_fetcher)
+    return ExportFile(content, "application/pdf", filename)
 
 
 def xlsx_file(
     host: GridViewHost, ctx: ExportContextLike, entry: XlsxExportEntry, *, engine: str
 ) -> ExportFile:
     """Run an XLSX builder; ``ExportTableNotFoundError`` means the spec has no simple table."""
+    get_xlsx_backend(engine)  # an unknown engine fails before the builder runs
     report, payload = render_xlsx_report(host, ctx, entry)
     filename = (entry.filename_fn or default_xlsx_filename)(host, ctx, payload)
     return ExportFile(render_xlsx_workbook(report, engine=engine), XLSX_CONTENT_TYPE, filename)

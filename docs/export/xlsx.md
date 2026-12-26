@@ -36,7 +36,8 @@ The pipeline resolves the target `GridViewTable`, applies the search, column fil
 export column selection from the query string, and builds an `XlsxReport`. The table must use
 `backend="simple"`; without one the pipeline raises
 `grid_view_spec.export.registry.ExportTableNotFoundError` (a `ValueError`), which the Django view
-answers with HTTP 400. For AG Grid pages see
+answers with HTTP 400. A table whose columns are all hidden or not exportable gives the same answer
+(`NoExportableColumnError`, a subclass). For AG Grid pages see
 [AG Grid export](page-pattern.md#ag-grid-export).
 
 The response is an attachment named `<builder>_<spec.id>.xlsx`. Pass
@@ -70,7 +71,7 @@ string longer than 32767 characters is truncated to the Excel cell limit.
 ## Engine
 
 ```python
-GRID_VIEW_XLSX_ENGINE = "xlsxwriter"  # default; or "openpyxl"
+GRID_VIEW_XLSX_ENGINE = "xlsxwriter"  # default; or "openpyxl"; another name is a ValueError
 ```
 
 ## Related

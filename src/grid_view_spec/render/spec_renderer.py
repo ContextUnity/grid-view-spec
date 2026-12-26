@@ -54,7 +54,6 @@ from grid_view_spec.render.request_state import (
     table_rows_for_render,
 )
 from grid_view_spec.render.row_template import (
-    interpolate_row_fields,
     row_action_params_json,
     row_link_url,
 )
@@ -141,11 +140,9 @@ def build_render_context(
                 extra = table_column_settings_render_extra(block)
             elif block.settings is not None:
                 render_block = replace(block, settings=None)
+            # The computed values win: ``extra`` must not name a commit address that no rule checks.
             edit_json = table_edit_config_json(block)
-            if edit_json:
-                extra = {**extra, "edit_config_json": edit_json}
-            if block.extra:
-                extra = {**extra, **block.extra}
+            extra = {**block.extra, **extra, "edit_config_json": edit_json}
             if block.backend == "ag_grid":
                 presets, searches = _saved_preferences_for_grid(host, block_id)
                 extra = {
@@ -379,7 +376,6 @@ def render_grid_view_spec(
             gridview_table_num_pages=gridview_table_num_pages,
             gridview_table_page_range=gridview_table_page_range,
             gridview_table_page_window=gridview_table_page_window,
-            interpolate_row=interpolate_row_fields,
             row_link_url=row_link_url,
             row_action_params_json=row_action_params_json,
             column_filter_wire=column_filter_wire,

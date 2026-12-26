@@ -116,7 +116,9 @@ def render_xlsx_workbook(report: XlsxReport, *, engine: str = "xlsxwriter") -> b
 def get_xlsx_backend(name: str = "xlsxwriter") -> XlsxBackend:
     if name == "openpyxl":
         return OpenpyxlBackend()
-    return XlsxWriterBackend()
+    if name == "xlsxwriter":
+        return XlsxWriterBackend()
+    raise ValueError(f"unknown XLSX engine {name!r}; known engines: xlsxwriter, openpyxl")
 
 
 def _write_cell(
@@ -157,6 +159,15 @@ class XlsxWriterBackend(XlsxBackend):
         ws = workbook.add_worksheet(name)
         row_idx = 0
 
+        for merge in sheet_def.merges:  # before the cells, because it writes "" over them
+            ws.merge_range(
+                merge.first_row,
+                merge.first_col,
+                merge.last_row,
+                merge.last_col,
+                "",
+            )
+
         for title_row in sheet_def.title_rows:
             for col_idx, value in enumerate(title_row):
                 _write_cell(ws, row_idx, col_idx, value, title_fmt)
@@ -179,15 +190,6 @@ class XlsxWriterBackend(XlsxBackend):
             for col_idx, value in enumerate(footer_row):
                 _write_cell(ws, row_idx, col_idx, value, footer_fmt)
             row_idx += 1
-
-        for merge in sheet_def.merges:
-            ws.merge_range(
-                merge.first_row,
-                merge.first_col,
-                merge.last_row,
-                merge.last_col,
-                "",
-            )
 
         for col_width in sheet_def.col_widths:
             ws.set_column(col_width.col, col_width.col, col_width.width)

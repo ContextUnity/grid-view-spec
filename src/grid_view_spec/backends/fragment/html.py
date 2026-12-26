@@ -12,7 +12,6 @@ from grid_view_spec.render.column_settings import column_filter_wire
 from grid_view_spec.render.context import GridViewRenderContext
 from grid_view_spec.render.jinja import grid_view_jinja_env, template_dir_exists
 from grid_view_spec.render.row_template import (
-    interpolate_row_fields,
     row_action_params_json,
     row_link_url,
 )
@@ -78,7 +77,6 @@ def render_block_fragment(
         gridview_table_num_pages=gridview_table_num_pages,
         gridview_table_page_range=gridview_table_page_range,
         gridview_table_page_window=gridview_table_page_window,
-        interpolate_row=interpolate_row_fields,
         row_link_url=row_link_url,
         row_action_params_json=row_action_params_json,
         column_filter_wire=column_filter_wire,

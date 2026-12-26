@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from django.utils.translation import gettext
+from django.utils.translation import get_language, gettext
 from grid_view_spec.types.host import (
     GridPrefs,
     GridViewHost,
@@ -24,7 +25,9 @@ class DjangoGridViewHost(GridViewHost):
 
     def __init__(self, request: HttpRequest, *, config: GridViewHostConfig | None = None) -> None:
         self.request = request
-        self.config = config or GridViewHostConfig()
+        config = config or GridViewHostConfig()
+        # ``translate`` answers in the active language, so an export must name that language.
+        self.config = replace(config, default_locale=get_language() or config.default_locale)
 
     def translate(self, key: str, /) -> str:
         return str(gettext(key))
@@ -87,3 +90,8 @@ class DjangoGridViewHost(GridViewHost):
             return None
         pk = getattr(user, "pk", None)
         return str(pk) if pk is not None else None
+
+    def hidden_form_fields(self) -> Mapping[str, str]:
+        from django.middleware.csrf import get_token
+
+        return {"csrfmiddlewaretoken": get_token(self.request)}

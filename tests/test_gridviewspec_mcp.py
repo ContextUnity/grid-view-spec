@@ -280,6 +280,7 @@ def test_gridview_catalog_exposes_host_integration() -> None:
     method_names = [_obj(item)["name"] for item in methods]
     assert "get_grid_prefs" in method_names
     assert "save_grid_prefs" in method_names
+    assert "hidden_form_fields" in method_names
     http_routes = _obj(data["http_routes"])
     django_defaults = _obj(http_routes["django_defaults"])
     included = _list(django_defaults["included_routes"])

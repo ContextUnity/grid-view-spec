@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import http.server
 import io
+import re
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
 
 import pytest
+from weasyprint.urls import URLFetcherResponse
 
 from grid_view_spec.export.columns import (
     ResolvedExportTable,
@@ -14,11 +21,14 @@ from grid_view_spec.export.columns import (
 from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.meta import build_export_meta_lines
 from grid_view_spec.export.payload import build_export_payload
+from grid_view_spec.export.pdf.backends import get_pdf_backend
 from grid_view_spec.export.pipeline import render_pdf_html, render_xlsx_report
 from grid_view_spec.export.print import grid_table_print_context
 from grid_view_spec.export.registry import (
     ExportTableNotFoundError,
     GridViewExportJob,
+    PdfExportEntry,
+    XlsxExportEntry,
     clear_pdf_exports,
     clear_xlsx_exports,
     get_pdf_export,
@@ -26,12 +36,20 @@ from grid_view_spec.export.registry import (
     register_pdf_export,
     register_xlsx_export,
 )
-from grid_view_spec.export.xlsx import XlsxCell, XlsxReport, XlsxSheet, render_xlsx_workbook
+from grid_view_spec.export.xlsx import (
+    XlsxCell,
+    XlsxMergeRange,
+    XlsxReport,
+    XlsxSheet,
+    render_xlsx_workbook,
+)
+from grid_view_spec.hosts.export import xlsx_file
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilters, GridViewFilterState
 from grid_view_spec.types.header import GridViewHeader
 from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.json import RowDict
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
@@ -43,6 +61,12 @@ from grid_view_spec.types.table_v2 import (
 from grid_view_spec.types.toolbar import GridViewSearch, GridViewToolbar
 
 pytest.importorskip("jinja2")
+
+
+PIXEL = (
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk"
+    "+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+)
 
 
 def _translation_host() -> InMemoryHost:
@@ -302,6 +326,74 @@ def test_xlsx_strings_stay_text_and_other_values_keep_their_type(engine: str) ->
     assert not any(cell.hyperlink for cell in cells)
 
 
+@pytest.mark.parametrize("engine", ["xlsxwriter", "openpyxl"])
+def test_xlsx_merged_cell_keeps_its_text(engine: str) -> None:
+    openpyxl = pytest.importorskip("openpyxl")
+    pytest.importorskip(engine)
+    sheet = XlsxSheet(
+        name="Data",
+        header_rows=(("Group", "", "Other"),),
+        data_rows=(("a", "b", "c"),),
+        merges=[XlsxMergeRange(0, 0, 0, 1)],
+    )
+    payload = render_xlsx_workbook(XlsxReport(sheets=[sheet]), engine=engine)
+    worksheet = openpyxl.load_workbook(io.BytesIO(payload))["Data"]
+    assert [str(cells) for cells in worksheet.merged_cells.ranges] == ["A1:B1"]
+    assert [[cell.value or None for cell in row] for row in worksheet.iter_rows()] == [
+        ["Group", None, "Other"],
+        ["a", "b", "c"],
+    ]
+
+
+def test_unknown_engine_is_an_error_that_names_the_known_ones() -> None:
+    with pytest.raises(ValueError, match="'chrome'; known engines: weasyprint"):
+        get_pdf_backend("chrome")
+
+    def builder(host: GridViewHost, export_ctx: ExportContextLike) -> GridViewExportJob:
+        raise AssertionError("the engine is checked before the builder runs")
+
+    with pytest.raises(ValueError, match="'excel'; known engines: xlsxwriter, openpyxl"):
+        xlsx_file(InMemoryHost(), ExportRequestContext(), XlsxExportEntry(builder), engine="excel")
+
+
+def test_pdf_loads_only_data_addresses_and_the_source_of_the_project(tmp_path: Path) -> None:
+    seen: list[str] = []
+
+    class Listener(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            seen.append(self.path)
+            self.send_error(404)
+
+    (tmp_path / "secret.txt").write_text("secret")
+    local = (tmp_path / "secret.txt").as_uri()
+    backend = get_pdf_backend()
+    with http.server.HTTPServer(("127.0.0.1", 0), Listener) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        site = f"http://127.0.0.1:{server.server_port}"
+        html = (
+            f"<style>@import '{site}/style.css';</style>"
+            f'<link rel="attachment" href="{local}"><img src="{site}/image.png">'
+            f'<object data="{site}/object"></object><img src="{PIXEL}">'
+        )
+        pdf = backend.render_html(html)
+        server.shutdown()
+    assert seen == []
+    assert pdf.startswith(b"%PDF") and b"/EmbeddedFile" not in pdf
+    assert b"/Subtype /Image" in pdf
+
+    asked: list[str] = []
+
+    def fetcher(url: str) -> URLFetcherResponse:
+        asked.append(url)
+        return URLFetcherResponse(url, "from the project", {"Content-Type": "text/plain"})
+
+    pdf = backend.render_html(
+        f'<link rel="attachment" href="app:logo"><img src="{PIXEL}">', url_fetcher=fetcher
+    )
+    assert asked == ["app:logo"]
+    assert b"/EmbeddedFile" in pdf and b"/Subtype /Image" in pdf
+
+
 def test_spec_xlsx_pipeline_replays_filter_meta_lines() -> None:
     spec = _export_spec()
     host = _translation_host()
@@ -358,25 +450,35 @@ def test_print_context_builds_grouped_header_rows() -> None:
     assert print_ctx["header_rows"][1][0]["label"] == "A"
 
 
-def test_render_xlsx_report_requires_resolved_simple_table() -> None:
-    spec = GridViewSpec(
-        id="no-table",
-        blocks=(GridViewHeader(id="page_header", title="Only header"),),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("page_header",))),
+@pytest.mark.parametrize("backend", ["ag_grid", "simple"])
+def test_export_without_a_printable_table_never_shows_raw_rows(
+    backend: Literal["ag_grid", "simple"],
+) -> None:
+    columns = (
+        GridViewColumn(id="open", label="Open", field="open"),
+        GridViewColumn(id="hidden", label="Hidden", field="hidden", hidden=True),
+        GridViewColumn(id="closed", label="Closed", field="closed", exportable=False),
     )
-    host = InMemoryHost()
-    ctx = ExportRequestContext(table_id="missing")
+    spec = GridViewSpec(id="p", blocks=(GridViewTable(id="t", backend=backend, columns=columns),))
+    row: RowDict = {key: f"raw-{key}" for key in ("open", "hidden", "closed", "unnamed", "__k__")}
+    host, ctx = InMemoryHost(), ExportRequestContext()
 
-    def builder(host: GridViewHost, export_ctx: ExportContextLike) -> GridViewExportJob:
-        _ = host
-        _ = export_ctx
-        return GridViewExportJob(spec=spec, rows=(), table_id="missing")
+    def job(table_id: str) -> Callable[[GridViewHost, ExportContextLike], GridViewExportJob]:
+        return lambda _host, _ctx: GridViewExportJob(
+            spec, (row,), table_id=table_id, chart_images=("chart",)
+        )
 
-    clear_xlsx_exports()
-    register_xlsx_export("empty", builder)
-    with pytest.raises(ExportTableNotFoundError, match="resolved simple table block"):
-        render_xlsx_report(host, ctx, get_xlsx_export("empty"))
-    clear_xlsx_exports()
+    with pytest.raises(ExportTableNotFoundError, match="no simple table 'typo'"):
+        render_pdf_html(host, ctx, PdfExportEntry(job("typo")))
+    with pytest.raises(ExportTableNotFoundError, match="no simple table 'typo'"):
+        render_xlsx_report(host, ctx, XlsxExportEntry(job("typo")))
+
+    html, _ = render_pdf_html(host, ctx, PdfExportEntry(job("")))
+    assert re.findall(r"raw-\w+", html) == (["raw-open"] if backend == "simple" else [])
+    assert "base64,chart" in html
+    if backend == "ag_grid":
+        with pytest.raises(ExportTableNotFoundError, match="resolved simple table block"):
+            render_xlsx_report(host, ctx, XlsxExportEntry(job("")))
 
 
 def test_build_export_payload_resolves_simple_table_block() -> None:

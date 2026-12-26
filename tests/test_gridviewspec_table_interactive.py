@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import re
+from html import unescape
 
 import pytest
 
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
-from grid_view_spec.render.row_template import interpolate_row_fields, row_link_url
+from grid_view_spec.render.row_template import interpolate_row_fields
 from grid_view_spec.render.table_edit import table_edit_config_json
 from grid_view_spec.types.actions import (
     GridViewButtonAction,
@@ -16,6 +18,7 @@ from grid_view_spec.types.actions import (
     GridViewLinkAction,
     GridViewSelectOption,
 )
+from grid_view_spec.types.json import JsonValue
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import (
@@ -27,15 +30,98 @@ from grid_view_spec.types.table_v2 import (
 from grid_view_spec.validate import validate_spec
 
 
+def _row_action_spec(
+    action: GridViewLinkAction | GridViewButtonAction, row: dict[str, JsonValue]
+) -> GridViewSpec:
+    table = GridViewTable(
+        id="t",
+        columns=(GridViewColumn(id="a", label="A", field="a"),),
+        rows=(row,),
+        row_action=action,
+    )
+    layout = GridViewLayout(root=GridViewArea(id="r", blocks=("t",)))
+    return GridViewSpec(id="p", blocks=(table,), layout=layout)
+
+
 def test_interpolate_row_fields_replaces_placeholders() -> None:
     row = {"id": 42, "name": "Ada"}
     assert interpolate_row_fields("/doctors/{id}/", row) == "/doctors/42/"
     assert interpolate_row_fields("/x/{missing}/", row) == "/x/{missing}/"
 
 
-def test_row_link_url_from_row_action_href() -> None:
-    row = {"id": 7}
-    assert row_link_url("/doctors/{id}/", row) == "/doctors/7/"
+_HARD = "a/b?c#d&e=f% {b}"
+_HARD_PART = "a%2Fb%3Fc%23d%26e%3Df%25%20%7Bb%7D"
+
+
+@pytest.mark.parametrize(
+    ("href", "a", "b", "url"),
+    [
+        ("/doctors/{a}/", 7, "", "/doctors/7/"),
+        ("/items/{a}", _HARD, "expanded", f"/items/{_HARD_PART}"),
+        ("/items/?q={a}&tab={b}", _HARD, "x&y", f"/items/?q={_HARD_PART}&tab=x%26y"),
+        ("/items/{a}/", None, "", "/items//"),
+        ("/items/{gone}/", "x", "", "/items/{gone}/"),
+        ("https://partner.example/{a}", "/x", "", "https://partner.example/%2Fx"),
+        ("//partner.example/{a}", "x", "", "//partner.example/x"),
+        ("mailto:{a}", "ada@example.org", "", "mailto:ada%40example.org"),
+        ("../{a}", "x", "", "../x"),
+        # A lone field holds a complete path of the same site.
+        ("{a}", "/orders/7/?tab=a&b=1#top", "", "/orders/7/?tab=a&b=1#top"),
+        ("{a}", "https://evil.example/", "", ""),
+        ("{a}", "//evil.example/", "", ""),
+        ("{a}", "/\\evil.example/", "", ""),
+        ("{a}", "javascript:alert(1)", "", ""),
+        ("{a}", "/orders\n/7", "", ""),
+        ("{a}", None, "", ""),
+        # The finished address leaves the site, takes its host from the row, or climbs the path.
+        ("/{a}", "/evil.example", "", "/%2Fevil.example"),
+        ("/{a}", "", "", "/"),
+        ("/{a}/{b}", "", "evil.example", ""),
+        ("{a}/{b}", "", "evil.example", ""),
+        ("https://{a}/", "evil.example", "", ""),
+        ("https://{a}.example/", "x", "", ""),
+        ("https://partner.example{a}", ".evil.example", "", ""),
+        ("https://partner.example{a}", "x", "", ""),
+        ("{a}://partner.example/", "ftp", "", ""),
+        ("/items/{a}/edit", "..", "", ""),
+        ("/items/{a}", ".", "", ""),
+        ("{a} ", "..", "", ""),
+        (" {a}", "..", "", ""),
+        (" /items/{a} ", "x", "", " /items/x "),
+        ("/items/{a}{b}/edit", ".", ".", ""),
+        ("/items/%2e{a}/edit", ".", "", ""),
+        ("/items/?path={a}", "..", "", "/items/?path=.."),
+    ],
+)
+def test_row_link_stays_on_its_site_and_keeps_its_parts(
+    href: str, a: JsonValue, b: str, url: str
+) -> None:
+    spec = _row_action_spec(GridViewLinkAction(id="open", label="", href=href), {"a": a, "b": b})
+    html = render_grid_view_spec(spec, (), host=InMemoryHost())
+    found = re.search(r'data-cm-row-url="([^"]*)"', html)
+    assert (unescape(found[1]) if found else "") == url
+    assert 'data-cm-row-url=""' not in html
+
+
+def test_row_action_params_are_plain_text_filled_once() -> None:
+    action = GridViewButtonAction(id="b", action="open", params={"q": "{a}/{b}", "n": 1})
+    spec = _row_action_spec(action, {"a": "{b}&", "b": "x"})
+    html = render_grid_view_spec(spec, (), host=InMemoryHost())
+    found = re.search(r'data-cm-row-params="([^"]*)"', html)
+    assert found is not None and json.loads(unescape(found[1])) == {"q": "{b}&/x", "n": 1}
+
+
+def test_extra_cannot_name_an_unchecked_commit_address() -> None:
+    config = '{"commitEndpoint": "https://evil.example/"}'
+    table = GridViewTable(
+        id="t",
+        columns=(GridViewColumn(id="a", label="A", field="a"),),
+        extra={"edit_config_json": config},
+    )
+    spec = GridViewSpec(
+        id="p", blocks=(table,), layout=GridViewLayout(root=GridViewArea(id="r", blocks=("t",)))
+    )
+    assert "evil.example" not in render_grid_view_spec(spec, (), host=InMemoryHost())
 
 
 def test_table_edit_config_json_serializes_editable_columns() -> None:

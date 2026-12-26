@@ -3,7 +3,7 @@
 ## GridViewForm
 
 Declarative forms with typed native controls, localized values, server errors, and optional host widget
-slots. The package renders the complete semantic form; the host owns CSRF, validation, persistence, and any
+slots. The package renders the complete semantic form; the host owns validation, persistence, and any
 enhancement mounted beside a native control.
 
 ```python
@@ -33,8 +33,10 @@ GridViewForm(
 Wire input may name only a same-site `endpoint` unless
 [`allow_external_endpoints`](../spec/validation.md#policy) is set.
 
-The rendered form contains no CSRF token. A Django host adds the `X-CSRFToken` header in its own request
-code, or renders the form inside a host template that supplies the token.
+A `post` form with a same-site `endpoint` contains the hidden inputs from the host's
+[`hidden_form_fields()`](../integration/host-contract.md#gridviewhost-protocol). `DjangoGridViewHost` gives
+the CSRF token of the request; the other hosts give nothing. A form with another method or another site
+never gets them. Do not cache the HTML of such a form for more than one user.
 
 | Concept | Rule |
 |---------|------|
@@ -63,7 +65,7 @@ field. The package does not hide the field; a host script reads these attributes
 
 When any field has `type="file"`, including a field inside a fieldset, the renderer sets
 `enctype="multipart/form-data"` on the form. The host receives the upload in
-`request.FILES`; it remains responsible for authentication, CSRF, size and content checks,
+`request.FILES`; it remains responsible for authentication, the CSRF check, size and content checks,
 storage, and processing. Rendering a file control does not persist the upload.
 
 ```python

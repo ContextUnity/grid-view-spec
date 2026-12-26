@@ -21,6 +21,8 @@ owners:
 - docs/
 - README.md
 - .agents/skills/
+- typings/weasyprint/
+- src/grid_view_spec/templates/export/
 invariants:
 - 'INV-HOST-SAME-CONTRACT: Django and ASGI hosts have the same rules for access, file names, URLs, and errors. A difference is written down with its reason.'
 - 'INV-DATA-ROUTES-CLOSED: Export, lazy-block, and filter-dictionary routes answer 403 until the host names a guard or opens them explicitly.'
@@ -97,15 +99,18 @@ hosts. This milestone gives both the same contract.
 
 | Consumer | What changes |
 |---|---|
-| nszu | names a guard; `save_grid_settings` goes away |
-| contextunity-ext-commerce | names a guard; imports `column_filter_dictionary`; its facet source passes unknown fields on (`get(field, field)`) and must declare its fields |
+| nszu | names a guard; `save_grid_settings` goes away; its own URL list and the `api_*` names in `reverse()` and templates change to the package namespace; `GRID_VIEW_PDF_BACKEND` and the `*_URL` settings are renamed or removed; the medical-records export sends `endRow=500000` through `parse_infinite_params` and must read its rows without the request parser |
+| contextunity-ext-commerce | names a guard; imports `column_filter_dictionary`; its facet source passes unknown fields on (`get(field, field)`) and must declare its fields; `api_column_filter_dictionary` changes to the package namespace |
 | traverse-pim, pegasus | mounted routes need a guard |
+| contextunity-erp | mounts the package routes in its test settings; needs a guard |
+| ContextUnity Forge | gives its store and guard to `GridView` and deletes its own preference route, which calls `save_grid_prefs` with the old arguments |
 | demo | opens its routes explicitly |
 
 ## Scope boundaries
 
 - The database search is rewritten in GV-307; this milestone does not change its functions.
-- The preference route needs no guard: it reads and writes only the values of the current user.
+- A named guard decides on every package route, the preference route included, on every host. Without a
+  guard only the preference route is open: it reads and writes only the values of the current user.
 
 ## Tasks in this milestone
 
@@ -113,11 +118,12 @@ hosts. This milestone gives both the same contract.
 
 Edge cases:
 
-- a template that is only `{field}` may hold a complete address of the same site -> the link works
+- a template that is only `{field}` may hold a complete path of the same site -> the link works
 - a field inside a longer template, such as `/items/{id}` -> its value is encoded as one part
 - a PDF template names a local file or another server -> it is not loaded, unless the project allows that source
 - an unknown PDF or XLSX engine -> an error that names the known ones
 - no column is exportable -> a clear error and no file
+- a PDF is asked for a table that cannot be printed -> a clear error; hidden and non-exportable columns are never printed
 
 ```yaml
 task_ref: safe-rendering-and-exports
@@ -131,8 +137,22 @@ scope:
 - src/grid_view_spec/validate/**
 - schema/**
 - src/grid_view_spec/templates/grid_view/spec/**
+- src/grid_view_spec/hosts/export.py
+- src/grid_view_spec/hosts/memory.py
+- typings/weasyprint/**
+- src/grid_view_spec/templates/export/**
+- src/grid_view_spec/backends/django/host.py
+- src/grid_view_spec/backends/django/views.py
+- src/grid_view_spec/backends/django/pdf_response.py
+- src/grid_view_spec/backends/starlette/services.py
+- src/grid_view_spec/backends/fragment/html.py
+- src/grid_view_spec/mcp/catalog.py
 - tests/**
 - docs/export/**
+- docs/spec/**
+- docs/blocks/**
+- docs/llm/**
+- docs/integration/host-contract.md
 depends_on: []
 ```
 
@@ -159,6 +179,7 @@ scope:
 - demo/**
 - docs/integration/**
 - docs/filtering/**
+- docs/llm/**
 depends_on:
 - safe-rendering-and-exports
 ```
@@ -168,7 +189,8 @@ depends_on:
 Edge cases:
 
 - a preference body is too large -> 413 on every host; a too long grid id or a lone surrogate -> 400
-- two tabs save different preferences at the same time -> both are kept
+- one tab saves column presets while another saves searches -> both are kept
+- two saves of the same part -> the later one wins
 - an anonymous visitor -> the limit uses the session if there is one, else the client address; behind a proxy the
   project names its own key function, because the package cannot trust a header that a client can set
 - spaces around `builder`, or parallel requests -> one counter, correctly counted
@@ -183,9 +205,13 @@ scope:
 - src/grid_view_spec/backends/**
 - src/grid_view_spec/render/**
 - src/grid_view_spec/templates/grid_view/spec/**
+- src/grid_view_spec/types/host.py
+- src/grid_view_spec/mcp/catalog.py
 - tests/**
 - docs/integration/**
 - docs/export/**
+- docs/persistence/**
+- docs/llm/**
 depends_on:
 - guarded-data-routes
 ```

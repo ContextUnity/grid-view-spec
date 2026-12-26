@@ -10,6 +10,7 @@ from grid_view_spec.export.context import ExportContextLike
 from grid_view_spec.export.html import spec_to_html
 from grid_view_spec.export.payload import GridViewExportPayload, build_export_payload
 from grid_view_spec.export.registry import (
+    DEFAULT_PDF_TEMPLATE,
     ExportBuilderFn,
     ExportTableNotFoundError,
     GridViewExportJob,
@@ -88,6 +89,13 @@ def render_pdf_html(
         ctx,
         job,
     )
+    has_content = payload.table is not None or payload.chart_images or job.extra_meta_lines
+    if entry.template == DEFAULT_PDF_TEMPLATE and payload.rows and not has_content:
+        raise ExportTableNotFoundError(
+            f"spec {payload.spec.id!r} has rows but no simple table to print them; "
+            "give the builder a copy of the AG Grid table with backend='simple'. "
+            "Charts need the static-charts extra"
+        )
     html = spec_to_html(
         payload,
         host=host,

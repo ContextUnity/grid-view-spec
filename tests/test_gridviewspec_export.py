@@ -588,6 +588,11 @@ def test_export_without_a_printable_table_never_shows_raw_rows(
     if backend == "ag_grid":
         with pytest.raises(ExportTableNotFoundError, match="resolved simple table block"):
             render_xlsx_report(host, ctx, XlsxExportEntry(job("")))
+        # A report without the rows of the page would look complete.
+        with pytest.raises(ExportTableNotFoundError, match="rows but no simple table"):
+            render_pdf_html(
+                host, ctx, PdfExportEntry(lambda _host, _ctx: GridViewExportJob(spec, (row,)))
+            )
 
 
 def test_build_export_payload_resolves_simple_table_block() -> None:

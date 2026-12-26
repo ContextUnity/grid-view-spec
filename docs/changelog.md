@@ -73,6 +73,9 @@ doc_type: guide
 - An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
 - `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
 - `types.ag_grid` (`AgGridPageSpec`, `AgGridColumnSpec`), `resolve_export_columns`, and `parse_active_col_ids` are gone → `export.columns.resolve_export_column_ids(table, ids)`, which reads the columns of the spec.
+- A PDF prints rows only through a simple table: for an AG Grid page give the builder `replace(table, backend="simple", datasource=None)`. Rows without such a table and without a chart answer `400`.
+- The export applies the search, filters, and sort of the address to the rows of a builder. Rows that the project has already searched need `search.RowPage(rows, len(rows))`.
+- `render_pdf_html` is no longer in `backends.django.views` → `grid_view_spec.export`.
 - A hidden column goes into a file when the user has made it visible: set `exportable=False` on a column that must never be exported.
 - New dependency: `pyuca`.
 

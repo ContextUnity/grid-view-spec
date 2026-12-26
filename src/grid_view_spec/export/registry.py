@@ -23,6 +23,9 @@ XlsxBuilderFn = ExportBuilderFn
 XlsxFilenameFn = Callable[[GridViewHost, ExportContextLike, GridViewExportPayload], str]
 
 
+DEFAULT_PDF_TEMPLATE = "spec_report.html"
+
+
 @dataclass(frozen=True, slots=True)
 class GridViewExportJob:
     """Builder output — canonical export input before resolution."""
@@ -41,7 +44,7 @@ class GridViewExportJob:
 @dataclass(frozen=True, slots=True)
 class PdfExportEntry:
     builder: PdfBuilderFn
-    template: str = "spec_report.html"
+    template: str = DEFAULT_PDF_TEMPLATE
     filename_fn: PdfFilenameFn | None = None
     url_fetcher: UrlFetcher | None = None
 
@@ -72,7 +75,7 @@ def register_pdf_export(
     name: str,
     builder: PdfBuilderFn,
     *,
-    template: str = "spec_report.html",
+    template: str = DEFAULT_PDF_TEMPLATE,
     filename_fn: PdfFilenameFn | None = None,
     url_fetcher: UrlFetcher | None = None,
 ) -> None:

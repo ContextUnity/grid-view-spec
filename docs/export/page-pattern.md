@@ -206,9 +206,8 @@ def _stock_job(host, ctx):
     )
 ```
 
-Without a simple table, XLSX export fails with `ExportTableNotFoundError` (HTTP 400 in the Django
-view) and the PDF report cannot use the
-table's columns. Replay filters from `ctx.request`: the AG Grid runtime adds its `filters` and
+Without a simple table, an XLSX export, and a PDF of rows without a chart, fail with
+`ExportTableNotFoundError` (HTTP 400). Replay filters from `ctx.request`: the AG Grid runtime adds its `filters` and
 `sort` JSON to the export link, and `parse_infinite_params` reads them. The optional
 `export_cols` parameter selects visible columns — see [AG Grid integration](../tables/ag-grid.md).
 

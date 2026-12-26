@@ -111,7 +111,8 @@ Implemented in `grid_view_spec.backends.django.views.export_pdf`:
 - Answers `404` for an unknown builder
 - Answers `400` when `table_id` names no simple table, or when every column of the table is hidden or
   not exportable, or when a queryset has more rows than the
-  [limit](page-pattern.md#rows-of-an-export). Without a `table_id`, a page that has no simple table prints its charts and no rows
+  [limit](page-pattern.md#rows-of-an-export). Without a `table_id`, a page that has no simple table prints only its charts;
+  with rows and no chart image it answers `400`. Chart images need the `static-charts` extra
 - Uses the `title` query parameter as the report title
 - Returns the PDF with an `inline` disposition through
   `grid_view_spec.backends.django.pdf_response.pdf_response_from_html`

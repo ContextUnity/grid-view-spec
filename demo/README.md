@@ -30,6 +30,15 @@ signing key in `.secret_key`.
 `make deploy HOST=user@server` collects the static files, copies the project, and restarts
 the service.
 
+## FastAPI example
+
+`fastapi/app.py` is a separate application in one file: an orders page with search, a filter, a chart,
+editing, Excel export, and saved views in SQLite. It is not deployed. Run it from the repository root:
+
+```bash
+uv run demo/fastapi/app.py  # http://127.0.0.1:8384/
+```
+
 ## Verification
 
 ```bash

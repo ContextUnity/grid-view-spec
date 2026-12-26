@@ -66,7 +66,8 @@ The PyPI distribution is **`grid-view-spec`**. The Python package imports as `gr
 See the live **[Interactive Demo Showcase](https://gridviewspec-demo.contextunity.com/)** to explore working multi-backend dashboards.
 
 ```bash
-pip install "grid-view-spec[django]"
+pip install "grid-view-spec[django]"   # Django
+pip install "grid-view-spec[fastapi]"  # FastAPI
 ```
 
 ## What you build

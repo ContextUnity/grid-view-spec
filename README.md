@@ -11,7 +11,8 @@ The package validates it, renders the HTML, and runs it in the browser. Your app
 permissions, and endpoints.
 
 ```bash
-pip install "grid-view-spec[django]"
+pip install "grid-view-spec[django]"   # Django
+pip install "grid-view-spec[fastapi]"  # FastAPI
 ```
 
 **[Quickstart](https://gridviewspec.contextunity.com/docs/getting-started/quickstart/)** · **[Documentation](https://gridviewspec.contextunity.com/docs/)** · **[Live demo](https://gridviewspec-demo.contextunity.com/)** ·
@@ -280,7 +281,7 @@ HTMX `hx-confirm` questions open in a styled dialog.
 
 ## The same spec in every framework
 
-The core needs only Jinja2 and Python 3.11 or newer.
+The core needs Python 3.11 or newer and two small packages, Jinja2 and pyuca.
 
 ### Django
 
@@ -341,7 +342,6 @@ async def sales(request: Request):
 | `fastapi`, `starlette` | Page routes and static files |
 | `pdf`, `static-charts` | PDF export with WeasyPrint, and charts inside the PDF |
 | `xlsx`, `xlsx-all` | Excel export with XlsxWriter, or with XlsxWriter and openpyxl |
-| `mcp` | Nothing: the package contains the MCP server. Kept for existing installs |
 
 Combine them in one command: `pip install "grid-view-spec[django,pdf,xlsx]"`.
 

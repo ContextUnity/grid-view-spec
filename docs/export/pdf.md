@@ -12,6 +12,7 @@ HTML and PDF share the same **`GridViewSpec` + rows** from your page loader.
 
 ```bash
 pip install "grid-view-spec[django,pdf]"
+pip install "grid-view-spec[fastapi,pdf]"  # FastAPI
 ```
 
 WeasyPrint 68 is the minimum version.
@@ -20,7 +21,8 @@ WeasyPrint 68 is the minimum version.
 GRID_VIEW_SPEC_PDF_ENGINE = "weasyprint"  # default and only engine; manage.py check reports another name
 ```
 
-Mount routes — [Django integration](../integration/django.md):
+`GridView(app, guard=…)` of FastAPI and Starlette has the route. In Django, mount it —
+[Django integration](../integration/django.md):
 
 ```python
 path("", include("grid_view_spec.backends.django.urls")),

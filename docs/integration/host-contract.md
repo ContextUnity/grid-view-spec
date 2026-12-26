@@ -275,7 +275,67 @@ The guard, `current_user`, and the two store methods can be asynchronous; they t
 loop. Synchronous ones run in worker threads, so they must allow calls from several threads. The host
 that a builder or loader gets neither reads nor saves preferences; use your store there.
 
-<a id="preference-store"></a>A store for PostgreSQL with asyncpg:
+#### Preference store
+
+A store in an SQLite file needs only the standard library. It is a part of
+[`demo/fastapi/app.py`](https://github.com/ContextUnity/grid-view-spec/blob/main/demo/fastapi/app.py),
+which runs as it is:
+
+```python
+import json
+import sqlite3
+from collections.abc import Sequence
+from contextlib import closing
+from pathlib import Path
+
+from grid_view_spec.types import GridPrefs, JsonScalar
+from grid_view_spec.types.json import JsonObject
+
+
+class SqlitePrefs:
+    """Saved column views and searches of each user; needs only the standard library."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS grid_prefs (subject TEXT, grid TEXT, "
+                "presets TEXT NOT NULL, searches TEXT NOT NULL, PRIMARY KEY (subject, grid))"
+            )
+
+    def get(self, subject_id: str, grid_id: str) -> GridPrefs:
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT presets, searches FROM grid_prefs WHERE subject = ? AND grid = ?",
+                (subject_id, grid_id),
+            ).fetchone()
+        return GridPrefs(json.loads(row[0]), tuple(json.loads(row[1]))) if row else GridPrefs()
+
+    def save(
+        self,
+        subject_id: str,
+        grid_id: str,
+        *,
+        col_presets: JsonObject | None,
+        searches: Sequence[JsonScalar] | None,
+    ) -> None:
+        """Write the given parts in one statement; None keeps what another tab has saved."""
+        presets = None if col_presets is None else json.dumps(col_presets)
+        found = None if searches is None else json.dumps(list(searches))
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute(
+                "INSERT INTO grid_prefs VALUES (?1, ?2, coalesce(?3, '{}'), coalesce(?4, '[]')) "
+                "ON CONFLICT (subject, grid) DO UPDATE SET "
+                "presets = coalesce(?3, presets), searches = coalesce(?4, searches)",
+                (subject_id, grid_id, presets, found),
+            )
+
+
+grid = GridView(app, preferences=SqlitePrefs(Path("prefs.sqlite3")), current_user=current_user)
+```
+
+For another database replace the two methods `get` and `save`. The same store for PostgreSQL with
+asyncpg:
 
 ```python
 import json

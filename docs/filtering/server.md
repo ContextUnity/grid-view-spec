@@ -2,6 +2,9 @@
 
 Use one server pipeline for every filtered surface: HTML tables, KPIs, charts, PDF, and XLSX.
 
+`select_rows` works with rows in memory in every framework. The parts for querysets and `DjangoExportContext`
+are for Django only.
+
 Filter syntax: [Filter semantics](semantics.md).
 
 ## Contract
@@ -18,7 +21,7 @@ The **same loader** serves HTML and export. An export builder receives a `Django
 1. Read URL state: filter bar params, toolbar `q`, column `col_q`, `export_cols`.
 2. Build and filter the queryset (or row list).
 3. Build `GridViewSpec` + `rows` tuple.
-4. Export links carry the same GET params (`GridViewExportAction` or `export_*_href`).
+4. Export links carry the same GET params (`GridViewExportAction`).
 
 KPI/chart values must come from filtered rows — specs describe structure only.
 

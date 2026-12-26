@@ -1,23 +1,28 @@
 # Host app: page loader → HTML / PDF / XLSX
 
-**grid-view-spec** owns rendering and export HTTP views. Your Django app owns **domain data** and should expose **one loader per screen** so HTML, PDF, and XLSX never diverge.
+**grid-view-spec** owns rendering and export HTTP views. Your app owns **domain data** and should expose **one loader per screen** so HTML, PDF, and XLSX never diverge.
+
+The steps below use Django. The loader and the builder read only a mapping of query parameters, so they are
+the same in FastAPI and Starlette: there the page passes `request.query_params`, `GridView(app, guard=…)` opens
+the routes, and the builder is registered before the application starts. See
+[`demo/fastapi/app.py`](https://github.com/ContextUnity/grid-view-spec/blob/main/demo/fastapi/app.py).
 
 ## Responsibility split
 
 | Layer | Host app | Package |
 |-------|----------|---------|
-| ORM / filters / rows | `load_*_page(request)` | — |
+| ORM / filters / rows | `load_*_page(query)` | — |
 | `GridViewSpec` + rows | build in loader | types, validate, render |
 | HTTP export routes | mount `grid_view_spec.backends.django.urls` (or explicit views) | views + registry |
 | Builder registration | `AppConfig.ready()` | `register_pdf_export`, `register_xlsx_export` |
-| Export links in spec | `GridViewExportAction` blocks or `export_*_href()` | pipeline + href helpers |
+| Export links in spec | `GridViewExportAction` blocks | pipeline |
 | AG Grid data API | host JSON endpoint | helpers in `grid_view_spec.backends.django.ag_grid` |
 
 ## Recommended module layout
 
 ```
 myapp/dashboard/entities/
-  page_data.py      # load_entity_page(request) -> EntityPageData
+  page_data.py      # load_entity_page(query) -> EntityPageData
   export.py         # register_*_exports()
   views.py          # render HTML only
 ```
@@ -33,8 +38,9 @@ def ready(self):
 ## Step 1 — Frozen page dataclass
 
 ```python
+from collections.abc import Mapping
 from dataclasses import dataclass
-from django.http import HttpRequest
+
 from grid_view_spec import GridViewSpec
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +49,8 @@ class EntityListPage:
     rows: tuple[dict[str, object], ...]
     export_title: str
 
-def load_entity_list_page(request: HttpRequest) -> EntityListPage:
-    rows, category = query_entities(request)
+def load_entity_list_page(query: Mapping[str, str]) -> EntityListPage:
+    rows, category = query_entities(query)
     spec = build_entity_list_spec(category)  # GridViewTable + filters in spec
     return EntityListPage(
         spec=spec,
@@ -53,13 +59,14 @@ def load_entity_list_page(request: HttpRequest) -> EntityListPage:
     )
 ```
 
-Parse **`request.GET` only in the loader**. Export and HTML both call `load_*_page(request)`.
+Parse the **query only in the loader**. Export and HTML both call `load_*_page(query)`. If the rows depend on
+the user, pass the user too: a builder finds the request in `ctx.request`.
 
 ## Step 2 — HTML view
 
 ```python
 def entities_list(request):
-    page = load_entity_list_page(request)
+    page = load_entity_list_page(request.GET.dict())
     return render(request, "entities/list.html", {
         "spec": page.spec,
         "rows": page.rows,
@@ -83,9 +90,7 @@ from grid_view_spec.export.registry import (
 )
 
 def _entity_list_job(host, ctx):
-    from grid_view_spec.backends.django.export import DjangoExportContext
-    assert isinstance(ctx, DjangoExportContext)
-    page = load_entity_list_page(ctx.request)
+    page = load_entity_list_page(ctx.query)
     return GridViewExportJob(
         spec=page.spec,
         rows=page.rows,

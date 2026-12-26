@@ -38,6 +38,7 @@ sync: check-host static
 		--exclude='.agents' \
 		--exclude='AGENTS.md' \
 		--exclude='docs' \
+		--exclude='/fastapi' \
 		--exclude='__pycache__' \
 		--exclude='*.pyc' \
 		./ $(HOST):$(DEPLOY_PATH)/

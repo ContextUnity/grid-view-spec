@@ -6,6 +6,7 @@ Mirrors PDF: one HTTP endpoint, registered builders, same page loader as HTML.
 
 ```bash
 pip install "grid-view-spec[django,xlsx]"
+pip install "grid-view-spec[fastapi,xlsx]"  # FastAPI
 # xlsxwriter and openpyxl:
 pip install "grid-view-spec[django,xlsx-all]"
 ```

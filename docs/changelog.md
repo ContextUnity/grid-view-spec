@@ -66,7 +66,8 @@ doc_type: guide
 
 - The matching functions of `search.engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, and `row_filter` → `search.parse_query` and `search.select_rows`. `parse_number`, `format_currency`, and `format_currency_parts` are gone.
 - `build_expr_q`, `empty_field_q`, `apply_grid_filters`, `apply_grid_sort`, `parse_column_filters_from_request`, and `backends.django.queryset_search` → `backends.django.search.select_queryset(qs, plan, columns)` with a `ColumnSource(path, labels)` for each column.
-- `parse_infinite_params(request, table)` needs the table and returns the `plan`; `facet_value` → `facet_values`, which writes `True` and `False`.
+- `apply_queryset_search` has no `columns`, `field_map`, and `term_q`: pass `fields` as a mapping to `ColumnSource`, or use `select_queryset` for `label:term` and column filters.
+- `parse_infinite_params(request, table)` needs the table; its result has a `plan` instead of `filters`, `sort_model`, and `search_query`; `facet_value` → `facet_values`, which writes `True` and `False`.
 - Row keys `<field>__export_raw` and `<field>__filter_tokens`, and `extra["filter_match"]`, are gone; a cell with several values is a list.
 - Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
 - An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
@@ -92,6 +93,7 @@ doc_type: guide
 
 ### Added
 
+- The quickstart shows Django and FastAPI side by side, `demo/fastapi/app.py` is a complete FastAPI application, and the host guide has a ready store for saved views in SQLite.
 - `GridView` for Starlette and FastAPI: pages, bundles, preferences, exports, lazy blocks, and filter values, with synchronous or asynchronous functions.
 - Pages work under a strict Content Security Policy without a nonce.
 - The validation rules ship as `grid-view-spec.rules.v2.json`, and the schema declares every default value.

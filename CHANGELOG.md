@@ -2,6 +2,117 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Security
+
+2.2.1 and earlier are affected by both:
+
+- A prepared link to the Django lazy route runs no script any more: an unknown `block_id` came back as unescaped HTML.
+- The filter-dictionary route returns values only for the fields that a `FacetSource` declares. Before, a request could read any database path, such as `owner__password`.
+
+### Breaking: Django
+
+- The export, lazy, and filter-dictionary routes answer `403` until `GRID_VIEW_SPEC_GUARD` names a function that opens them; `"grid_view_spec.hosts.guard.allow_all"` opens them to everyone.
+- URL names `api_grid_preferences`, `api_export_pdf`, `api_export_xlsx`, `lazy`, and `api_column_filter_dictionary` → `grid_view_spec:grid_prefs`, `:export_pdf`, `:export_xlsx`, `:lazy`, and `:filter_dictionary`.
+- Your own URL list needs the namespace: `include((routes, "grid_view_spec"))`. `GRID_VIEW_SPEC_URL_NAMESPACE` names another one and replaces `GRID_VIEW_SPEC_EXPORT_PDF_URL`, `GRID_VIEW_SPEC_EXPORT_XLSX_URL`, `GRID_VIEW_SPEC_GRID_PREFERENCES_URL`, and `GRID_VIEW_SPEC_LAZY_URL`.
+- A page that needs a route that is not mounted raises `ImproperlyConfigured` instead of linking to `/<route>`. Without the preferences route, the browser keeps presets itself.
+- `GRID_VIEW_PDF_BACKEND` → `GRID_VIEW_SPEC_PDF_ENGINE`; `GRID_VIEW_XLSX_ENGINE` → `GRID_VIEW_SPEC_XLSX_ENGINE`. `manage.py check` reports the old settings and an unknown engine, which is an error instead of the default engine.
+- `views.save_grid_settings` and the module `grid_preferences` → `views.save_grid_prefs`.
+- Tags `export_pdf_href` and `export_xlsx_href`, and the module `hrefs` → `{% url 'grid_view_spec:export_pdf' %}`, or `DjangoGridViewHost(request).url_for("export_pdf", builder=…)`.
+- Tags `ag_grid_cdn_url` and `echarts_cdn_url` → `{% grid_view_spec_assets part='js' force_ag_grid=True force_charts=True %}`.
+- `conf.ag_grid_cdn_url()`, `conf.ag_grid_stylesheet_urls()`, and `conf.echarts_cdn_url()` → `conf.ag_grid_urls()` and `conf.echarts_url()`.
+- Tag `sortable_cdn_url`, `GRID_VIEW_SPEC_SORTABLE_CDN_URL`, and `GRID_VIEW_SPEC_SORTABLE_VERSION`: delete them; column reordering needs no SortableJS.
+- `backends.django.i18n` → `grid_view_spec.i18n.get_js_i18n_catalog(host)`.
+- `backends.django.wire_templates` is gone: Django finds the tags and templates of the app itself, so `TEMPLATES` needs `APP_DIRS` or the `app_directories` loader.
+- `throttle.export_throttle` and `ExportThrottleMixin` are gone: the package views count exports for each visitor, builder, and format. `GRID_VIEW_SPEC_EXPORT_LIMIT_KEY` names the visitor.
+- `parse_infinite_params` raises `BadRequest` for more than 1000 rows, a wrong range, or invalid JSON. `max_page_size` changes the limit; an export must read its rows without this parser.
+- A `post` form of a spec contains the CSRF field itself; do not cache its HTML for several users.
+
+### Breaking: Starlette and FastAPI
+
+- `mount_page`, `page_route`, `render_page_html`, `grid_static_mount`, and `StarletteGridViewHost` → `grid = GridView(app, guard=…)` and `grid.page(request, spec=…, rows=…)`.
+- Bundles are under `/grid/static/` instead of `/static/grid_view_spec/`.
+- Nothing is stored without a store: pass `preferences=` and `current_user=` to `GridView`.
+- The export, lazy, and filter-dictionary routes of `GridView` answer `403` without a `guard`.
+
+### Breaking: hosts and Python API
+
+- `GridViewHost.save_grid_prefs(subject_id, grid_id, prefs)` → `save_grid_prefs(subject_id, grid_id, *, col_presets=None, searches=None)`, also for `save` of a preference store; `None` keeps the stored part.
+- A `GridViewHost` needs `hidden_form_fields()`; return `{}` for no fields.
+- `GridViewHostConfig` has no route fields and no `sortable_cdn_url`; `hosts.DEFAULT_HOST_CONFIG` → `GridViewHostConfig()`.
+- `FacetSource.column_field` is a mapping instead of a function, and lists every column with a set filter; `is_orm` is gone. An undeclared field answers `400`, an unknown grid `404`.
+- `i18n.get_js_i18n_catalog_json(host)` → `json_script({"i18n": get_js_i18n_catalog(host)})` with `types.json.json_script`.
+- `PdfOptions` is gone; it had no effect. PDF files load only `data:` addresses: pass `url_fetcher` to `register_pdf_export` for your own files.
+- An unknown PDF or XLSX engine raises `ValueError`. A table without an exportable column raises `NoExportableColumnError`.
+- `validate.codes` and `validate.chart_options` are gone: the codes are strings, listed under `diagnostic_codes` in the MCP catalog.
+- `validate.refs.BLOCK_TYPES`, `block_ref_fields`, `collect_action_targets`, and `is_template_block` are gone without a replacement.
+
+### Breaking: specs and validation
+
+- A value of another JSON type than the schema states is `INVALID_WIRE` instead of being replaced or dropped, such as `"sortable": "yes"`.
+- An unknown chart `aggregate`, `pie_variant`, `tooltip_kind`, or `y_axis_format`, and a pie or donut with another `aggregate` than `sum`, is `INVALID_CHART_OPTION_VALUE`.
+- Duplicate ids are errors: `DUPLICATE_TAB_ID`, `DUPLICATE_FILTER_ID`, `DUPLICATE_COLUMN_ID`, and `DUPLICATE_COLUMN_GROUP_ID`.
+- `INVALID_WIRE` replaces `invalid_wire`, and its `path` names the place, such as `blocks.0.columns.1.type`.
+- `spec_from_wire`, the MCP tools, and patches refuse every data address on another site, such as a datasource. In Python, `policy=GridViewPolicy(allow_external_endpoints=True)` accepts them; the MCP server has `--policy-allow-external-endpoints`.
+- JSON specs keep `clear_all`, `reload`, `drawer_search`, `hide_sole_section_header`, `server_only`, and `title`, which were dropped: `clear_all: false` now hides the button.
+- Overlay `close_on_backdrop` and `close_on_escape` accept only booleans.
+- A row value cannot move a link to another site: put the site in the link template.
+
+### Breaking: search, filters, and exports
+
+- The matching functions of `search.engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, and `row_filter` → `search.parse_query` and `search.select_rows`. `parse_number`, `format_currency`, and `format_currency_parts` are gone.
+- `build_expr_q`, `empty_field_q`, `apply_grid_filters`, `apply_grid_sort`, `parse_column_filters_from_request`, and `backends.django.queryset_search` → `backends.django.search.select_queryset(qs, plan, columns)` with a `ColumnSource(path, labels)` for each column.
+- `apply_queryset_search` has no `columns`, `field_map`, and `term_q`: pass `fields` as a mapping to `ColumnSource`, or use `select_queryset` for `label:term` and column filters.
+- `parse_infinite_params(request, table)` needs the table; its result has a `plan` instead of `filters`, `sort_model`, and `search_query`; `facet_value` → `facet_values`, which writes `True` and `False`.
+- Row keys `<field>__export_raw` and `<field>__filter_tokens`, and `extra["filter_match"]`, are gone; a cell with several values is a list.
+- Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
+- An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
+- `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
+- `types.ag_grid` (`AgGridPageSpec`, `AgGridColumnSpec`), `resolve_export_columns`, and `parse_active_col_ids` are gone → `export.columns.resolve_export_column_ids(table, ids)`, which reads the columns of the spec.
+- A hidden column goes into a file when the user has made it visible: set `exportable=False` on a column that must never be exported.
+- New dependency: `pyuca`.
+
+### Breaking: browser
+
+- `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
+- The core bundle boots the page: remove your own `GridView.bootScope()` call at page load, and do not load it with `async`.
+- `syncFilterChrome` of a table handle is gone: the page itself shows and hides its "clear all" buttons.
+- `gridviewspec-ag-grid-cdn.js` is gone → `gridviewspec-ag-grid.min.js`.
+- In a spec with several tables an AG Grid table reads `<table id>.q` and `<table id>.filters` from the page address: change your links to such pages. Requests to the server, and specs with one table, keep `q` and `filters`.
+
+### Breaking: installation and MCP
+
+- The `mcp` extra is gone → `pip install grid-view-spec` contains the server.
+- The `pdf` extra needs WeasyPrint 68.
+- `mcp.GridViewMcpPolicy` → `types.result.GridViewPolicy`.
+- Patch operations with a missing or wrong field answer `PATCH_INVALID_OP`.
+
+### Added
+
+- The quickstart shows Django and FastAPI side by side, `demo/fastapi/app.py` is a complete FastAPI application, and the host guide has a ready store for saved views in SQLite.
+- `GridView` for Starlette and FastAPI: pages, bundles, preferences, exports, lazy blocks, and filter values, with synchronous or asynchronous functions.
+- Pages work under a strict Content Security Policy without a nonce.
+- The validation rules ship as `grid-view-spec.rules.v2.json`, and the schema declares every default value.
+- Simple tables start with the saved column presets of the signed-in user.
+
+### Fixed
+
+- A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
+- The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
+- An export follows the search and the sort of the page, and a filtered one has no footer row.
+- The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- Two AG Grid tables on one page keep their own search and filters after a reload.
+- An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
+- A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
+- Page links of a table with its own address keep an empty filter, so page 2 shows the same selection as page 1.
+- A query that the user has not finished hides no rows.
+- Two tabs that save presets and searches at the same time no longer lose one of them.
+- Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.
+- Templates of a project replace the asset templates of the package.
+- PDF export uses the `title` parameter and the active language, and prints a hidden column only when the user has made it visible.
+- XLSX export works with any spec id. A missing export library does not count against the export limit.
+
 ## [2.2.1] — 2026-12-25
 
 ### Added

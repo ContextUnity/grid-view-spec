@@ -59,7 +59,7 @@ urlpatterns = [
     # GET  /grid/filter-dictionary/  values for AG Grid set filters
 ]</code></pre>
         </div>
-        <p>{% trans "The package does not authenticate these routes. Put them behind your own login and permission checks." %}</p>
+        <p>{% trans "Export, lazy blocks, and filter values answer 403 until GRID_VIEW_SPEC_GUARD in the settings names your function that checks the visitor." %}</p>
       </li>
       <li>
         <h3>{% trans "Load the assets once in the base template" %}</h3>
@@ -140,7 +140,8 @@ def orders_list(request):
     <p>{% trans "The same spec renders without Django. GridView(app) serves the packaged CSS and JavaScript and returns complete pages." %}</p>
     <div class="code-wrap">
       <button type="button" class="btn btn--ghost" data-copy="#install-asgi" data-copied="{% trans 'Copied' %}">{% trans "Copy" %}</button>
-      <pre class="code-block"><code class="language-python" id="install-asgi">from fastapi import FastAPI, Request
+      <pre class="code-block"><code class="language-python" id="install-asgi"># pip install "grid-view-spec[fastapi]" uvicorn
+from fastapi import FastAPI, Request
 from grid_view_spec.backends.fastapi import GridView
 
 app = FastAPI()
@@ -153,6 +154,8 @@ async def orders(request: Request):
     return grid.page(request, spec=spec, rows=rows)  # spec: as in step 5</code></pre>
     </div>
     <p>{% trans "A Starlette application uses the same class. Exports, lazy blocks, and filter dictionaries stay closed until you pass a guard." %}</p>
+    <p><a href="https://github.com/ContextUnity/grid-view-spec/blob/main/demo/fastapi/app.py" target="_blank" rel="noreferrer">{% trans "A complete FastAPI application in one file: search, chart, editing, export, and saved views in SQLite" %}</a></p>
+    <p><a href="{{ docs_url_root }}concepts/backends/#hosts-compared" target="_blank" rel="noreferrer">{% trans "Django and FastAPI compared, feature by feature" %}</a></p>
   </section>
 
   <section class="panel" aria-labelledby="install-next-title">

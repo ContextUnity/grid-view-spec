@@ -79,7 +79,8 @@ The PyPI distribution is **`grid-view-spec`**. The Python package imports as `gr
 See the live **[Interactive Demo Showcase](https://gridviewspec-demo.contextunity.com/)** to explore working multi-backend dashboards.
 
 ```bash
-pip install "grid-view-spec[django]"
+pip install "grid-view-spec[django]"   # Django
+pip install "grid-view-spec[fastapi]"  # FastAPI
 ```
 
 ## What you build
@@ -140,56 +141,13 @@ Backends detail (see section: concepts/backends.md)
 
 # Getting started
 
-Minimal **GridViewSpec** page on Django (same spec API works with Jinja2/Starlette — Backends (see section: concepts/backends.md)).
+One spec, then the page in Django or in FastAPI. Both give the same orders page. For the differences
+see [Hosts compared](concepts/backends.md#hosts-compared).
 
-## Install
-
-```bash
-pip install "grid-view-spec[django]"
-```
-
-## Django setup
+## The spec
 
 ```python
-INSTALLED_APPS = ["grid_view_spec.backends.django"]
-```
-
-```bash
-python manage.py migrate grid_view_spec_django
-```
-
-Mount routes — Django integration (see section: integration/django.md):
-
-```python
-from django.urls import include, path
-
-urlpatterns = [
-    path("", include("grid_view_spec.backends.django.urls")),
-]
-```
-
-## Page assets
-
-```django
-{% load grid_view_spec %}
-<head>{% grid_view_spec_assets part='css' %}</head>
-<body>
-  {% block content %}{% endblock %}
-  {% grid_view_spec_assets part='js' force_core=True %}
-</body>
-```
-
-Put the JavaScript tag after the page content. The tag adds the ECharts and charts bundles when a
-spec rendered above it contains `GridViewCharts`, and the AG Grid bundles when it contains a
-`backend="ag_grid"` table — AG-Grid (see section: tables/ag-grid.md). The template context needs `request`
-(Django's `request` context processor).
-
-## First spec page
-
-**1. View**
-
-```python
-from django.shortcuts import render
+# orders.py
 from grid_view_spec import GridViewSpec, validate_spec
 from grid_view_spec.types import (
     CurrencyFormatter,
@@ -200,40 +158,124 @@ from grid_view_spec.types import (
     GridViewTable,
 )
 
-def orders_list(request):
-    rows = [{"name": "Ada", "amount": 120}, {"name": "Bob", "amount": 85}]
-    spec = GridViewSpec(
-        id="orders",
-        config=GridViewConfig(currency_formatter=CurrencyFormatter(currency="USD", locale="en-US")),
-        blocks=(
-            GridViewTable(
-                id="orders_table",
-                backend="simple",
-                columns=(
-                    GridViewColumn(id="name", label="Customer", field="name"),
-                    GridViewColumn(id="amount", label="Amount", field="amount", type="currency"),
-                ),
+SPEC = GridViewSpec(
+    id="orders",
+    config=GridViewConfig(currency_formatter=CurrencyFormatter(currency="USD", locale="en-US")),
+    blocks=(
+        GridViewTable(
+            id="orders_table",
+            columns=(
+                GridViewColumn(id="name", label="Customer", sortable=True),
+                GridViewColumn(id="amount", label="Amount", type="currency", sortable=True),
             ),
         ),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
-    )
-    result = validate_spec(spec)
-    assert result.ok, [d.message for d in result.diagnostics]
-    return render(request, "orders.html", {"spec": spec, "rows": rows})
+    ),
+    layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_table",))),
+)
+result = validate_spec(SPEC)
+assert result.ok, [item.message for item in result.diagnostics]
+
+
+def load_orders():
+    return [{"name": "Ada", "amount": 120}, {"name": "Bob", "amount": 85}]  # your query
 ```
 
 `GridViewConfig.currency_formatter` is the default for every currency column and KPI item that sets
 no formatter of its own. A bare `CurrencyFormatter()` formats Ukrainian hryvnia (`UAH`, `uk-UA`).
 
-**2. Template**
+## Django
 
-```django
-{% extends "base.html" %}
-{% load grid_view_spec %}
-{% block content %}{% render_grid_view_spec spec rows %}{% endblock %}
+```bash
+pip install "grid-view-spec[django]"
 ```
 
-Client sort, search, and column settings run via `gridviewspec.min.js` (`GridView.bootScope`).
+Put `orders.py`, `views.py`, and `urls.py` in the project folder, beside `settings.py`. Add these lines at
+the end of the settings:
+
+```python
+# settings.py
+INSTALLED_APPS += ["grid_view_spec.backends.django"]
+TEMPLATES[0]["DIRS"] = [BASE_DIR / "templates"]  # the folder beside manage.py
+```
+
+```python
+# urls.py
+from django.urls import include, path
+
+from .views import orders
+
+urlpatterns = [
+    path("orders/", orders),
+    path("", include("grid_view_spec.backends.django.urls")),  # saved views, export
+]
+```
+
+```python
+# views.py
+from django.shortcuts import render
+
+from .orders import SPEC, load_orders
+
+
+def orders(request):
+    return render(request, "orders.html", {"spec": SPEC, "rows": load_orders()})
+```
+
+```django
+{# templates/orders.html #}
+{% load grid_view_spec %}
+<!doctype html>
+<html lang="en">
+<head><title>Orders</title>{% grid_view_spec_assets part='css' %}</head>
+<body>
+  {% render_grid_view_spec spec rows %}
+  {% grid_view_spec_assets part='js' force_core=True %}
+</body>
+</html>
+```
+
+```bash
+python manage.py migrate grid_view_spec_django
+python manage.py runserver  # http://127.0.0.1:8000/orders/
+```
+
+Put the JavaScript tag after the page content: it adds the chart and AG Grid bundles only when a spec
+rendered above it needs them. The template context needs `request` (Django's `request` context
+processor). More: Django integration (see section: integration/django.md).
+
+## FastAPI
+
+```bash
+pip install "grid-view-spec[fastapi]" uvicorn
+```
+
+```python
+# main.py
+from fastapi import FastAPI, Request
+from grid_view_spec.backends.fastapi import GridView
+
+from orders import SPEC, load_orders
+
+app = FastAPI()
+grid = GridView(app)
+
+
+@app.get("/orders/")
+def orders(request: Request):
+    return grid.page(request, spec=SPEC, rows=load_orders(), title="Orders")
+```
+
+```bash
+uvicorn main:app  # http://127.0.0.1:8000/orders/
+```
+
+`GridView(app)` serves the CSS and JavaScript itself, and `grid.page` adds the bundles that the spec
+needs. Starlette uses the same class from `grid_view_spec.backends.starlette`. More:
+[Starlette and FastAPI](integration/host-contract.md#render-backends).
+
+[`demo/fastapi/app.py`](https://github.com/ContextUnity/grid-view-spec/blob/main/demo/fastapi/app.py)
+is a complete application in one file: search, a filter, a chart, editing, Excel export, and saved
+views in SQLite. In a clone of the repository run `uv run demo/fastapi/app.py`.
 
 ## Validate
 
@@ -251,6 +293,7 @@ IDE: MCP server (see section: tools/mcp-server.md) → `gridview_validate`.
 | Blocks and columns | `from grid_view_spec.types import GridViewTable, GridViewColumn, …` |
 | Validate, wire | `from grid_view_spec import validate_spec, spec_to_wire, spec_from_wire` |
 | Django host | `from grid_view_spec.backends.django.host import DjangoGridViewHost` |
+| FastAPI or Starlette host | `from grid_view_spec.backends.fastapi import GridView` |
 
 ## Next steps
 
@@ -411,6 +454,22 @@ Two different “backend” concepts appear in docs — do not mix them.
 | **Wire / MCP** | `grid-view-spec` core | `spec_to_wire`, `gridview_validate` | N/A | N/A |
 
 Django is one integration path. The spec contract is framework-agnostic.
+
+### Hosts compared
+
+| Feature | Django | FastAPI and Starlette |
+|---------|--------|-----------------------|
+| Page | `{% render_grid_view_spec spec rows %}` in your template | `grid.page(request, spec=…, rows=…)`, with your own template if you name one |
+| CSS and JavaScript | Tag `{% grid_view_spec_assets %}` and `staticfiles` | Served by `GridView(app)` |
+| Search, filters, sort in the browser | Yes | Yes |
+| The same search over rows in Python | `grid_view_spec.search.select_rows` | `grid_view_spec.search.select_rows` |
+| The same search in the database | `select_queryset` on the ORM | No: write the query yourself, or select from loaded rows |
+| Facet counts | Rows, or `compute_queryset_facets` on the ORM | Rows |
+| PDF and XLSX export | Yes, 5 files in 60 seconds for each visitor, format, and builder | Yes, without a limit: add your own |
+| Lazy blocks, filter dictionary | Yes | Yes |
+| Access to these routes | `GRID_VIEW_SPEC_GUARD` | `GridView(app, guard=…)` |
+| Saved views and searches | ORM model, after `migrate` | Your store with two methods; [SQLite and PostgreSQL examples](../integration/host-contract.md#preference-store) |
+| Inline editing | Your endpoint, with the CSRF token of Django | Your endpoint |
 
 `grid.page(…, template="page.html")` renders your own Jinja2 layout; see
 Host contract (see section: integration/host-contract.md).
@@ -1883,24 +1942,29 @@ Python and TypeScript code and run `tests/test_search_operators.py` and
 
 # Host app: page loader → HTML / PDF / XLSX
 
-**grid-view-spec** owns rendering and export HTTP views. Your Django app owns **domain data** and should expose **one loader per screen** so HTML, PDF, and XLSX never diverge.
+**grid-view-spec** owns rendering and export HTTP views. Your app owns **domain data** and should expose **one loader per screen** so HTML, PDF, and XLSX never diverge.
+
+The steps below use Django. The loader and the builder read only a mapping of query parameters, so they are
+the same in FastAPI and Starlette: there the page passes `request.query_params`, `GridView(app, guard=…)` opens
+the routes, and the builder is registered before the application starts. See
+[`demo/fastapi/app.py`](https://github.com/ContextUnity/grid-view-spec/blob/main/demo/fastapi/app.py).
 
 ## Responsibility split
 
 | Layer | Host app | Package |
 |-------|----------|---------|
-| ORM / filters / rows | `load_*_page(request)` | — |
+| ORM / filters / rows | `load_*_page(query)` | — |
 | `GridViewSpec` + rows | build in loader | types, validate, render |
 | HTTP export routes | mount `grid_view_spec.backends.django.urls` (or explicit views) | views + registry |
 | Builder registration | `AppConfig.ready()` | `register_pdf_export`, `register_xlsx_export` |
-| Export links in spec | `GridViewExportAction` blocks or `export_*_href()` | pipeline + href helpers |
+| Export links in spec | `GridViewExportAction` blocks | pipeline |
 | AG Grid data API | host JSON endpoint | helpers in `grid_view_spec.backends.django.ag_grid` |
 
 ## Recommended module layout
 
 ```
 myapp/dashboard/entities/
-  page_data.py      # load_entity_page(request) -> EntityPageData
+  page_data.py      # load_entity_page(query) -> EntityPageData
   export.py         # register_*_exports()
   views.py          # render HTML only
 ```
@@ -1916,8 +1980,9 @@ def ready(self):
 ## Step 1 — Frozen page dataclass
 
 ```python
+from collections.abc import Mapping
 from dataclasses import dataclass
-from django.http import HttpRequest
+
 from grid_view_spec import GridViewSpec
 
 @dataclass(frozen=True, slots=True)
@@ -1926,8 +1991,8 @@ class EntityListPage:
     rows: tuple[dict[str, object], ...]
     export_title: str
 
-def load_entity_list_page(request: HttpRequest) -> EntityListPage:
-    rows, category = query_entities(request)
+def load_entity_list_page(query: Mapping[str, str]) -> EntityListPage:
+    rows, category = query_entities(query)
     spec = build_entity_list_spec(category)  # GridViewTable + filters in spec
     return EntityListPage(
         spec=spec,
@@ -1936,13 +2001,14 @@ def load_entity_list_page(request: HttpRequest) -> EntityListPage:
     )
 ```
 
-Parse **`request.GET` only in the loader**. Export and HTML both call `load_*_page(request)`.
+Parse the **query only in the loader**. Export and HTML both call `load_*_page(query)`. If the rows depend on
+the user, pass the user too: a builder finds the request in `ctx.request`.
 
 ## Step 2 — HTML view
 
 ```python
 def entities_list(request):
-    page = load_entity_list_page(request)
+    page = load_entity_list_page(request.GET.dict())
     return render(request, "entities/list.html", {
         "spec": page.spec,
         "rows": page.rows,
@@ -1966,9 +2032,7 @@ from grid_view_spec.export.registry import (
 )
 
 def _entity_list_job(host, ctx):
-    from grid_view_spec.backends.django.export import DjangoExportContext
-    assert isinstance(ctx, DjangoExportContext)
-    page = load_entity_list_page(ctx.request)
+    page = load_entity_list_page(ctx.query)
     return GridViewExportJob(
         spec=page.spec,
         rows=page.rows,
@@ -2881,7 +2945,8 @@ doc_type: guide
 
 - The matching functions of `search.engine`, `smart`, `term_match`, `column`, `column_meta`, `column_scope`, `contract`, `params`, and `row_filter` → `search.parse_query` and `search.select_rows`. `parse_number`, `format_currency`, and `format_currency_parts` are gone.
 - `build_expr_q`, `empty_field_q`, `apply_grid_filters`, `apply_grid_sort`, `parse_column_filters_from_request`, and `backends.django.queryset_search` → `backends.django.search.select_queryset(qs, plan, columns)` with a `ColumnSource(path, labels)` for each column.
-- `parse_infinite_params(request, table)` needs the table and returns the `plan`; `facet_value` → `facet_values`, which writes `True` and `False`.
+- `apply_queryset_search` has no `columns`, `field_map`, and `term_q`: pass `fields` as a mapping to `ColumnSource`, or use `select_queryset` for `label:term` and column filters.
+- `parse_infinite_params(request, table)` needs the table; its result has a `plan` instead of `filters`, `sort_model`, and `search_query`; `facet_value` → `facet_values`, which writes `True` and `False`.
 - Row keys `<field>__export_raw` and `<field>__filter_tokens`, and `extra["filter_match"]`, are gone; a cell with several values is a list.
 - Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
 - An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
@@ -2907,6 +2972,7 @@ doc_type: guide
 
 ### Added
 
+- The quickstart shows Django and FastAPI side by side, `demo/fastapi/app.py` is a complete FastAPI application, and the host guide has a ready store for saved views in SQLite.
 - `GridView` for Starlette and FastAPI: pages, bundles, preferences, exports, lazy blocks, and filter values, with synchronous or asynchronous functions.
 - Pages work under a strict Content Security Policy without a nonce.
 - The validation rules ship as `grid-view-spec.rules.v2.json`, and the schema declares every default value.

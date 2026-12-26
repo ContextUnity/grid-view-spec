@@ -2,7 +2,7 @@
 id: GV-308
 title: Remaining AG Grid defects and copies inside one language
 doc_type: contract
-status: planned
+status: completed
 owners:
 - src/grid_view_spec/
 - frontend/

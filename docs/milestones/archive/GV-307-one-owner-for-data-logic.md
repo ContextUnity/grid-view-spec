@@ -2,7 +2,7 @@
 id: GV-307
 title: One owner for numbers, search, sorting, and exports
 doc_type: contract
-status: planned
+status: completed
 owners:
 - src/grid_view_spec/
 - frontend/

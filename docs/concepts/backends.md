@@ -17,6 +17,22 @@ Two different “backend” concepts appear in docs — do not mix them.
 
 Django is one integration path. The spec contract is framework-agnostic.
 
+### Hosts compared
+
+| Feature | Django | FastAPI and Starlette |
+|---------|--------|-----------------------|
+| Page | `{% render_grid_view_spec spec rows %}` in your template | `grid.page(request, spec=…, rows=…)`, with your own template if you name one |
+| CSS and JavaScript | Tag `{% grid_view_spec_assets %}` and `staticfiles` | Served by `GridView(app)` |
+| Search, filters, sort in the browser | Yes | Yes |
+| The same search over rows in Python | `grid_view_spec.search.select_rows` | `grid_view_spec.search.select_rows` |
+| The same search in the database | `select_queryset` on the ORM | No: write the query yourself, or select from loaded rows |
+| Facet counts | Rows, or `compute_queryset_facets` on the ORM | Rows |
+| PDF and XLSX export | Yes, 5 files in 60 seconds for each visitor, format, and builder | Yes, without a limit: add your own |
+| Lazy blocks, filter dictionary | Yes | Yes |
+| Access to these routes | `GRID_VIEW_SPEC_GUARD` | `GridView(app, guard=…)` |
+| Saved views and searches | ORM model, after `migrate` | Your store with two methods; [SQLite and PostgreSQL examples](../integration/host-contract.md#preference-store) |
+| Inline editing | Your endpoint, with the CSRF token of Django | Your endpoint |
+
 `grid.page(…, template="page.html")` renders your own Jinja2 layout; see
 [Host contract](../integration/host-contract.md).
 

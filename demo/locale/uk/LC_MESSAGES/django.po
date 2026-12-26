@@ -2323,11 +2323,12 @@ msgstr "Підключіть маршрути пакета"
 
 #: demo/templates/demo/install.html:62
 msgid ""
-"The package does not authenticate these routes. Put them behind your own "
-"login and permission checks."
+"Export, lazy blocks, and filter values answer 403 until GRID_VIEW_SPEC_GUARD "
+"in the settings names your function that checks the visitor."
 msgstr ""
-"Пакет не автентифікує ці маршрути. Захистіть їх власною перевіркою входу та "
-"прав доступу."
+"Експорт, відкладені блоки та значення фільтрів відповідають 403, доки "
+"GRID_VIEW_SPEC_GUARD у налаштуваннях не назве вашу функцію, яка перевіряє "
+"відвідувача."
 
 #: demo/templates/demo/install.html:65
 msgid "Load the assets once in the base template"
@@ -2400,6 +2401,18 @@ msgid ""
 msgstr ""
 "Застосунок Starlette використовує той самий клас. Експорт, відкладені блоки "
 "та словники фільтрів закриті, доки ви не передасте guard."
+
+#: demo/templates/demo/install.html:153
+msgid ""
+"A complete FastAPI application in one file: search, chart, editing, export, "
+"and saved views in SQLite"
+msgstr ""
+"Повний застосунок FastAPI в одному файлі: пошук, графік, редагування, "
+"експорт і збережені вигляди у SQLite"
+
+#: demo/templates/demo/install.html:154
+msgid "Django and FastAPI compared, feature by feature"
+msgstr "Порівняння Django і FastAPI за можливостями"
 
 #: demo/templates/demo/install.html:180
 msgid "Next"

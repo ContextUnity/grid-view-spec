@@ -125,7 +125,7 @@ In AG Grid the whole `extra` object also reaches the renderer as `cellRendererPa
 
 | `filter` | Simple table | AG Grid |
 |----------|--------------|---------|
-| `None`, `searchable=True` | Expression input, `default` profile | Expression input |
+| `None`, `searchable=True` | Expression input, `numeric` profile in a `number` or `currency` column, else `default` | Expression input |
 | `None`, `searchable=False` | No filter | Expression input; use `extra={"ag_filter": "none"}` to remove it |
 | `type="set"` | Value checklist | Value checklist; `options` supply the labels |
 | `type="number"` | Expression input, `numeric` profile | Expression input |

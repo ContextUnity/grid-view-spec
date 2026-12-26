@@ -428,3 +428,279 @@ rules:
         - name: owner
           path: src/grid_view_spec/mcp/catalog.py
           code: 'blocks = list(BLOCK_NAMES.values())'
+
+  - id: GVS-ONE-SORT-KEY-READER-TS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        - "frontend/src/grid-view/simple-table.ts"
+        - "frontend/src/grid-view/table-edit.ts"
+        - "frontend/src/grid-view/search/row-haystack.ts"
+    ast_pattern:
+      any_of:
+        - "$CELL.dataset.cmSortVal"
+        - "$CELL.dataset.cmSortNum"
+    message: "The hidden sort key is read here: a filter finds a text that the cell does not show."
+    fix: "Read data-cm-export-raw, or call cellValue from frontend/src/grid-view/search/row-haystack.ts."
+    examples:
+      fail:
+        - name: filter_by_sort_key
+          path: frontend/src/grid-view/search/filter-engine.ts
+          code: 'export const f = (td: HTMLElement) => (td.dataset.cmSortVal || td.textContent || "").trim();'
+      pass:
+        - name: shown_text
+          path: frontend/src/grid-view/search/filter-engine.ts
+          code: 'export const f = (td: HTMLElement) => (td.dataset.cmExportRaw || td.textContent || "").trim();'
+
+  - id: GVS-ZERO-WITH-UNIT-TS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+    ast_pattern:
+      any_of:
+        - "readNumber($$$ARGS) === 0"
+        - "readNumber($$$ARGS) == 0"
+    message: "readNumber refuses a unit, so '0 kg' is not empty here but is empty in Python."
+    fix: "Call singleNumber from frontend/src/grid-view/format.ts."
+    examples:
+      fail:
+        - name: zero_without_unit
+          path: frontend/src/grid-view/search/filter-engine.ts
+          code: "export const f = (v: string) => readNumber(v) === 0;"
+      pass:
+        - name: owner
+          path: frontend/src/grid-view/search/filter-engine.ts
+          code: "export const f = (v: string) => singleNumber(v) === 0;"
+
+  - id: GVS-ONE-NUMBER-COLUMN-RULE-PY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_search, py_render, py_export, py_hosts, py_backends, py_mcp]
+      exclude_paths:
+        - "src/grid_view_spec/search/cells.py"
+        # The color of a shown number, which no filter decides.
+        - "src/grid_view_spec/render/bind.py"
+    ast_pattern:
+      any_of:
+        - '$COLUMN.type in ("number", "currency")'
+        - '$COLUMN.type in ("currency", "number")'
+        - '$COLUMN.type in {"number", "currency"}'
+        - '$COLUMN.type in {"currency", "number"}'
+    message: "A second rule for number columns: the page takes another filter syntax than its export."
+    fix: "Call is_number_column from grid_view_spec.search.cells; it also knows the declared filter."
+    examples:
+      fail:
+        - name: own_rule
+          path: src/grid_view_spec/render/ag_grid.py
+          code: "def f(col) -> bool:\n    return col.type in (\"number\", \"currency\")\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/render/ag_grid.py
+          code: "def f(col) -> bool:\n    return is_number_column(col)\n"
+
+  - id: GVS-ONE-NUMBER-COLUMN-RULE-TS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      # Only for a column that comes from a data source without columnFilter.
+      exclude_paths: ["frontend/src/runtime/table-ag-grid.ts"]
+    ast_pattern:
+      any_of:
+        - '$COLUMN.type === "number" || $COLUMN.type === "currency"'
+        - '$COLUMN.type === "currency" || $COLUMN.type === "number"'
+    message: "The browser decides again what a number column is, without its declared filter."
+    fix: "Use columnFilter of the column, which Python writes; guess from the type only without it."
+    examples:
+      fail:
+        - name: guess_from_the_type
+          path: frontend/src/ag-grid/expr-filter.ts
+          code: 'export function f(col: C): string { return col.type === "number" || col.type === "currency" ? "numeric" : "text"; }'
+      pass:
+        - name: written_by_python
+          path: frontend/src/ag-grid/expr-filter.ts
+          code: 'export function f(col: C): string { return col.columnFilter; }'
+
+  - id: GVS-ONE-REQUEST-JSON-READER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_search, py_render, py_export, py_hosts, py_backends]
+      exclude_paths:
+        - "src/grid_view_spec/search/plan.py"
+        - "src/grid_view_spec/hosts/base.py"
+        # Reads what the package has written itself.
+        - "src/grid_view_spec/render/spec_renderer.py"
+    ast_pattern: "json.loads($$$ARGS)"
+    message: "A second reader of request JSON: it skips a filter or fails with 500 where the owner answers 400."
+    fix: "Call column_filter_entries or parse_query of search.plan, or the body reader of hosts.base."
+    examples:
+      fail:
+        - name: own_filter_reader
+          path: src/grid_view_spec/export/meta.py
+          code: "import json\ndef f(raw: str) -> object:\n    return json.loads(raw)\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/export/meta.py
+          code: "def f(raw: str) -> object:\n    return column_filter_entries(raw)\n"
+
+  - id: GVS-ONE-REQUEST-PARAMETER-NAME-PY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_search, py_render, py_export, py_hosts, py_backends]
+    ast_pattern:
+      any_of:
+        - '"col_q"'
+        - '"export_cols"'
+    message: "The name of a request parameter is written again, so a page and its export can differ."
+    fix: "Import the name from grid_view_spec.types.export_context."
+    examples:
+      fail:
+        - name: own_name
+          path: src/grid_view_spec/export/columns.py
+          code: "def f(query) -> str:\n    return query.get(\"export_cols\", \"\")\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/export/columns.py
+          code: "def f(query) -> str:\n    return query.get(EXPORT_COLS_PARAM, \"\")\n"
+
+  - id: GVS-ORDER-OF-LETTERS-PY
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_search, py_backends, py_render, py_export]
+    ast_pattern:
+      any_of:
+        - "sorted($ITEMS, key=lambda $ITEM: $ITEM.lower())"
+        - "sorted($ITEMS, key=lambda $ITEM: $ITEM[$INDEX].lower())"
+        - "sorted($ITEMS, key=lambda $ITEM: $ITEM.casefold())"
+        - "sorted($ITEMS, key=lambda $ITEM: $ITEM[$INDEX].casefold())"
+        - "sorted($ITEMS, key=str.lower)"
+        - "sorted($ITEMS, key=str.casefold)"
+    message: "Order by character codes: '10' stands before '9', and the letters Є, І, Ї, Ґ after Я."
+    fix: "Sort with text_key from grid_view_spec.search.rows."
+    examples:
+      fail:
+        - name: values_by_code
+          path: src/grid_view_spec/search/facets.py
+          code: "def f(counts):\n    return sorted(counts.items(), key=lambda kv: kv[0].lower())\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/search/facets.py
+          code: "def f(counts):\n    return sorted(counts.items(), key=lambda kv: text_key(kv[0]))\n"
+
+  - id: GVS-ONE-ANSWER-OWNER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_backends]
+      exclude_paths:
+        - "src/grid_view_spec/backends/django/views.py"
+        - "src/grid_view_spec/backends/django/pdf_response.py"
+        - "src/grid_view_spec/backends/starlette/services.py"
+        - "src/grid_view_spec/backends/starlette/grid_view.py"
+    ast_pattern:
+      any_of:
+        - "HttpResponse($$$ARGS)"
+        - "JsonResponse($$$ARGS)"
+        - "HTMLResponse($$$ARGS)"
+        - "PlainTextResponse($$$ARGS)"
+        - "JSONResponse($$$ARGS)"
+    message: "An answer outside the routes with a guard: it can skip the access check, the private headers, or the plain-text type of an error."
+    fix: "Return the value, or raise an error of the table in hosts/, and let the views answer."
+    examples:
+      fail:
+        - name: own_answer
+          path: src/grid_view_spec/backends/django/throttle.py
+          code: "def f():\n    return HttpResponse('Too many export requests', status=429)\n"
+
+  - id: GVS-PDF-ONE-LOADER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+    ast_pattern:
+      any_of:
+        - "weasyprint.HTML(string=$HTML)"
+        - "HTML(string=$HTML)"
+        - "$ANY.write_pdf(stylesheets=$SHEETS)"
+    message: "WeasyPrint without a url_fetcher reads local files and any server that the HTML names."
+    fix: "Render through get_pdf_backend of export/pdf/backends.py, which loads data: addresses only."
+    examples:
+      fail:
+        - name: no_fetcher
+          path: src/grid_view_spec/export/pdf/backends.py
+          code: "import weasyprint\ndef f(html: str) -> bytes:\n    return weasyprint.HTML(string=html).write_pdf()\n"
+      pass:
+        - name: with_fetcher
+          path: src/grid_view_spec/export/pdf/backends.py
+          code: "import weasyprint\ndef f(html: str, fetch) -> bytes:\n    return weasyprint.HTML(string=html, url_fetcher=fetch).write_pdf()\n"
+
+  - id: GVS-ONE-PREFERENCES-WRITER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_pkg]
+      exclude_paths: ["src/grid_view_spec/hosts/preferences.py"]
+    ast_pattern: "$HOST.save_grid_prefs($$$ARGS)"
+    message: "Preferences are saved without the checks of the owner, and two open tabs lose each other's changes."
+    fix: "Call save_preferences from grid_view_spec.hosts.preferences."
+    examples:
+      fail:
+        - name: own_save
+          path: src/grid_view_spec/backends/django/views.py
+          code: "def f(host, subject, grid, prefs):\n    host.save_grid_prefs(subject, grid, prefs)\n"
+      pass:
+        - name: owner
+          path: src/grid_view_spec/backends/django/views.py
+          code: "def f(host, body):\n    return save_preferences(host, body)\n"
+
+  - id: GVS-TS-HTML-OWNERS
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        # These build markup of constants and escapeHtml, or clear a list.
+        - "frontend/src/runtime/boot.ts"
+        - "frontend/src/runtime/dialog.ts"
+        - "frontend/src/runtime/gallery.ts"
+        - "frontend/src/runtime/nav.ts"
+        - "frontend/src/runtime/notifications.ts"
+        - "frontend/src/column-settings/host.ts"
+        - "frontend/src/grid-view/column-filters.ts"
+        - "frontend/src/grid-view/expr-filter-panel.ts"
+        - "frontend/src/grid-view/filter-bar.ts"
+        - "frontend/src/grid-view/kpi.ts"
+        - "frontend/src/grid-view/search-help-ui.ts"
+        - "frontend/src/grid-view/set-filter-panel.ts"
+        - "frontend/src/grid-view/table-cell-ui.ts"
+        - "frontend/src/grid-view/table-edit.ts"
+    ast_pattern: "$NODE.innerHTML = $HTML"
+    message: "A new place that writes HTML: a value of a row or an address runs as a script here."
+    fix: "Set textContent, or use replaceChildren() to clear a node."
+    examples:
+      fail:
+        - name: row_value
+          path: frontend/src/grid-view/simple-table.ts
+          code: "export const f = (n: Element, v: string) => { n.innerHTML = v; };"
+      pass:
+        - name: text
+          path: frontend/src/grid-view/simple-table.ts
+          code: "export const f = (n: Element, v: string) => { n.textContent = v; };"

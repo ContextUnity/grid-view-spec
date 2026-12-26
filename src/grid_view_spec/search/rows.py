@@ -64,7 +64,7 @@ def _sorted(rows: Sequence[RowDict], sort: Sort, locale: str) -> list[RowDict]:
         value = order_value(row, column)
         number = None if isinstance(value, (str, bool)) else read_number(value)
         if number is not None:
-            keyed.append(((False, ((False, number, ()),)), row))
+            keyed.append(((False, ((0, number, ()),)), row))
             continue
         texts = value_texts(value, column)
         if is_empty_cell_value(texts):
@@ -73,13 +73,13 @@ def _sorted(rows: Sequence[RowDict], sort: Sort, locale: str) -> list[RowDict]:
         text = ", ".join(texts)
         numbers = numbers_in_text(text, locale) if is_number_column(column) else []
         is_one = len(numbers) == 1
-        key = (not is_one, ((False, numbers[0], ()),) if is_one else text_key(text))
+        key = (not is_one, ((0, numbers[0], ()),) if is_one else text_key(text))
         keyed.append((key, row))
     keyed.sort(key=lambda pair: pair[0], reverse=sort.descending)
     return [*(row for _, row in keyed), *blank]
 
 
-TextKey = tuple[tuple[bool, int | float | Decimal, tuple[int, ...]], ...]
+TextKey = tuple[tuple[int, int | float | Decimal, tuple[int, ...]], ...]
 
 # The collator needs a time that grows with the square of the length.
 _COMPARED_CHARACTERS = 200
@@ -94,12 +94,19 @@ def _collator() -> Collator:
 
 
 def text_key(text: str) -> TextKey:
-    """Order of texts, without regard to case; groups of digits compare as whole numbers."""
+    """Order of texts, without regard to case; groups of digits compare as whole numbers.
+
+    Signs stand before digits and digits before letters, as in the browser.
+    """
     parts = re.findall(r"[0-9]+|[^0-9]+", text[:_COMPARED_CHARACTERS].casefold())
-    return tuple(
-        (False, int(part), ()) if part[0] in "0123456789" else (True, 0, _collator().sort_key(part))
-        for part in parts
-    )
+    keys: list[tuple[int, int | float | Decimal, tuple[int, ...]]] = []
+    for part in parts:
+        if part[0] in "0123456789":
+            keys.append((1, int(part), ()))
+        else:
+            letters = _collator().sort_key(part)
+            keys.append((0 if letters < _collator().sort_key("0") else 2, 0, letters))
+    return tuple(keys)
 
 
 class _Cells:

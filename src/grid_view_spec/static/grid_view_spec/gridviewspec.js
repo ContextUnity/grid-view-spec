@@ -876,7 +876,17 @@
     ["nosearch" /* Nosearch */]: /* @__PURE__ */ new Set()
   };
   var EXPR_OPS = [">=", "<=", ">", "<", "="];
-  var TRAILING_MOD = /(?:[+,\/\\]|[\u2212\u2013\u2014-])$/;
+  function withoutNegation(term) {
+    let t2 = term.trim();
+    while (t2.length > 1 && t2.startsWith("!")) t2 = t2.slice(1).trim();
+    return t2;
+  }
+  function termForProfile(term, quoted, profile) {
+    if (quoted || profile !== "numeric" /* Numeric */) return term;
+    const condition = withoutNegation(term);
+    if (readNumber(condition) === null) return term;
+    return `${term.trim().slice(0, term.trim().length - condition.length)}=${condition}`;
+  }
   function defaultSearchProfile() {
     return "default" /* Default */;
   }
@@ -912,9 +922,8 @@
       tokens.add("quoted" /* Quoted */);
       return tokens;
     }
-    const t2 = String(term != null ? term : "").trim();
+    const t2 = withoutNegation(String(term != null ? term : ""));
     if (!t2) return tokens;
-    if (t2.indexOf(" ") >= 0) tokens.add("phrase_text" /* PhraseText */);
     if (parseRangeBounds(t2) !== null) tokens.add("numeric_range" /* NumericRange */);
     for (const op of EXPR_OPS) {
       if (t2.startsWith(op) && t2.slice(op.length).trim()) {
@@ -923,10 +932,10 @@
       }
     }
     if (t2.indexOf("%") >= 0) tokens.add("wildcard" /* Wildcard */);
-    if (t2.length > 1 && t2.charAt(0) === "^" || t2.length > 1 && t2.charAt(t2.length - 1) === "$" || t2.length > 1 && t2.charAt(0) === "!") {
+    if (t2.length > 1 && (t2.startsWith("^") || t2.endsWith("$"))) {
       tokens.add("wildcard" /* Wildcard */);
     }
-    if (!tokens.size) tokens.add("plain_text" /* PlainText */);
+    if (!tokens.size) tokens.add(t2.includes(" ") ? "phrase_text" /* PhraseText */ : "plain_text" /* PlainText */);
     return tokens;
   }
   function classifyQueryTokens(query, options) {
@@ -947,6 +956,7 @@
           if (scoped.scope) tokens.add("column_scope" /* ColumnScope */);
           term = scoped.inner;
         }
+        if (options == null ? void 0 : options.profile) term = termForProfile(term, item.quoted, options.profile);
         for (const token of classifyTermTokens(term, item.quoted)) tokens.add(token);
       }
     }
@@ -959,7 +969,7 @@
     if (profile === "nosearch" /* Nosearch */) {
       return !String(query != null ? query : "").trim();
     }
-    const used = classifyQueryTokens(query, options);
+    const used = classifyQueryTokens(query, { ...options, profile });
     if (!used.size) return true;
     const allowed = PROFILE_ENABLED[profile];
     for (const token of used) {
@@ -974,6 +984,7 @@
       if (parseScopedTerm(`${t2}.`, columns).inner === ".") return false;
       t2 = parseScopedTerm(t2, columns).inner;
     }
+    t2 = withoutNegation(t2);
     const [low, high] = t2.split("..");
     if (high !== void 0 && (!low || !high) && singleNumber(low || high) !== null) return false;
     for (const op of EXPR_OPS) {
@@ -984,10 +995,7 @@
   function syntaxCommitReady(query, columns) {
     const q = String(query != null ? query : "").trim();
     if (!q) return true;
-    if (TRAILING_MOD.test(q) || q.split('"').length % 2 === 0) return false;
-    if (/^(>=|<=|>|<|=)\s*$/.test(q)) return false;
-    if (/\.\.\s*$/.test(q) || /\.\.$/.test(q)) return false;
-    if (/^[\d.,]+\.\.\s*$/.test(q)) return false;
+    if (q.split('"').length % 2 === 0) return false;
     if (hasSmartSyntax(q)) {
       const groups = tokenizeSmartQuery(q);
       if (!groups.length) return false;
@@ -1039,16 +1047,21 @@
     }
     return matchQueryTerm(cells.join(" "), term, { quoted });
   }
-  function matchSmartGroup(andTerms, cells, cellsByKey, columns) {
+  function matchSmartGroup(andTerms, cells, cellsByKey, columns, profile = defaultSearchProfile()) {
     const sameCell = [];
+    let asks = false;
     for (const item of andTerms) {
-      const { inner, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+      const { inner: typed, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+      const inner = termForProfile(typed, item.quoted, profile);
+      if (!inner.trim() || !item.quoted && /^!*%{1,2}$/.test(inner)) continue;
+      asks = true;
       if (!hasScope && !item.quoted && !item.exclude && isNumericExpression(inner)) {
         sameCell.push(inner);
       } else if (matchTermInCells(scopedCells, inner, item.quoted) === item.exclude) {
         return false;
       }
     }
+    if (!asks) return null;
     return !sameCell.length || cells.some((cell) => cellMatchesNumericTerms(cell, sameCell));
   }
   function matchSmartHaystackClient(haystack, query, options) {
@@ -1058,13 +1071,8 @@
     const cells = (options == null ? void 0 : options.cells) ? [...options.cells] : [isNumber(haystack) ? haystack : hay];
     const groups = tokenizeSmartQuery(raw);
     if (!groups.length) return matchQueryTerm(hay, raw);
-    for (const andTerms of groups) {
-      if (!andTerms.length) continue;
-      if (matchSmartGroup(andTerms, cells, options == null ? void 0 : options.cellsByKey, options == null ? void 0 : options.columns)) {
-        return true;
-      }
-    }
-    return false;
+    const answers = groups.map((terms) => matchSmartGroup(terms, cells, options == null ? void 0 : options.cellsByKey, options == null ? void 0 : options.columns, options == null ? void 0 : options.profile)).filter((answer) => answer !== null);
+    return !answers.length || answers.includes(true);
   }
   function matchColumnFilter(cellText, query, options) {
     var _a2;
@@ -1423,21 +1431,24 @@
   }
 
   // src/grid-view/search/row-haystack.ts
-  function cellValue(td, text) {
+  function cellValue(td, text, locale) {
     const number = (td == null ? void 0 : td.dataset.cmSortNum) === "1" && td.dataset.cmSortVal ? Number(td.dataset.cmSortVal) : NaN;
-    return Number.isFinite(number) ? new NumberCell(number, text) : text;
+    if (Number.isFinite(number)) return new NumberCell(number, text);
+    const own = locale ? singleNumber(text, locale) : null;
+    return own === null ? text : new NumberCell(own, text);
   }
-  function cellValueFromTd(td) {
+  function cellValueFromTd(td, locale) {
     var _a2, _b, _c;
     const raw = (_c = (_b = (_a2 = td.dataset.cmExportRaw) != null ? _a2 : td.dataset.cmSortVal) != null ? _b : td.textContent) != null ? _c : "";
-    return cellValue(td, raw.trim());
+    return cellValue(td, raw.trim(), locale);
   }
-  function collectRowCellsByKeyFromDom(row) {
+  function collectRowCellsByKeyFromDom(row, columns = []) {
     const cells = {};
+    const locales = new Map(columns.map((column) => [column.key, column.locale]));
     row.querySelectorAll("td[data-cm-col-key]").forEach((el) => {
       const key = el.dataset.cmColKey;
       if (!key || el.classList.contains("cm-col-hidden")) return;
-      const value = cellValueFromTd(el);
+      const value = cellValueFromTd(el, locales.get(key));
       if (value !== "") cells[key] = value;
     });
     return cells;
@@ -1464,7 +1475,7 @@
       seen.add(key);
       const labelEl = el.querySelector(".cm-th-label");
       const label = ((_b = (_a2 = labelEl == null ? void 0 : labelEl.textContent) != null ? _a2 : el.textContent) != null ? _b : "").trim();
-      cols.push({ key, label });
+      cols.push({ key, label, locale: el.dataset.cmLocale });
     });
     return cols;
   }
@@ -1781,7 +1792,7 @@
     return isRecord(value);
   }
   function cellNumber(cell, text, locale) {
-    return singleNumber(cellValue(cell, text), locale);
+    return singleNumber(cellValue(cell, text, locale), locale);
   }
   function sumColumn(rows, colKey) {
     const selector = 'td[data-cm-col-key="' + cssEscape(colKey) + '"]';
@@ -1925,7 +1936,7 @@
       if (na !== null && nb !== null) cmp = na - nb;
       else if (na !== null) cmp = -1;
       else if (nb !== null) cmp = 1;
-      else cmp = va.localeCompare(vb, void 0, { numeric: true });
+      else cmp = va.localeCompare(vb, void 0, { numeric: true, sensitivity: "accent" });
       return dir === "asc" ? cmp : -cmp;
     }
     _appendRowGroups(groups) {
@@ -2105,12 +2116,12 @@
       }
       return raw || searchInUrl(this._gridId());
     }
-    _cellTextForFilter(row, colKey) {
+    _cellTextForFilter(row, colKey, locale) {
       var esc = cssEscape(colKey);
       var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
       const cellEl = asHTMLElement(cell);
       if (!cellEl) return "";
-      return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim());
+      return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim(), locale);
     }
     _syncTableEmptyState(shownRows, filtered) {
       const emptyRow = asHTMLElement(
@@ -2194,6 +2205,7 @@
         let match = true;
         if (hasColFilters) {
           match = colKeys.every((key) => {
+            var _a3;
             const entry = parseColumnFilterEntry(colFilters[key]);
             if (!entry) return true;
             var esc = cssEscape(key);
@@ -2206,7 +2218,8 @@
             const tokens = parseCellFilterTokens(td, colMatch);
             const cellText = this._cellTextForFilter(
               row,
-              key
+              key,
+              (_a3 = asHTMLElement(th)) == null ? void 0 : _a3.dataset.cmLocale
             );
             return matchColumnFilterEntry(cellText, entry, {
               tokens,
@@ -2217,7 +2230,7 @@
           });
         }
         if (match && globalActive) {
-          const cellsByKey = collectRowCellsByKeyFromDom(row);
+          const cellsByKey = collectRowCellsByKeyFromDom(row, searchColumns);
           const rowCells = Object.values(cellsByKey);
           match = matchToolbarQuery(collectRowCellValuesFromDom(row).join(" "), globalQ, {
             cells: rowCells.length ? rowCells : collectRowCellValuesFromDom(row),
@@ -8892,8 +8905,9 @@
     if (col.agFilter === "smart") return "customSetFilter";
     return "customExprFilter";
   }
-  function exprColumnFilterKind(col) {
-    return col.type === "number" || col.type === "currency" ? "numeric" : "text";
+  function filterSyntax(col) {
+    var _a2;
+    return (_a2 = col.columnFilter) != null ? _a2 : col.type === "number" || col.type === "currency" ? "numeric" : "default";
   }
   function resolveRendererId(col) {
     if (col.renderer) return col.renderer;
@@ -9170,7 +9184,7 @@
       enableCellTextSelection: true,
       tooltipValueGetter: columnTooltip(col)
     };
-    if (agFilter !== false) def.columnFilter = exprColumnFilterKind(col);
+    if (agFilter !== false) def.columnFilter = filterSyntax(col);
     applyColumnBehaviour(def, col);
     applyColumnSizing(def, col);
     const rendererId = resolveRendererId(col);

@@ -18,7 +18,7 @@
   {"id": "smart_exclude_via_fallback", "cell": "north region", "query": "-archived", "expect": true},
   {"id": "smart_exclude_hit_via_fallback", "cell": "north archived", "query": "-archived", "expect": false},
   {"id": "plain_text_no_match", "cell": "Alpha", "query": "Beta", "expect": false},
-  {"id": "wildcard_empty_middle", "cell": "abc", "query": "%%", "expect": false},
+  {"id": "wildcard_empty_middle", "cell": "abc", "query": "%%", "expect": true},
   {"id": "numeric_gt_decimal_rhs", "cell": "10,5", "query": ">10.4", "expect": true},
   {"id": "case_insensitive_smart", "cell": "UPPER", "query": "upper", "expect": true},
   {"id": "numeric_eq_int", "cell": "42", "query": "=42", "expect": true},

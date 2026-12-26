@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from grid_view_spec.render.table_edit import column_editor_config, table_edit_config
+from grid_view_spec.search.cells import is_number_column
 from grid_view_spec.types.formatters import CurrencyFormatter, DateTimeFormatter
 from grid_view_spec.types.json import JsonObject, JsonValue, RowDict, json_script
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
@@ -50,6 +51,13 @@ def _ag_filter(col: GridViewColumn, block: GridViewTable) -> object:
     return col.extra.get("ag_filter", default)
 
 
+def _expression_profile(col: GridViewColumn) -> str:
+    """The syntax that the header filter takes, by the rule that the search in Python follows."""
+    if is_number_column(col):
+        return "numeric"
+    return "text" if col.filter is not None and col.filter.type == "text" else "default"
+
+
 def _column_config(col: GridViewColumn, block: GridViewTable) -> dict[str, object]:
     config: dict[str, object] = {
         "id": col.id,
@@ -65,6 +73,7 @@ def _column_config(col: GridViewColumn, block: GridViewTable) -> dict[str, objec
         "pinned": col.pinned or "",
         "menuGroup": col.menu_group,
         "agFilter": _ag_filter(col, block),
+        "columnFilter": _expression_profile(col),
         "checkboxSelection": bool(col.extra.get("checkbox_selection")),
         "extra": dict(col.extra),
     }

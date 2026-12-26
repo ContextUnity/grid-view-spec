@@ -10,15 +10,14 @@ gives the same rows, with [a few differences](server.md#differences-from-rows-in
 
 | Profile | `GridViewColumn.filter` | Syntax |
 |---------|-------------------------|--------|
-| `default` | `None`, or a type not listed below | text, phrases, smart combiners, numeric expressions, wildcards |
+| `default` | `None` in other columns, or a type not listed below | text, phrases, smart combiners, numeric expressions, wildcards |
 | `text` | `type="text"` | text, phrases, smart combiners, wildcards |
-| `numeric` | `type="number"` | combiners, comparisons, ranges, wildcards |
+| `numeric` | `type="number"`, or `None` in a `number` or `currency` column | combiners, comparisons, ranges, wildcards |
 | `list` | `type="set"` | value checklist |
 | `nosearch` | `None` with `searchable=False` | no filter control |
 
 The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query with syntax
-outside the profile is not applied and hides no row. On the server a column of type `number` or `currency` without
-a `text` filter has the `numeric` profile too, and a plain `20` means `=20`; the browser takes only `=20`.
+outside the profile is not applied and hides no row. In the `numeric` profile a plain `20` means `=20`.
 
 ## Filter channels
 

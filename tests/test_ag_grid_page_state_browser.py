@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
+from grid_view_spec.search import parse_query, select_rows
 from grid_view_spec.types.actions import GridViewActions, GridViewExportAction
 from grid_view_spec.types.blocks import GridViewBlock
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption, GridViewFilters
@@ -142,6 +143,63 @@ def test_ag_grid_shows_searches_and_filters_the_rows_of_the_spec(tmp_path: Path)
         browser.evaluate("search('a', '')")
         browser.evaluate("pick('a', ['Ann'])")
         assert _read(browser, "a") == ["Ann"]
+
+
+def test_a_header_filter_of_an_ag_grid_selects_the_rows_that_python_selects(tmp_path: Path) -> None:
+    cells: tuple[JsonValue, ...] = (
+        *(None, "", 0, 5, 45.5, -5, 1234, "1 234,56", "900 грн", "50% off", "5 / 25", "foo"),
+        *("foo-bar", "alpha beta", "Їжа", "2024-05-03", "A-10"),
+    )
+    rows: tuple[JsonObject, ...] = tuple(
+        {"name": str(index), "num": cell, "any": cell, "text": cell}
+        for index, cell in enumerate(cells)
+    )
+    as_text = GridViewFilter(id="text", label="", param="text", type="text")
+    table = GridViewTable(
+        id="a",
+        backend="ag_grid",
+        columns=(
+            GridViewColumn(id="name", label="Name"),
+            GridViewColumn(id="num", label="Num", type="number"),
+            GridViewColumn(id="any", label="Any"),
+            GridViewColumn(id="text", label="Text", type="number", filter=as_text),
+        ),
+        rows=rows,
+    )
+    expressions = (
+        *("5", "-5", "1234", "1 234", "> 1 000", ">10", ">10+<100", "!>10", "!5", "=0", "10..50"),
+        *("^foo", "bar$", "a%", "%", "50% off", "foo", "!foo", "foo -bar", "foo+", "alpha beta"),
+        *('"5"', "їжа", "2024", ">", "10..", '"abc'),
+    )
+    asked: list[JsonObject] = [
+        *({"filterType": "cm-expr", "expr": text} for text in expressions),
+        *({"filterType": "cm-expr", "mode": mode} for mode in ("empty", "non_empty")),
+    ]
+    models: list[JsonObject] = [
+        {column: entry} for column in ("num", "any", "text") for entry in asked
+    ]
+    script = f"""(async () => {{
+      const found = [];
+      for (const model of {json.dumps(models)}) {{
+        grid("a").gridApi.setFilterModel(model);
+        await pause(0);
+        found.push(names("a"));
+      }}
+      return found;
+    }})()"""
+    with chromium_session(require_chromium(), _page(tmp_path, table), tmp_path) as browser:
+        browser.evaluate("ready()")
+        answers = browser.evaluate(script)
+    expected: list[JsonValue] = [
+        ",".join(
+            str(row["name"])
+            for row in select_rows(rows, parse_query(table, {"filters": json.dumps(model)}))
+        )
+        for model in models
+    ]
+    assert isinstance(answers, list)
+    pairs = zip(models, answers, expected, strict=True)
+    assert not [entry for entry in pairs if entry[1] != entry[2]]
 
 
 def test_a_saved_view_of_an_ag_grid_keeps_its_sort(tmp_path: Path) -> None:

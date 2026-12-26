@@ -100,6 +100,13 @@ def test_build_faceted_options_dynamic_keep_zero_false() -> None:
     assert [(o.value, o.count) for o in opts] == [("b", 2)]
 
 
+def test_values_without_a_declared_list_follow_the_order_of_letters_and_numbers() -> None:
+    flt = GridViewFilter(id="x", label="X", param="x", type="select")
+    names = ["9", "10", "Alpha", "beta", "Єва", "Іван", "Яна"]
+    opts = build_faceted_options(flt, dict.fromkeys(reversed(names), 1))
+    assert [option.value for option in opts] == names
+
+
 def test_faceted_options_by_predicate() -> None:
     care = GridViewFilter(
         id="care",

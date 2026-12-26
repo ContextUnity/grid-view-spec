@@ -8,6 +8,8 @@ export type CellValue = string | number | NumberCell;
 export interface ColumnSearchMeta {
   key: string;
   label: string;
+  /** Locale of the numbers in the column, when it has its own. */
+  locale?: string;
 }
 
 export function normalizeColumnLabel(text: unknown): string {

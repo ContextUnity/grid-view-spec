@@ -362,6 +362,7 @@ def test_ag_grid_spec_config_serializes_currency_formatter() -> None:
             "pinned": "",
             "menuGroup": "",
             "agFilter": "",
+            "columnFilter": "numeric",
             "checkboxSelection": False,
             "extra": {},
             "currencyFormatter": {
@@ -387,6 +388,7 @@ def test_ag_grid_spec_config_serializes_currency_formatter() -> None:
             "pinned": "",
             "menuGroup": "",
             "agFilter": "",
+            "columnFilter": "default",
             "checkboxSelection": False,
             "extra": {},
         },

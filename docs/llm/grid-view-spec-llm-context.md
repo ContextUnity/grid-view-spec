@@ -1773,15 +1773,14 @@ gives the same rows, with [a few differences](server.md#differences-from-rows-in
 
 | Profile | `GridViewColumn.filter` | Syntax |
 |---------|-------------------------|--------|
-| `default` | `None`, or a type not listed below | text, phrases, smart combiners, numeric expressions, wildcards |
+| `default` | `None` in other columns, or a type not listed below | text, phrases, smart combiners, numeric expressions, wildcards |
 | `text` | `type="text"` | text, phrases, smart combiners, wildcards |
-| `numeric` | `type="number"` | combiners, comparisons, ranges, wildcards |
+| `numeric` | `type="number"`, or `None` in a `number` or `currency` column | combiners, comparisons, ranges, wildcards |
 | `list` | `type="set"` | value checklist |
 | `nosearch` | `None` with `searchable=False` | no filter control |
 
 The toolbar uses the `toolbar` profile: everything in `default` plus `label:term` scoping. A query with syntax
-outside the profile is not applied and hides no row. On the server a column of type `number` or `currency` without
-a `text` filter has the `numeric` profile too, and a plain `20` means `=20`; the browser takes only `=20`.
+outside the profile is not applied and hides no row. In the `numeric` profile a plain `20` means `=20`.
 
 ## Filter channels
 
@@ -2984,7 +2983,11 @@ doc_type: guide
 ### Fixed
 
 - Search in the browser and in Python gives the same rows: an unfinished query or one that does not fit the column hides nothing, `50% off` finds this text, `-word` excludes rows in AG Grid, and zero counts as empty in every number column.
-- A sort in Python puts all numbers before texts, as the browser does.
+- A sort in Python puts all numbers before texts and signs before digits, as the browser does.
+- A header filter of a number or currency column takes the same syntax on the page, in AG Grid, and in an export: `20` means `=20`, `> 1 000` works, and text hides nothing. Before, a simple table searched the text `20`, and its export the number.
+- The browser reads a number in a column with its own `CurrencyFormatter` in the locale of this column.
+- The subtitle of a PDF or XLSX file names the values chosen in a column checklist.
+- Values without a declared list follow the order of letters and numbers: `9` before `10`, `Є` before `Я`.
 - A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.

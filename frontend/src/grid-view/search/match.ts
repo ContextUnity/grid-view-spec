@@ -3,7 +3,7 @@
 import { NumberCell, numbersInText } from "../format";
 import type { CellValue, ColumnSearchMeta } from "./column-scope";
 import { cellsForScope, parseScopedTerm } from "./column-scope";
-import { SearchProfile, defaultSearchProfile, isCommitReadyForProfile } from "./contract";
+import { SearchProfile, defaultSearchProfile, isCommitReadyForProfile, termForProfile } from "./contract";
 import { tokenizeSmartQuery } from "./smart-query";
 import {
   isNumericExpression,
@@ -58,22 +58,29 @@ function matchTermInCells(cells: CellValue[], term: string, quoted: boolean): bo
   return matchQueryTerm(cells.join(" "), term, { quoted });
 }
 
-/** AND one group; its unscoped comparisons must hold for one number of one cell. */
+/** AND one group; its unscoped comparisons must hold for one number of one cell. Null asks for nothing. */
 function matchSmartGroup(
   andTerms: SmartAndTerm[],
   cells: CellValue[],
   cellsByKey?: Readonly<Record<string, CellValue>>,
-  columns?: readonly ColumnSearchMeta[]
-): boolean {
+  columns?: readonly ColumnSearchMeta[],
+  profile: SearchProfile = defaultSearchProfile()
+): boolean | null {
   const sameCell: string[] = [];
+  let asks = false;
   for (const item of andTerms) {
-    const { inner, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+    const { inner: typed, scopedCells, hasScope } = scopedCellsForTerm(item, cells, cellsByKey, columns);
+    const inner = termForProfile(typed, item.quoted, profile);
+    // An empty phrase or a pattern without text, such as `%%`, is no condition.
+    if (!inner.trim() || (!item.quoted && /^!*%{1,2}$/.test(inner))) continue;
+    asks = true;
     if (!hasScope && !item.quoted && !item.exclude && isNumericExpression(inner)) {
       sameCell.push(inner);
     } else if (matchTermInCells(scopedCells, inner, item.quoted) === item.exclude) {
       return false;
     }
   }
+  if (!asks) return null;
   return !sameCell.length || cells.some((cell) => cellMatchesNumericTerms(cell, sameCell));
 }
 
@@ -96,15 +103,10 @@ export function matchSmartHaystackClient(
   const groups = tokenizeSmartQuery(raw);
   if (!groups.length) return matchQueryTerm(hay, raw);
 
-  for (const andTerms of groups) {
-    if (!andTerms.length) continue;
-    if (
-      matchSmartGroup(andTerms, cells, options?.cellsByKey, options?.columns)
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const answers = groups
+    .map((terms) => matchSmartGroup(terms, cells, options?.cellsByKey, options?.columns, options?.profile))
+    .filter((answer) => answer !== null);
+  return !answers.length || answers.includes(true);
 }
 
 export function matchColumnFilter(

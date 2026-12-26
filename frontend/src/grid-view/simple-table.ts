@@ -66,7 +66,7 @@ function isChartRuntimeDict(value: unknown): value is ChartRuntimeDict {
 
 /** The number of ``cell``: one that Python wrote as a number, else the only one in a text. */
 function cellNumber(cell: HTMLElement | null, text: string, locale?: string): number | null {
-  return singleNumber(cellValue(cell, text), locale);
+  return singleNumber(cellValue(cell, text, locale), locale);
 }
 
 /** Sum one column over ``rows``. */
@@ -266,7 +266,7 @@ export class SimpleTable {
     if (na !== null && nb !== null) cmp = na - nb;
     else if (na !== null) cmp = -1;
     else if (nb !== null) cmp = 1;
-    else cmp = va.localeCompare(vb, undefined, { numeric: true });
+    else cmp = va.localeCompare(vb, undefined, { numeric: true, sensitivity: "accent" });
     return dir === "asc" ? cmp : -cmp;
   }
   _appendRowGroups(groups: RowGroup[]): void {
@@ -493,13 +493,14 @@ export class SimpleTable {
   _cellTextForFilter(
     row: HTMLTableRowElement,
     colKey: string,
+    locale: string | undefined,
   ): CellValue {
     var esc =
       cssEscape(colKey);
     var cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
     const cellEl = asHTMLElement(cell);
     if (!cellEl) return "";
-    return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim());
+    return cellValue(cellEl, (cellEl.dataset.cmExportRaw || cellEl.textContent || "").trim(), locale);
   }
   _syncTableEmptyState(shownRows: number, filtered: boolean): void {
     const emptyRow = asHTMLElement(
@@ -611,6 +612,7 @@ export class SimpleTable {
           const cellText = this._cellTextForFilter(
             row,
             key,
+            asHTMLElement(th)?.dataset.cmLocale,
           );
           return matchColumnFilterEntry(cellText, entry, {
             tokens,
@@ -621,7 +623,7 @@ export class SimpleTable {
         });
       }
       if (match && globalActive) {
-        const cellsByKey = collectRowCellsByKeyFromDom(row);
+        const cellsByKey = collectRowCellsByKeyFromDom(row, searchColumns);
         const rowCells = Object.values(cellsByKey);
         match = matchToolbarQuery(collectRowCellValuesFromDom(row).join(" "), globalQ, {
           cells: rowCells.length ? rowCells : collectRowCellValuesFromDom(row),

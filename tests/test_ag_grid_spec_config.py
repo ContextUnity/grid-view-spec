@@ -50,6 +50,7 @@ def test_ag_grid_spec_config_emits_column_source() -> None:
             "pinned": "",
             "menuGroup": "",
             "agFilter": "",
+            "columnFilter": "default",
             "checkboxSelection": False,
             "extra": {},
         }
@@ -183,6 +184,7 @@ def test_ag_grid_spec_config_emits_date_time_formatter_as_camel_case_boot_json()
             "pinned": "",
             "menuGroup": "",
             "agFilter": "",
+            "columnFilter": "default",
             "checkboxSelection": False,
             "extra": {},
             "dateTimeFormatter": {

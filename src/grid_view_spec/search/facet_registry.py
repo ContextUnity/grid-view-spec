@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from grid_view_spec.search.facets import FacetQuerySet, count_row_values, field_for_filter
+from grid_view_spec.search.rows import text_key
 from grid_view_spec.types.filters_v2 import GridViewFilter
 
 if TYPE_CHECKING:
@@ -121,7 +122,7 @@ def dictionary_values(
         raise TypeError(f"facet source {grid_id!r} must return a sequence of rows on this host")
     return [
         {"value": value, "count": count}
-        for value, count in sorted(counts.items(), key=lambda kv: kv[0].lower())
+        for value, count in sorted(counts.items(), key=lambda kv: text_key(kv[0]))
     ]
 
 

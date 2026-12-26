@@ -325,10 +325,6 @@ def _cases(name: str) -> list[_Case]:
     return cases
 
 
-# The browser code finds nothing for a pattern without text; the plan ignores it.
-_PYTHON_ANSWERS = {"wildcard_empty_middle": True}
-
-
 @pytest.mark.parametrize(
     "case",
     [
@@ -350,4 +346,4 @@ def test_python_answers_the_examples_of_the_browser_code(case: _Case) -> None:
         query = {"col_q": {"cell": case.get("model", case.get("query"))}}
     ids, state = _select(query, ({"id": "x", **cells},), columns)
     assert state == "ready"
-    assert (ids == "x") is _PYTHON_ANSWERS.get(case["id"], case["expect"])
+    assert (ids == "x") is case["expect"]

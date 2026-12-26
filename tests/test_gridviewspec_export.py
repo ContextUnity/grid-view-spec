@@ -282,6 +282,15 @@ def test_build_export_meta_lines_from_filters_and_search() -> None:
     assert any("Period" in line for line in lines)
 
 
+def test_the_subtitle_of_a_file_names_every_column_filter() -> None:
+    spec = _export_spec()
+    query = {"col_q": '{"name": {"values": ["Alpha", "Beta"]}, "amount": {"mode": "empty"}}'}
+    ctx = ExportRequestContext(query=query)
+    table = resolve_export_table(spec, _sample_rows(), ctx)
+    text = " ".join(build_export_meta_lines(spec, ctx, _translation_host(), resolved=table))
+    assert "Alpha, Beta" in text and "empty" in text
+
+
 def test_spec_pdf_pipeline_renders_table_rows() -> None:
     spec = _export_spec()
     host = InMemoryHost()

@@ -23,6 +23,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol, TypeVar
 
 from grid_view_spec.search.cells import is_empty_cell_value, value_texts
+from grid_view_spec.search.rows import text_key
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilterOption
 from grid_view_spec.types.table_v2 import GridViewColumn
 
@@ -100,7 +101,7 @@ def build_faceted_options(
 
     derived = [
         GridViewFilterOption(value=value, label=value, count=n, disabled=(n == 0))
-        for value, n in sorted(counts.items(), key=lambda kv: kv[0].lower())
+        for value, n in sorted(counts.items(), key=lambda kv: text_key(kv[0]))
         if keep_zero or n > 0
     ]
     return tuple(derived)

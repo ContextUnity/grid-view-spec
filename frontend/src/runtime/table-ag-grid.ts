@@ -98,6 +98,8 @@ interface AgGridSpecColumn {
   width?: string;
   minWidth?: string;
   agFilter?: string;
+  /** Syntax of the header filter: `numeric`, `text`, or `default`. */
+  columnFilter?: string;
   /** Set-filter option labels keyed by raw value. */
   filterLabels?: Record<string, string>;
   sortable?: boolean;
@@ -153,8 +155,9 @@ function resolveAgColumnFilter(col: AgGridSpecColumn): boolean | string {
   return "customExprFilter";
 }
 
-function exprColumnFilterKind(col: AgGridSpecColumn): "numeric" | "text" {
-  return col.type === "number" || col.type === "currency" ? "numeric" : "text";
+/** Syntax of the header filter; a column that a data source describes may name only its type. */
+function filterSyntax(col: AgGridSpecColumn): string {
+  return col.columnFilter ?? (col.type === "number" || col.type === "currency" ? "numeric" : "default");
 }
 
 function resolveRendererId(col: AgGridSpecColumn): string {
@@ -522,7 +525,7 @@ function columnDefFromSpec(col: AgGridSpecColumn): Record<string, unknown> {
     tooltipValueGetter: columnTooltip(col),
   };
   // flag numeric columns server-side (so empty = 0/null, not blank/dash).
-  if (agFilter !== false) def.columnFilter = exprColumnFilterKind(col);
+  if (agFilter !== false) def.columnFilter = filterSyntax(col);
   applyColumnBehaviour(def, col);
   applyColumnSizing(def, col);
   const rendererId = resolveRendererId(col);

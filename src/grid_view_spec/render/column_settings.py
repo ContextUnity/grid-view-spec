@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+from grid_view_spec.search.cells import is_number_column
 from grid_view_spec.types.json import JsonObject, json_attr
 from grid_view_spec.types.table_v2 import GridViewColumn, GridViewColumnGroup, GridViewTable
 
@@ -27,10 +28,12 @@ class ColumnSettingsMeta(TypedDict, total=False):
 
 def column_filter_wire(column: GridViewColumn) -> str:
     """Kind of the filter control in the header; ``nosearch`` has none."""
-    if column.filter is None:
-        return "default" if column.searchable else "nosearch"
-    kinds = {"set": "list", "number": "numeric", "text": "text"}
-    return kinds.get(column.filter.type, "default")
+    kind = column.filter.type if column.filter is not None else ""
+    if kind in ("set", "text"):
+        return "list" if kind == "set" else "text"
+    if not kind and not column.searchable:
+        return "nosearch"
+    return "numeric" if is_number_column(column) else "default"
 
 
 def _column_meta_entry(column: GridViewColumn) -> ColumnSettingsMeta:

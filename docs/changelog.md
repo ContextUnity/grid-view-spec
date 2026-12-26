@@ -106,7 +106,11 @@ doc_type: guide
 ### Fixed
 
 - Search in the browser and in Python gives the same rows: an unfinished query or one that does not fit the column hides nothing, `50% off` finds this text, `-word` excludes rows in AG Grid, and zero counts as empty in every number column.
-- A sort in Python puts all numbers before texts, as the browser does.
+- A sort in Python puts all numbers before texts and signs before digits, as the browser does.
+- A header filter of a number or currency column takes the same syntax on the page, in AG Grid, and in an export: `20` means `=20`, `> 1 000` works, and text hides nothing. Before, a simple table searched the text `20`, and its export the number.
+- The browser reads a number in a column with its own `CurrencyFormatter` in the locale of this column.
+- The subtitle of a PDF or XLSX file names the values chosen in a column checklist.
+- Values without a declared list follow the order of letters and numbers: `9` before `10`, `Є` before `Я`.
 - A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.

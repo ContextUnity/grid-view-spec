@@ -3,7 +3,7 @@
 import type { ColumnSearchMeta } from "./column-scope";
 import { parseScopedTerm } from "./column-scope";
 import { tokenizeSmartQuery } from "./smart-query";
-import { singleNumber } from "../format";
+import { readNumber, singleNumber } from "../format";
 import { hasSmartSyntax, parseRangeBounds } from "./term-match";
 
 export enum SearchToken {
@@ -85,7 +85,21 @@ export const PROFILE_ENABLED: Readonly<Record<SearchProfile, ReadonlySet<SearchT
 };
 
 const EXPR_OPS = [">=", "<=", ">", "<", "="] as const;
-const TRAILING_MOD = /(?:[+,\/\\]|[\u2212\u2013\u2014-])$/;
+
+/** `term` without its `!` signs, which only turn a condition around. */
+function withoutNegation(term: string): string {
+  let t = term.trim();
+  while (t.length > 1 && t.startsWith("!")) t = t.slice(1).trim();
+  return t;
+}
+
+/** A plain number in a number column is an equality: `20` means `=20`. */
+export function termForProfile(term: string, quoted: boolean, profile: SearchProfile): string {
+  if (quoted || profile !== SearchProfile.Numeric) return term;
+  const condition = withoutNegation(term);
+  if (readNumber(condition) === null) return term;
+  return `${term.trim().slice(0, term.trim().length - condition.length)}=${condition}`;
+}
 
 export function defaultSearchProfile(): SearchProfile {
   return SearchProfile.Default;
@@ -139,9 +153,8 @@ export function classifyTermTokens(term: string, quoted = false): Set<SearchToke
     tokens.add(SearchToken.Quoted);
     return tokens;
   }
-  const t = String(term ?? "").trim();
+  const t = withoutNegation(String(term ?? ""));
   if (!t) return tokens;
-  if (t.indexOf(" ") >= 0) tokens.add(SearchToken.PhraseText);
   if (parseRangeBounds(t) !== null) tokens.add(SearchToken.NumericRange);
   for (const op of EXPR_OPS) {
     if (t.startsWith(op) && t.slice(op.length).trim()) {
@@ -150,22 +163,19 @@ export function classifyTermTokens(term: string, quoted = false): Set<SearchToke
     }
   }
   if (t.indexOf("%") >= 0) tokens.add(SearchToken.Wildcard);
-  // Text operators ^prefix / suffix$ / !negation are wildcard-class (allowed
+  // Text operators ^prefix / suffix$ are wildcard-class (allowed
   // wherever % is): keep them usable on text, numeric, and default profiles.
-  if (
-    (t.length > 1 && t.charAt(0) === "^") ||
-    (t.length > 1 && t.charAt(t.length - 1) === "$") ||
-    (t.length > 1 && t.charAt(0) === "!")
-  ) {
+  if (t.length > 1 && (t.startsWith("^") || t.endsWith("$"))) {
     tokens.add(SearchToken.Wildcard);
   }
-  if (!tokens.size) tokens.add(SearchToken.PlainText);
+  // Spaces inside a number or a pattern, such as `> 1 000`, make no phrase.
+  if (!tokens.size) tokens.add(t.includes(" ") ? SearchToken.PhraseText : SearchToken.PlainText);
   return tokens;
 }
 
 export function classifyQueryTokens(
   query: unknown,
-  options?: { columns?: readonly ColumnSearchMeta[] }
+  options?: { columns?: readonly ColumnSearchMeta[]; profile?: SearchProfile }
 ): Set<SearchToken> {
   const raw = String(query ?? "").trim();
   const tokens = new Set<SearchToken>();
@@ -184,6 +194,7 @@ export function classifyQueryTokens(
         if (scoped.scope) tokens.add(SearchToken.ColumnScope);
         term = scoped.inner;
       }
+      if (options?.profile) term = termForProfile(term, item.quoted, options.profile);
       for (const token of classifyTermTokens(term, item.quoted)) tokens.add(token);
     }
   }
@@ -201,7 +212,7 @@ export function guardQueryForProfile(
   if (profile === SearchProfile.Nosearch) {
     return !String(query ?? "").trim();
   }
-  const used = classifyQueryTokens(query, options);
+  const used = classifyQueryTokens(query, { ...options, profile });
   if (!used.size) return true;
   const allowed = PROFILE_ENABLED[profile];
   for (const token of used) {
@@ -217,6 +228,7 @@ function termIsComplete(term: string, columns?: readonly ColumnSearchMeta[]): bo
     if (parseScopedTerm(`${t}.`, columns).inner === ".") return false;
     t = parseScopedTerm(t, columns).inner;
   }
+  t = withoutNegation(t);
   const [low, high] = t.split("..");
   if (high !== undefined && (!low || !high) && singleNumber(low || high) !== null) return false;
   for (const op of EXPR_OPS) {
@@ -228,10 +240,7 @@ function termIsComplete(term: string, columns?: readonly ColumnSearchMeta[]): bo
 function syntaxCommitReady(query: unknown, columns?: readonly ColumnSearchMeta[]): boolean {
   const q = String(query ?? "").trim();
   if (!q) return true;
-  if (TRAILING_MOD.test(q) || q.split('"').length % 2 === 0) return false;
-  if (/^(>=|<=|>|<|=)\s*$/.test(q)) return false;
-  if (/\.\.\s*$/.test(q) || /\.\.$/.test(q)) return false;
-  if (/^[\d.,]+\.\.\s*$/.test(q)) return false;
+  if (q.split('"').length % 2 === 0) return false;
   if (hasSmartSyntax(q)) {
     const groups = tokenizeSmartQuery(q);
     if (!groups.length) return false;

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from grid_view_spec.export.columns import ResolvedExportTable
+from grid_view_spec.search.plan import column_filter_entries
 from grid_view_spec.types.export_context import ExportRequestContext
 from grid_view_spec.types.filters_v2 import (
     GridViewFilter,
@@ -12,6 +13,7 @@ from grid_view_spec.types.filters_v2 import (
 )
 from grid_view_spec.types.host import GridViewHost
 from grid_view_spec.types.spec import GridViewSpec
+from grid_view_spec.types.wire import is_object_dict, is_object_list
 from grid_view_spec.validate.refs import iter_all_blocks
 
 
@@ -46,6 +48,18 @@ def _filter_labels(
     if state_value is not None and state_value != "":
         return f"{filter_def.label}: {_format_filter_value(state_value)}"
     return ""
+
+
+def _entry_text(entry: object) -> str:
+    """One column filter as the user reads it: the expression, or the chosen values."""
+    if isinstance(entry, str):
+        return entry.strip()
+    if not is_object_dict(entry):
+        return ""
+    values, mode = entry.get("values"), entry.get("mode")
+    if is_object_list(values):
+        return ", ".join(str(value) for value in values)
+    return str(mode) if mode in ("empty", "non_empty") else ""
 
 
 def _column_label(resolved: ResolvedExportTable, col_key: str) -> str:
@@ -86,27 +100,16 @@ def build_export_meta_lines(
                 filter_parts.append(label)
 
     if resolved is not None:
-        raw_col = ctx.column_filters_raw()
-        if raw_col:
-            import json
-
-            from grid_view_spec.types.wire import is_wire_mapping
-
-            try:
-                parsed = json.loads(raw_col)
-            except json.JSONDecodeError:
-                parsed = None
-            if is_wire_mapping(parsed):
-                for col_key, query in sorted(parsed.items()):
-                    if isinstance(query, str) and query.strip():
-                        label = _column_label(resolved, col_key)
-                        part_template = host.translate("export.meta.filter_part")
-                        if "%(" in part_template:
-                            filter_parts.append(
-                                part_template % {"label": label, "values": query.strip()}
-                            )
-                        else:
-                            filter_parts.append(f"{label}: {query.strip()}")
+        part_template = host.translate("export.meta.filter_part")
+        for col_key, entry in sorted(column_filter_entries(ctx.column_filters_raw()).items()):
+            values = _entry_text(entry)
+            if not values:
+                continue
+            label = _column_label(resolved, col_key)
+            if "%(" in part_template:
+                filter_parts.append(part_template % {"label": label, "values": values})
+            else:
+                filter_parts.append(f"{label}: {values}")
 
     if filter_parts:
         filters_text = "; ".join(filter_parts)

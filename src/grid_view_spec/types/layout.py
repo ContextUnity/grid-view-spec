@@ -1,15 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Literal, get_args
 
 from grid_view_spec.types.json import JsonObject, empty_json_map
 
 GridViewAreaType = Literal["stack", "grid", "sidebar", "split", "tabs", "modal", "table-card"]
 
-GRIDVIEW_AREA_TYPES: frozenset[GridViewAreaType] = frozenset(
-    {"stack", "grid", "sidebar", "split", "tabs", "modal", "table-card"}
-)
+GRIDVIEW_AREA_TYPES: frozenset[GridViewAreaType] = frozenset(get_args(GridViewAreaType))
 
 GridViewStyleWidth = Literal["", "auto", "full", "content"]
 GridViewStyleOverflow = Literal["", "visible", "hidden", "auto"]

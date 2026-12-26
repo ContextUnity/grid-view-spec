@@ -622,13 +622,13 @@ _MCP_TOOLS = (
 
 
 def mcp_server(request: HttpRequest) -> HttpResponse:
-    from grid_view_spec.mcp.envelope import GridViewMcpPolicy
     from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS
     from grid_view_spec.mcp.validate import run_validate
+    from grid_view_spec.types.result import GridViewPolicy
 
     # A real call of the gridview_validate implementation on the broken sample from the playground.
     document = json.loads(schema_playground.broken_reference_json())
-    envelope = dict(run_validate(document, policy=GridViewMcpPolicy()))
+    envelope = dict(run_validate(document, policy=GridViewPolicy()))
     envelope["data"] = {"spec": "(the submitted document, echoed back)"}  # shortened for display
     return render(
         request,

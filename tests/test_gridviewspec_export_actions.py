@@ -9,7 +9,11 @@ import pytest
 from grid_view_spec.backends.django.host import DjangoGridViewHost
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.render import render_grid_view_spec
-from grid_view_spec.render.action_urls import export_action_href
+from grid_view_spec.render.action_urls import (
+    export_action_href,
+    pagination_fragment_href,
+    pagination_page_href,
+)
 from grid_view_spec.types.actions import (
     GridViewActions,
     GridViewButtonAction,
@@ -21,9 +25,10 @@ from grid_view_spec.types.actions import (
     GridViewSelectAction,
     GridViewSelectOption,
 )
+from grid_view_spec.types.host import append_query
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
 from grid_view_spec.types.spec import GridViewSpec
-from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable
+from grid_view_spec.types.table_v2 import GridViewColumn, GridViewTable, GridViewTablePagination
 from grid_view_spec.types.toolbar import GridViewToolbar
 from grid_view_spec.validate import validate_spec
 
@@ -429,3 +434,25 @@ def test_memory_host_url_for_encodes_query_values() -> None:
     assert href.startswith("/export_pdf?")
     assert "builder=a%26b" in href
     assert "q=hello+world" in href
+
+
+@pytest.mark.parametrize(
+    ("base", "expected"),
+    [
+        ("/export", "/export?a=1&b=2"),
+        ("/export?x=9&a=0#top", "/export?x=9&a=1&b=2#top"),
+        ("https://files.example/x?tag=1&tag=2", "https://files.example/x?tag=1&tag=2&a=1&b=2"),
+        ("", "?a=1&b=2"),
+    ],
+)
+def test_append_query_keeps_the_query_of_an_address(base: str, expected: str) -> None:
+    assert append_query(base, {"b": "2", "a": "1"}) == expected
+    assert append_query(base, {}) == base
+
+
+@pytest.mark.parametrize("endpoint", ["", "/rows"])
+def test_page_links_keep_an_empty_filter(endpoint: str) -> None:
+    paging = GridViewTablePagination(page_endpoint=endpoint, fragment_endpoint=endpoint, total=99)
+    for href in (pagination_page_href, pagination_fragment_href):
+        link = href(paging, page=2, page_size=20, filter_state={"status": "", "q": "x"})
+        assert link == f"{endpoint}?page=2&page_size=20&q=x&status="

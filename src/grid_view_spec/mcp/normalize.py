@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from grid_view_spec.mcp.envelope import (
-    GridViewMcpPolicy,
     McpEnvelope,
     diagnostic_to_mcp,
     envelope,
     invalid_wire_envelope,
 )
+from grid_view_spec.types.result import GridViewPolicy
 from grid_view_spec.validate import normalize_spec, spec_to_wire
 from grid_view_spec.validate.validate import wire_policy_diagnostics
 from grid_view_spec.validate.wire import WireError
@@ -19,10 +19,10 @@ from grid_view_spec.wire_decode import decode_spec
 TOOL_NAME = "gridview_normalize"
 
 
-def _policy_from_wire(policy: Mapping[str, object] | None) -> GridViewMcpPolicy:
+def _policy_from_wire(policy: Mapping[str, object] | None) -> GridViewPolicy:
     if policy is None:
-        return GridViewMcpPolicy()
-    return GridViewMcpPolicy(
+        return GridViewPolicy()
+    return GridViewPolicy(
         allow_template_file=_wire_bool(policy.get("allow_template_file"), default=True),
         allow_raw_html=_wire_bool(policy.get("allow_raw_html"), default=False),
         allow_trusted_css_vars=_wire_bool(policy.get("allow_trusted_css_vars"), default=False),
@@ -41,13 +41,12 @@ def run_normalize(
     *,
     policy: Mapping[str, object] | None = None,
 ) -> McpEnvelope:
-    mcp_policy = _policy_from_wire(policy)
+    grid_policy = _policy_from_wire(policy)
     try:
         decoded = decode_spec(spec)
     except WireError as exc:
         return invalid_wire_envelope(TOOL_NAME, spec, exc)
 
-    grid_policy = mcp_policy.to_grid_view_policy()
     result = normalize_spec(decoded, policy=grid_policy)
     if result.spec is None:
         return envelope(TOOL_NAME, {"spec": dict(spec)}, [])

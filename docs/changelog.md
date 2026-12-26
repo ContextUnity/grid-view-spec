@@ -71,12 +71,15 @@ doc_type: guide
 - Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
 - An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
 - `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
+- `types.ag_grid` (`AgGridPageSpec`, `AgGridColumnSpec`), `resolve_export_columns`, and `parse_active_col_ids` are gone → `export.columns.resolve_export_column_ids(table, ids)`, which reads the columns of the spec.
+- A hidden column goes into a file when the user has made it visible: set `exportable=False` on a column that must never be exported.
 - New dependency: `pyuca`.
 
 ### Breaking: browser
 
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
 - The core bundle boots the page: remove your own `GridView.bootScope()` call at page load, and do not load it with `async`.
+- `syncFilterChrome` of a table handle is gone: the page itself shows and hides its "clear all" buttons.
 - `gridviewspec-ag-grid-cdn.js` is gone → `gridviewspec-ag-grid.min.js`.
 - In a spec with several tables an AG Grid table reads `<table id>.q` and `<table id>.filters` from the page address: change your links to such pages. Requests to the server, and specs with one table, keep `q` and `filters`.
 
@@ -84,6 +87,7 @@ doc_type: guide
 
 - The `mcp` extra is gone → `pip install grid-view-spec` contains the server.
 - The `pdf` extra needs WeasyPrint 68.
+- `mcp.GridViewMcpPolicy` → `types.result.GridViewPolicy`.
 - Patch operations with a missing or wrong field answer `PATCH_INVALID_OP`.
 
 ### Added
@@ -102,11 +106,12 @@ doc_type: guide
 - Two AG Grid tables on one page keep their own search and filters after a reload.
 - An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
 - A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
+- Page links of a table with its own address keep an empty filter, so page 2 shows the same selection as page 1.
 - A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.
 - Templates of a project replace the asset templates of the package.
-- PDF export uses the `title` parameter and the active language, and never prints hidden columns.
+- PDF export uses the `title` parameter and the active language, and prints a hidden column only when the user has made it visible.
 - XLSX export works with any spec id. A missing export library does not count against the export limit.
 
 ## 2.2.1 — 2026-12-25

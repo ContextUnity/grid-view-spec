@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from grid_view_spec.mcp.envelope import (
-    GridViewMcpPolicy,
     McpDiagnostic,
     McpEnvelope,
     diagnostic_to_mcp,
@@ -19,7 +18,8 @@ from grid_view_spec.render.a2ui import (
     to_a2ui_catalog,
 )
 from grid_view_spec.types.a2ui import A2UIPatch, A2UIPatchOp, A2UIPatchOpKind
-from grid_view_spec.types.result import GridViewDiagnostic
+from grid_view_spec.types.blocks import BLOCK_NAMES
+from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_to_wire
@@ -70,26 +70,6 @@ _COMPONENT_METADATA: dict[str, dict[str, object]] = {
     },
 }
 
-_BLOCK_TYPE_NAMES: dict[str, str] = {
-    "header": "GridViewHeader",
-    "toolbar": "GridViewToolbar",
-    "filters": "GridViewFilters",
-    "actions": "GridViewActions",
-    "table": "GridViewTable",
-    "charts": "GridViewCharts",
-    "kpi": "GridViewKpi",
-    "cards": "GridViewCards",
-    "card_groups": "GridViewCardGroups",
-    "gallery": "GridViewGallery",
-    "image": "GridViewImage",
-    "tabs": "GridViewTabs",
-    "nav": "GridViewNav",
-    "content": "GridViewContent",
-    "form": "GridViewForm",
-    "overlay": "GridViewOverlay",
-    "template": "GridViewTemplate",
-}
-
 
 def _components_from_catalog(block_types: tuple[str, ...]) -> list[dict[str, object]]:
     components: list[dict[str, object]] = []
@@ -97,8 +77,7 @@ def _components_from_catalog(block_types: tuple[str, ...]) -> list[dict[str, obj
         if block_type in _COMPONENT_METADATA:
             components.append(dict(_COMPONENT_METADATA[block_type]))
             continue
-        name = _BLOCK_TYPE_NAMES.get(block_type, f"GridView{block_type.title()}")
-        components.append({"name": name, "type": block_type})
+        components.append({"name": BLOCK_NAMES[block_type], "type": block_type})
     return components
 
 
@@ -295,9 +274,9 @@ def run_apply_patch(
     spec: Mapping[str, object],
     patch: Sequence[object],
     *,
-    policy: GridViewMcpPolicy | None = None,
+    policy: GridViewPolicy | None = None,
 ) -> McpEnvelope:
-    active_policy = policy or GridViewMcpPolicy()
+    grid_policy = policy or GridViewPolicy()
     input_wire = dict(spec)
 
     try:
@@ -305,7 +284,6 @@ def run_apply_patch(
     except WireError as exc:
         return invalid_wire_envelope(TOOL_PATCH, spec, exc)
 
-    grid_policy = active_policy.to_grid_view_policy()
     current = decoded_spec
     for op_index, item in enumerate(patch):
         if not is_wire_mapping(item):

@@ -1500,6 +1500,68 @@
     }
   };
 
+  // src/grid-view/toolbar-search-input.ts
+  function resolveToolbarSearchInput(gridId) {
+    if (!gridId) return null;
+    const legacy = document.getElementById("ag-quick-filter-" + gridId);
+    if (legacy instanceof HTMLInputElement) return legacy;
+    const esc = cssEscape(gridId);
+    const toolbarRoot = document.querySelector(
+      '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + esc + '"]'
+    );
+    const toolbarSearch = toolbarRoot == null ? void 0 : toolbarRoot.querySelector("[data-cm-toolbar-search]");
+    if (toolbarSearch) return toolbarSearch;
+    const wrapper = document.querySelector('[data-grid-id="' + esc + '"]');
+    const localSearch = wrapper == null ? void 0 : wrapper.querySelector("[data-cm-search]");
+    return localSearch != null ? localSearch : null;
+  }
+  function resolveToolbarSearchInputForCtx(root, scope) {
+    const tableGridId2 = root.dataset.cmTableGridId || scope;
+    const bound = resolveToolbarSearchInput(tableGridId2);
+    if (bound) return bound;
+    const local = document.getElementById("cm-toolbar-search-" + scope);
+    if (local instanceof HTMLInputElement) return local;
+    const fromRoot = root.querySelector("[data-cm-toolbar-search]");
+    return fromRoot != null ? fromRoot : null;
+  }
+
+  // src/grid-view/clear-buttons.ts
+  function hasActiveSearch(toolbar, gridId) {
+    var _a2;
+    const inputs = [
+      ...Array.from((_a2 = toolbar == null ? void 0 : toolbar.querySelectorAll("[data-cm-toolbar-search], [data-cm-search]")) != null ? _a2 : []),
+      resolveToolbarSearchInput(gridId)
+    ];
+    return inputs.some(
+      (input) => !!input && !!(input.value.trim() || (input.dataset.cmSearchCommitted || "").trim())
+    );
+  }
+  function syncClearAllButtons() {
+    document.querySelectorAll('[data-cm-grid-action="clearAllFilters"]').forEach((btn) => {
+      var _a2, _b, _c, _d, _e;
+      if (btn.dataset.cmServerFilterState === "1") {
+        btn.classList.remove("is-hidden");
+        return;
+      }
+      const gridId = btn.getAttribute("data-cm-grid-id") || "";
+      const handle = (_b = (_a2 = window.GridView) == null ? void 0 : _a2.byId) == null ? void 0 : _b.get(gridId);
+      const toolbar = btn.closest(".cm-toolbar-unified");
+      const toolbarFilterActive = !!(toolbar == null ? void 0 : toolbar.querySelector(
+        '[data-cm-multiselect] input[type="checkbox"]:checked'
+      ));
+      const table = gridId ? document.querySelector('[data-grid-id="' + cssEscape(gridId) + '"]') : null;
+      const simpleActive = !!(table == null ? void 0 : table.querySelector(".cm-col-filter-btn.is-active"));
+      const model = (_e = (_d = (_c = handle == null ? void 0 : handle.gridApi) == null ? void 0 : _c.getFilterModel) == null ? void 0 : _d.call(_c)) != null ? _e : {};
+      const agActive = Object.keys(model).length > 0;
+      const handleActive = handle && typeof handle.hasActiveFilters === "function" ? handle.hasActiveFilters() : false;
+      const toolbarSearchActive = hasActiveSearch(toolbar, gridId);
+      btn.classList.toggle(
+        "is-hidden",
+        !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasFilterStateInUrl(gridId))
+      );
+    });
+  }
+
   // src/runtime/dialog.ts
   var activeDialog = null;
   var currentResolver = null;
@@ -2031,31 +2093,6 @@
       var _a2;
       return this.w.dataset.gridId || ((_a2 = this.table.closest("[data-grid-id]")) == null ? void 0 : _a2.dataset.gridId) || "";
     }
-    hasActiveFilters() {
-      var _a2;
-      const toolbarSearch = (_a2 = this.w.closest(".cm-dashboard-page, .cm-grid-view-spec")) == null ? void 0 : _a2.querySelector("[data-cm-toolbar-search]");
-      if (toolbarSearch instanceof HTMLInputElement) {
-        if ((toolbarSearch.value || "").trim()) return true;
-        if ((toolbarSearch.dataset.cmSearchCommitted || "").trim()) return true;
-      }
-      if (Object.keys(collectColumnFiltersFromTable(this.table)).length)
-        return true;
-      const gridId = this._gridId();
-      const colQ = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
-      return searchInUrl(gridId) !== "" || (colQ != null ? colQ : "").trim() !== "";
-    }
-    syncFilterChrome() {
-      syncColumnFilterChrome(this.table);
-      const active = this.hasActiveFilters();
-      const gridId = this._gridId();
-      const esc = cssEscape(gridId);
-      const buttons = gridId ? document.querySelectorAll(
-        '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
-      ) : document.querySelectorAll(
-        '[data-cm-grid-action="clearAllFilters"]'
-      );
-      buttons.forEach((btn) => btn.classList.toggle("is-hidden", !active));
-    }
     _queryUsesNumericCellText(query) {
       const q = String(query || "").trim();
       if (!q) return false;
@@ -2229,7 +2266,8 @@
       this._syncTableEmptyState(shown, filtered);
       this._syncRecordCounters(shown);
       this._syncTableFooter(filtered);
-      this.syncFilterChrome();
+      syncColumnFilterChrome(this.table);
+      syncClearAllButtons();
       this._syncGridViewCharts();
     }
     _syncRecordCounters(shownRows) {
@@ -3451,31 +3489,6 @@
       var shellGridId = ((_a2 = asHTMLElement(shell)) == null ? void 0 : _a2.dataset.gridId) || "";
       (_d = (_c = (_b = getGlobal().GridView) == null ? void 0 : _b.AgGrid) == null ? void 0 : _c.syncExportLinks) == null ? void 0 : _d.call(_c, shellGridId);
     });
-  }
-
-  // src/grid-view/toolbar-search-input.ts
-  function resolveToolbarSearchInput(gridId) {
-    if (!gridId) return null;
-    const legacy = document.getElementById("ag-quick-filter-" + gridId);
-    if (legacy instanceof HTMLInputElement) return legacy;
-    const esc = cssEscape(gridId);
-    const toolbarRoot = document.querySelector(
-      '[data-cm-toolbar-search-root][data-cm-table-grid-id="' + esc + '"]'
-    );
-    const toolbarSearch = toolbarRoot == null ? void 0 : toolbarRoot.querySelector("[data-cm-toolbar-search]");
-    if (toolbarSearch) return toolbarSearch;
-    const wrapper = document.querySelector('[data-grid-id="' + esc + '"]');
-    const localSearch = wrapper == null ? void 0 : wrapper.querySelector("[data-cm-search]");
-    return localSearch != null ? localSearch : null;
-  }
-  function resolveToolbarSearchInputForCtx(root, scope) {
-    const tableGridId2 = root.dataset.cmTableGridId || scope;
-    const bound = resolveToolbarSearchInput(tableGridId2);
-    if (bound) return bound;
-    const local = document.getElementById("cm-toolbar-search-" + scope);
-    if (local instanceof HTMLInputElement) return local;
-    const fromRoot = root.querySelector("[data-cm-toolbar-search]");
-    return fromRoot != null ? fromRoot : null;
   }
 
   // src/grid-view/filter-drawer.ts
@@ -5541,14 +5554,6 @@
   }
 
   // src/grid-view/actions.ts
-  function hasActiveToolbarSearch(toolbar) {
-    if (!toolbar) return false;
-    return Array.from(
-      toolbar.querySelectorAll("[data-cm-toolbar-search], [data-cm-search]")
-    ).some(
-      (input) => input.value.trim().length > 0 || (input.dataset.cmSearchCommitted || "").trim().length > 0
-    );
-  }
   function clearToolbarSearchState(scope, gridId, filterBar, replaceUrl = true) {
     const escaped = gridId ? cssEscape(gridId) : "";
     const inputs = inputsUnder("[data-cm-toolbar-search], [data-cm-search]", [
@@ -5568,31 +5573,6 @@
     });
     const url = new URL(window.location.href);
     if (replaceUrl && clearFilterState(url.searchParams, gridId)) replaceUrlPreservingState(url);
-  }
-  function syncClearAllButtons() {
-    document.querySelectorAll('[data-cm-grid-action="clearAllFilters"]').forEach((btn) => {
-      var _a2, _b, _c, _d, _e;
-      if (btn.dataset.cmServerFilterState === "1") {
-        btn.classList.remove("is-hidden");
-        return;
-      }
-      const gridId = btn.getAttribute("data-cm-grid-id") || "";
-      const handle = (_b = (_a2 = window.GridView) == null ? void 0 : _a2.byId) == null ? void 0 : _b.get(gridId);
-      const toolbar = btn.closest(".cm-toolbar-unified");
-      const toolbarFilterActive = !!(toolbar == null ? void 0 : toolbar.querySelector(
-        '[data-cm-multiselect] input[type="checkbox"]:checked'
-      ));
-      const table = gridId ? document.querySelector('[data-grid-id="' + cssEscape(gridId) + '"]') : null;
-      const simpleActive = !!(table == null ? void 0 : table.querySelector(".cm-col-filter-btn.is-active"));
-      const model = (_e = (_d = (_c = handle == null ? void 0 : handle.gridApi) == null ? void 0 : _c.getFilterModel) == null ? void 0 : _d.call(_c)) != null ? _e : {};
-      const agActive = Object.keys(model).length > 0;
-      const handleActive = handle && typeof handle.hasActiveFilters === "function" ? handle.hasActiveFilters() : false;
-      const toolbarSearchActive = hasActiveToolbarSearch(toolbar);
-      btn.classList.toggle(
-        "is-hidden",
-        !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasFilterStateInUrl(gridId))
-      );
-    });
   }
   function handleToolbarSavedSearchClick(e) {
     var _a2, _b;
@@ -5822,6 +5802,7 @@
     document.addEventListener("click", handleToolbarSavedSearchClick, true);
     document.addEventListener("input", () => window.setTimeout(syncClearAllButtons, 0), true);
     document.addEventListener("cm-filter-change", () => window.setTimeout(syncClearAllButtons, 0));
+    document.addEventListener("cm-grid-ready", () => window.setTimeout(syncClearAllButtons, 0));
     document.addEventListener("cm-grid-state-change", () => window.setTimeout(syncClearAllButtons, 0));
     window.setTimeout(syncClearAllButtons, 0);
     document.addEventListener("click", handleDocumentClick);
@@ -6581,20 +6562,43 @@
       return 0;
     }
     const w = Math.max(MIN_COL_WIDTH, Math.round(widthPx));
-    const px = w + "px";
+    writeColumnWidth(table, colKey, w + "px");
+    return w;
+  }
+  function writeColumnWidth(table, colKey, width) {
     const col = colElementForKey(table, colKey);
     if (col) {
-      col.style.width = px;
+      col.style.width = width;
       col.style.minWidth = "";
       delete col.dataset.cmColZero;
     }
     const th = leafHeaderCell(table, colKey);
     if (th) {
-      th.style.width = px;
+      th.style.width = width;
       th.style.minWidth = "";
-      th.dataset.cmColWidth = String(w);
+      const px = /^([\d.]+)px$/.exec(width);
+      if (px) th.dataset.cmColWidth = px[1];
+      else delete th.dataset.cmColWidth;
     }
-    return w;
+  }
+  function readColumnWidth(table, colKey) {
+    var _a2;
+    const th = leafHeaderCell(table, colKey);
+    const px = th == null ? void 0 : th.dataset.cmColWidth;
+    return ((_a2 = colElementForKey(table, colKey)) == null ? void 0 : _a2.style.width) || (px ? px + "px" : th == null ? void 0 : th.style.width) || null;
+  }
+  function clearColumnWidths(table) {
+    table.classList.remove("cm-table--has-col-widths");
+    table.style.width = "";
+    leafHeaderCells(table).forEach(function(th) {
+      const col = colElementForKey(table, th.dataset.cmColKey || "");
+      [th, col].forEach(function(el) {
+        if (!el) return;
+        el.style.width = "";
+        el.style.minWidth = "";
+      });
+      delete th.dataset.cmColWidth;
+    });
   }
   function syncHiddenColumnWidths(table) {
     leafHeaderCells(table).forEach(function(th) {
@@ -8708,6 +8712,162 @@
     gv2.assets.ensureFilterDrawerWorkspace = ensureFilterDrawerWorkspaceAssetsLoaded;
   }
 
+  // src/column-settings/page-state.ts
+  var WIDTH_PATTERN = /^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/i;
+  function isJsonValue(value, seen = /* @__PURE__ */ new WeakSet()) {
+    if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+    if (typeof value === "number") return Number.isFinite(value);
+    if (typeof value !== "object" || seen.has(value)) return false;
+    seen.add(value);
+    try {
+      if (Array.isArray(value)) return value.every((item) => isJsonValue(item, seen));
+      const prototype = Object.getPrototypeOf(value);
+      if (prototype !== Object.prototype && prototype !== null) return false;
+      return Object.entries(value).every(
+        ([key, item]) => isSafeKey(key) && isJsonValue(item, seen)
+      );
+    } finally {
+      seen.delete(value);
+    }
+  }
+  function isJsonRecord(value) {
+    return isRecord(value) && isJsonValue(value);
+  }
+  function normalizeWidth(value) {
+    if (value == null) return null;
+    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
+    if (typeof value !== "string") return null;
+    const width = value.trim();
+    return width.length <= 32 && WIDTH_PATTERN.test(width) ? width : null;
+  }
+  function normalizeColumnState(value) {
+    if (!Array.isArray(value)) return null;
+    const seen = /* @__PURE__ */ new Set();
+    const normalized = [];
+    for (const raw of value) {
+      if (!isRecord(raw) || typeof raw.colId !== "string") return null;
+      const colId = raw.colId.trim();
+      if (!colId || colId.length > 256 || seen.has(colId)) return null;
+      seen.add(colId);
+      normalized.push({
+        colId,
+        hide: raw.hide === true,
+        pinned: raw.pinned === "left" || raw.pinned === "right" ? raw.pinned : null,
+        width: normalizeWidth(raw.width)
+      });
+    }
+    return normalized;
+  }
+  function normalizePageColumnState(value) {
+    if (!Array.isArray(value)) return null;
+    const seen = /* @__PURE__ */ new Set();
+    const normalized = [];
+    for (const raw of value) {
+      if (!isJsonRecord(raw) || typeof raw.id !== "string" || typeof raw.hidden !== "boolean") {
+        return null;
+      }
+      const colId = raw.id.trim();
+      if (!colId || colId.length > 256 || seen.has(colId)) return null;
+      const pinned = raw.pinned;
+      if (pinned !== void 0 && pinned !== "left" && pinned !== "right" && pinned !== null) {
+        return null;
+      }
+      const width = raw.width === void 0 ? null : normalizeWidth(raw.width);
+      if (raw.width !== void 0 && width === null) return null;
+      seen.add(colId);
+      normalized.push({
+        colId,
+        hide: raw.hidden,
+        pinned: pinned === "left" || pinned === "right" ? pinned : null,
+        width
+      });
+    }
+    return normalized;
+  }
+  function statesEqual(left, right) {
+    return JSON.stringify(left) === JSON.stringify(right);
+  }
+  function pageColumnStoreForRoot(root, gridId) {
+    const handle = PageState.forRoot(root);
+    if (!handle) return null;
+    return {
+      handle,
+      columnsNamespace: `grid.${gridId}.columns`,
+      presetsNamespace: `grid.${gridId}.presets`,
+      agGridNamespace: `grid.${gridId}.ag_grid`
+    };
+  }
+  function readPageColumns(store) {
+    return normalizePageColumnState(store.handle.get(store.columnsNamespace));
+  }
+  function serializeColumnState(state) {
+    return state.map((column) => {
+      const serialized = {
+        id: column.colId,
+        hidden: column.hide
+      };
+      if (column.pinned) serialized.pinned = column.pinned;
+      if (column.width != null) serialized.width = column.width;
+      return serialized;
+    });
+  }
+  function putPageColumns(store, state) {
+    const normalized = normalizeColumnState(state);
+    if (!normalized) return false;
+    store.handle.put(store.columnsNamespace, serializeColumnState(normalized));
+    const persisted = readPageColumns(store);
+    return persisted !== null && statesEqual(persisted, normalized);
+  }
+  function isColumnState(value) {
+    return normalizeColumnState(value) !== null;
+  }
+  function storedPresets(value) {
+    const presets = {};
+    if (!isRecord(value) || Array.isArray(value)) return presets;
+    for (const [name, preset] of Object.entries(value)) {
+      if (!isSafeKey(name)) continue;
+      const envelope = isRecord(preset) && !Array.isArray(preset) ? preset : { columns: preset };
+      const columns = envelope.columns;
+      if (!isColumnState(columns)) continue;
+      if (envelope.pageState === void 0) presets[name] = Array.isArray(preset) ? columns : { columns };
+      else if (isJsonRecord(envelope.pageState)) presets[name] = { columns, pageState: envelope.pageState };
+    }
+    return presets;
+  }
+  function readPageColumnPresets(store) {
+    const value = store.handle.get(store.presetsNamespace);
+    if (!isJsonRecord(value)) return {};
+    const presets = {};
+    for (const [name, rawPreset] of Object.entries(value)) {
+      if (!isSafeKey(name)) continue;
+      const columns = Array.isArray(rawPreset) ? normalizePageColumnState(rawPreset) : isJsonRecord(rawPreset) ? normalizePageColumnState(rawPreset.columns) : null;
+      if (!columns) continue;
+      if (!Array.isArray(rawPreset) && isJsonRecord(rawPreset) && rawPreset.pageState !== void 0) {
+        if (!isJsonRecord(rawPreset.pageState)) continue;
+        presets[name] = { columns, pageState: rawPreset.pageState };
+      } else {
+        presets[name] = columns;
+      }
+    }
+    return presets;
+  }
+  function putPageColumnPresets(store, presets) {
+    const serializable = {};
+    for (const [name, preset] of Object.entries(presets)) {
+      if (!isSafeKey(name)) continue;
+      const columns = normalizeColumnState(Array.isArray(preset) ? preset : preset.columns);
+      if (!columns) continue;
+      const value = { columns: serializeColumnState(columns) };
+      if (Array.isArray(preset)) {
+        serializable[name] = value.columns;
+      } else if (preset.pageState === void 0 || isJsonRecord(preset.pageState)) {
+        if (preset.pageState !== void 0) value.pageState = preset.pageState;
+        serializable[name] = value;
+      }
+    }
+    store.handle.put(store.presetsNamespace, serializable);
+  }
+
   // src/runtime/table-ag-grid.ts
   var specGridStates = /* @__PURE__ */ new Map();
   var specFilterListeners = /* @__PURE__ */ new Set();
@@ -8740,28 +8900,6 @@
       retainedState.splice(index < 0 ? retainedState.length : index, 0, { colId });
     }
     if (retainedState.length) gridApi.applyColumnState({ state: retainedState, applyOrder: true });
-  }
-  function isColumnStateItem(value) {
-    if (!isRecord(value) || typeof value.colId !== "string" || typeof value.hide !== "boolean") {
-      return false;
-    }
-    if (value.pinned !== null && typeof value.pinned !== "string") return false;
-    return value.width === void 0 || value.width === null || typeof value.width === "string" || typeof value.width === "number";
-  }
-  function isColumnState(value) {
-    return Array.isArray(value) && value.every(isColumnStateItem);
-  }
-  function isStoredColumnPreset(value) {
-    if (isColumnState(value)) return true;
-    return isRecord(value) && isColumnState(value.columns) && (value.pageState === void 0 || isRecord(value.pageState));
-  }
-  function resolvePresets(fromConfig) {
-    if (!fromConfig) return {};
-    const presets = {};
-    Object.entries(fromConfig).forEach(([name, preset]) => {
-      if (isStoredColumnPreset(preset)) presets[name] = preset;
-    });
-    return presets;
   }
   function resolveSearches(fromConfig) {
     if (fromConfig) return fromConfig;
@@ -9136,7 +9274,7 @@
     };
     const containerId = config2.containerId || `cm-ag-grid-container-${gridId}`;
     const groupsOrder = config2.groupsOrder || [];
-    const presets = resolvePresets(config2.presets);
+    const presets = storedPresets(config2.presets);
     const searches = resolveSearches(config2.searches);
     const startUp = async () => {
       var _a3, _b, _c, _d, _e;
@@ -9884,60 +10022,18 @@
       }
       return order;
     }
-    function readWidth(colId) {
-      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
-      if (col instanceof HTMLElement && col.style && col.style.width) return col.style.width;
-      const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
-      if (th instanceof HTMLElement) {
-        if (th.dataset && th.dataset.cmColWidth) return th.dataset.cmColWidth + "px";
-        if (th.style && th.style.width) return th.style.width;
-      }
-      return null;
-    }
     function rebalanceTableLayout() {
-      if (window.GridViewColumnLayout && tableEl instanceof HTMLTableElement) {
-        window.GridViewColumnLayout.rebalance(tableEl);
-      }
+      var _a2;
+      (_a2 = window.GridViewColumnLayout) == null ? void 0 : _a2.rebalance(tableEl);
     }
     function applyWidth(colId, width) {
       if (!width) return;
       if (isLeafHidden(colId)) return;
-      const px = typeof width === "number" ? width + "px" : String(width);
       tableEl.classList.add("cm-table--has-col-widths");
-      const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
-      if (col instanceof HTMLElement) {
-        col.style.width = px;
-        col.style.minWidth = "";
-        delete col.dataset.cmColZero;
-      }
-      const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
-      if (th instanceof HTMLElement) {
-        th.style.width = px;
-        th.style.minWidth = "";
-        const num = parseFloat(String(px).replace(/px$/i, ""));
-        if (!isNaN(num)) th.dataset.cmColWidth = String(num);
-      }
+      writeColumnWidth(tableEl, colId, /^[\d.]+$/.test(String(width)) ? width + "px" : String(width));
       rebalanceTableLayout();
     }
-    function clearWidths() {
-      tableEl.classList.remove("cm-table--has-col-widths");
-      if (tableEl instanceof HTMLElement) {
-        tableEl.style.width = "";
-      }
-      tableEl.querySelectorAll("colgroup col[data-cm-col-key]").forEach((col) => {
-        if (col instanceof HTMLElement) {
-          col.style.width = "";
-          col.style.minWidth = "";
-        }
-      });
-      tableEl.querySelectorAll("thead th[data-cm-col-key]").forEach((th) => {
-        if (th instanceof HTMLElement) {
-          th.style.width = "";
-          th.style.minWidth = "";
-          delete th.dataset.cmColWidth;
-        }
-      });
-    }
+    const clearWidths = () => clearColumnWidths(tableEl);
     function syncColgroupOrder(state) {
       const cg = tableEl.querySelector("colgroup[data-cm-colgroup]");
       if (!cg) return;
@@ -10066,7 +10162,7 @@
       getColumnState() {
         return readUnitOrderFromDom().map((unitId) => {
           const meta = metaById[unitId];
-          const width = meta && meta.isGroup ? null : readWidth(unitId);
+          const width = meta && meta.isGroup ? null : readColumnWidth(tableEl, unitId);
           return {
             colId: unitId,
             hide: !isUnitVisible(unitId),
@@ -10219,146 +10315,6 @@
         container.removeEventListener("drop", onDrop);
       }
     };
-  }
-
-  // src/column-settings/page-state.ts
-  var WIDTH_PATTERN = /^\d+(?:\.\d+)?(?:px|%|rem|em|vw|vh)?$/i;
-  function isJsonValue(value, seen = /* @__PURE__ */ new WeakSet()) {
-    if (value === null || typeof value === "string" || typeof value === "boolean") return true;
-    if (typeof value === "number") return Number.isFinite(value);
-    if (typeof value !== "object" || seen.has(value)) return false;
-    seen.add(value);
-    try {
-      if (Array.isArray(value)) return value.every((item) => isJsonValue(item, seen));
-      const prototype = Object.getPrototypeOf(value);
-      if (prototype !== Object.prototype && prototype !== null) return false;
-      return Object.entries(value).every(
-        ([key, item]) => isSafeKey(key) && isJsonValue(item, seen)
-      );
-    } finally {
-      seen.delete(value);
-    }
-  }
-  function isJsonRecord(value) {
-    return isRecord(value) && isJsonValue(value);
-  }
-  function normalizeWidth(value) {
-    if (value == null) return null;
-    if (typeof value === "number") return Number.isFinite(value) && value > 0 ? value : null;
-    if (typeof value !== "string") return null;
-    const width = value.trim();
-    return width.length <= 32 && WIDTH_PATTERN.test(width) ? width : null;
-  }
-  function normalizeColumnState(value) {
-    if (!Array.isArray(value)) return null;
-    const seen = /* @__PURE__ */ new Set();
-    const normalized = [];
-    for (const raw of value) {
-      if (!isRecord(raw) || typeof raw.colId !== "string") return null;
-      const colId = raw.colId.trim();
-      if (!colId || colId.length > 256 || seen.has(colId)) return null;
-      seen.add(colId);
-      normalized.push({
-        colId,
-        hide: raw.hide === true,
-        pinned: raw.pinned === "left" || raw.pinned === "right" ? raw.pinned : null,
-        width: normalizeWidth(raw.width)
-      });
-    }
-    return normalized;
-  }
-  function normalizePageColumnState(value) {
-    if (!Array.isArray(value)) return null;
-    const seen = /* @__PURE__ */ new Set();
-    const normalized = [];
-    for (const raw of value) {
-      if (!isJsonRecord(raw) || typeof raw.id !== "string" || typeof raw.hidden !== "boolean") {
-        return null;
-      }
-      const colId = raw.id.trim();
-      if (!colId || colId.length > 256 || seen.has(colId)) return null;
-      const pinned = raw.pinned;
-      if (pinned !== void 0 && pinned !== "left" && pinned !== "right" && pinned !== null) {
-        return null;
-      }
-      const width = raw.width === void 0 ? null : normalizeWidth(raw.width);
-      if (raw.width !== void 0 && width === null) return null;
-      seen.add(colId);
-      normalized.push({
-        colId,
-        hide: raw.hidden,
-        pinned: pinned === "left" || pinned === "right" ? pinned : null,
-        width
-      });
-    }
-    return normalized;
-  }
-  function statesEqual(left, right) {
-    return JSON.stringify(left) === JSON.stringify(right);
-  }
-  function pageColumnStoreForRoot(root, gridId) {
-    const handle = PageState.forRoot(root);
-    if (!handle) return null;
-    return {
-      handle,
-      columnsNamespace: `grid.${gridId}.columns`,
-      presetsNamespace: `grid.${gridId}.presets`,
-      agGridNamespace: `grid.${gridId}.ag_grid`
-    };
-  }
-  function readPageColumns(store) {
-    return normalizePageColumnState(store.handle.get(store.columnsNamespace));
-  }
-  function serializeColumnState(state) {
-    return state.map((column) => {
-      const serialized = {
-        id: column.colId,
-        hidden: column.hide
-      };
-      if (column.pinned) serialized.pinned = column.pinned;
-      if (column.width != null) serialized.width = column.width;
-      return serialized;
-    });
-  }
-  function putPageColumns(store, state) {
-    const normalized = normalizeColumnState(state);
-    if (!normalized) return false;
-    store.handle.put(store.columnsNamespace, serializeColumnState(normalized));
-    const persisted = readPageColumns(store);
-    return persisted !== null && statesEqual(persisted, normalized);
-  }
-  function readPageColumnPresets(store) {
-    const value = store.handle.get(store.presetsNamespace);
-    if (!isJsonRecord(value)) return {};
-    const presets = {};
-    for (const [name, rawPreset] of Object.entries(value)) {
-      if (!isSafeKey(name)) continue;
-      const columns = Array.isArray(rawPreset) ? normalizePageColumnState(rawPreset) : isJsonRecord(rawPreset) ? normalizePageColumnState(rawPreset.columns) : null;
-      if (!columns) continue;
-      if (!Array.isArray(rawPreset) && isJsonRecord(rawPreset) && rawPreset.pageState !== void 0) {
-        if (!isJsonRecord(rawPreset.pageState)) continue;
-        presets[name] = { columns, pageState: rawPreset.pageState };
-      } else {
-        presets[name] = columns;
-      }
-    }
-    return presets;
-  }
-  function putPageColumnPresets(store, presets) {
-    const serializable = {};
-    for (const [name, preset] of Object.entries(presets)) {
-      if (!isSafeKey(name)) continue;
-      const columns = normalizeColumnState(Array.isArray(preset) ? preset : preset.columns);
-      if (!columns) continue;
-      const value = { columns: serializeColumnState(columns) };
-      if (Array.isArray(preset)) {
-        serializable[name] = value.columns;
-      } else if (preset.pageState === void 0 || isJsonRecord(preset.pageState)) {
-        if (preset.pageState !== void 0) value.pageState = preset.pageState;
-        serializable[name] = value;
-      }
-    }
-    store.handle.put(store.presetsNamespace, serializable);
   }
 
   // src/column-settings/drawer-settings.ts
@@ -11157,25 +11113,9 @@
       return [];
     }
   }
-  function hasColumnId(value) {
-    return typeof value === "object" && value !== null && "colId" in value && typeof value.colId === "string";
-  }
-  function isSavedColumnPreset(value) {
-    return typeof value === "object" && value !== null && !Array.isArray(value) && "columns" in value && Array.isArray(value.columns) && value.columns.every(hasColumnId);
-  }
   function parsePresets(raw) {
     try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-      const out = {};
-      for (const [name, state] of Object.entries(parsed)) {
-        if (Array.isArray(state) && state.every(hasColumnId)) {
-          out[name] = state;
-        } else if (isSavedColumnPreset(state)) {
-          out[name] = state;
-        }
-      }
-      return out;
+      return storedPresets(JSON.parse(raw));
     } catch (error) {
       console.error("column presets are not valid JSON:", raw, error);
       return {};
@@ -11191,7 +11131,7 @@
     if (shell.dataset.cmColSettingsBound) return (_a2 = shell._colSettings) != null ? _a2 : null;
     if (shell.dataset.cmColumnSettings !== "1") return null;
     const table = shell.querySelector("[data-cm-table]");
-    if (!table) return null;
+    if (!(table instanceof HTMLTableElement)) return null;
     let columnsMeta = [];
     let groupsOrder = [];
     let presets = {};

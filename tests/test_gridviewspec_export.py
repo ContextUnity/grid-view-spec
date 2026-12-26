@@ -7,6 +7,7 @@ import io
 import re
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Literal
 
@@ -480,6 +481,31 @@ def test_spec_xlsx_pipeline_replays_filter_meta_lines() -> None:
     title_text = " ".join(str(cell) for row in report.sheets[0].title_rows for cell in row)
     assert "Period" in title_text
     clear_xlsx_exports()
+
+
+@pytest.mark.parametrize(
+    ("asked", "with_settings", "without_settings"),
+    [
+        (("cost", "name"), ("cost", "name"), ("name",)),  # the user made ``cost`` visible
+        (("secret", "cost"), ("cost",), ("name",)),
+        (("other",), ("name",), ("name",)),
+        ((), ("name",), ("name",)),
+    ],
+)
+def test_a_file_has_the_columns_that_the_user_sees(
+    asked: tuple[str, ...], with_settings: tuple[str, ...], without_settings: tuple[str, ...]
+) -> None:
+    table = GridViewTable(
+        id="records",
+        settings=("modal",),
+        columns=(
+            GridViewColumn(id="name", label="Name"),
+            GridViewColumn(id="cost", label="Cost", hidden=True),
+            GridViewColumn(id="secret", label="Secret", exportable=False),
+        ),
+    )
+    assert resolve_export_column_ids(table, asked) == with_settings
+    assert resolve_export_column_ids(replace(table, settings=None), asked) == without_settings
 
 
 def test_resolve_export_column_ids_empty_when_no_exportable_columns() -> None:

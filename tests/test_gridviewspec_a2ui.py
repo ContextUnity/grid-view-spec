@@ -10,7 +10,6 @@ import pytest
 from grid_view_spec.backends.json import render_context_to_wire
 from grid_view_spec.hosts.memory import InMemoryHost
 from grid_view_spec.mcp.a2ui import run_apply_patch
-from grid_view_spec.mcp.envelope import GridViewMcpPolicy
 from grid_view_spec.mcp.normalize import run_normalize
 from grid_view_spec.mcp.validate import run_validate
 from grid_view_spec.render.a2ui import (
@@ -248,7 +247,7 @@ def test_from_a2ui_intent_policy_denies_raw_html(
     for envelope in (run_validate(wire), run_normalize(wire), run_apply_patch(wire, patch)):
         assert not envelope["ok"]
         assert any(item["code"] == "POLICY_DENIED" for item in envelope["diagnostics"])
-    allowed = replace(GridViewMcpPolicy(), **grant)
+    allowed = replace(GridViewPolicy(), **grant)
     assert run_validate(wire, policy=allowed)["ok"]
     assert run_normalize(wire, policy=grant)["ok"]
     assert run_apply_patch(wire, patch, policy=allowed)["ok"]

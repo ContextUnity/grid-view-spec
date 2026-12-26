@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from grid_view_spec.render.request_state import query_from_filter_state
 from grid_view_spec.types.actions import (
@@ -13,7 +12,7 @@ from grid_view_spec.types.actions import (
     GridViewExportFormat,
     GridViewLinkAction,
 )
-from grid_view_spec.types.host import GridViewHost
+from grid_view_spec.types.host import GridViewHost, append_query
 from grid_view_spec.types.json import JsonValue, json_attr
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.table_v2 import GridViewTablePagination
@@ -63,18 +62,6 @@ def _action_params(action: GridViewAction) -> dict[str, str]:
     return params
 
 
-def _append_query(base: str, query: Mapping[str, str]) -> str:
-    if not query:
-        return base
-    parsed = urlparse(base)
-    existing = dict(parse_qsl(parsed.query, keep_blank_values=True))
-    for key, value in query.items():
-        if value:
-            existing[key] = value
-    new_query = urlencode(existing)
-    return urlunparse(parsed._replace(query=new_query))
-
-
 def export_builder_key(action: GridViewExportAction, spec: GridViewSpec) -> str:
     """Resolve export registry builder key for an export action."""
     params = _action_params(action)
@@ -103,7 +90,7 @@ def export_action_href(
         merged: dict[str, str] = {"builder": export_builder_key(action, spec)}
         merged.update(state_query)
         merged.update(extra)
-        return _append_query(action.endpoint, merged)
+        return append_query(action.endpoint, {k: v for k, v in merged.items() if v})
 
     route = _EXPORT_ROUTES.get(action.format)
     if route is None:
@@ -158,9 +145,7 @@ def pagination_fragment_href(
     """Build HTMX fragment href for one pagination page (preserves filter query)."""
     query = _pagination_query(pagination, page=page, page_size=page_size, filter_state=filter_state)
     endpoint = pagination.fragment_endpoint.strip()
-    if not endpoint:
-        return "?" + urlencode(query) if query else "?"
-    return _append_query(endpoint, query)
+    return append_query(endpoint, query) or "?"
 
 
 def pagination_page_href(
@@ -182,9 +167,7 @@ def pagination_page_href(
     endpoint = pagination.page_endpoint.strip()
     if not endpoint:
         endpoint = _canonical_page_endpoint_from_fragment(pagination.fragment_endpoint)
-    if not endpoint:
-        return "?" + urlencode(query) if query else "?"
-    return _append_query(endpoint, query)
+    return append_query(endpoint, query) or "?"
 
 
 def pagination_page_size_href(

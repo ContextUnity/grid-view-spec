@@ -10,15 +10,16 @@ from typing import TypeGuard, TypeVar
 
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import run_catalog
-from grid_view_spec.mcp.envelope import GridViewMcpPolicy, McpEnvelope
+from grid_view_spec.mcp.envelope import McpEnvelope
 from grid_view_spec.mcp.examples import run_examples
 from grid_view_spec.mcp.normalize import run_normalize
 from grid_view_spec.mcp.schema import run_schema
 from grid_view_spec.mcp.stdio import McpServer, McpTool, ToolInputError
 from grid_view_spec.mcp.validate import run_validate
+from grid_view_spec.types.result import GridViewPolicy
 from grid_view_spec.types.wire import is_object_list, is_wire_mapping
 
-DEFAULT_POLICY = GridViewMcpPolicy()
+DEFAULT_POLICY = GridViewPolicy()
 
 _T = TypeVar("_T")
 _Arguments = Mapping[str, object]
@@ -43,7 +44,7 @@ def _spec(arguments: _Arguments) -> _Arguments:
     return _read(arguments, "spec", is_wire_mapping, "an object")
 
 
-def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
+def build_server(policy: GridViewPolicy = DEFAULT_POLICY) -> McpServer:
     """Create the server with all gridview_* tools."""
 
     def normalize(arguments: _Arguments) -> McpEnvelope:
@@ -139,8 +140,8 @@ def build_server(policy: GridViewMcpPolicy = DEFAULT_POLICY) -> McpServer:
     )
 
 
-def build_policy_from_args(args: argparse.Namespace) -> GridViewMcpPolicy:
-    return GridViewMcpPolicy(
+def build_policy_from_args(args: argparse.Namespace) -> GridViewPolicy:
+    return GridViewPolicy(
         allow_template_file=not args.policy_disallow_template_file,
         allow_raw_html=args.policy_allow_raw_html,
         allow_trusted_css_vars=args.policy_allow_trusted_css_vars,

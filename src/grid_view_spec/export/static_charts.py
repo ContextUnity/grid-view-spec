@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from grid_view_spec.render.charts_bind import resolve_chart_data
-from grid_view_spec.types.chart_server import ChartSpec, ChartType
+from grid_view_spec.types.chart_server import ChartPaletteColor, ChartSpec, ChartType
 from grid_view_spec.types.chart_wire import ResolvedChartData
 from grid_view_spec.types.json import RowDict
 
@@ -24,14 +24,7 @@ if TYPE_CHECKING:
 
 __all__ = ["ChartExportOptions", "chart_to_png_base64"]
 
-# Inlined palette (matches the ECharts defaults) — kept local to the PDF renderer.
-_GREEN = "#22c55e"
-_RED = "#ef4444"
-_AMBER = "#f59e0b"
-_BLUE = "#3b82f6"
-_TEXT = "#1e293b"
-_GRID = "#e2e8f0"
-_OVERLAY_MUTED = "#475569"
+_Color = ChartPaletteColor
 
 _configured = False
 
@@ -130,33 +123,44 @@ def _render_bar(resolved: ResolvedChartData, spec: ChartSpec, opts: ChartExportO
                 values,
                 "o-",
                 label=name,
-                color=color or _BLUE,
+                color=color or _Color.BLUE,
                 linewidth=2,
                 markersize=4,
                 zorder=4,
             )
         else:
             positions = [i - offset + bar_i * width for i in x]
-            ax.bar(positions, values, width, label=name, color=color or _GREEN, zorder=3)
+            ax.bar(
+                positions,
+                values,
+                width,
+                label=name,
+                color=color or _Color.GREEN,
+                zorder=3,
+            )
             bar_i += 1
 
     import matplotlib.ticker as mticker
 
     ax.set_xticks(x)
     ax.set_xticklabels(
-        [_short(n) for n in labels], rotation=45, ha="right", fontsize=6, color=_TEXT
+        [_short(n) for n in labels],
+        rotation=45,
+        ha="right",
+        fontsize=6,
+        color=_Color.TEXT,
     )
-    ax.tick_params(axis="y", labelsize=7, colors=_TEXT)
+    ax.tick_params(axis="y", labelsize=7, colors=_Color.TEXT)
     ax.yaxis.set_major_formatter(mticker.FuncFormatter(_fmt_int))
     if spec.title:
-        ax.set_title(spec.title, fontsize=10, fontweight="bold", color=_TEXT, pad=16)
+        ax.set_title(spec.title, fontsize=10, fontweight="bold", color=_Color.TEXT, pad=16)
     ax.legend(fontsize=7, loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=4, frameon=False)
-    ax.grid(axis="y", color=_GRID, linewidth=0.5, zorder=0)
+    ax.grid(axis="y", color=_Color.GRID, linewidth=0.5, zorder=0)
     ax.set_axisbelow(True)
     for spine in ("top", "right"):
         ax.spines[spine].set_visible(False)
-    ax.spines["left"].set_color(_GRID)
-    ax.spines["bottom"].set_color(_GRID)
+    ax.spines["left"].set_color(_Color.GRID)
+    ax.spines["bottom"].set_color(_Color.GRID)
     fig.subplots_adjust(bottom=0.22, top=0.78, left=0.10, right=0.98)
     return _fig_to_base64(fig, transparent=False, dpi=opts.dpi, tight=False)
 
@@ -169,7 +173,7 @@ def _render_donut(resolved: ResolvedChartData, opts: ChartExportOptions) -> str:
     if not slices:
         return ""
     values = [s.get("value") or 0.0 for s in slices]
-    colors = [s.get("color") or _GREEN for s in slices]
+    colors = [s.get("color") or _Color.GREEN for s in slices]
     total = sum(values) or 1.0
 
     fig, ax = subplots(figsize=(3.0, 3.0))
@@ -201,7 +205,7 @@ def _render_donut(resolved: ResolvedChartData, opts: ChartExportOptions) -> str:
             ha="center",
             va="center",
             fontsize=6.5,
-            color=_OVERLAY_MUTED,
+            color=_Color.OVERLAY_MUTED,
         )
         ax.text(
             0,
@@ -211,7 +215,7 @@ def _render_donut(resolved: ResolvedChartData, opts: ChartExportOptions) -> str:
             va="center",
             fontsize=9.5,
             fontweight="bold",
-            color=_GREEN if positive else _RED,
+            color=_Color.GREEN if positive else _Color.RED,
         )
     # tight crop removes matplotlib's default subplot whitespace around the donut.
     return _fig_to_base64(fig, transparent=True, dpi=opts.dpi, tight=True)

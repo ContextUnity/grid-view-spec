@@ -1542,7 +1542,7 @@
       });
       this.gridApi.addEventListener("filterChanged", () => {
         this.saveGridState();
-        this.syncFilterChrome();
+        this.syncSearchToolbarUi();
         const ctx = this._getContextHooks();
         if (typeof ctx.onFilterChange === "function") {
           ctx.onFilterChange(this);
@@ -1752,7 +1752,7 @@
       const el = this._resolveSearchInput();
       this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
       if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
-      this.syncFilterChrome();
+      this.syncSearchToolbarUi();
       this.saveGridState();
       if (isInfiniteRowModel(api)) {
         api.purgeInfiniteCache();
@@ -1839,14 +1839,6 @@
       if (Object.keys(model).length) return true;
       if (this._searchText.trim().length > 0) return true;
       return hasFilterStateInUrl(this.gridId);
-    }
-    syncFilterChrome() {
-      this.syncSearchToolbarUi();
-      const active = this.hasActiveFilters();
-      const esc = cssEscape(this.gridId);
-      document.querySelectorAll(
-        '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
-      ).forEach((btn) => btn.classList.toggle("is-hidden", !active));
     }
     applyUrlSearchFilter() {
       const queryQ = searchInUrl(this.gridId);

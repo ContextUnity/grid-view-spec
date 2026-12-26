@@ -4,10 +4,9 @@ from __future__ import annotations
 
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
 from typing import Literal
 
-from grid_view_spec.types.result import GridViewDiagnostic, GridViewPolicy
+from grid_view_spec.types.result import GridViewDiagnostic
 from grid_view_spec.validate.wire import WireError
 from grid_view_spec.wire_decode import WireDepthError
 
@@ -57,32 +56,6 @@ ENVELOPE_SCHEMA: dict[str, object] = {
     },
     "required": ["ok", "tool", "data", "diagnostics"],
 }
-
-
-@dataclass(frozen=True, slots=True)
-class GridViewMcpPolicy:
-    """MCP server policy; mirrors :class:`GridViewPolicy` plus server toggles."""
-
-    allow_template_file: bool = True
-    allow_raw_html: bool = False
-    allow_trusted_css_vars: bool = False
-    strict_unknown_config: bool = False
-    registered_renderers: tuple[str, ...] = ()
-    registered_validators: tuple[str, ...] = ()
-    allow_template_assets: bool = False
-    allow_external_endpoints: bool = False
-
-    def to_grid_view_policy(self) -> GridViewPolicy:
-        return GridViewPolicy(
-            allow_template_file=self.allow_template_file,
-            allow_raw_html=self.allow_raw_html,
-            allow_trusted_css_vars=self.allow_trusted_css_vars,
-            strict_unknown_config=self.strict_unknown_config,
-            registered_renderers=self.registered_renderers,
-            registered_validators=self.registered_validators,
-            allow_template_assets=self.allow_template_assets,
-            allow_external_endpoints=self.allow_external_endpoints,
-        )
 
 
 def diagnostic_to_mcp(diagnostic: GridViewDiagnostic) -> McpDiagnostic:

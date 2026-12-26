@@ -380,7 +380,7 @@ export class AgGridHost implements GridHandle {
     });
     this.gridApi.addEventListener("filterChanged", () => {
       this.saveGridState();
-      this.syncFilterChrome();
+      this.syncSearchToolbarUi();
       const ctx = this._getContextHooks();
       if (typeof ctx.onFilterChange === "function") {
         ctx.onFilterChange(this);
@@ -617,7 +617,7 @@ export class AgGridHost implements GridHandle {
     const el = this._resolveSearchInput();
     this._searchText = el ? readSearchInputValue(el).trim() : this._searchText;
     if (!isInfiniteRowModel(api)) api.setGridOption("quickFilterText", this._searchText);
-    this.syncFilterChrome();
+    this.syncSearchToolbarUi();
     this.saveGridState();
     if (isInfiniteRowModel(api)) {
       api.purgeInfiniteCache();
@@ -709,18 +709,6 @@ export class AgGridHost implements GridHandle {
     if (Object.keys(model).length) return true;
     if (this._searchText.trim().length > 0) return true;
     return hasFilterStateInUrl(this.gridId);
-  }
-
-  syncFilterChrome(): void {
-    this.syncSearchToolbarUi();
-    const active = this.hasActiveFilters();
-    const esc =
-      cssEscape(this.gridId);
-    document
-      .querySelectorAll<HTMLElement>(
-        '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' + esc + '"]'
-      )
-      .forEach((btn) => btn.classList.toggle("is-hidden", !active));
   }
 
   applyUrlSearchFilter(): void {

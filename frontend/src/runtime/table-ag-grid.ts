@@ -10,7 +10,8 @@ import { commitRowChanges, editNumber, editValueIsValid, isTicked } from "../gri
 import type { EditColumnConfig, TableEditConfig } from "../grid-view/table-edit";
 import { notify } from "./notifications";
 import { ensureAgGridAssetsLoaded } from "./asset-loader";
-import type { ColumnStateItem, StoredColumnPreset } from "../column-settings/types";
+import { storedPresets } from "../column-settings/page-state";
+import type { StoredColumnPreset } from "../column-settings/types";
 
 type DynamicColumnGridApi = Partial<Pick<GridApi, "destroy" | "getColumnState" | "applyColumnState">> & { setGridOption?: (key: string, value: unknown) => void };
 
@@ -67,43 +68,6 @@ function setColumnDefsPreservingState(
     retainedState.splice(index < 0 ? retainedState.length : index, 0, { colId });
   }
   if (retainedState.length) gridApi.applyColumnState({ state: retainedState, applyOrder: true });
-}
-
-function isColumnStateItem(value: unknown): value is ColumnStateItem {
-  if (!isRecord(value) || typeof value.colId !== "string" || typeof value.hide !== "boolean") {
-    return false;
-  }
-  if (value.pinned !== null && typeof value.pinned !== "string") return false;
-  return (
-    value.width === undefined ||
-    value.width === null ||
-    typeof value.width === "string" ||
-    typeof value.width === "number"
-  );
-}
-
-function isColumnState(value: unknown): value is ColumnStateItem[] {
-  return Array.isArray(value) && value.every(isColumnStateItem);
-}
-
-function isStoredColumnPreset(value: unknown): value is StoredColumnPreset {
-  if (isColumnState(value)) return true;
-  return (
-    isRecord(value) &&
-    isColumnState(value.columns) &&
-    (value.pageState === undefined || isRecord(value.pageState))
-  );
-}
-
-function resolvePresets(
-  fromConfig: Record<string, unknown> | undefined,
-): Record<string, StoredColumnPreset> {
-  if (!fromConfig) return {};
-  const presets: Record<string, StoredColumnPreset> = {};
-  Object.entries(fromConfig).forEach(([name, preset]) => {
-    if (isStoredColumnPreset(preset)) presets[name] = preset;
-  });
-  return presets;
 }
 
 function resolveSearches(fromConfig: string[] | undefined): string[] {
@@ -659,7 +623,7 @@ function bootFromSpecConfig(config: AgGridSpecConfig): void {
   const isCurrent = (): boolean => specGridStates.get(gridId)?.generation === generation;
   const containerId = config.containerId || `cm-ag-grid-container-${gridId}`;
   const groupsOrder = config.groupsOrder || [];
-  const presets = resolvePresets(config.presets);
+  const presets = storedPresets(config.presets);
   const searches = resolveSearches(config.searches);
 
   const startUp = async (): Promise<void> => {

@@ -7,7 +7,7 @@ table: toolbar, browser-local page state, infinite-model HTTP contract, server X
 |-----------|-------|
 | `GridViewTable` spec, or `columnDefs` for a hand-wired grid | Host |
 | JSON data API, ORM field maps, row serialization | Host |
-| `AgGridPageSpec`, XLSX column resolution | Host (spec) + package (helpers) |
+| Export columns: `exportable`, `hidden` | Host (spec) + package (helpers) |
 | Boot, `GridView.AgGrid.Host`, filters, toolbar, column settings | Package |
 | `grid_view_spec.backends.django.ag_grid` | Package |
 | `GridPreference` (named presets, saved searches) | Package model; host mounts save URL |
@@ -104,7 +104,7 @@ flowchart TB
     VIEW[page view]
     API[GET data API]
     XLSX[GET export/xlsx builder]
-    SPEC[AgGridPageSpec]
+    SPEC[GridViewTable columns]
   end
 
   subgraph package
@@ -143,7 +143,7 @@ flowchart TB
 | `lastRow` | `int`, optional | Total row count after server filters (not page size); without it the grid keeps asking for blocks |
 | `totalCount` | `int`, optional | Count shown in the toolbar counters instead of `lastRow` |
 
-Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column order, not `Object.keys(row)`.
+Empty keys may be omitted in sparse rows; export uses the column order of the table, not `Object.keys(row)`.
 
 ### Request query parameters
 
@@ -273,35 +273,18 @@ errors. `params.plan.without("sku")` leaves out the filter of one column, for a 
 `params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
 raises `BadRequest`, which Django answers with status 400.
 
-## AgGridPageSpec contract
+## Columns of an export
 
-```python
-from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
+`resolve_export_column_ids(table, export_ctx.export_col_ids())` from `grid_view_spec.export.columns` gives
+the columns of a file for both table backends:
 
-PRODUCTS_PAGE_SPEC = AgGridPageSpec(
-    grid_id="products",
-    columns=(
-        AgGridColumnSpec("sku", "SKU"),
-        AgGridColumnSpec("name", "Name"),
-        AgGridColumnSpec("cost", "Cost", hide=True),
-    ),
-)
-```
+| `export_cols` | Result |
+|---------------|--------|
+| Column ids | Those with `exportable=True`, in the order of the request |
+| Absent, empty, or without any such id | All columns with `exportable=True` and `hidden=False` |
 
-| `AgGridColumnSpec` field | Default | Meaning |
-|--------------------------|---------|---------|
-| `col_id` | — | AG Grid `colId` / row key |
-| `label` | — | XLSX header, UI labels |
-| `hide` | `False` | Default visibility when no live grid snapshot |
-| `exportable` | `True` | Included in export resolution |
-| `column_filter` | `default` | Column filter kind |
-
-| `resolve_export_columns(spec, request)` input | Result |
-|-----------------------------------------------|--------|
-| `export_cols=a,b,c` (subset of exportable ids) | Those ids in request order |
-| `export_cols` absent, empty, or without any exportable id | All columns with `exportable=True` and `hide=False` |
-
-Constant: `EXPORT_COLS_PARAM = "export_cols"`.
+A column with `hidden=True` goes into the file only when the user has made it visible, which needs
+`GridViewTable.settings`. Set `exportable=False` on a column that must never reach a file.
 
 ## JavaScript contract
 
@@ -483,7 +466,7 @@ See [Saved preferences](../persistence/preferences.md) for the named-preference 
 | 2 | Block id = `GridPreference.grid_id` = facet source id |
 | 3 | `include("grid_view_spec.backends.django.urls")`; `migrate grid_view_spec_django` |
 | 4 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
-| 5 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + a registered builder |
+| 5 | XLSX: `resolve_export_column_ids` + a registered builder |
 
 ## Runtime constraints
 

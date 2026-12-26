@@ -197,7 +197,7 @@ rules:
           code: "export const f = () => window.location.href;"
 
   - id: GVS-ONE-QUERY-STRING-BUILDER
-    severity: warn
+    severity: error
     kind: ast_pattern
     from:
       languages: [python]
@@ -336,7 +336,7 @@ rules:
           code: "def f(block_id):\n    return mark_safe('<p>' + block_id + '</p>')\n"
 
   - id: GVS-ONE-CHART-PALETTE
-    severity: warn
+    severity: error
     kind: ast_pattern
     from:
       languages: [python]
@@ -357,3 +357,74 @@ rules:
         - name: copied_color
           path: src/grid_view_spec/export/static_charts.py
           code: '_GREEN = "#22c55e"'
+
+  - id: GVS-ONE-CLEAR-BUTTON-STATE
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths:
+        - "frontend/src/grid-view/clear-buttons.ts"
+        # The empty plate of a chart, which is no button.
+        - "frontend/src/grid-view/charts.ts"
+    ast_pattern: '$BUTTON.classList.toggle("is-hidden", !$ACTIVE)'
+    message: "A second owner of the clear button: one shows the button that the other one hides."
+    fix: "Call syncClearAllButtons from frontend/src/grid-view/clear-buttons.ts."
+    examples:
+      fail:
+        - name: own_toggle
+          path: frontend/src/ag-grid/host.ts
+          code: 'export const f = (btn: HTMLElement, active: boolean) => btn.classList.toggle("is-hidden", !active);'
+      pass:
+        - name: owner
+          path: frontend/src/ag-grid/host.ts
+          code: 'export const f = () => syncClearAllButtons();'
+
+  - id: GVS-ONE-COLUMN-WIDTH-WRITER
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [typescript]
+      paths: ["frontend/src/**"]
+      exclude_paths: ["frontend/src/grid-view/simple-table-column-resize.ts"]
+    ast_pattern:
+      any_of:
+        - '$CELL.dataset.cmColWidth'
+        - 'delete $CELL.dataset.cmColWidth'
+    message: "A second reader or writer of column widths: a saved width is lost or read in another unit."
+    fix: "Use the width functions of frontend/src/grid-view/simple-table-column-resize.ts."
+    examples:
+      fail:
+        - name: own_width
+          path: frontend/src/column-settings/dom-table-adapter.ts
+          code: 'export const f = (th: HTMLElement) => { th.dataset.cmColWidth = "10"; };'
+      pass:
+        - name: owner
+          path: frontend/src/column-settings/dom-table-adapter.ts
+          code: 'export const f = (t: HTMLTableElement) => writeColumnWidth(t, "a", "10px");'
+
+  - id: GVS-ONE-BLOCK-LIST
+    severity: error
+    kind: ast_pattern
+    from:
+      languages: [python]
+      zones: [py_mcp, py_render]
+      # Specs of examples, which name the type of their areas.
+      exclude_paths: ["src/grid_view_spec/mcp/fixtures.py"]
+    ast_pattern:
+      any_of:
+        - '"card_groups"'
+        - '"GridViewCardGroups"'
+        - '"table-card"'
+    message: "A copy of the list of blocks or areas: a new block is missing in one of the lists."
+    fix: "Use BLOCK_NAMES of types.blocks, or get_args of GridViewBlockType or GridViewAreaType."
+    examples:
+      fail:
+        - name: copied_list
+          path: src/grid_view_spec/mcp/catalog.py
+          code: 'BLOCKS = ("GridViewCards", "GridViewCardGroups")'
+      pass:
+        - name: owner
+          path: src/grid_view_spec/mcp/catalog.py
+          code: 'blocks = list(BLOCK_NAMES.values())'

@@ -76,7 +76,6 @@ The CSS migration depends on a small runtime contract; otherwise visual state an
 |---|---|---|---|
 | `hasActiveFilters(): boolean` | Checks toolbar search value/committed value, `th[data-cm-col-filter-value]`, URL `q/col_q` | Checks toolbar search, `gridApi.getFilterModel()`, URL `q/filters` | Drives clear-all button visibility without DOM heuristics |
 | `clearAllFilters(): void` | Clears toolbar search, committed value, column filter dataset, URL `q/col_q/filters`, table storage filter state, reapplies filters | Clears toolbar search, `gridApi.setFilterModel(null)`, URL `q/filters/col_q`, filter storage state, purges infinite cache | Single toolbar action across backends |
-| `syncFilterChrome(): void` | Calls `syncColumnFilterChrome`, updates clear-all visibility | Refreshes AG header filtered classes if needed, updates clear-all visibility | Keeps active icons correct after programmatic changes |
 
 Risk: adding methods to `GridHandle` can affect existing adapters. Mitigation: keep methods optional during migration; use feature detection in toolbar action.
 

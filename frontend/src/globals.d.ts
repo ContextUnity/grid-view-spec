@@ -59,7 +59,7 @@ interface GridViewGlobal {
     options?: ColumnSettingsOptions
   ) => ColumnSettingsHandle;
   createDomTableColumnAdapter?: (
-    tableEl: Element,
+    tableEl: HTMLTableElement,
     columnsMeta?: ColumnMetaInput[] | null
   ) => ColumnAdapter;
   createAgGridColumnAdapter?: (

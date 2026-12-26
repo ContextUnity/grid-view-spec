@@ -85,20 +85,47 @@ function applyColumnWidth(table: HTMLTableElement, colKey: string, widthPx: numb
     return 0;
   }
   const w = Math.max(MIN_COL_WIDTH, Math.round(widthPx));
-  const px = w + "px";
+  writeColumnWidth(table, colKey, w + "px");
+  return w;
+}
+
+/** Set the width of a shown column, also in a unit other than pixels. */
+export function writeColumnWidth(table: HTMLTableElement, colKey: string, width: string) {
   const col = colElementForKey(table, colKey);
   if (col) {
-    col.style.width = px;
+    col.style.width = width;
     col.style.minWidth = "";
     delete col.dataset.cmColZero;
   }
   const th = leafHeaderCell(table, colKey);
   if (th) {
-    th.style.width = px;
+    th.style.width = width;
     th.style.minWidth = "";
-    th.dataset.cmColWidth = String(w);
+    const px = /^([\d.]+)px$/.exec(width);
+    if (px) th.dataset.cmColWidth = px[1];
+    else delete th.dataset.cmColWidth;
   }
-  return w;
+}
+
+/** The width of a column as it is stored, or null when none is set. */
+export function readColumnWidth(table: HTMLTableElement, colKey: string): string | null {
+  const th = leafHeaderCell(table, colKey);
+  const px = th?.dataset.cmColWidth;
+  return colElementForKey(table, colKey)?.style.width || (px ? px + "px" : th?.style.width) || null;
+}
+
+export function clearColumnWidths(table: HTMLTableElement) {
+  table.classList.remove("cm-table--has-col-widths");
+  table.style.width = "";
+  leafHeaderCells(table).forEach(function (th) {
+    const col = colElementForKey(table, th.dataset.cmColKey || "");
+    [th, col].forEach(function (el) {
+      if (!el) return;
+      el.style.width = "";
+      el.style.minWidth = "";
+    });
+    delete th.dataset.cmColWidth;
+  });
 }
 
 function syncHiddenColumnWidths(table: HTMLTableElement) {

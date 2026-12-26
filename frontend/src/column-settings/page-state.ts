@@ -137,6 +137,28 @@ export function putPageColumns(store: PageColumnStore, state: unknown): boolean 
   return persisted !== null && statesEqual(persisted, normalized);
 }
 
+function isColumnState(value: unknown): value is ColumnStateItem[] {
+  return normalizeColumnState(value) !== null;
+}
+
+/**
+ * The saved presets of the server; one with malformed columns is left out.
+ * Columns stay as they were saved: those of AG Grid also hold the sort.
+ */
+export function storedPresets(value: unknown): Record<string, StoredColumnPreset> {
+  const presets: Record<string, StoredColumnPreset> = {};
+  if (!isRecord(value) || Array.isArray(value)) return presets;
+  for (const [name, preset] of Object.entries(value)) {
+    if (!isSafeKey(name)) continue;
+    const envelope = isRecord(preset) && !Array.isArray(preset) ? preset : { columns: preset };
+    const columns = envelope.columns;
+    if (!isColumnState(columns)) continue;
+    if (envelope.pageState === undefined) presets[name] = Array.isArray(preset) ? columns : { columns };
+    else if (isJsonRecord(envelope.pageState)) presets[name] = { columns, pageState: envelope.pageState };
+  }
+  return presets;
+}
+
 export function readPageColumnPresets(store: PageColumnStore): Record<string, StoredColumnPreset> {
   const value = store.handle.get(store.presetsNamespace);
   if (!isJsonRecord(value)) return {};

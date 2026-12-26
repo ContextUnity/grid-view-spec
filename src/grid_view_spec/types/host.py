@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
-from urllib.parse import urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from grid_view_spec.types.json import JsonObject, empty_json_map
 
@@ -11,10 +11,12 @@ JsonScalar = str | int | float | bool | None
 
 
 def append_query(base: str, params: Mapping[str, str]) -> str:
-    """Append ``params`` to a host route URL in stable key order."""
+    """Add ``params`` to an address in stable key order; they replace its own of the same name."""
     if not params:
         return base
-    return f"{base}?{urlencode(sorted(params.items()))}"
+    parts = urlsplit(base)
+    own = [pair for pair in parse_qsl(parts.query, keep_blank_values=True) if pair[0] not in params]
+    return parts._replace(query=urlencode([*own, *sorted(params.items())])).geturl()
 
 
 @dataclass(frozen=True, slots=True)

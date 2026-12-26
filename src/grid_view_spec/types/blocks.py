@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import fields
+from typing import get_args
+
 from grid_view_spec.types.actions import GridViewActions
 from grid_view_spec.types.content import (
     GridViewCardGroups,
@@ -39,4 +42,12 @@ GridViewBlock = (
     | GridViewTemplate
 )
 
-__all__ = ["GridViewBlock"]
+# Name of the class of each block type, in the order of the union.
+BLOCK_NAMES: dict[str, str] = {
+    str(field.default): block.__name__
+    for block in get_args(GridViewBlock)
+    for field in fields(block)
+    if field.name == "type"
+}
+
+__all__ = ["BLOCK_NAMES", "GridViewBlock"]

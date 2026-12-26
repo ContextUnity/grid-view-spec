@@ -1688,8 +1688,7 @@ def validate_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -
 def normalize_spec(spec: GridViewSpec, *, policy: GridViewPolicy | None = None) -> GridViewResult: ...
 ```
 
-`GridViewPolicy` is the package's single capability-gating policy (the MCP `GridViewMcpPolicy` is the
-server-facing mirror of it — same field names, no parallel logic):
+`GridViewPolicy` is the package's single capability-gating policy; the MCP server uses the same class:
 
 ```python
 @dataclass(frozen=True, slots=True)

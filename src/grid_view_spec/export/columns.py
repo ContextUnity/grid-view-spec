@@ -31,16 +31,14 @@ def resolve_export_column_ids(
     table: GridViewTable,
     active_col_ids: Sequence[str] | None,
 ) -> tuple[str, ...]:
-    """Return exportable column ids honoring live column visibility order."""
-    exportable = {col.id for col in table.columns if col.exportable and not col.hidden}
-    if active_col_ids:
-        ordered = [col_id for col_id in active_col_ids if col_id in exportable]
-        if ordered:
-            return tuple(ordered)
-    default = [col.id for col in table.columns if col.id in exportable]
-    if default:
-        return tuple(default)
-    return ()
+    """The columns of a file: those that the user sees, in their order, else the visible ones.
+
+    A hidden column counts only in a table with column settings, where the user can show it.
+    """
+    exportable = [col for col in table.columns if col.exportable]
+    allowed = {col.id for col in exportable if table.settings or not col.hidden}
+    seen = tuple(col_id for col_id in active_col_ids or () if col_id in allowed)
+    return seen or tuple(col.id for col in exportable if not col.hidden)
 
 
 def _pick_table_block(spec: GridViewSpec, table_id: str) -> GridViewTable | None:

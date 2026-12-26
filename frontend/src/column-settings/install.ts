@@ -1,6 +1,7 @@
 import { createAgGridColumnAdapter } from "./ag-grid-adapter";
 import { createDomTableColumnAdapter } from "./dom-table-adapter";
 import { cssEscape } from "../grid-view/dom-utils";
+import { storedPresets } from "./page-state";
 import { getColSelectorPanel } from "./helpers";
 import { ColumnSettingsHost } from "./host";
 import type {
@@ -8,8 +9,6 @@ import type {
   ColumnMetaInput,
   ColumnSettingsHandle,
   ColumnSettingsOptions,
-  ColumnStateItem,
-  SavedColumnPreset,
   StoredColumnPreset,
 } from "./types";
 
@@ -46,39 +45,9 @@ function parseStringArray(raw: string): string[] {
   }
 }
 
-function hasColumnId(value: unknown): value is ColumnStateItem {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "colId" in value &&
-    typeof (value as ColumnStateItem).colId === "string"
-  );
-}
-
-function isSavedColumnPreset(value: unknown): value is SavedColumnPreset {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    "columns" in value &&
-    Array.isArray(value.columns) &&
-    value.columns.every(hasColumnId)
-  );
-}
-
 function parsePresets(raw: string): Record<string, StoredColumnPreset> {
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    const out: Record<string, StoredColumnPreset> = {};
-    for (const [name, state] of Object.entries(parsed)) {
-      if (Array.isArray(state) && state.every(hasColumnId)) {
-        out[name] = state;
-      } else if (isSavedColumnPreset(state)) {
-        out[name] = state;
-      }
-    }
-    return out;
+    return storedPresets(JSON.parse(raw));
   } catch (error) { // allow-discard: settings open without them; reported
     console.error("column presets are not valid JSON:", raw, error);
     return {};
@@ -111,7 +80,7 @@ export function initSimpleTableColumnSettings(
   if (shell.dataset.cmColSettingsBound) return shell._colSettings ?? null;
   if (shell.dataset.cmColumnSettings !== "1") return null;
   const table = shell.querySelector("[data-cm-table]");
-  if (!table) return null;
+  if (!(table instanceof HTMLTableElement)) return null;
 
   let columnsMeta: ColumnMetaInput[] = [];
   let groupsOrder: string[] = [];

@@ -65,7 +65,11 @@ def _table(block_id: str, *names: str, backend: str = "ag_grid") -> GridViewTabl
 
 
 def _page(
-    tmp_path: Path, *tables: GridViewTable, state: Mapping[str, str] | None = None, facets: str = ""
+    tmp_path: Path,
+    *tables: GridViewTable,
+    state: Mapping[str, str] | None = None,
+    facets: str = "",
+    presets: JsonObject | None = None,
 ) -> Path:
     toolbars = tuple(
         GridViewToolbar(
@@ -107,6 +111,7 @@ def _page(
         )
     spec = GridViewSpec(id="p", blocks=blocks, layout=GridViewLayout(root=root))
     host = InMemoryHost(filter_state=dict(state or {}))
+    host.save_grid_prefs("test-subject", "a", col_presets=presets)
     body = render_grid_view_spec(spec, [], host=host, backend="html")
     scripts = ("vendor/ag-grid-community.min.js", "gridviewspec.js", "gridviewspec-ag-grid.js")
     tags = "".join(f'<script src="{(_STATIC / name).as_uri()}"></script>' for name in scripts)
@@ -137,6 +142,16 @@ def test_ag_grid_shows_searches_and_filters_the_rows_of_the_spec(tmp_path: Path)
         browser.evaluate("search('a', '')")
         browser.evaluate("pick('a', ['Ann'])")
         assert _read(browser, "a") == ["Ann"]
+
+
+def test_a_saved_view_of_an_ag_grid_keeps_its_sort(tmp_path: Path) -> None:
+    view: JsonObject = {"up": [{"colId": "name", "hide": False, "pinned": None, "sort": "asc"}]}
+    page = _page(tmp_path, _table("a", "Bob", "Ann"), presets=view)
+    with chromium_session(require_chromium(), page, tmp_path) as browser:
+        assert _read(browser, "a") == ["Bob,Ann"]
+        browser.evaluate("grid('a').renderSavedPresets()")
+        browser.evaluate("grid('a')._colSettings.applyPreset('up')")
+        assert _read(browser, "a") == ["Ann,Bob"]
 
 
 def test_two_ag_grids_keep_their_own_search_and_filters(tmp_path: Path) -> None:

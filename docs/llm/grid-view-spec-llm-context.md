@@ -1214,7 +1214,7 @@ table: toolbar, browser-local page state, infinite-model HTTP contract, server X
 |-----------|-------|
 | `GridViewTable` spec, or `columnDefs` for a hand-wired grid | Host |
 | JSON data API, ORM field maps, row serialization | Host |
-| `AgGridPageSpec`, XLSX column resolution | Host (spec) + package (helpers) |
+| Export columns: `exportable`, `hidden` | Host (spec) + package (helpers) |
 | Boot, `GridView.AgGrid.Host`, filters, toolbar, column settings | Package |
 | `grid_view_spec.backends.django.ag_grid` | Package |
 | `GridPreference` (named presets, saved searches) | Package model; host mounts save URL |
@@ -1311,7 +1311,7 @@ flowchart TB
     VIEW[page view]
     API[GET data API]
     XLSX[GET export/xlsx builder]
-    SPEC[AgGridPageSpec]
+    SPEC[GridViewTable columns]
   end
 
   subgraph package
@@ -1350,7 +1350,7 @@ flowchart TB
 | `lastRow` | `int`, optional | Total row count after server filters (not page size); without it the grid keeps asking for blocks |
 | `totalCount` | `int`, optional | Count shown in the toolbar counters instead of `lastRow` |
 
-Empty keys may be omitted in sparse rows; export uses `AgGridPageSpec` column order, not `Object.keys(row)`.
+Empty keys may be omitted in sparse rows; export uses the column order of the table, not `Object.keys(row)`.
 
 ### Request query parameters
 
@@ -1480,35 +1480,18 @@ errors. `params.plan.without("sku")` leaves out the filter of one column, for a 
 `params` also has `visible_cols`, `action`, and `action_field`. Malformed JSON in `filters` or `sort`
 raises `BadRequest`, which Django answers with status 400.
 
-## AgGridPageSpec contract
+## Columns of an export
 
-```python
-from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
+`resolve_export_column_ids(table, export_ctx.export_col_ids())` from `grid_view_spec.export.columns` gives
+the columns of a file for both table backends:
 
-PRODUCTS_PAGE_SPEC = AgGridPageSpec(
-    grid_id="products",
-    columns=(
-        AgGridColumnSpec("sku", "SKU"),
-        AgGridColumnSpec("name", "Name"),
-        AgGridColumnSpec("cost", "Cost", hide=True),
-    ),
-)
-```
+| `export_cols` | Result |
+|---------------|--------|
+| Column ids | Those with `exportable=True`, in the order of the request |
+| Absent, empty, or without any such id | All columns with `exportable=True` and `hidden=False` |
 
-| `AgGridColumnSpec` field | Default | Meaning |
-|--------------------------|---------|---------|
-| `col_id` | — | AG Grid `colId` / row key |
-| `label` | — | XLSX header, UI labels |
-| `hide` | `False` | Default visibility when no live grid snapshot |
-| `exportable` | `True` | Included in export resolution |
-| `column_filter` | `default` | Column filter kind |
-
-| `resolve_export_columns(spec, request)` input | Result |
-|-----------------------------------------------|--------|
-| `export_cols=a,b,c` (subset of exportable ids) | Those ids in request order |
-| `export_cols` absent, empty, or without any exportable id | All columns with `exportable=True` and `hide=False` |
-
-Constant: `EXPORT_COLS_PARAM = "export_cols"`.
+A column with `hidden=True` goes into the file only when the user has made it visible, which needs
+`GridViewTable.settings`. Set `exportable=False` on a column that must never reach a file.
 
 ## JavaScript contract
 
@@ -1690,7 +1673,7 @@ See Saved preferences (see section: persistence/preferences.md) for the named-pr
 | 2 | Block id = `GridPreference.grid_id` = facet source id |
 | 3 | `include("grid_view_spec.backends.django.urls")`; `migrate grid_view_spec_django` |
 | 4 | Data API: `{ data, lastRow }` + `parse_infinite_params` |
-| 5 | XLSX: `AgGridPageSpec` + `resolve_export_columns` + a registered builder |
+| 5 | XLSX: `resolve_export_column_ids` + a registered builder |
 
 ## Runtime constraints
 
@@ -2242,12 +2225,9 @@ from grid_view_spec.backends.django.export import DjangoExportContext
 from grid_view_spec.backends.django.ag_grid import (
     InfiniteGridParams,
     parse_infinite_params,
-    parse_active_col_ids,
-    resolve_export_columns,
 )
 from grid_view_spec.backends.django.facets import compute_queryset_facets, queryset_value_counts
 from grid_view_spec.backends.django.lazy import register_lazy_page_loader
-from grid_view_spec.types.ag_grid import AgGridColumnSpec, AgGridPageSpec
 from grid_view_spec.backends.django.models import GridPreference
 ```
 
@@ -2906,12 +2886,15 @@ doc_type: guide
 - Broken JSON or a wrong shape in `col_q`, `filters`, or `sort`, a wrong typed value, and a filter of a column without a `ColumnSource` answer `400`.
 - An export has at most 1,000,000 rows: `GRID_VIEW_SPEC_MAX_ROWS` changes the limit, `None` removes it.
 - `AssetTagPlan.page_config(i18n, data_locale)` needs the locale of the data.
+- `types.ag_grid` (`AgGridPageSpec`, `AgGridColumnSpec`), `resolve_export_columns`, and `parse_active_col_ids` are gone → `export.columns.resolve_export_column_ids(table, ids)`, which reads the columns of the spec.
+- A hidden column goes into a file when the user has made it visible: set `exportable=False` on a column that must never be exported.
 - New dependency: `pyuca`.
 
 ### Breaking: browser
 
 - `window.GridViewI18n`, `window.__GridViewAssets`, and `GridView.preferencesUrl` → the JSON element `<script type="application/json" id="grid-view-config">`; the asset tag writes it.
 - The core bundle boots the page: remove your own `GridView.bootScope()` call at page load, and do not load it with `async`.
+- `syncFilterChrome` of a table handle is gone: the page itself shows and hides its "clear all" buttons.
 - `gridviewspec-ag-grid-cdn.js` is gone → `gridviewspec-ag-grid.min.js`.
 - In a spec with several tables an AG Grid table reads `<table id>.q` and `<table id>.filters` from the page address: change your links to such pages. Requests to the server, and specs with one table, keep `q` and `filters`.
 
@@ -2919,6 +2902,7 @@ doc_type: guide
 
 - The `mcp` extra is gone → `pip install grid-view-spec` contains the server.
 - The `pdf` extra needs WeasyPrint 68.
+- `mcp.GridViewMcpPolicy` → `types.result.GridViewPolicy`.
 - Patch operations with a missing or wrong field answer `PATCH_INVALID_OP`.
 
 ### Added
@@ -2937,11 +2921,12 @@ doc_type: guide
 - Two AG Grid tables on one page keep their own search and filters after a reload.
 - An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
 - A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
+- Page links of a table with its own address keep an empty filter, so page 2 shows the same selection as page 1.
 - A query that the user has not finished hides no rows.
 - Two tabs that save presets and searches at the same time no longer lose one of them.
 - Your own AG Grid stylesheet URLs no longer remove the AG Grid script, one can be set without the other, and AG Grid loads once.
 - Templates of a project replace the asset templates of the package.
-- PDF export uses the `title` parameter and the active language, and never prints hidden columns.
+- PDF export uses the `title` parameter and the active language, and prints a hidden column only when the user has made it visible.
 - XLSX export works with any spec id. A missing export library does not count against the export limit.
 
 ## 2.2.1 — 2026-12-25

@@ -26,7 +26,8 @@ import {
 } from "./search/column-filter-state";
 import { ChartsBridge } from "./charts-bridge";
 import { cssEscape, formatRecordCount, queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
-import { clearFilterState, searchInUrl, stateParam } from "./filter-url";
+import { syncClearAllButtons } from "./clear-buttons";
+import { clearFilterState, searchInUrl } from "./filter-url";
 import { invokeAction } from "./registry-api";
 import { confirmAndInvokeFromElement } from "./action-confirmation";
 import { asHTMLElement, eventTargetElement, isRecord } from "./dom-guards";
@@ -466,37 +467,6 @@ export class SimpleTable {
       ""
     );
   }
-  hasActiveFilters(): boolean {
-    const toolbarSearch = this.w
-      .closest(".cm-dashboard-page, .cm-grid-view-spec")
-      ?.querySelector("[data-cm-toolbar-search]");
-    if (toolbarSearch instanceof HTMLInputElement) {
-      if ((toolbarSearch.value || "").trim()) return true;
-      if ((toolbarSearch.dataset.cmSearchCommitted || "").trim()) return true;
-    }
-    if (Object.keys(collectColumnFiltersFromTable(this.table)).length)
-      return true;
-    const gridId = this._gridId();
-    const colQ = new URLSearchParams(window.location.search).get(stateParam(gridId, "col_q"));
-    return searchInUrl(gridId) !== "" || (colQ ?? "").trim() !== "";
-  }
-  syncFilterChrome(): void {
-    syncColumnFilterChrome(this.table);
-    const active = this.hasActiveFilters();
-    const gridId = this._gridId();
-    const esc =
-      cssEscape(gridId);
-    const buttons = gridId
-      ? document.querySelectorAll<HTMLElement>(
-          '[data-cm-grid-action="clearAllFilters"][data-cm-grid-id="' +
-            esc +
-            '"]',
-        )
-      : document.querySelectorAll<HTMLElement>(
-          '[data-cm-grid-action="clearAllFilters"]',
-        );
-    buttons.forEach((btn) => btn.classList.toggle("is-hidden", !active));
-  }
   _queryUsesNumericCellText(query: string) {
     const q = String(query || "").trim();
     if (!q) return false;
@@ -701,7 +671,8 @@ export class SimpleTable {
     this._syncTableEmptyState(shown, filtered);
     this._syncRecordCounters(shown);
     this._syncTableFooter(filtered);
-    this.syncFilterChrome();
+    syncColumnFilterChrome(this.table);
+    syncClearAllButtons();
     this._syncGridViewCharts();
   }
   _syncRecordCounters(shownRows: number): void {

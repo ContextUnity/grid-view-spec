@@ -15,7 +15,7 @@ from dataclasses import replace
 from importlib import resources
 from operator import attrgetter
 from pathlib import Path
-from typing import TypeGuard
+from typing import TypeGuard, get_args
 
 import pytest
 from fastmcp import Client
@@ -30,19 +30,20 @@ from grid_view_spec import __version__
 from grid_view_spec.backends.starlette import GridView
 from grid_view_spec.mcp.a2ui import run_a2ui_catalog, run_apply_patch
 from grid_view_spec.mcp.catalog import (
-    BLOCKS,
     HOST_BACKENDS,
     HTTP_ROUTES,
     run_catalog,
 )
-from grid_view_spec.mcp.envelope import GridViewMcpPolicy, McpEnvelope, envelope
+from grid_view_spec.mcp.envelope import McpEnvelope, envelope
 from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS, load_fixture, run_examples
 from grid_view_spec.mcp.normalize import run_normalize
 from grid_view_spec.mcp.schema import SCHEMA_TARGETS, get_schema, run_schema
 from grid_view_spec.mcp.stdio import McpServer, McpTool
 from grid_view_spec.mcp.validate import run_validate
+from grid_view_spec.types.blocks import GridViewBlock
 from grid_view_spec.types.content import GridViewContent
 from grid_view_spec.types.layout import GridViewArea, GridViewLayout
+from grid_view_spec.types.result import GridViewPolicy
 from grid_view_spec.types.spec import GridViewSpec
 from grid_view_spec.types.wire import is_wire_mapping
 from grid_view_spec.validate import spec_from_wire, spec_to_wire, validate_spec
@@ -102,7 +103,7 @@ def test_each_example_spec_validates_clean(case: str) -> None:
         (d.code, d.path, d.message) for d in result.diagnostics if d.severity == "error"
     ]
     wire = spec_to_wire(_load_fixture(case))
-    policy = GridViewMcpPolicy(strict_unknown_config=True)
+    policy = GridViewPolicy(strict_unknown_config=True)
     if case == "rich_spec":
         # It exercises every field, assets included, which the default policy refuses.
         refused = run_validate(wire, policy=policy)
@@ -135,7 +136,7 @@ def test_gridview_catalog_payload() -> None:
     assert result["tool"] == "gridview_catalog"
     data = result["data"]
     assert data["root"] == "GridViewSpec"
-    assert data["blocks"] == list(BLOCKS)
+    assert data["blocks"] == [block.__name__ for block in get_args(GridViewBlock)]
     registries_obj = data.get("registries")
     assert is_wire_mapping(registries_obj)
     assert "image" in _list(registries_obj.get("ag_grid_renderers"))

@@ -89,12 +89,6 @@ export interface GridHandle {
    * filter state. Backends mirror exactly what their clearAllFilters() clears.
    */
   hasActiveFilters?: () => boolean;
-  /**
-   * Optional (feature-detected): re-sync filter chrome (column-filter header
-   * state, AG filtered classes) and toggle the scoped "clear all" button
-   * visibility based on hasActiveFilters().
-   */
-  syncFilterChrome?: () => void;
 }
 
 export interface ByIdRegistry {

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import get_args
+
 from grid_view_spec.mcp.contracts import (
     CONTRACT_RULES,
     diagnostic_codes,
@@ -10,41 +12,13 @@ from grid_view_spec.mcp.contracts import (
 from grid_view_spec.mcp.envelope import McpEnvelope, envelope
 from grid_view_spec.mcp.examples import FIXTURE_CASE_IDS
 from grid_view_spec.mcp.schema import SCHEMA_TARGETS, available_targets
+from grid_view_spec.types.blocks import BLOCK_NAMES
 from grid_view_spec.types.form import GRIDVIEW_FIELD_TYPES, GRIDVIEW_VALIDATOR_KINDS
+from grid_view_spec.types.layout import GridViewAreaType
 from grid_view_spec.types.table_v2 import GRIDVIEW_EDITOR_TYPES
 from grid_view_spec.validate.validate import AG_GRID_RENDERERS, BUILTIN_RENDERERS
 
 TOOL_NAME = "gridview_catalog"
-
-BLOCKS: tuple[str, ...] = (
-    "GridViewHeader",
-    "GridViewToolbar",
-    "GridViewFilters",
-    "GridViewActions",
-    "GridViewTable",
-    "GridViewCharts",
-    "GridViewKpi",
-    "GridViewCards",
-    "GridViewCardGroups",
-    "GridViewGallery",
-    "GridViewImage",
-    "GridViewTabs",
-    "GridViewNav",
-    "GridViewContent",
-    "GridViewForm",
-    "GridViewOverlay",
-    "GridViewTemplate",
-)
-
-AREA_TYPES: tuple[str, ...] = (
-    "stack",
-    "grid",
-    "sidebar",
-    "split",
-    "tabs",
-    "modal",
-    "table-card",
-)
 
 HOST_BACKENDS: tuple[dict[str, str], ...] = (
     {
@@ -420,8 +394,8 @@ def run_catalog() -> McpEnvelope:
         TOOL_NAME,
         {
             "root": "GridViewSpec",
-            "blocks": list(BLOCKS),
-            "area_types": list(AREA_TYPES),
+            "blocks": list(BLOCK_NAMES.values()),
+            "area_types": list(get_args(GridViewAreaType)),
             "registries": {
                 "renderers": sorted(BUILTIN_RENDERERS),
                 "ag_grid_renderers": sorted(AG_GRID_RENDERERS),

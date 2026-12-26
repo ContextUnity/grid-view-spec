@@ -7,6 +7,7 @@ from importlib import resources
 from typing import TypedDict
 
 from grid_view_spec.mcp.envelope import McpDiagnostic, McpEnvelope, envelope
+from grid_view_spec.types.blocks import BLOCK_NAMES
 from grid_view_spec.types.wire import is_wire_mapping
 
 TOOL_NAME = "gridview_schema"
@@ -18,23 +19,7 @@ SCHEMA_TARGETS: frozenset[str] = frozenset(
     {
         "GridViewSpec",
         "GridViewBlock",
-        # Layout blocks (mirror gridview_catalog BLOCKS)
-        "GridViewHeader",
-        "GridViewToolbar",
-        "GridViewFilters",
-        "GridViewActions",
-        "GridViewTable",
-        "GridViewCharts",
-        "GridViewKpi",
-        "GridViewCards",
-        "GridViewGallery",
-        "GridViewImage",
-        "GridViewTabs",
-        "GridViewNav",
-        "GridViewContent",
-        "GridViewForm",
-        "GridViewOverlay",
-        "GridViewTemplate",
+        *BLOCK_NAMES.values(),
         # Shared defs frequently queried by agents
         "GridViewFilter",
         "GridViewFilterOption",
@@ -49,7 +34,6 @@ SCHEMA_TARGETS: frozenset[str] = frozenset(
         "GridViewChartOptions",
         "CurrencyFormatter",
         "DateTimeFormatter",
-        "GridViewCardGroups",
         "GridViewLazyDefaults",
         "GridViewLazyBlock",
         "GridViewLazyResponse",

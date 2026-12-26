@@ -19,7 +19,7 @@ Authoring tool / IDE
 src/grid_view_spec/mcp/
   server.py      # tool definitions, policy flags, main()
   stdio.py       # MCP protocol: JSON-RPC lines on stdin and stdout
-  envelope.py    # {ok, tool, data, diagnostics} + GridViewMcpPolicy
+  envelope.py    # {ok, tool, data, diagnostics}
   catalog.py     # blocks, rules, host backends, host protocol, HTTP routes
   contracts.py   # enums, contract rules and diagnostic codes derived from the types
   schema.py      # loads grid-view-spec.v2.json from package data
@@ -134,7 +134,7 @@ longer path, e.g. `ops[0].block.columns.1.type` or `ops[0].set.columns.1.type`. 
 
 ## Policies
 
-CLI flags of `gridviewspec-mcp`, mapped onto `GridViewMcpPolicy`. They apply to
+CLI flags of `gridviewspec-mcp`, mapped onto `GridViewPolicy`. They apply to
 `gridview_validate` and `gridview_apply_patch`. `gridview_normalize` takes the same fields in its
 `policy` argument.
 

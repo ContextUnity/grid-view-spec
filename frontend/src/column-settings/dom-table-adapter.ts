@@ -1,4 +1,5 @@
 import { cssEscape } from "../grid-view/dom-utils";
+import { clearColumnWidths, readColumnWidth, writeColumnWidth } from "../grid-view/simple-table-column-resize";
 import type {
   ColumnAdapter,
   ColumnDescriptor,
@@ -8,7 +9,7 @@ import type {
 } from "./types";
 
 export function createDomTableColumnAdapter(
-  tableEl: Element,
+  tableEl: HTMLTableElement,
   columnsMeta: ColumnMetaInput[] | null | undefined
 ): ColumnAdapter {
   const groupedMode = tableEl.hasAttribute("data-cm-grouped-headers");
@@ -156,63 +157,19 @@ export function createDomTableColumnAdapter(
     return order;
   }
 
-  function readWidth(colId: string): string | null {
-    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
-    if (col instanceof HTMLElement && col.style && col.style.width) return col.style.width;
-    const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
-    if (th instanceof HTMLElement) {
-      if (th.dataset && th.dataset.cmColWidth) return th.dataset.cmColWidth + "px";
-      if (th.style && th.style.width) return th.style.width;
-    }
-    return null;
-  }
-
   function rebalanceTableLayout(): void {
-    if (window.GridViewColumnLayout && tableEl instanceof HTMLTableElement) {
-      window.GridViewColumnLayout.rebalance(tableEl);
-    }
+    window.GridViewColumnLayout?.rebalance(tableEl);
   }
 
   function applyWidth(colId: string, width: string | number): void {
     if (!width) return;
     if (isLeafHidden(colId)) return;
-    const px = typeof width === "number" ? width + "px" : String(width);
     tableEl.classList.add("cm-table--has-col-widths");
-    const col = tableEl.querySelector('colgroup col[data-cm-col-key="' + cssEscape(colId) + '"]');
-    if (col instanceof HTMLElement) {
-      col.style.width = px;
-      col.style.minWidth = "";
-      delete col.dataset.cmColZero;
-    }
-    const th = tableEl.querySelector('thead [data-cm-col-key="' + cssEscape(colId) + '"]');
-    if (th instanceof HTMLElement) {
-      th.style.width = px;
-      th.style.minWidth = "";
-      const num = parseFloat(String(px).replace(/px$/i, ""));
-      if (!isNaN(num)) th.dataset.cmColWidth = String(num);
-    }
+    writeColumnWidth(tableEl, colId, /^[\d.]+$/.test(String(width)) ? width + "px" : String(width));
     rebalanceTableLayout();
   }
 
-  function clearWidths(): void {
-    tableEl.classList.remove("cm-table--has-col-widths");
-    if (tableEl instanceof HTMLElement) {
-      tableEl.style.width = "";
-    }
-    tableEl.querySelectorAll("colgroup col[data-cm-col-key]").forEach((col) => {
-      if (col instanceof HTMLElement) {
-        col.style.width = "";
-        col.style.minWidth = "";
-      }
-    });
-    tableEl.querySelectorAll("thead th[data-cm-col-key]").forEach((th) => {
-      if (th instanceof HTMLElement) {
-        th.style.width = "";
-        th.style.minWidth = "";
-        delete th.dataset.cmColWidth;
-      }
-    });
-  }
+  const clearWidths = (): void => clearColumnWidths(tableEl);
 
   function syncColgroupOrder(state: ColumnStateItem[]): void {
     const cg = tableEl.querySelector("colgroup[data-cm-colgroup]");
@@ -348,7 +305,7 @@ export function createDomTableColumnAdapter(
     getColumnState(): ColumnStateItem[] {
       return readUnitOrderFromDom().map((unitId) => {
         const meta = metaById[unitId];
-        const width = meta && meta.isGroup ? null : readWidth(unitId);
+        const width = meta && meta.isGroup ? null : readColumnWidth(tableEl, unitId);
         return {
           colId: unitId,
           hide: !isUnitVisible(unitId),

@@ -8,21 +8,11 @@ import {
   ToolbarSearch,
   syncToolbarSearchChrome,
 } from "./filter-bar";
-import { clearFilterState, hasFilterStateInUrl, selectedFilterValues, stateParam } from "./filter-url";
+import { clearFilterState, selectedFilterValues, stateParam } from "./filter-url";
+import { syncClearAllButtons } from "./clear-buttons";
 import { clearSimpleTableFiltersForGrid } from "./simple-table";
 import { confirmAndInvokeFromElement, isDisabledElement } from "./action-confirmation";
 import { continueConfirmedLink, installConfirmationInterceptors } from "./confirmation-interceptor";
-
-function hasActiveToolbarSearch(toolbar: Element | null): boolean {
-  if (!toolbar) return false;
-  return Array.from(
-    toolbar.querySelectorAll<HTMLInputElement>("[data-cm-toolbar-search], [data-cm-search]"),
-  ).some(
-    (input) =>
-      input.value.trim().length > 0 ||
-      (input.dataset.cmSearchCommitted || "").trim().length > 0,
-  );
-}
 
 function clearToolbarSearchState(
   scope: Element | null,
@@ -50,32 +40,6 @@ function clearToolbarSearchState(
   });
   const url = new URL(window.location.href);
   if (replaceUrl && clearFilterState(url.searchParams, gridId)) replaceUrlPreservingState(url);
-}
-
-function syncClearAllButtons(): void {
-  document.querySelectorAll<HTMLElement>('[data-cm-grid-action="clearAllFilters"]').forEach((btn) => {
-    if (btn.dataset.cmServerFilterState === "1") {
-      btn.classList.remove("is-hidden");
-      return;
-    }
-    const gridId = btn.getAttribute("data-cm-grid-id") || "";
-    const handle = window.GridView?.byId?.get(gridId);
-    const toolbar = btn.closest(".cm-toolbar-unified");
-    const toolbarFilterActive = !!toolbar?.querySelector(
-      '[data-cm-multiselect] input[type="checkbox"]:checked'
-    );
-    const table = gridId ? document.querySelector<HTMLElement>('[data-grid-id="' + cssEscape(gridId) + '"]') : null;
-    const simpleActive = !!table?.querySelector(".cm-col-filter-btn.is-active");
-    const model = handle?.gridApi?.getFilterModel?.() ?? {};
-    const agActive = Object.keys(model).length > 0;
-    const handleActive =
-      handle && typeof handle.hasActiveFilters === "function" ? handle.hasActiveFilters() : false;
-    const toolbarSearchActive = hasActiveToolbarSearch(toolbar);
-    btn.classList.toggle(
-      "is-hidden",
-      !(handleActive || toolbarFilterActive || simpleActive || agActive || toolbarSearchActive || hasFilterStateInUrl(gridId))
-    );
-  });
 }
 
 export function handleToolbarSavedSearchClick(e: Event): void {
@@ -330,6 +294,7 @@ export function bindDelegatedGridActions(): void {
   document.addEventListener("click", handleToolbarSavedSearchClick, true);
   document.addEventListener("input", () => window.setTimeout(syncClearAllButtons, 0), true);
   document.addEventListener("cm-filter-change", () => window.setTimeout(syncClearAllButtons, 0));
+  document.addEventListener("cm-grid-ready", () => window.setTimeout(syncClearAllButtons, 0));
   document.addEventListener("cm-grid-state-change", () => window.setTimeout(syncClearAllButtons, 0));
   window.setTimeout(syncClearAllButtons, 0);
   document.addEventListener("click", handleDocumentClick);

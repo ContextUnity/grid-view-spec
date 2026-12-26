@@ -4,31 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import get_args
 
 from grid_view_spec.types.block_base import GridViewBlockType
 from grid_view_spec.types.wire import is_wire_mapping
 
-BLOCK_TYPES: frozenset[GridViewBlockType] = frozenset(
-    (
-        "header",
-        "toolbar",
-        "filters",
-        "actions",
-        "table",
-        "charts",
-        "kpi",
-        "cards",
-        "card_groups",
-        "gallery",
-        "image",
-        "tabs",
-        "nav",
-        "content",
-        "form",
-        "overlay",
-        "template",
-    )
-)
+BLOCK_TYPES: frozenset[GridViewBlockType] = frozenset(get_args(GridViewBlockType))
 
 # Core runtime bundle (tables, filters, KPI, boot).
 CORE_BUNDLE_ID = "gridviewspec"

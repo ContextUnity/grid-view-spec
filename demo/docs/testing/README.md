@@ -15,18 +15,16 @@ Every non-trivial modification to the host application or showcases must pass th
 # 1. Django system and configuration checks
 make build
 
-# 2. Fast route, endpoint, and rendered-contract suite (51 tests, about 5 s, no browser)
+# 2. Fast route, endpoint, and rendered-contract suite (no browser)
 make test TESTS=demo.tests
 
-# 3. Headless browser interaction suite (22 tests, about 30 s)
+# 3. Headless browser interaction suite
 make test TESTS=demo.test_browser
 ```
 
 `make test` runs both modules (`manage.py test demo`). Both run against the package source in the parent
 directory.
 
-Each suite carries one `expectedFailure` test that pins a known defect; its comment names the file and line to fix.
-When the defect is fixed the test reports an unexpected success: remove the decorator.
 
 ## Test suite layout
 

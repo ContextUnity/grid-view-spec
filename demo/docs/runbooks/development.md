@@ -43,10 +43,10 @@ The demo supports English and Ukrainian (`uk`). Message catalogs live in `locale
 
 ```bash
 # Extract updated translation strings into .po
-make messages
+uv run python manage.py makemessages -l uk
 
 # Compile binary .mo catalogs
-make compilemessages
+uv run python manage.py compilemessages
 ```
 
 ## Export pipelines

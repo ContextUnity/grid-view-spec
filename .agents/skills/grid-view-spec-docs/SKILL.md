@@ -7,7 +7,7 @@ description: grid-view-spec — declarative GridViewSpec pages, tables, AG-Grid,
 
 Brief for coding agents working with **grid-view-spec** (PyPI `grid-view-spec`, module `grid_view_spec`).
 
-**Docs site:** https://gridview.contextunity.com/
+**Docs site:** https://gridviewspec.contextunity.com/
 
 ---
 
@@ -23,11 +23,11 @@ Framework-agnostic **GridViewSpec** renderer with optional Django backend: decla
 
 | Need | Use | Docs |
 |------|-----|------|
-| List + sort/search/export, no SPA | `GridViewTable(backend="simple")` | https://gridview.contextunity.com/docs/tables/simple-table/ |
-| Large/infinite grid, saved searches | `GridViewTable(backend="ag_grid")` + `GridPreference` | https://gridview.contextunity.com/docs/tables/ag-grid/ |
-| KPI + charts + table, one spec | `GridViewSpec` blocks + layout | https://gridview.contextunity.com/docs/spec/ |
-| Host app typing | `grid_view_spec.types` | https://gridview.contextunity.com/docs/reference/python-types/ |
-| MCP authoring | `grid-view-spec-mcp` skill + `gridview_validate` | https://gridview.contextunity.com/docs/tools/mcp-server/ |
+| List + sort/search/export, no SPA | `GridViewTable(backend="simple")` | https://gridviewspec.contextunity.com/docs/tables/simple-table/ |
+| Large/infinite grid, saved searches | `GridViewTable(backend="ag_grid")` + `GridPreference` | https://gridviewspec.contextunity.com/docs/tables/ag-grid/ |
+| KPI + charts + table, one spec | `GridViewSpec` blocks + layout | https://gridviewspec.contextunity.com/docs/spec/ |
+| Host app typing | `grid_view_spec.types` | https://gridviewspec.contextunity.com/docs/reference/python-types/ |
+| MCP authoring | `grid-view-spec-mcp` skill + `gridview_validate` | https://gridviewspec.contextunity.com/docs/tools/mcp-server/ |
 
 ---
 
@@ -57,7 +57,7 @@ urlpatterns = [
 
 For AG-Grid supplement after HTMX swap: `{% grid_view_spec_assets part='ag_grid' %}`.
 
-https://gridview.contextunity.com/docs/getting-started/quickstart/
+https://gridviewspec.contextunity.com/docs/getting-started/quickstart/
 
 ---
 
@@ -80,9 +80,9 @@ from grid_view_spec.render import render_grid_view_spec
 from grid_view_spec.backends.django.models import GridPreference
 ```
 
-**Typing reference:** https://gridview.contextunity.com/docs/reference/python-types/
+**Typing reference:** https://gridviewspec.contextunity.com/docs/reference/python-types/
 
-Tags / JS: https://gridview.contextunity.com/docs/reference/template-tags/ · https://gridview.contextunity.com/docs/reference/javascript/
+Tags / JS: https://gridviewspec.contextunity.com/docs/reference/template-tags/ · https://gridviewspec.contextunity.com/docs/reference/javascript/
 
 ---
 

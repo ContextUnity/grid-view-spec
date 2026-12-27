@@ -58,7 +58,7 @@ Interactive tree reordering in `demo.showcases.tree` demonstrates server-validat
 
 ```
 demo/
-├── config/             # Django project settings, WSGI, ASGI, and root routing
+├── config/             # Django project settings, WSGI, and root routing
 ├── demo/               # Showcase application
 │   ├── showcases/      # Declarative GridViewSpec builders and mock datasets
 │   │   ├── ag_grid.py          # Infinite scroll AG Grid with PageState

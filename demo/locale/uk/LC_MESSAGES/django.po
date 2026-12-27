@@ -3246,3 +3246,15 @@ msgstr "Товар можна поставити лише після іншог�
 #, python-format
 msgid "%(order)s cannot go from %(current)s to %(status)s"
 msgstr "%(order)s: перехід зі статусу %(current)s у %(status)s неможливий"
+
+#: demo/templates/demo/mcp.html
+msgid "Reject patches that add template blocks naming a template file. They are accepted by default."
+msgstr "Відхиляти патчі, що додають шаблонні блоки з назвою файлу шаблону. Типово їх приймають."
+
+#: demo/templates/demo/mcp.html
+msgid "Allow script and style assets in config and blocks. Off by default."
+msgstr "Дозволяти скрипти й стилі в конфігурації та блоках. Типово вимкнено."
+
+#: demo/templates/demo/mcp.html
+msgid "Allow form and table commit endpoints on another site. Off by default."
+msgstr "Дозволяти адреси збереження форм і таблиць на іншому сайті. Типово вимкнено."

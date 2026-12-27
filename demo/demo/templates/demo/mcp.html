@@ -62,7 +62,9 @@
           <table class="ref-table">
             <tbody>
               <tr><th scope="row"><code>--policy-allow-raw-html</code></th><td>{% trans "Accept template blocks that carry raw HTML. Off by default." %}</td></tr>
-              <tr><th scope="row"><code>--policy-disallow-template-file</code></th><td>{% trans "Reject template blocks that name a template file. They are accepted by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-disallow-template-file</code></th><td>{% trans "Reject patches that add template blocks naming a template file. They are accepted by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-allow-template-assets</code></th><td>{% trans "Allow script and style assets in config and blocks. Off by default." %}</td></tr>
+              <tr><th scope="row"><code>--policy-allow-external-endpoints</code></th><td>{% trans "Allow form and table commit endpoints on another site. Off by default." %}</td></tr>
               <tr><th scope="row"><code>--policy-allow-trusted-css-vars</code></th><td>{% trans "Accept trusted CSS variables on blocks. Off by default." %}</td></tr>
               <tr><th scope="row"><code>--policy-strict-unknown-config</code></th><td>{% trans "Report unknown configuration keys as errors." %}</td></tr>
             </tbody>

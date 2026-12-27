@@ -30,8 +30,8 @@ src/grid_view_spec/mcp/
 ```
 
 Entry point: `gridviewspec-mcp = grid_view_spec.mcp.server:main` (stdio transport).
-The server uses only the standard library and this package, and imports no Django. The `mcp` extra
-still works but adds nothing.
+The server uses only the standard library and this package, and imports no Django. There is no
+`mcp` extra.
 
 ## Protocol
 

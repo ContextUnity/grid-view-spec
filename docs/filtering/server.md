@@ -83,9 +83,11 @@ the text `x` in a value list over a number, a date that is none, or a comparison
 ### Differences from rows in memory
 
 - Rows in memory also compare the numbers inside texts. The database compares only number fields.
-- A phrase with spaces must be inside one column.
-- The database sorts texts by its own rules. SQLite puts capital letters first, and Cyrillic letters in the order
+- A phrase with spaces, such as `Alice Smith`, must be inside one column. Rows in memory also find it over two columns.
+- The database sorts texts by its collation, without natural number order (`A-10` comes before `A-2`). SQLite puts capital letters first, and Cyrillic letters in the order
   of their codes, so `і` stands after `я`.
+- Blank cells are last in both directions. A plain index does not serve this order: text is sorted by an
+  expression, and a descending index does not put `NULL` last by default.
 - The search reads a number, a date, or a Boolean value as the text that the database makes from it: SQLite holds
   the decimal `329.00` as `329`. Value lists compare the values and work on every database.
 - A list inside one field, such as JSON or an array, counts as one text.

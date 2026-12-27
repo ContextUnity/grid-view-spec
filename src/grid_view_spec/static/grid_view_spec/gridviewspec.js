@@ -9190,6 +9190,8 @@
     const rendererId = resolveRendererId(col);
     if (rendererId) def.cellRenderer = wrapRegisteredRenderer(rendererId);
     applyRendererParams(def, col);
+    if (col.searchable === false) def.searchable = false;
+    if (col.currencyFormatter) def.searchLocale = col.currencyFormatter.locale;
     return def;
   }
   function buildColumnDefsFromSpec(columns) {

@@ -77,6 +77,8 @@ def _column_config(col: GridViewColumn, block: GridViewTable) -> dict[str, objec
         "checkboxSelection": bool(col.extra.get("checkbox_selection")),
         "extra": dict(col.extra),
     }
+    if not col.searchable:
+        config["searchable"] = False
     if editor := column_editor_config(col):
         config["editor"] = editor
     if col.filter is not None and col.filter.type == "set" and col.filter.options:

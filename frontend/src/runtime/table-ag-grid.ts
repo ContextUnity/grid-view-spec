@@ -103,6 +103,7 @@ interface AgGridSpecColumn {
   /** Set-filter option labels keyed by raw value. */
   filterLabels?: Record<string, string>;
   sortable?: boolean;
+  searchable?: boolean;
   pinned?: string;
   menuGroup?: string;
   checkboxSelection?: boolean;
@@ -531,6 +532,8 @@ function columnDefFromSpec(col: AgGridSpecColumn): Record<string, unknown> {
   const rendererId = resolveRendererId(col);
   if (rendererId) def.cellRenderer = wrapRegisteredRenderer(rendererId);
   applyRendererParams(def, col);
+  if (col.searchable === false) def.searchable = false;
+  if (col.currencyFormatter) def.searchLocale = col.currencyFormatter.locale;
   return def;
 }
 

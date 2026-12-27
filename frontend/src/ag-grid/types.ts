@@ -3,6 +3,7 @@
 import type { AgGridColumnAdapterApi, ColumnStateItem } from "../column-settings/types";
 import type { FilterMatch } from "../grid-view/search/filter-engine";
 import type { AgGridApi, GridHandle } from "../grid-view/types";
+import type { SearchGridApi, SearchGridOptions } from "./search";
 
 export interface AgGridHostApi extends AgGridColumnAdapterApi, AgGridApi {
   getColumnDefs: () => AgGridColumnDef[];
@@ -14,6 +15,7 @@ export interface AgGridHostApi extends AgGridColumnAdapterApi, AgGridApi {
   getGridOption: (key: string) => unknown;
   purgeInfiniteCache: () => void;
   setGridOption: (key: string, value: unknown) => void;
+  onFilterChanged: () => void;
   showLoadingOverlay: () => void;
   hideOverlay: () => void;
   addEventListener: (event: string, handler: (params?: unknown) => void) => void;
@@ -82,7 +84,7 @@ export interface AgGridSortState {
   sortModel: AgGridSortModelItem[];
 }
 
-export interface AgGridHostGridOptions {
+export interface AgGridHostGridOptions extends SearchGridOptions {
   overlayLoadingTemplate?: string;
   overlayNoRowsTemplate?: string;
   defaultColDef?: Record<string, unknown>;
@@ -91,7 +93,6 @@ export interface AgGridHostGridOptions {
   columnDefs?: AgGridColumnDef[];
   context?: AgGridContextHooks;
   initialState?: AgGridInitialState;
-  rowModelType?: string;
 }
 
 export interface ColumnMetaEntry {
@@ -150,7 +151,7 @@ export interface SmartFilterInitParams {
   }) => unknown;
 }
 
-export interface SmartFilterGridApi {
+export interface SmartFilterGridApi extends SearchGridApi {
   getGridOption: (key: string) => unknown;
   forEachNode: (
     callback: (node: { data?: Record<string, unknown> }) => void,

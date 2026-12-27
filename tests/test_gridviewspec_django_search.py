@@ -433,3 +433,11 @@ def test_a_source_reads_the_rows_of_a_plan(
         assert list(source.rows(plan)) == [{"sku": "ridgeline"}, {"sku": "bivy"}]
     values = QuerySource(products.values(sku=F("username")), _SOURCES, dict)
     assert list(values.rows(plan)) == [{"sku": "ridgeline"}, {"sku": "bivy"}]
+
+
+def test_a_phrase_over_two_columns_is_found_in_memory_only(products: QuerySet[User]) -> None:
+    """The documented difference: the database searches a phrase inside one column."""
+    table = replace(_TABLE, columns=_COLUMNS[:2])
+    plan = parse_query(table, {"q": "northwind Northwind"})
+    assert [row["sku"] for row in select_rows(_rows(), plan)] == ["northwind"]
+    assert not select_queryset(products, plan, _SOURCES).exists()

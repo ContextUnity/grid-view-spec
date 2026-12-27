@@ -309,3 +309,67 @@ def test_requests_of_one_ag_grid_carry_only_its_state_under_the_plain_names(tmp_
     values = sent["/a/values"]
     assert '"values":["Bob"]' in values.pop("filters")[0].replace(" ", "")
     assert values == {"field": ["name"], "grid": ["a"], "q": ["bo"], "day": ["1"]}
+
+
+def test_the_search_box_of_an_ag_grid_selects_the_rows_that_python_selects(tmp_path: Path) -> None:
+    cells: tuple[JsonValue, ...] = (
+        *(None, "", 0, 5, 45.5, -5, 1234, "1 234,56", "900 грн", "50% off", "5 / 25", "foo"),
+        *("foo-bar", "alpha beta", "Їжа", "2024-05-03", "A-10", ["lab", "xray"]),
+    )
+    rows: tuple[JsonObject, ...] = tuple(
+        {"name": f"r{index}", "num": cell, "any": cell, "secret": "zzz"}
+        for index, cell in enumerate(cells)
+    )
+    table = GridViewTable(
+        id="a",
+        backend="ag_grid",
+        columns=(
+            GridViewColumn(id="name", label="Name"),
+            GridViewColumn(id="num", label="Num", type="number"),
+            GridViewColumn(id="any", label="Any"),
+            GridViewColumn(id="secret", label="Secret", searchable=False),
+        ),
+        rows=rows,
+    )
+    queries = (
+        *(">10", ">10+<100", "!>10", "=0", "10..50", "5", "1 234", "^foo", "bar$", "a%"),
+        *("!foo", "foo -bar", "foo+", "alpha beta", "lab+xray", "num:>10", "any:^a", "name:r1"),
+        *('"5"', "їжа", "2024", "a-10", "a10", "zzz", ">", ""),
+    )
+    script = f"""(async () => {{
+      const found = [];
+      for (const query of {json.dumps(queries)}) {{
+        grid("a").setQuickFilter(query);
+        await pause(0);
+        found.push(names("a"));
+      }}
+      grid("a").setQuickFilter(">10");
+      grid("a").gridApi.setColumnsVisible(["num", "any"], false);
+      await pause(50);
+      found.push(names("a"));
+      return found;
+    }})()"""
+    with chromium_session(require_chromium(), _page(tmp_path, table), tmp_path) as browser:
+        browser.evaluate("ready()")
+        answers = browser.evaluate(script)
+    expected: list[JsonValue] = [
+        ",".join(str(row["name"]) for row in select_rows(rows, parse_query(table, {"q": query})))
+        for query in queries
+    ]
+    assert isinstance(answers, list)
+    different = [
+        (query, want, got)
+        for query, want, got in zip(queries, expected, answers[:-1], strict=True)
+        if want != got
+    ]
+    assert not different
+    # As an export of the visible columns: only the names hold a number then.
+    shown = (table.columns[0], table.columns[3])
+    plan = parse_query(table, {"q": ">10"}, search_columns=shown)
+    assert answers[-1] == ",".join(str(row["name"]) for row in select_rows(rows, plan))
+
+
+def test_an_ag_grid_opened_with_a_comparison_in_the_address_shows_its_rows(tmp_path: Path) -> None:
+    page = _page(tmp_path, _table("a", "Ann 3", "Bob 7"))
+    with chromium_session(require_chromium(), page.as_uri() + "?q=%3E5", tmp_path) as browser:
+        assert _read(browser, "a") == ["Bob 7"]

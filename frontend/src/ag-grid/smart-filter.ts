@@ -8,6 +8,7 @@ import {
 import { SERVER_PARAMS, serverQuery } from "../grid-view/filter-url";
 import type { ColumnFilterDictionary } from "../grid-view/search/column-filter-dictionary";
 import { SetFilterPanel } from "../grid-view/set-filter-panel";
+import { rowMatchesSearch } from "./search";
 import type { AgGridFilterComponent, AgGridGridContext, SmartFilterInitParams } from "./types";
 import type { GridViewFilterOption } from "../types/spec";
 
@@ -58,21 +59,7 @@ export class AgGridSmartFilter
     }
 
     this.params.api.forEachNode((node) => {
-      if (qfLower && node.data) {
-        let matches = false;
-        for (const key in node.data) {
-          const cellVal = node.data[key];
-          if (
-            cellVal !== null &&
-            cellVal !== undefined &&
-            String(cellVal).toLowerCase().includes(qfLower)
-          ) {
-            matches = true;
-            break;
-          }
-        }
-        if (!matches) return;
-      }
+      if (qfLower && node.data && !rowMatchesSearch(this.params.api, node, qfLower)) return;
       valuesSet.add(this._cellValue({ data: node.data }));
     });
 

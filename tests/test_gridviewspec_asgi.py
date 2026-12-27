@@ -30,6 +30,7 @@ from starlette.authentication import (
 )
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
+from starlette.middleware import Middleware
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection, Request
 from starlette.responses import JSONResponse, Response
@@ -1104,7 +1105,7 @@ def test_user_comes_from_the_middleware_without_a_function(app: Starlette) -> No
     assert _saved(client.get("/page", headers=login).text) == ["[]"] * 2
 
 
-def test_without_a_store_nobody_is_asked_for_the_user(app: Starlette) -> None:
+def test_without_a_store_nothing_is_read_or_saved(app: Starlette) -> None:
     calls = _Calls()
     GridView(app, guard=allow_all, current_user=calls.user)
     client = TestClient(app)
@@ -1112,7 +1113,7 @@ def test_without_a_store_nobody_is_asked_for_the_user(app: Starlette) -> None:
         calls.seen.clear()
         response = client.request(method, url, content=SEARCHES, headers={"x-user": "ada"})
         assert response.status_code == 200
-        assert calls.seen == [name for name in seen if name not in ("user", "get", "save")]
+        assert calls.seen == [name for name in seen if name not in ("get", "save")]
 
 
 @pytest.mark.parametrize("url", ["/page", "/grid/preferences/"])
@@ -1255,3 +1256,26 @@ def test_data_routes_answer_under_a_prefix_and_before_a_catch_all(app: Starlette
     assert calls.seen == ["xlsx", "lazy", "facet"]
     if isinstance(app, FastAPI):
         assert list(app.openapi()["paths"]) == ["/{path}"]
+
+
+@pytest.mark.parametrize("from_middleware", [False, True], ids=["current_user", "middleware"])
+def test_a_builder_knows_the_user_without_a_preference_store(from_middleware: bool) -> None:
+    found: list[str | None] = []
+
+    def loader(host: GridViewHost, request: object) -> LazyPage:
+        found.append(host.current_subject_id())
+        return minimal_valid_spec(), (), minimal_valid_spec().blocks[0].id
+
+    class Ada(AuthenticationBackend):
+        async def authenticate(self, conn: HTTPConnection) -> tuple[AuthCredentials, BaseUser]:
+            return AuthCredentials(), SimpleUser("ada")
+
+    register_lazy_page_loader("who", loader)
+    middleware = [Middleware(AuthenticationMiddleware, backend=Ada())] if from_middleware else []
+    app = Starlette(middleware=middleware)
+    user: CurrentUser | None = None if from_middleware else lambda request: "ada"
+    GridView(app, guard=allow_all, current_user=user)
+    response = TestClient(app).get("/grid/lazy/?page=who")
+
+    assert response.status_code == 200, response.text
+    assert found == ["ada"]

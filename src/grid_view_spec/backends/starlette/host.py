@@ -127,13 +127,11 @@ class RequestHost(InMemoryHost):
 
     async def load(self, *specs: GridViewSpec) -> None:
         """Load the user and the preferences of ``specs``, so that no render thread waits."""
-        store = self.settings.preferences
-        if store is None:
-            return
         if not self._identified:
             self._subject_id = await self._current_user()
             self._identified = True
-        if self._subject_id is None:
+        store = self.settings.preferences
+        if store is None or self._subject_id is None:
             return
         for grid_id in frozenset[str]().union(*map(preference_grid_ids, specs)):
             prefs = await call_host(store.get, self._subject_id, grid_id)
@@ -147,6 +145,8 @@ class RequestHost(InMemoryHost):
         return _text_result(user, "GridView current_user") or None if user is not None else None
 
     def get_grid_prefs(self, subject_id: str, grid_id: str, /) -> GridPrefs:
+        if self.settings.preferences is None:
+            return GridPrefs()  # nothing is stored without a store
         try:
             return self._loaded[subject_id, grid_id]
         except KeyError:  # an empty answer would hide the saved values

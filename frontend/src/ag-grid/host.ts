@@ -7,6 +7,7 @@ import {
   prepareAgGridPageState,
   type AgGridPageStateAdapter,
 } from "./page-state";
+import { installToolbarSearch } from "./search";
 import {
   isInfiniteRowModel,
   readSearchInputValue,
@@ -351,6 +352,7 @@ export class AgGridHost implements GridHandle {
     const quickFilter = urlParams.hasQ ? urlParams.q : this._readStoredGridState().quickFilter;
     if (typeof quickFilter === "string") writeSearchInputValue(this._resolveSearchInput(), quickFilter);
     this._searchText = quickFilter ?? "";
+    installToolbarSearch(this.gridOptions, () => this._searchText);
     const gridOptions = quickFilter === undefined ? this.gridOptions : { ...this.gridOptions, quickFilterText: quickFilter };
     let created: unknown;
     try { created = agGridLib.createGrid(gridDiv, gridOptions); } catch (error) { this._themeObserverCleanup?.(); throw error; }
@@ -368,6 +370,11 @@ export class AgGridHost implements GridHandle {
 
     this.gridApi.addEventListener("sortChanged", () => {
       this.saveGridState();
+    });
+
+    // The search reads the visible columns only.
+    this.gridApi.addEventListener("columnVisible", () => {
+      if (this._searchText) this.gridApi?.onFilterChanged();
     });
 
     this.gridApi.addEventListener("columnMoved", () => {

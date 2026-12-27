@@ -1267,6 +1267,49 @@
     };
   }
 
+  // src/ag-grid/search.ts
+  function itemText(item, def) {
+    var _a, _b;
+    const shown = isRecord(item) ? item[String((_b = (_a = def.extra) == null ? void 0 : _a.display_key) != null ? _b : "name")] : item;
+    return String(shown != null ? shown : "").trim();
+  }
+  function cellOf(value, data, def) {
+    const items = Array.isArray(value) ? value : [value];
+    const text = items.map((item) => itemText(item, def)).filter(Boolean).join(", ");
+    const own = def.field && isRecord(data) ? data[`${def.field}__sort_val`] : void 0;
+    const order = own === null || own === void 0 || own === "" ? value : own;
+    if (typeof order === "number") return new NumberCell(order, text);
+    const read = def.searchLocale ? singleNumber(text, def.searchLocale) : null;
+    return read === null ? text : new NumberCell(read, text);
+  }
+  function rowMatchesSearch(api, node, query) {
+    var _a;
+    const visible = ((_a = api.getColumns()) != null ? _a : []).filter((column) => column.isVisible());
+    const searchable = visible.filter((column) => column.getColDef().searchable !== false);
+    const columns = [];
+    const cellsByKey = {};
+    (searchable.length ? searchable : visible).forEach((column) => {
+      var _a2;
+      const key = column.getColId();
+      const def = column.getColDef();
+      columns.push({ key, label: (_a2 = def.headerName) != null ? _a2 : "", locale: def.searchLocale });
+      const cell = cellOf(api.getValue(key, node), node.data, def);
+      if (cell !== "") cellsByKey[key] = cell;
+    });
+    const cells = Object.values(cellsByKey);
+    return matchToolbarQuery(cells.join(" "), query, { cells, cellsByKey, columns });
+  }
+  function installToolbarSearch(options, searchText) {
+    if (options.rowModelType === "infinite" || options.quickFilterMatcher || options.isExternalFilterPresent) return;
+    let api;
+    options.quickFilterMatcher = () => true;
+    options.isExternalFilterPresent = (params) => {
+      api = params.api;
+      return searchText().trim() !== "";
+    };
+    options.doesExternalFilterPass = (node) => !api || rowMatchesSearch(api, node, searchText());
+  }
+
   // src/ag-grid/types.ts
   function readSearchInputValue(el) {
     return el instanceof HTMLInputElement ? el.value : "";
@@ -1559,6 +1602,7 @@
       const quickFilter = urlParams.hasQ ? urlParams.q : this._readStoredGridState().quickFilter;
       if (typeof quickFilter === "string") writeSearchInputValue(this._resolveSearchInput(), quickFilter);
       this._searchText = quickFilter != null ? quickFilter : "";
+      installToolbarSearch(this.gridOptions, () => this._searchText);
       const gridOptions = quickFilter === void 0 ? this.gridOptions : { ...this.gridOptions, quickFilterText: quickFilter };
       let created;
       try {
@@ -1579,6 +1623,10 @@
       }, 50);
       this.gridApi.addEventListener("sortChanged", () => {
         this.saveGridState();
+      });
+      this.gridApi.addEventListener("columnVisible", () => {
+        var _a2;
+        if (this._searchText) (_a2 = this.gridApi) == null ? void 0 : _a2.onFilterChanged();
       });
       this.gridApi.addEventListener("columnMoved", () => {
         this.saveGridState();
@@ -2286,17 +2334,7 @@
         if (dictionary) return dictionary;
       }
       this.params.api.forEachNode((node) => {
-        if (qfLower && node.data) {
-          let matches = false;
-          for (const key in node.data) {
-            const cellVal = node.data[key];
-            if (cellVal !== null && cellVal !== void 0 && String(cellVal).toLowerCase().includes(qfLower)) {
-              matches = true;
-              break;
-            }
-          }
-          if (!matches) return;
-        }
+        if (qfLower && node.data && !rowMatchesSearch(this.params.api, node, qfLower)) return;
         valuesSet.add(this._cellValue({ data: node.data }));
       });
       return Array.from(valuesSet);

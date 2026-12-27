@@ -114,9 +114,11 @@ doc_type: guide
 - A simple table sorts codes, versions, and ISO dates as text (`A-2` before `A-10`, `3.9` before `3.10`), numbers only in number and currency columns, and blank cells last in both directions. Before, `1 234,56` was 123456 and every date of 2024 was equal.
 - The browser and Python read the same number from a text, in the locale of the data; `>1200 грн` finds rows in both. A currency column without a formatter shows `<field>_currency` or UAH.
 - An export follows the search and the sort of the page, and a filtered one has no footer row.
-- The database finds the same rows as the page: no repeated rows over related records, a stable order, and `ß`, `İ`, and Cyrillic letters in either case.
+- The database finds no repeated rows over related records, keeps a stable order, and finds `ß`, `İ`, and Cyrillic letters in either case. It differs from the page in places: a term with a space, such as `Alice Smith`, must be inside one column, and `select_queryset` sorts text by the database collation, without natural number order (`A-10` before `A-2`), with a blank-cells-last order that a plain index does not serve.
 - Two AG Grid tables on one page keep their own search and filters after a reload.
 - An AG Grid table without a datasource shows the rows of the spec. Before, it was empty.
+- The search box of an AG Grid table without a datasource selects the rows of a simple table and of an export: `>10` compares numbers. Before, it hid them.
+- A `GridView` without a preference store gives `current_subject_id()` the user of the request, as Django does. Before, it was `None`.
 - A value that AG Grid offers as `45` or `true` finds the rows with `45.0` or `True`. Before, it found none, or the server answered `400`.
 - Page links of a table with its own address keep an empty filter, so page 2 shows the same selection as page 1.
 - A query that the user has not finished hides no rows.

@@ -374,7 +374,7 @@ cd grid-view-spec/demo
 make live
 ```
 
-`./scripts/ci-gate.sh` runs all checks: linters, types, package and demo tests, and frontend conformance.
+`./scripts/ci-gate.sh` runs on commit: linters, types, package and demo tests, and frontend conformance. `.githooks/pre-push` adds the browser tests, the build checks and the site check. Enable both with `git config core.hooksPath .githooks`.
 
 ## License
 

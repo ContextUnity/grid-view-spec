@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Everything CI and the docs deploy run that the pre-commit gate does not.
+set -euo pipefail
+unset $(git rev-parse --local-env-vars)
+cd "$(git rev-parse --show-toplevel)"
+
+make -C demo build test TESTS=demo.test_browser
+npm run build --prefix frontend
+uv run python scripts/build_llm_context.py
+git diff --exit-code src/grid_view_spec/static/ docs/llm/
+./website/build.sh check
+uv build --out-dir "$(mktemp -d)"

@@ -146,7 +146,10 @@ kbd {
 @media (max-width: 960px) {
   .app-body { grid-template-columns: minmax(0, 1fr); }
   .app-bar__menu { display: inline-flex; }
-  .app-bar__link, .brand__tag, .brand__mark { display: none; }
+  .app-bar__link, .brand__tag { display: none; }
+  .brand { column-gap: .5rem; display: grid; grid-template-columns: auto auto; line-height: 1.1; }
+  .brand__mark { grid-row: span 2; }
+  .brand__version { grid-column: 2; }
   .app-bar { gap: .4rem; padding: 0 .75rem; }
   .app-nav {
     background: var(--cm-surface);

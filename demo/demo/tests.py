@@ -9,6 +9,7 @@ import zipfile
 from collections import Counter
 from datetime import datetime
 from html.parser import HTMLParser
+from importlib.metadata import version
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -363,6 +364,11 @@ class SitePagesTests(SimpleTestCase):
         install = self.pages["/install/"].one("main").text
         for expected in ("grid-view-spec[django]", "grid_view_spec.backends.django", "render_grid_view_spec"):
             self.assertIn(expected, install)
+
+
+class HeaderVersionTests(SimpleTestCase):
+    def test_header_shows_the_running_package_version(self) -> None:
+        self.assertContains(self.client.get("/install/"), f"v{version('grid-view-spec')}</span>")
 
 
 class RoutingAndLanguageTests(SimpleTestCase):

@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.http import HttpRequest
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
+from grid_view_spec import __version__
 
 DOCS_URL = "https://gridviewspec.contextunity.com/docs/"
 GITHUB_URL = "https://github.com/ContextUnity/grid-view-spec"
@@ -67,6 +68,7 @@ def navigation(request: HttpRequest) -> dict[str, object]:
     ]
     return {
         "site_nav": groups,
+        "package_version": __version__,
         "docs_url_root": DOCS_URL,
         "github_url": GITHUB_URL,
         "pypi_url": PYPI_URL,

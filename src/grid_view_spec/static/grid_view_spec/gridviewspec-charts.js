@@ -618,12 +618,10 @@ ${overlay.value}`,
       } else {
         payload.symbol = "circle";
         payload.symbolSize = 6;
-        var themePrimary = (typeof getComputedStyle === "function" && typeof document !== "undefined" && document.documentElement)
-          ? (getComputedStyle(document.documentElement).getPropertyValue("--cm-primary") || "").trim()
-          : "";
-        var resolvedColor = color != null ? color : (themePrimary || "#3b82f6");
-        payload.lineStyle = { width: 2, color: resolvedColor };
-        payload.itemStyle = { color: resolvedColor };
+        const themePrimary = getComputedStyle(document.documentElement).getPropertyValue("--cm-primary").trim();
+        const lineColor = color != null ? color : themePrimary || "#3b82f6";
+        payload.lineStyle = { width: 2, color: lineColor };
+        payload.itemStyle = { color: lineColor };
         if (isArea) payload.areaStyle = { opacity: 0.18 };
       }
       return payload;

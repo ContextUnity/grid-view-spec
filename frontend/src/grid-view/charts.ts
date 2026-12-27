@@ -342,8 +342,10 @@ function buildBarOptionFromResolved(
     } else {
       payload.symbol = "circle";
       payload.symbolSize = 6;
-      payload.lineStyle = { width: 2, color: color ?? "#3b82f6" };
-      payload.itemStyle = { color: color ?? "#3b82f6" };
+      const themePrimary = getComputedStyle(document.documentElement).getPropertyValue("--cm-primary").trim();
+      const lineColor = color ?? (themePrimary || "#3b82f6");
+      payload.lineStyle = { width: 2, color: lineColor };
+      payload.itemStyle = { color: lineColor };
       if (isArea) payload.areaStyle = { opacity: 0.18 };
     }
     return payload;

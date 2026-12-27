@@ -263,15 +263,16 @@ woff = [
 
 [[package]]
 name = "grid-view-spec"
-version = "2.2.1"
+version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "jinja2" },
+    { name = "pyuca" },
     { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c5/58/c38f964b08ada740f55f8d6a0ad26924ef1d65e0a4229773466e17b40d06/grid_view_spec-2.2.1.tar.gz", hash = "sha256:723ccf05680bfda2f54a203e8a2710c3797cd0dfb2596d4126523598d3026934", size = 967865, upload-time = "2026-12-25T16:41:44.917Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f2/dc/ed65b4839d64fe04599dc9fcff6685b8812c952b560011a7156355906077/grid_view_spec-2.3.0.tar.gz", hash = "sha256:fa867680e5abca7a5b04b6202298c8fc407ec1db084ac0054e8fd39d74e07c54", size = 1069721, upload-time = "2026-12-27T04:14:57.172Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/64/6a9ebc6647e9920635970513bd8a9621f977cf7eafeb1562fda0b3799494/grid_view_spec-2.2.1-py3-none-any.whl", hash = "sha256:a986ab86c932ef093dcc637d76c2740dd5292cf442565e64059b5520abaa977b", size = 943937, upload-time = "2026-12-25T16:41:43.356Z" },
+    { url = "https://files.pythonhosted.org/packages/0a/95/739da1f23a77400c3514726b7e695f6f3ce850d1f9b16ff671555c330aef/grid_view_spec-2.3.0-py3-none-any.whl", hash = "sha256:de5fe420ee36a593d81857462063025ddc69818ac3828b5d5160285a8ee0279b", size = 978876, upload-time = "2026-12-27T04:14:55.369Z" },
 ]
 
 [[package]]
@@ -294,7 +295,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "django", specifier = ">=4.2,<6.0" },
-    { name = "grid-view-spec", specifier = ">=2.2.1" },
+    { name = "grid-view-spec", specifier = ">=2.3.0" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "weasyprint", specifier = ">=62" },
     { name = "xlsxwriter", specifier = ">=3.2" },
@@ -538,6 +539,15 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bd/11/293dd436aea955d45fc4e8a35b6ae7270f5b8e00b53cf6c024c83b657a11/PySocks-1.7.1.tar.gz", hash = "sha256:3f8804571ebe159c380ac6de37643bb4685970655d3bba243530d6558b799aa0", size = 284429, upload-time = "2019-09-20T02:07:35.714Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8d/59/b4572118e098ac8e46e399a1dd0f2d85403ce8bbaad9ec79373ed6badaf9/PySocks-1.7.1-py3-none-any.whl", hash = "sha256:2725bd0a9925919b9b51739eea5f9e2bae91e83288108a9ad338b2e3a4435ee5", size = 16725, upload-time = "2019-09-20T02:06:22.938Z" },
+]
+
+[[package]]
+name = "pyuca"
+version = "1.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/30/32/95beca7e3308581c6da4735c7102b0c0cbb30a6b863cc1a8e44e6d2f5c3c/pyuca-1.2.tar.gz", hash = "sha256:8a382fe74627f08c0d18908c0713ca4a20aad5385f077579e56208beea2893b2", size = 1398641, upload-time = "2017-09-25T23:12:12.163Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/98/88/aeeee34d88f841aca712a8c18fbd62a33eaad8f2dbe535e87f3c829b02f9/pyuca-1.2-py2.py3-none-any.whl", hash = "sha256:abaa12e1bd2c7c68ca8396ff8383bc0654a739cef3ae68fd7af58bf29af0a91e", size = 1464896, upload-time = "2017-09-25T23:12:15.67Z" },
 ]
 
 [[package]]

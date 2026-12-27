@@ -5,7 +5,7 @@ doc_type: guide
 
 # Changelog
 
-## Unreleased
+## 2.3.0 — 2026-12-27
 
 ### Security
 
@@ -127,6 +127,7 @@ doc_type: guide
 - Templates of a project replace the asset templates of the package.
 - PDF export uses the `title` parameter and the active language, and prints a hidden column only when the user has made it visible.
 - XLSX export works with any spec id. A missing export library does not count against the export limit.
+- A line or area chart series without its own color takes the `--cm-primary` color of the theme instead of a fixed blue.
 
 ## 2.2.1 — 2026-12-25
 

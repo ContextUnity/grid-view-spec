@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [2.3.0] — 2026-12-27
 
 ### Security
 
@@ -124,6 +124,7 @@ All notable changes to this project are documented here.
 - Templates of a project replace the asset templates of the package.
 - PDF export uses the `title` parameter and the active language, and prints a hidden column only when the user has made it visible.
 - XLSX export works with any spec id. A missing export library does not count against the export limit.
+- A line or area chart series without its own color takes the `--cm-primary` color of the theme instead of a fixed blue.
 
 ## [2.2.1] — 2026-12-25
 
@@ -389,5 +390,6 @@ All notable changes to this project are documented here.
 [2.1.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.0
 [2.1.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.1
 [2.1.2]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.2
+[2.3.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.3.0
 [2.2.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.2.1
 [2.1.3]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.3

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Usage: website/build.sh [build|check|serve] [zola options]
-# themes/contextunity is the shared theme from ContextUnity/contextunity-website.
+# themes/contextunity is the shared theme from ContextUnity/contextunity-theme (templates/zola).
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 if [[ ! -e themes/contextunity/theme.toml ]]; then
-  theme="${CU_THEME_ROOT:-../../contextunity-website/themes/contextunity}"
+  theme="${CU_THEME_ROOT:-../../contextunity-theme/templates/zola}"
   if [[ ! -e "$theme/theme.toml" ]]; then
-    echo "Shared theme not found at $theme. Clone ContextUnity/contextunity-website or set CU_THEME_ROOT." >&2
+    echo "Shared theme not found at $theme. Clone ContextUnity/contextunity-theme or set CU_THEME_ROOT." >&2
     exit 1
   fi
   mkdir -p themes

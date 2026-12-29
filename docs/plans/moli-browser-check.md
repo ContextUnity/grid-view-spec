@@ -26,14 +26,39 @@ The releases are at `https://github.com/lexmount/moli/releases`.
 
 All browsers run through the same kit. The kit itself fails three tests on Chromium that pass in the normal test run.
 
-| Measure | Chromium | Moli 1.1.36 `--realtime` | Lightpanda 1.0.11 | Obscura 0.2.9 |
-| --- | --- | --- | --- | --- |
-| GridViewSpec tests, of 158 | 156 | 124 | 141 | 119 |
-| Commerce tests, of 19 | 18 | 17 | 12 | 2 |
-| Memory with 1 and 5 tabs, MB | 422 / 569 | 141 / 275 | 89 / 167 | 127 / 269 |
-| AG Grid page ready with 1 and 5 tabs, s | 0.5 / 1.2 | 0.5 / 2.2 | 0.25 / 0.5 | 0.65 / 2.7 |
+| Measure | Chromium | Blood Browser 0.1.12 | Moli 1.1.36 `--realtime` | Lightpanda 1.0.11 | Obscura 0.2.9 |
+| --- | --- | --- | --- | --- | --- |
+| GridViewSpec tests, of 158 | 156 | 144 *(72 s)* | 124 | 141 | 119 |
+| Commerce tests, of 19 | 18 | 16 *(76 s)* | 17 | 12 | 2 |
+| Memory with 1 and 5 tabs, MB | 422 / 569 | ~200 / ~462 (`raw`), ~260 / ~533 (`pw`) | 141 / 275 | 89 / 167 | 127 / 269 |
+| AG Grid page ready with 1 and 5 tabs, s | 0.5 / 1.2 | 0.42 / 0.92 (`raw`), 0.61 / 1.23 (`pw`) | 0.5 / 2.2 | 0.25 / 0.5 | 0.65 / 2.7 |
 
 Moli with `--lazy` passes 1 of the 19 Commerce tests. Use `--realtime`.
+
+### Blood Browser 0.1.12 (tested 2026-12-29)
+
+- `Enter` in a changed text field fires `change` (`keys.py`: `i:keydown=Enter`, `i:change`), so all 21 `Enter` tests pass.
+- Standalone 27 MB binary; idle CDP server uses 8.7 MB RSS; `pw.chromium.connect_over_cdp` works out of the box.
+- **16 GridViewSpec failures** (2 also fail on Chromium in the kit: `test_currency_cells_render_in_browser_with_raw_values`, `test_simple_table_sort_in_browser`):
+  - 9 date-field tests in `test_table_edit_commits_settle_once` (`cell-date-*` and `simple-date-*`)
+  - 3 in `tests/test_search_parity_browser.py` (`de`, `en`, `uk`)
+  - `test_initial_selected_client_filter_narrows_rows_and_survives_reload`
+  - `test_lifecycle_hardening_history_clear_all_search_and_polling`
+- **3 Commerce failures** (of 19):
+  - `tests/pim/test_sync_workspace_browser.py::test_sync_workspace_browser_tabs_launch_run_drawer_and_conflict_diff`
+  - `tests/test_products_drawer_browser.py::test_pim_ui_dark_and_light_themes_browser`
+  - `tests/test_product_statuses_browser.py::test_product_statuses_page_lists_and_creates_statuses_in_browser`
+- Re-run command (`$WORK/bin/blood-browser` staged from `@context-dot-dev/blood-browser`):
+
+  ```bash
+  export BROWSER_CMD="$WORK/bin/blood-browser serve --cdp --host=127.0.0.1 --port={port} --no-first-page"
+  bash scripts/browser-check/run.sh blood features
+  bash scripts/browser-check/run.sh blood gvs
+  bash scripts/browser-check/run.sh blood commerce
+  bash scripts/browser-check/run.sh blood resources
+  ```
+
+- Note: Blood Browser 0.1.12 is pre-alpha and its TLS stack is not security-audited; keep real credentials out of it. On 5 heavy AG Grid tabs each tab spawns an isolated worker process (~80–135 MB), so total RAM approaches Chromium.
 
 Of the 34 GridViewSpec failures of Moli, 30 are in `test_table_edit_commits_settle_once`: 9 with a date field, 21 that press `Enter` in another field.
 The other four are `test_initial_selected_client_filter_narrows_rows_and_survives_reload` (does not end), `test_in_place_facets_keep_workspace_and_refresh_latest_table_state`,

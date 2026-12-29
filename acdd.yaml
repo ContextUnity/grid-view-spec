@@ -27,8 +27,12 @@ modules:
   blackboard: true
 
 # Package static assets are built from frontend sources or copied vendors.
-ignore: [static, vendor, vendors, dist, build]
-excluded_file_names:
+ignore:
+  - static
+  - vendor
+  - vendors
+  - dist
+  - build
   - package-lock.json
   - tsconfig.json
   - tsconfig.strict.json

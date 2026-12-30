@@ -481,10 +481,10 @@ msgstr ""
 
 #: demo/showcases/element_specs.py:933
 msgid ""
-"Type status:shipped, then add amount:>500, then -online: each term narrows "
+"Type status:shipped, then add -online, then +amount:>900: each term narrows "
 "the rows as you type."
 msgstr ""
-"Введіть status:shipped, потім додайте amount:>500, а далі -online: кожен "
+"Введіть status:shipped, потім додайте -online, а далі +amount:>900: кожен "
 "терм звужує набір рядків під час введення."
 
 #: demo/showcases/element_specs.py:934
@@ -844,8 +844,8 @@ msgstr ""
 
 #: demo/showcases/element_specs.py:1054
 msgid ""
-"Open the ⋮ menu at the right of the toolbar and choose Column settings."
-msgstr "Відкрийте меню ⋮ праворуч на панелі й виберіть Column settings."
+"Open the gear button at the right of the toolbar to open Column settings."
+msgstr "Натисніть кнопку шестерні праворуч на панелі, щоб відкрити Column settings."
 
 #: demo/showcases/element_specs.py:1055
 msgid "Enable the hidden Updated column, or drag a column to a new position."

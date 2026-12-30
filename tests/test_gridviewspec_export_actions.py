@@ -353,6 +353,8 @@ def test_actions_html_renders_button_action_metadata_for_direct_and_menu_items()
                         label="Direct",
                         action="direct_action",
                         target="records",
+                        disabled=True,
+                        reason="Select a record first",
                     ),
                     GridViewMenuAction(
                         id="menu",
@@ -364,11 +366,14 @@ def test_actions_html_renders_button_action_metadata_for_direct_and_menu_items()
                                 action="menu_action",
                                 target="records",
                                 disabled=True,
+                                reason="Requires approval",
                             ),
                             GridViewOverlayAction(
                                 id="menu_overlay",
                                 label="Menu overlay",
                                 overlay="details",
+                                disabled=True,
+                                reason="No details available",
                             ),
                         ),
                     ),
@@ -386,8 +391,13 @@ def test_actions_html_renders_button_action_metadata_for_direct_and_menu_items()
     assert 'data-action-id="menu_button"' in html
     assert 'data-cm-action="menu_action"' in html
     assert 'data-overlay-id="details"' in html
+    direct_button = html.split('data-action-id="direct"', 1)[1].split(">", 1)[0]
+    assert 'title="Select a record first"' in direct_button
     menu_button = html.split('data-action-id="menu_button"', 1)[1].split(">", 1)[0]
     assert " disabled" in menu_button
+    assert 'title="Requires approval"' in menu_button
+    menu_overlay = html.split('data-action-id="menu_overlay"', 1)[1].split(">", 1)[0]
+    assert 'title="No details available"' in menu_overlay
 
 
 def test_django_host_export_action_resolves_default_urlconf() -> None:

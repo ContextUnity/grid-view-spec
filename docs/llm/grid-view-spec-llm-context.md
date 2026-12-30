@@ -2914,6 +2914,26 @@ doc_type: guide
 
 # Changelog
 
+## 2.4.1 — 2026-12-30
+
+### Fixed
+
+- **Dismissible content blocks** (`.cm-block.hidden`, `.cm-block[hidden]`): added `display: none !important` in `custom-block.css` so dismissing a callout or hiding a `show_content` block hides it on hosts without Tailwind CSS.
+- **Action `reason` tooltips**: rendered `GridViewActionBase.reason` as `title` across `actions.html`, `_action_button.html`, `_action_link.html`, `_action_select.html`, and `toolbar.html` so disabled buttons and actions explain why on hover.
+- **Client-search export links**: `SimpleTable.applyAllFilters()` now synchronizes `[data-cm-export-sync]` export links with the active client quick-search query (`q=`) and column filters.
+- **Responsive toolbar collapse**: `requiredToolbarWidth()` now measures visible children of `.cm-toolbar-center` instead of the flex-grown container's `scrollWidth`, preventing sparse desktop toolbars from collapsing a single action icon into the `⋮` overflow menu.
+- **Demo catalog fixes**: added the missing toolbar on `/elements/columns/` so the hidden `SKU` column can be enabled via column settings, passed `request` in `/elements/inline-edit/` so edits persist across reload, updated `/elements/toolbar/` and `/elements/column-settings/` try-it guidance (EN + UK), and aligned `demo/pyproject.toml` / `demo/uv.lock` with 2.4.x.
+
+## 2.4.0 — 2026-12-30
+
+### Added
+
+- **Row mutation helpers** (`AgGridHost` and `SimpleTable`): `refreshRows(options)` and `removeRows(...)` update or remove rows in place without reloading the page; documented in JavaScript runtime (see section: reference/javascript.md), AG Grid (see section: tables/ag-grid.md), Simple table (see section: tables/simple-table.md), and `gridview_catalog` (`row_mutation_api`).
+- **KPI cards (`KpiSpec`)**: optional `subtitle`, `delta`, `delta_tone`, `href` (validated via `BlockUrl` and rendered with `link_attr`), and `tooltip`.
+- **Card tiles (`GridViewCard`)**: optional `badge`, `delta`, `delta_tone`, and `tooltip`.
+- **Tables (`GridViewTable`)**: optional `empty_action_label`, `empty_action_href` (validated via `BlockUrl` and rendered with `link_attr`), and `loading_label` (wired to AG Grid `overlayLoadingTemplate`).
+- **Columns (`GridViewColumn`)**: optional `copyable` (click-to-copy with `cm:notify` toast on `simple` tables) and `header_tooltip` (`title` on `simple` tables, `headerTooltip` on AG Grid).
+
 ## 2.3.0 — 2026-12-27
 
 ### Security

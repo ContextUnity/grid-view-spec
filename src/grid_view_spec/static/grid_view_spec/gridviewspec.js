@@ -2186,7 +2186,7 @@
       }
     }
     applyAllFilters() {
-      var _a2, _b;
+      var _a2, _b, _c, _d, _e;
       const layout = this.w;
       const table = this.table;
       const tbody = table.querySelector("tbody");
@@ -2260,10 +2260,10 @@
         }
         if (match && clientFilterKeys.length) {
           match = clientFilterKeys.every((key) => {
-            var _a3, _b2, _c;
+            var _a3, _b2, _c2;
             const esc = cssEscape(key);
             const cell = row.querySelector('td[data-cm-col-key="' + esc + '"]');
-            const cellValue2 = (_c = (_b2 = cell == null ? void 0 : cell.dataset.cmExportRaw) != null ? _b2 : (_a3 = cell == null ? void 0 : cell.textContent) == null ? void 0 : _a3.trim()) != null ? _c : "";
+            const cellValue2 = (_c2 = (_b2 = cell == null ? void 0 : cell.dataset.cmExportRaw) != null ? _b2 : (_a3 = cell == null ? void 0 : cell.textContent) == null ? void 0 : _a3.trim()) != null ? _c2 : "";
             const selected = clientFilters[key];
             const values = Array.isArray(selected) ? selected : [selected];
             return values.includes(cellValue2);
@@ -2285,6 +2285,10 @@
       syncColumnFilterChrome(this.table);
       syncClearAllButtons();
       this._syncGridViewCharts();
+      const gridId = this._gridId();
+      if (gridId && !serverToolbarSearch) {
+        (_e = (_d = (_c = getGlobal().GridView) == null ? void 0 : _c.AgGrid) == null ? void 0 : _d.syncExportLinks) == null ? void 0 : _e.call(_d, gridId);
+      }
     }
     removeRows(predicateOrIds) {
       const idSet = typeof predicateOrIds === "function" ? null : new Set(predicateOrIds.map(String));
@@ -5876,13 +5880,21 @@
     if (el) el.style.display = value;
   }
   function requiredToolbarWidth(toolbar, searchField) {
-    var _a2, _b, _c;
+    var _a2, _b;
     const left = toolbar.querySelector(".cm-toolbar-left");
     const searchActions = left == null ? void 0 : left.querySelector(".cm-toolbar-search-actions");
     const leftW = (searchField ? 220 : (left == null ? void 0 : left.scrollWidth) || 0) + ((searchActions == null ? void 0 : searchActions.scrollWidth) || 0);
-    const centerW = ((_a2 = toolbar.querySelector(".cm-toolbar-center")) == null ? void 0 : _a2.scrollWidth) || 0;
-    const countersW = ((_b = toolbar.querySelector(".cm-toolbar-counters")) == null ? void 0 : _b.offsetWidth) || 0;
-    const actionsW = ((_c = toolbar.querySelector(".cm-toolbar-desktop-actions")) == null ? void 0 : _c.offsetWidth) || 160;
+    const center = toolbar.querySelector(".cm-toolbar-center");
+    let centerW = 0;
+    if (center) {
+      Array.from(center.children).forEach((child) => {
+        if (child instanceof HTMLElement && child.offsetWidth > 0) {
+          centerW += child.scrollWidth + 8;
+        }
+      });
+    }
+    const countersW = ((_a2 = toolbar.querySelector(".cm-toolbar-counters")) == null ? void 0 : _a2.offsetWidth) || 0;
+    const actionsW = ((_b = toolbar.querySelector(".cm-toolbar-desktop-actions")) == null ? void 0 : _b.offsetWidth) || 160;
     return leftW + centerW + countersW + actionsW + 40;
   }
   function layoutToolbar(toolbar) {

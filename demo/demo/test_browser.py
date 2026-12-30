@@ -723,7 +723,9 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.open("/elements/actions/")
         self.find('#panel-live [data-action-id="notify"]').click()
         self.wait.until(lambda _: len(self.texts(".cm-toast")) == 1)
-        self.assertFalse(self.find('#panel-live [data-action-id="refund"]').is_enabled())
+        refund = self.find('#panel-live [data-action-id="refund"]')
+        self.assertFalse(refund.is_enabled())
+        self.assertEqual(refund.get_attribute("title"), "Select an order first")
 
         self.find('#panel-live [data-action-id="archive"]').click()
         self.until_text_in(".cm-dialog-root [data-cm-dialog-title]", "Archive delivered orders?")
@@ -735,6 +737,58 @@ class DemoBrowserTests(StaticLiveServerTestCase):
         self.wait.until(lambda _: self.find(".cm-dialog-root .cm-dialog-btn-confirm").is_displayed())
         self.find(".cm-dialog-root .cm-dialog-btn-confirm").click()
         self.wait.until(lambda _: len(self.texts(".cm-toast")) == 2)
+
+    def test_catalog_elements_fulfill_interactive_contracts(self) -> None:
+        # Dismissible callout hides immediately and stays dismissed on reload.
+        self.open("/elements/info-blocks/")
+        callout = "#panel-live #block-note_success"
+        self.assertTrue(self.find(callout).is_displayed())
+        self.find(f"{callout} [data-cm-content-dismiss]").click()
+        self.wait.until(lambda _: not self.find(callout).is_displayed())
+        self.open("/elements/info-blocks/")
+        self.assertFalse(self.find(callout).is_displayed())
+
+        # Columns catalog exposes column settings and reveals the hidden SKU column.
+        self.open("/elements/columns/")
+        sku_header = '#block-orders th[data-cm-col-key="sku"]'
+        self.assertFalse(self.find(sku_header).is_displayed())
+        self.find("#col-selector-btn-orders").click()
+        self.wait.until(lambda _: "is-hidden" not in self.find("#col-selector-panel-orders").get_attribute("class"))
+        self.find('#col-checkboxes-orders [data-cm-column-key="sku"] .cm-col-settings-chip-label').click()
+        self.wait.until(lambda _: self.find(sku_header).is_displayed())
+
+        # Toolbar client smart search narrows step by step and syncs q= to export links.
+        self.open("/elements/toolbar/")
+        search = self.find("#block-orders_toolbar [data-cm-toolbar-search]")
+        visible_rows = (
+            "return [...document.querySelectorAll('#block-orders tbody tr.cm-row')].filter((r) => !r.hidden).length"
+        )
+        for query, expected in (
+            ("status:shipped", 3),
+            ("status:shipped -online", 2),
+            ("status:shipped -online +amount:>900", 1),
+        ):
+            search.clear()
+            search.send_keys(query)
+            self.wait.until(lambda _, want=expected: self.js(visible_rows) == want)
+        pdf_href = self.find("#block-orders_toolbar .cm-export-btn--pdf").get_attribute("href")
+        self.assertIn("q=status%3Ashipped", pdf_href)
+
+        # Inline editing catalog reads the visitor cookie back on reload.
+        self.open("/elements/inline-edit/")
+        pending_id = next(
+            cell.get_attribute("data-cm-row-id")
+            for cell in self.browser.find_elements(By.CSS_SELECTOR, "#block-workflow_orders [data-cm-cell-edit]")
+            if cell.find_element(By.CSS_SELECTOR, "select").get_attribute("value") == "pending"
+        )
+        view = f'[data-cm-cell-edit][data-cm-row-id="{pending_id}"] .cm-cell-edit-view'
+        self.find("#panel-live .cm-table-edit-toggle").click()
+        self.wait.until(lambda _: self.find("#panel-live .cm-table-edit-done").is_displayed())
+        Select(self.find(f'select[data-cm-row-id="{pending_id}"]')).select_by_value("processing")
+        self.find("#panel-live .cm-table-edit-done").click()
+        self.until_texts(view, ["Processing"])
+        self.open("/elements/inline-edit/")
+        self.assertEqual(self.texts(view), ["Processing"])
 
     # ── layouts, reference pages ───────────────────────────────────────────
 

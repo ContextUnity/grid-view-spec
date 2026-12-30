@@ -191,9 +191,10 @@
             {{ href | link_attr }}
             class="cm-export-btn cm-export-btn--{{ action.format | e }}"
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
-            title="{{ host.translate('export.' ~ action.format) | e }}"
+            title="{{ (action.reason or host.translate('export.' ~ action.format)) | e }}"
             data-cm-export-sync="1"
             data-cm-grid-id="{{ (action.target or block.target or resolved.extra.get('pref_grid_id', '')) | e }}"
+            {% if action.reason %}title="{{ action.reason | e }}"{% endif %}
             {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >
@@ -258,6 +259,7 @@
             {% if action.format == 'pdf' %}target="_blank"{% endif %}
             data-cm-export-sync="1"
             data-cm-grid-id="{{ (action.target or block.target or resolved.extra.get('pref_grid_id', '')) | e }}"
+            {% if action.reason %}title="{{ action.reason | e }}"{% endif %}
             {% if action.disabled %}aria-disabled="true"{% endif %}
             {% if action.confirm is not none %}data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}
           >
@@ -270,7 +272,7 @@
           </a>
           {% endfor %}
           {% for action in link_items %}
-          <a {{ action_href(action) | link_attr }} class="cm-toolbar-more-item" role="menuitem" {% if action.target %}target="{{ action.target | e }}"{% if action.target == '_blank' %} rel="noopener noreferrer"{% endif %}{% endif %}{% if action.disabled %} aria-disabled="true"{% endif %}{% if action.confirm is not none %} data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}>
+          <a {{ action_href(action) | link_attr }} class="cm-toolbar-more-item" role="menuitem" {% if action.target %}target="{{ action.target | e }}"{% if action.target == '_blank' %} rel="noopener noreferrer"{% endif %}{% endif %}{% if action.reason %} title="{{ action.reason | e }}"{% endif %}{% if action.disabled %} aria-disabled="true"{% endif %}{% if action.confirm is not none %} data-cm-confirm="{{ confirm_config_json(action.confirm) | e }}"{% endif %}>
             {% if action.icon %}
             <span class="cm-toolbar-more-icon">{{ action.icon }}</span>
             {% endif %}

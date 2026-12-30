@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here.
 
+## [2.4.1] — 2026-12-30
+
+### Fixed
+
+- **Dismissible content blocks** (`.cm-block.hidden`, `.cm-block[hidden]`): added `display: none !important` in `custom-block.css` so dismissing a callout or hiding a `show_content` block hides it on hosts without Tailwind CSS.
+- **Action `reason` tooltips**: rendered `GridViewActionBase.reason` as `title` across `actions.html`, `_action_button.html`, `_action_link.html`, `_action_select.html`, and `toolbar.html` so disabled buttons and actions explain why on hover.
+- **Client-search export links**: `SimpleTable.applyAllFilters()` now synchronizes `[data-cm-export-sync]` export links with the active client quick-search query (`q=`) and column filters.
+- **Responsive toolbar collapse**: `requiredToolbarWidth()` now measures visible children of `.cm-toolbar-center` instead of the flex-grown container's `scrollWidth`, preventing sparse desktop toolbars from collapsing a single action icon into the `⋮` overflow menu.
+- **Demo catalog fixes**: added the missing toolbar on `/elements/columns/` so the hidden `SKU` column can be enabled via column settings, passed `request` in `/elements/inline-edit/` so edits persist across reload, updated `/elements/toolbar/` and `/elements/column-settings/` try-it guidance (EN + UK), and aligned `demo/pyproject.toml` / `demo/uv.lock` with 2.4.x.
+
 ## [2.4.0] — 2026-12-30
 
 ### Added
@@ -402,5 +412,7 @@ All notable changes to this project are documented here.
 [2.1.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.1
 [2.1.2]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.2
 [2.3.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.3.0
+[2.4.0]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.4.0
+[2.4.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.4.1
 [2.2.1]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.2.1
 [2.1.3]: https://github.com/ContextUnity/grid-view-spec/releases/tag/v2.1.3

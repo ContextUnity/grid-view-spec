@@ -5780,6 +5780,10 @@ td[data-cm-copyable]:hover {
   max-width: 100%;
   box-sizing: border-box;
 }
+.cm-block.hidden,
+.cm-block[hidden] {
+  display: none !important;
+}
 
 /* styles/lazy.css */
 .cm-lazy-placeholder {

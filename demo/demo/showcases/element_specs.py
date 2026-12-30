@@ -168,6 +168,7 @@ def build_columns(request: HttpRequest) -> Built:
     spec = GridViewSpec(
         id="catalog_columns",
         blocks=(
+            GridViewToolbar(id="orders_toolbar", target="orders"),
             GridViewTable(
                 id="orders",
                 backend="simple",
@@ -213,7 +214,7 @@ def build_columns(request: HttpRequest) -> Built:
                 settings=("modal",),
             ),
         ),
-        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders",))),
+        layout=GridViewLayout(root=GridViewArea(id="root", blocks=("orders_toolbar", "orders"))),
     )
     return _checked(spec), rows
 
@@ -555,7 +556,7 @@ def build_toolbar(request: HttpRequest) -> Built:
                 search=GridViewSearch(
                     bind="orders",
                     backend="client",  # filter the rendered rows in the browser
-                    mode="smart",  # operators: status:shipped  amount:>500  -online  "exact phrase"
+                    mode="smart",  # operators: status:shipped  -online  +amount:>900  "exact phrase"
                     saved=True,  # bookmark button + saved-search menu (browser-local)
                     placeholder="Search orders",
                 ),
@@ -905,7 +906,7 @@ def build_layout(request: HttpRequest) -> Built:
 
 def build_inline_edit(request: HttpRequest) -> Built:
     # The same spec as the "Inline editing" showcase, including its commit endpoint.
-    return load_workflow_page()
+    return load_workflow_page(request)
 
 
 # ── Registry ───────────────────────────────────────────────────────────────
@@ -958,7 +959,7 @@ _TOOLBAR_COMMON = {
         "posts saved searches to the preferences route, and opens the column settings dialog."
     ),
     "try_it": (
-        _("Type status:shipped, then add amount:>500, then -online: each term narrows the rows as you type."),
+        _("Type status:shipped, then add -online, then +amount:>900: each term narrows the rows as you type."),
         _(
             "Type a search, click the bookmark next to the search box, then Save: the search is listed there and one click applies it again."
         ),
@@ -1095,7 +1096,7 @@ ELEMENTS: tuple[Element, ...] = (
             "The initial column order, pinning, and hidden columns, plus the dialog and its localStorage state."
         ),
         try_it=(
-            _("Open the ⋮ menu at the right of the toolbar and choose Column settings."),
+            _("Open the gear button at the right of the toolbar to open Column settings."),
             _("Enable the hidden Updated column, or drag a column to a new position."),
             _("Reload the page: your layout is restored. Reset it from the same dialog."),
         ),

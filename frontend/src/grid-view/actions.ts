@@ -331,7 +331,15 @@ function requiredToolbarWidth(toolbar: HTMLElement, searchField: HTMLElement | n
   const left = toolbar.querySelector<HTMLElement>(".cm-toolbar-left");
   const searchActions = left?.querySelector<HTMLElement>(".cm-toolbar-search-actions");
   const leftW = (searchField ? 220 : (left?.scrollWidth || 0)) + (searchActions?.scrollWidth || 0);
-  const centerW = toolbar.querySelector<HTMLElement>(".cm-toolbar-center")?.scrollWidth || 0;
+  const center = toolbar.querySelector<HTMLElement>(".cm-toolbar-center");
+  let centerW = 0;
+  if (center) {
+    Array.from(center.children).forEach((child) => {
+      if (child instanceof HTMLElement && child.offsetWidth > 0) {
+        centerW += child.scrollWidth + 8;
+      }
+    });
+  }
   const countersW = toolbar.querySelector<HTMLElement>(".cm-toolbar-counters")?.offsetWidth || 0;
   const actionsW = toolbar.querySelector<HTMLElement>(".cm-toolbar-desktop-actions")?.offsetWidth || 160;
   return leftW + centerW + countersW + actionsW + 40;

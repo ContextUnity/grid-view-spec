@@ -23,7 +23,7 @@ import {
   headerFilterMatch,
 } from "./search/column-filter-state";
 import { ChartsBridge } from "./charts-bridge";
-import { cssEscape, formatRecordCount, queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
+import { cssEscape, formatRecordCount, getGlobal, queryRecordCounters, replaceUrlPreservingState } from "./dom-utils";
 import { syncClearAllButtons } from "./clear-buttons";
 import { clearFilterState, searchInUrl } from "./filter-url";
 import { invokeAction } from "./registry-api";
@@ -679,6 +679,10 @@ export class SimpleTable {
     syncColumnFilterChrome(this.table);
     syncClearAllButtons();
     this._syncGridViewCharts();
+    const gridId = this._gridId();
+    if (gridId && !serverToolbarSearch) {
+      getGlobal().GridView?.AgGrid?.syncExportLinks?.(gridId);
+    }
   }
   removeRows(predicateOrIds: ((row: HTMLElement) => boolean) | readonly string[]): number {
     const idSet = typeof predicateOrIds === "function" ? null : new Set(predicateOrIds.map(String));

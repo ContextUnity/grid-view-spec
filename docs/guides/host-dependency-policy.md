@@ -3,7 +3,7 @@
 ## PyPI name
 
 ```toml
-dependencies = ["grid-view-spec[django]>=2.3.0"]
+dependencies = ["grid-view-spec[django]>=2.4.1"]
 ```
 
 Drop `[django]` for hosts that do not use Django. The package needs Python 3.11 or later; the

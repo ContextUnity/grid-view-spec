@@ -14,6 +14,9 @@ export interface AgGridHostApi extends AgGridColumnAdapterApi, AgGridApi {
   getDisplayedRowCount: () => number;
   getGridOption: (key: string) => unknown;
   purgeInfiniteCache: () => void;
+  refreshInfiniteCache?: () => void;
+  refreshCells?: (params?: { force?: boolean; rowNodes?: unknown[] }) => void;
+  applyTransaction?: (tx: { add?: unknown[]; update?: unknown[]; remove?: unknown[] }) => unknown;
   setGridOption: (key: string, value: unknown) => void;
   onFilterChanged: () => void;
   showLoadingOverlay: () => void;

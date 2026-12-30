@@ -12,7 +12,7 @@ from grid_view_spec.types.actions import (
     GridViewLinkAction,
     GridViewMenuAction,
 )
-from grid_view_spec.types.content import GridViewCards
+from grid_view_spec.types.content import GridViewCards, GridViewKpi
 from grid_view_spec.types.filters_v2 import GridViewFilter, GridViewFilters
 from grid_view_spec.types.form import GridViewField, GridViewForm
 from grid_view_spec.types.header import GridViewHeader as HeaderBlock
@@ -143,11 +143,18 @@ def iter_link_urls(block: GridViewBlock) -> Iterator[BlockUrl]:
     elif isinstance(block, GridViewCards):
         for card in block.cards:
             yield BlockUrl(f"cards.{card.id}.href", card.href)
+    elif isinstance(block, GridViewKpi):
+        for idx, item in enumerate(block.items):
+            if item.href:
+                yield BlockUrl(f"items[{idx}].href", item.href)
     elif isinstance(block, GridViewForm):
         yield BlockUrl("endpoint", block.endpoint)
-    elif isinstance(block, GridViewTable) and block.pagination is not None:
-        yield BlockUrl("pagination.fragment_endpoint", block.pagination.fragment_endpoint)
-        yield BlockUrl("pagination.page_endpoint", block.pagination.page_endpoint)
+    elif isinstance(block, GridViewTable):
+        if block.empty_action_href:
+            yield BlockUrl("empty_action_href", block.empty_action_href)
+        if block.pagination is not None:
+            yield BlockUrl("pagination.fragment_endpoint", block.pagination.fragment_endpoint)
+            yield BlockUrl("pagination.page_endpoint", block.pagination.page_endpoint)
 
 
 def _table_addresses(table: GridViewTable) -> Iterator[tuple[str, object]]:

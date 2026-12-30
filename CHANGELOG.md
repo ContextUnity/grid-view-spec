@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here.
 
+## [2.4.0] — 2026-12-30
+
+### Added
+
+- **Row mutation helpers** (`AgGridHost` and `SimpleTable`): `refreshRows(options)` and `removeRows(...)` update or remove rows in place without reloading the page; documented in `docs/reference/javascript.md`, `docs/tables/ag-grid.md`, `docs/tables/simple-table.md`, and `gridview_catalog` (`row_mutation_api`).
+- **KPI cards (`KpiSpec`)**: optional `subtitle`, `delta`, `delta_tone`, `href` (validated via `BlockUrl` and rendered with `link_attr`), and `tooltip`.
+- **Card tiles (`GridViewCard`)**: optional `badge`, `delta`, `delta_tone`, and `tooltip`.
+- **Tables (`GridViewTable`)**: optional `empty_action_label`, `empty_action_href` (validated via `BlockUrl` and rendered with `link_attr`), and `loading_label` (wired to AG Grid `overlayLoadingTemplate`).
+- **Columns (`GridViewColumn`)**: optional `copyable` (click-to-copy with `cm:notify` toast on `simple` tables) and `header_tooltip` (`title` on `simple` tables, `headerTooltip` on AG Grid).
+- Updated `demo/demo/showcases/home.py` and `demo/demo/showcases/element_specs.py`, regenerated `frontend/src/types/generated/grid-view-spec.ts`, rebuilt static bundles, LLM context, and Zola docs site.
+
 ## [2.3.0] — 2026-12-27
 
 ### Security

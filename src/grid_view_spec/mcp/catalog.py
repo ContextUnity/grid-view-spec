@@ -174,10 +174,21 @@ TABLE_BACKENDS: tuple[dict[str, str], ...] = (
     {
         "id": "simple",
         "meaning": "Server-rendered HTML table; client sort/search/filters",
+        "row_mutation_api": (
+            "removeRows(predicateOrIds) removes .cm-row elements and syncs sections, "
+            "empty state (tr[data-cm-table-empty], hidden when no .cm-row exists), counters, "
+            "footer, and bound charts; refreshRows() re-syncs those surfaces without reload."
+        ),
     },
     {
         "id": "ag_grid",
         "meaning": "AG Grid Community; optional infinite datasource; column_settings + prefs POST",
+        "row_mutation_api": (
+            "GridView.AgGrid.Host exposes refreshRows(options) "
+            "(refreshInfiniteCache/purgeInfiniteCache for infinite model, refreshCells for "
+            "client-side) and removeRows(rows) (applyTransaction({ remove }) on client-side, "
+            "returns true; infinite cache refresh fallback, returns false)."
+        ),
     },
 )
 

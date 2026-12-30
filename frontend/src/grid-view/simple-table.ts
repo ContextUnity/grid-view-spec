@@ -355,6 +355,27 @@ export class SimpleTable {
         });
       });
     });
+    if (!this.tbody.dataset.cmCopyBound) {
+      this.tbody.dataset.cmCopyBound = "1";
+      this.tbody.addEventListener("click", (event) => {
+        const target = eventTargetElement(event.target);
+        if (target?.closest("a,button,input,select,[data-cm-cell-edit]")) return;
+        const cell = target?.closest("td[data-cm-copyable]");
+        if (!(cell instanceof HTMLElement)) return;
+        const text = (cell.dataset.cmExportRaw || cell.textContent || "").trim();
+        if (!text || !navigator.clipboard?.writeText) return;
+        navigator.clipboard
+          .writeText(text)
+          .then(() => {
+            window.dispatchEvent(
+              new CustomEvent("cm:notify", {
+                detail: { message: "Copied: " + text, tone: "info", duration: 1800 },
+              }),
+            );
+          })
+          .catch(() => {});
+      });
+    }
   }
   _colIndex(th: HTMLElement): number {
     const idx = th.dataset.cmCol;
@@ -657,6 +678,32 @@ export class SimpleTable {
     this._syncTableFooter(filtered);
     syncColumnFilterChrome(this.table);
     syncClearAllButtons();
+    this._syncGridViewCharts();
+  }
+  removeRows(predicateOrIds: ((row: HTMLElement) => boolean) | readonly string[]): number {
+    const idSet = typeof predicateOrIds === "function" ? null : new Set(predicateOrIds.map(String));
+    const matches = (row: HTMLElement): boolean => {
+      if (typeof predicateOrIds === "function") return predicateOrIds(row);
+      const id = row.dataset.cmRowId || row.dataset.rowId || "";
+      return idSet !== null && id.length > 0 && idSet.has(id);
+    };
+    let removed = 0;
+    this.tbody.querySelectorAll(".cm-row").forEach((node) => {
+      const row = asHTMLElement(node);
+      if (row && matches(row)) {
+        row.remove();
+        removed += 1;
+      }
+    });
+    if (removed > 0) this.refreshRows();
+    return removed;
+  }
+  refreshRows(): void {
+    const visibleRows = this.tbody.querySelectorAll(".cm-row:not([hidden])").length;
+    this._syncSectionVisibility([], false);
+    this._syncTableEmptyState(visibleRows, false);
+    this._syncRecordCounters(visibleRows);
+    this._syncTableFooter(false);
     this._syncGridViewCharts();
   }
   _syncRecordCounters(shownRows: number): void {

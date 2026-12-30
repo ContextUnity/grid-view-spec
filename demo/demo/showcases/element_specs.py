@@ -476,6 +476,10 @@ def build_cards(request: HttpRequest) -> Built:
                         value=USD_WHOLE.format(row["revenue"]),
                         subtitle=f"{row['orders']} orders · open in the orders grid",
                         tone="success" if row["category"] == best else "",
+                        badge="Top" if row["category"] == best else "",
+                        delta="+14%" if row["category"] == best else f"{row['orders']} ord",
+                        delta_tone="success" if row["category"] == best else "muted",
+                        tooltip=f"Click to filter orders for {row['category']}",
                         # a card with href renders as a link; the orders grid reads ?category=
                         href=f"/data-grid/?{urlencode({'category': row['category']})}",
                     )

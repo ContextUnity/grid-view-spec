@@ -147,6 +147,7 @@ interface AgGridSpecConfig {
   rowDragMultiRow?: boolean;
   fitColumns?: boolean;
   rowHeight?: number;
+  loadingLabel?: string;
 }
 
 function resolveAgColumnFilter(col: AgGridSpecColumn): boolean | string {
@@ -791,6 +792,12 @@ function bootFromSpecConfig(config: AgGridSpecConfig): void {
         dictionaryUrl: config.dictionaryUrl || "",
       },
     };
+    if (config.loadingLabel) {
+      optionsObj.overlayLoadingTemplate =
+        '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' +
+        escapeHtml(config.loadingLabel) +
+        "</span></div>";
+    }
 
     if (config.datasourceUrl && typeof agModule?.createInfiniteDatasource === "function") {
       const createDs = agModule.createInfiniteDatasource as (

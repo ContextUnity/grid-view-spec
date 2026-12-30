@@ -1,3 +1,4 @@
+{% set tone_color = {'success': 'green', 'danger': 'red', 'warning': 'amber'} %}
 <div
   class="cm-card-grid cm-cards cm-cards-{{ block.presentation | e }}{% if block.presentation == 'grid' %} cm-card-grid--grid{% elif block.presentation == 'list' %} cm-card-grid--list{% endif %}"
   {% if block.presentation == 'grid' %}style="--cm-card-cols: {% if block.cards and block.cards|length <= 4 and block.cards|length > 0 %}{{ block.cards|length }}{% else %}4{% endif %}"{% endif %}
@@ -8,13 +9,18 @@
     {{ card.href | link_attr }}
     class="cm-card cm-card--link{% if card.tone %} cm-card--{{ card.tone | e }}{% endif %}"
     data-card-id="{{ card.id | e }}"
+    {% if card.tooltip %}title="{{ card.tooltip | e }}"{% endif %}
   >
   {% else %}
   <article
     class="cm-card{% if card.tone %} cm-card--{{ card.tone | e }}{% endif %}"
     data-card-id="{{ card.id | e }}"
+    {% if card.tooltip %}title="{{ card.tooltip | e }}"{% endif %}
   >
   {% endif %}
+    {% if card.badge %}
+    <span class="cm-card-badge">{{ card.badge | e }}</span>
+    {% endif %}
     {% if card.icon %}
     <span class="cm-card-icon cm-kpi-icon" aria-hidden="true">{{ card.icon }}</span>
     {% endif %}
@@ -22,8 +28,11 @@
       {% if card.title %}
       <div class="cm-card-label cm-kpi-label">{{ card.title }}</div>
       {% endif %}
-      {% if card.value %}
-      <div class="cm-card-value cm-kpi-value">{{ card.value }}</div>
+      {% if card.value or card.delta %}
+      <div class="cm-kpi-value-row">
+        {% if card.value %}<div class="cm-card-value cm-kpi-value">{{ card.value }}</div>{% endif %}
+        {% if card.delta %}<span class="cm-kpi-delta cm-kpi-delta-{{ tone_color.get(card.delta_tone or card.tone, card.delta_tone or card.tone or 'default') | e }}">{{ card.delta | e }}</span>{% endif %}
+      </div>
       {% endif %}
       {% if card.subtitle %}
       <div class="cm-card-subtitle">{{ card.subtitle }}</div>

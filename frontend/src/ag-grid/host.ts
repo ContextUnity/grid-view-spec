@@ -666,6 +666,37 @@ export class AgGridHost implements GridHandle {
     this.gridApi?.setGridOption("rowData", data);
   }
 
+  refreshRows(options: { force?: boolean; rowNodes?: unknown[] } = {}): void {
+    const api = this.gridApi;
+    if (!api) return;
+    if (isInfiniteRowModel(api)) {
+      if (typeof api.refreshInfiniteCache === "function") {
+        api.refreshInfiniteCache();
+      } else {
+        api.purgeInfiniteCache();
+      }
+      return;
+    }
+    if (typeof api.refreshCells === "function") {
+      api.refreshCells({ force: options.force ?? true, rowNodes: options.rowNodes });
+    }
+  }
+
+  removeRows(rows: unknown[]): boolean {
+    const api = this.gridApi;
+    if (!api || !rows.length) return false;
+    if (!isInfiniteRowModel(api) && typeof api.applyTransaction === "function") {
+      api.applyTransaction({ remove: rows });
+      return true;
+    }
+    if (typeof api.refreshInfiniteCache === "function") {
+      api.refreshInfiniteCache();
+    } else {
+      api.purgeInfiniteCache();
+    }
+    return false;
+  }
+
   showLoading(): void {
     this.gridApi?.showLoadingOverlay();
   }

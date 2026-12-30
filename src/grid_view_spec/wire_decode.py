@@ -786,6 +786,8 @@ def decode_column(raw: Mapping[str, object]) -> GridViewColumn:
         ),
         date_time_formatter=_optional(raw, "date_time_formatter", decode_date_time_formatter),
         editor=_optional(raw, "editor", decode_editor),
+        copyable=wire_bool(raw, "copyable"),
+        header_tooltip=wire_str(raw, "header_tooltip"),
     )
 
 
@@ -1097,6 +1099,9 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
             row_action=_optional(raw, "row_action", decode_action),
             footer=_optional(raw, "footer", decode_table_footer),
             empty_message=wire_str(raw, "empty_message"),
+            empty_action_label=wire_str(raw, "empty_action_label"),
+            empty_action_href=wire_str(raw, "empty_action_href"),
+            loading_label=wire_str(raw, "loading_label"),
             per_page=wire_int(raw, "per_page"),
             pagination=_optional(raw, "pagination", decode_table_pagination),
             striped=wire_bool(raw, "striped"),
@@ -1142,6 +1147,29 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
                     currency_formatter=_optional(
                         item, "currency_formatter", decode_currency_formatter
                     ),
+                    subtitle=wire_optional_str(item, "subtitle"),
+                    delta=wire_optional_str(item, "delta"),
+                    delta_tone=(
+                        None
+                        if item.get("delta_tone") is None
+                        else (
+                            "muted"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "muted"
+                            else "success"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "success"
+                            else "warning"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "warning"
+                            else "danger"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "danger"
+                            else "default"
+                        )
+                    ),
+                    href=wire_optional_str(item, "href"),
+                    tooltip=wire_optional_str(item, "tooltip"),
                 ),
             ),
             presentation=wire_literal(raw, "presentation", GRIDVIEW_KPI_PRESENTATIONS, "strip"),
@@ -1160,6 +1188,28 @@ def _decode_block(raw: Mapping[str, object]) -> GridViewBlock:
                     href=wire_str(item, "href"),
                     icon=wire_str(item, "icon"),
                     tone=wire_literal(item, "tone", GRIDVIEW_CARD_TONES, ""),
+                    badge=wire_str(item, "badge"),
+                    delta=wire_str(item, "delta"),
+                    delta_tone=(
+                        None
+                        if item.get("delta_tone") is None
+                        else (
+                            "muted"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "muted"
+                            else "success"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "success"
+                            else "warning"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "warning"
+                            else "danger"
+                            if wire_literal(item, "delta_tone", GRIDVIEW_KPI_TONES, "default")
+                            == "danger"
+                            else "default"
+                        )
+                    ),
+                    tooltip=wire_str(item, "tooltip"),
                     meta=_object(item, "meta", wire_json_object),
                 ),
             ),

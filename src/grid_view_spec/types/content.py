@@ -43,6 +43,11 @@ class KpiSpec:
     icon: str | None = None
     value: str | int | float | None = None
     currency_formatter: CurrencyFormatter | None = None
+    subtitle: str | None = None
+    delta: str | None = None
+    delta_tone: KpiTone | None = None
+    href: str | None = None
+    tooltip: str | None = None
 
 
 class SeriesSpecWire(TypedDict):
@@ -67,6 +72,11 @@ class KpiSpecWire(TypedDict):
     icon: NotRequired[str]
     value: NotRequired[str | int | float | None]
     currency_formatter: NotRequired[CurrencyFormatterWire | None]
+    subtitle: NotRequired[str | None]
+    delta: NotRequired[str | None]
+    delta_tone: NotRequired[str | None]
+    href: NotRequired[str | None]
+    tooltip: NotRequired[str | None]
 
 
 class ChartSpecWire(TypedDict):
@@ -167,6 +177,10 @@ class GridViewCard:
     href: str = ""
     icon: str = ""
     tone: GridViewCardTone = ""
+    badge: str = ""
+    delta: str = ""
+    delta_tone: KpiTone | None = None
+    tooltip: str = ""
     meta: JsonObject = field(default_factory=empty_json_map)
 
 

@@ -66,22 +66,46 @@ export function resolveKpis(
       rawValue: raw,
       tone: spec.tone || "default",
       icon: spec.icon || undefined,
+      subtitle: spec.subtitle || undefined,
+      delta: spec.delta || undefined,
+      deltaTone: spec.deltaTone ?? spec.delta_tone ?? undefined,
+      href: spec.href || undefined,
+      tooltip: spec.tooltip || undefined,
     };
   });
 }
 export function kpiCardHtml(kpi: KpiCardInput): string {
+  var toneColor: Record<string, string> = {
+    success: "green",
+    danger: "red",
+    warning: "amber",
+  };
   var icon = escapeHtml(kpi.icon || "");
   var label = escapeHtml(kpi.label || "");
   var value = escapeHtml(kpi.valueFmt || kpi.value_fmt || "");
+  var delta = escapeHtml(kpi.delta || "");
+  var deltaTone = kpi.deltaTone || kpi.delta_tone || kpi.tone || "default";
+  var deltaCls = toneColor[deltaTone] || deltaTone;
+  var subtitle = escapeHtml(kpi.subtitle || "");
   return (
     (icon ? '<span class="cm-kpi-icon" aria-hidden="true">' + icon + "</span>" : "") +
     '<div class="cm-kpi-body">' +
     '<span class="cm-kpi-label">' +
     label +
     "</span>" +
+    '<span class="cm-kpi-value-row">' +
     '<span class="cm-kpi-value">' +
     value +
     "</span>" +
+    (delta
+      ? '<span class="cm-kpi-delta cm-kpi-delta-' +
+        escapeHtml(deltaCls) +
+        '">' +
+        delta +
+        "</span>"
+      : "") +
+    "</span>" +
+    (subtitle ? '<span class="cm-kpi-subtitle">' + subtitle + "</span>" : "") +
     "</div>"
   );
 }
@@ -94,8 +118,18 @@ export function initKpiStrip(
   root.innerHTML = "";
   root.className = `cm-kpi-grid cm-kpi-cols-${columns || 4}`;
   kpis.forEach((kpi) => {
-    const card = document.createElement("div");
-    card.className = `cm-kpi-card cm-kpi-tone-${kpi.tone || "default"}`;
+    const safeHref =
+      typeof kpi.href === "string" &&
+      (kpi.href.startsWith("/") ||
+        kpi.href.startsWith("#") ||
+        kpi.href.startsWith("http://") ||
+        kpi.href.startsWith("https://"))
+        ? kpi.href
+        : "";
+    const card = document.createElement(safeHref ? "a" : "div");
+    card.className = `cm-kpi-card cm-kpi-tone-${kpi.tone || "default"}${safeHref ? " cm-kpi-card--link" : ""}`;
+    if (safeHref) card.setAttribute("href", safeHref);
+    if (kpi.tooltip) card.setAttribute("title", kpi.tooltip);
     card.innerHTML = kpiCardHtml(kpi);
     root.appendChild(card);
   });

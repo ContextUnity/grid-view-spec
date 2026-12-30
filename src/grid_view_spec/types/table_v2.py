@@ -168,6 +168,8 @@ class GridViewColumn:
     date_time_formatter: DateTimeFormatter | None = None
     # Editor of an ``editable`` column; without it the editor follows the column ``type``.
     editor: GridViewEditor | None = None
+    copyable: bool = False
+    header_tooltip: str = ""
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -247,6 +249,9 @@ class GridViewTable(GridViewBlockBase):
     row_action: GridViewAction | None = None
     footer: GridViewTableFooter | None = None
     empty_message: str = ""
+    empty_action_label: str = ""
+    empty_action_href: str = ""
+    loading_label: str = ""
     per_page: int = 0
     pagination: GridViewTablePagination | None = None
     striped: bool = False

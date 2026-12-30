@@ -51,4 +51,5 @@ frontend/scripts/dist/
 .acdd/*.jsonl
 .acdd/run/
 .acdd/tmp/
+.acdd/overlays/
 docs/memories/

@@ -1886,6 +1886,36 @@
       var _a;
       (_a = this.gridApi) == null ? void 0 : _a.setGridOption("rowData", data);
     }
+    refreshRows(options = {}) {
+      var _a;
+      const api = this.gridApi;
+      if (!api) return;
+      if (isInfiniteRowModel(api)) {
+        if (typeof api.refreshInfiniteCache === "function") {
+          api.refreshInfiniteCache();
+        } else {
+          api.purgeInfiniteCache();
+        }
+        return;
+      }
+      if (typeof api.refreshCells === "function") {
+        api.refreshCells({ force: (_a = options.force) != null ? _a : true, rowNodes: options.rowNodes });
+      }
+    }
+    removeRows(rows) {
+      const api = this.gridApi;
+      if (!api || !rows.length) return false;
+      if (!isInfiniteRowModel(api) && typeof api.applyTransaction === "function") {
+        api.applyTransaction({ remove: rows });
+        return true;
+      }
+      if (typeof api.refreshInfiniteCache === "function") {
+        api.refreshInfiniteCache();
+      } else {
+        api.purgeInfiniteCache();
+      }
+      return false;
+    }
     showLoading() {
       var _a;
       (_a = this.gridApi) == null ? void 0 : _a.showLoadingOverlay();

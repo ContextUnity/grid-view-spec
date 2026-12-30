@@ -32,6 +32,16 @@ GridViewTable(
 Pass rows at render time. `GridViewTable.rows` holds rows inside the spec for small static tables;
 when set, they replace the rows passed at render time.
 
+### Updating and removing rows in place
+
+- `table.removeRows(predicateOrIds)` removes matching `.cm-row` elements (by predicate `(row) => boolean`
+  or by `data-cm-row-id` / `data-row-id` array), returns the number of removed rows, and calls
+  `refreshRows()`.
+- `table.refreshRows()` re-syncs section headers, `tr[data-cm-table-empty]`, record counters,
+  footer visibility, and any bound charts without reloading the page.
+- `tr[data-cm-table-empty]` stays hidden when no `.cm-row` elements exist yet, so empty-state text
+  does not flash while rows are still loading.
+
 ## When to use
 
 | Use `simple` | Use `ag_grid` |

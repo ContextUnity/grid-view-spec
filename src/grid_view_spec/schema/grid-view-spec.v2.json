@@ -837,6 +837,9 @@
               "default": null
             },
             "empty_message": { "type": "string", "default": "" },
+            "empty_action_label": { "type": "string", "default": "" },
+            "empty_action_href": { "type": "string", "default": "" },
+            "loading_label": { "type": "string", "default": "" },
             "per_page": { "type": "integer", "default": 0 },
             "pagination": {
               "oneOf": [
@@ -938,6 +941,13 @@
           ],
           "default": ""
         },
+        "badge": { "type": "string", "default": "" },
+        "delta": { "type": "string", "default": "" },
+        "delta_tone": {
+          "enum": ["default", "muted", "success", "warning", "danger", null],
+          "default": null
+        },
+        "tooltip": { "type": "string", "default": "" },
         "meta": {
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/JsonValue" },
@@ -1746,7 +1756,9 @@
         "editor": {
           "oneOf": [{ "$ref": "#/$defs/GridViewEditor" }, { "type": "null" }],
           "default": null
-        }
+        },
+        "copyable": { "type": "boolean", "default": false },
+        "header_tooltip": { "type": "string", "default": "" }
       }
     },
     "GridViewColumnSource": {
@@ -1883,7 +1895,15 @@
             { "type": "null" }
           ],
           "default": null
-        }
+        },
+        "subtitle": { "type": ["string", "null"], "default": null },
+        "delta": { "type": ["string", "null"], "default": null },
+        "delta_tone": {
+          "enum": ["default", "muted", "success", "warning", "danger", null],
+          "default": null
+        },
+        "href": { "type": ["string", "null"], "default": null },
+        "tooltip": { "type": ["string", "null"], "default": null }
       }
     },
     "GridViewChart": {

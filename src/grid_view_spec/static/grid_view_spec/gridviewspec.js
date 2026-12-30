@@ -2017,6 +2017,26 @@
           });
         });
       });
+      if (!this.tbody.dataset.cmCopyBound) {
+        this.tbody.dataset.cmCopyBound = "1";
+        this.tbody.addEventListener("click", (event) => {
+          var _a3;
+          const target = eventTargetElement(event.target);
+          if (target == null ? void 0 : target.closest("a,button,input,select,[data-cm-cell-edit]")) return;
+          const cell = target == null ? void 0 : target.closest("td[data-cm-copyable]");
+          if (!(cell instanceof HTMLElement)) return;
+          const text = (cell.dataset.cmExportRaw || cell.textContent || "").trim();
+          if (!text || !((_a3 = navigator.clipboard) == null ? void 0 : _a3.writeText)) return;
+          navigator.clipboard.writeText(text).then(() => {
+            window.dispatchEvent(
+              new CustomEvent("cm:notify", {
+                detail: { message: "Copied: " + text, tone: "info", duration: 1800 }
+              })
+            );
+          }).catch(() => {
+          });
+        });
+      }
     }
     _colIndex(th) {
       const idx = th.dataset.cmCol;
@@ -2264,6 +2284,32 @@
       this._syncTableFooter(filtered);
       syncColumnFilterChrome(this.table);
       syncClearAllButtons();
+      this._syncGridViewCharts();
+    }
+    removeRows(predicateOrIds) {
+      const idSet = typeof predicateOrIds === "function" ? null : new Set(predicateOrIds.map(String));
+      const matches = (row) => {
+        if (typeof predicateOrIds === "function") return predicateOrIds(row);
+        const id = row.dataset.cmRowId || row.dataset.rowId || "";
+        return idSet !== null && id.length > 0 && idSet.has(id);
+      };
+      let removed = 0;
+      this.tbody.querySelectorAll(".cm-row").forEach((node) => {
+        const row = asHTMLElement(node);
+        if (row && matches(row)) {
+          row.remove();
+          removed += 1;
+        }
+      });
+      if (removed > 0) this.refreshRows();
+      return removed;
+    }
+    refreshRows() {
+      const visibleRows = this.tbody.querySelectorAll(".cm-row:not([hidden])").length;
+      this._syncSectionVisibility([], false);
+      this._syncTableEmptyState(visibleRows, false);
+      this._syncRecordCounters(visibleRows);
+      this._syncTableFooter(false);
       this._syncGridViewCharts();
     }
     _syncRecordCounters(shownRows) {
@@ -5935,29 +5981,47 @@
   }
   function resolveKpis(specs, rows) {
     return (specs || []).map(function(spec) {
+      var _a2, _b;
       var raw = aggregateKpi(spec, rows);
       return {
         label: spec.label || "",
         valueFmt: formatKpiValue(raw, spec.format),
         rawValue: raw,
         tone: spec.tone || "default",
-        icon: spec.icon || void 0
+        icon: spec.icon || void 0,
+        subtitle: spec.subtitle || void 0,
+        delta: spec.delta || void 0,
+        deltaTone: (_b = (_a2 = spec.deltaTone) != null ? _a2 : spec.delta_tone) != null ? _b : void 0,
+        href: spec.href || void 0,
+        tooltip: spec.tooltip || void 0
       };
     });
   }
   function kpiCardHtml(kpi) {
+    var toneColor = {
+      success: "green",
+      danger: "red",
+      warning: "amber"
+    };
     var icon = escapeHtml(kpi.icon || "");
     var label = escapeHtml(kpi.label || "");
     var value = escapeHtml(kpi.valueFmt || kpi.value_fmt || "");
-    return (icon ? '<span class="cm-kpi-icon" aria-hidden="true">' + icon + "</span>" : "") + '<div class="cm-kpi-body"><span class="cm-kpi-label">' + label + '</span><span class="cm-kpi-value">' + value + "</span></div>";
+    var delta = escapeHtml(kpi.delta || "");
+    var deltaTone = kpi.deltaTone || kpi.delta_tone || kpi.tone || "default";
+    var deltaCls = toneColor[deltaTone] || deltaTone;
+    var subtitle = escapeHtml(kpi.subtitle || "");
+    return (icon ? '<span class="cm-kpi-icon" aria-hidden="true">' + icon + "</span>" : "") + '<div class="cm-kpi-body"><span class="cm-kpi-label">' + label + '</span><span class="cm-kpi-value-row"><span class="cm-kpi-value">' + value + "</span>" + (delta ? '<span class="cm-kpi-delta cm-kpi-delta-' + escapeHtml(deltaCls) + '">' + delta + "</span>" : "") + "</span>" + (subtitle ? '<span class="cm-kpi-subtitle">' + subtitle + "</span>" : "") + "</div>";
   }
   function initKpiStrip(root, kpis, columns) {
     if (!root || !(kpis == null ? void 0 : kpis.length)) return;
     root.innerHTML = "";
     root.className = `cm-kpi-grid cm-kpi-cols-${columns || 4}`;
     kpis.forEach((kpi) => {
-      const card = document.createElement("div");
-      card.className = `cm-kpi-card cm-kpi-tone-${kpi.tone || "default"}`;
+      const safeHref = typeof kpi.href === "string" && (kpi.href.startsWith("/") || kpi.href.startsWith("#") || kpi.href.startsWith("http://") || kpi.href.startsWith("https://")) ? kpi.href : "";
+      const card = document.createElement(safeHref ? "a" : "div");
+      card.className = `cm-kpi-card cm-kpi-tone-${kpi.tone || "default"}${safeHref ? " cm-kpi-card--link" : ""}`;
+      if (safeHref) card.setAttribute("href", safeHref);
+      if (kpi.tooltip) card.setAttribute("title", kpi.tooltip);
       card.innerHTML = kpiCardHtml(kpi);
       root.appendChild(card);
     });
@@ -9409,6 +9473,9 @@
           dictionaryUrl: config2.dictionaryUrl || ""
         }
       };
+      if (config2.loadingLabel) {
+        optionsObj.overlayLoadingTemplate = '<div class="flex flex-col items-center justify-center p-4"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-500 mb-2"></div><span class="text-sm text-gray-500 dark:text-gray-400">' + escapeHtml(config2.loadingLabel) + "</span></div>";
+      }
       if (config2.datasourceUrl && typeof (agModule == null ? void 0 : agModule.createInfiniteDatasource) === "function") {
         const createDs = agModule.createInfiniteDatasource;
         optionsObj.datasource = createDs({

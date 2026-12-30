@@ -72,6 +72,22 @@ Column drag-reorder is built in; it needs no SortableJS. ECharts and AG Grid loa
 Boot JSON comes from the rendered spec; the host writes no boot script. See
 [AG Grid integration](../tables/ag-grid.md).
 
+### Table row updates and removal
+
+Both table backends expose in-place row update/removal helpers so hosts do not need to reload the
+entire page after approving, rejecting, or deleting rows:
+
+| Backend | Method | Behaviour |
+|---------|--------|-----------|
+| `ag_grid` (`GridView.AgGrid.Host`) | `refreshRows({ force?, rowNodes? })` | Calls `refreshInfiniteCache()` (fallback `purgeInfiniteCache()`) on infinite row models; calls `refreshCells({ force: true, rowNodes })` on client-side models |
+| `ag_grid` (`GridView.AgGrid.Host`) | `removeRows(rows)` | Calls `applyTransaction({ remove: rows })` on client-side models and returns `true`; falls back to `refreshInfiniteCache()` / `purgeInfiniteCache()` on infinite models and returns `false` |
+| `simple` | `removeRows(predicateOrIds)` | Removes matching `.cm-row` DOM elements by predicate or `data-cm-row-id` / `data-row-id` list, calls `refreshRows()`, and returns the removed count |
+| `simple` | `refreshRows()` | Re-syncs section visibility, `tr[data-cm-table-empty]`, record counters, footer visibility, and bound charts without reloading |
+
+`simple` keeps `tr[data-cm-table-empty]` hidden when there are no `.cm-row` elements yet (before
+initial rows arrive), so it only appears when an active filter hides all loaded rows. Custom Alpine
+or HTMX tables should gate empty-state text behind an `initialized && !loading` flag.
+
 ## Handlers
 
 Register handlers after the bundle and before `DOMContentLoaded`. In Django use the

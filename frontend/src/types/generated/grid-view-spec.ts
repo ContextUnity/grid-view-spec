@@ -143,6 +143,9 @@ export type GridViewTable = GridViewBlockBase & {
   row_action?: null | GridViewAction;
   footer?: null | GridViewTableFooter;
   empty_message?: string;
+  empty_action_label?: string;
+  empty_action_href?: string;
+  loading_label?: string;
   per_page?: number;
   pagination?: null | GridViewTablePagination;
   striped?: boolean;
@@ -477,6 +480,8 @@ export interface GridViewColumn {
   currency_formatter?: CurrencyFormatter | null;
   date_time_formatter?: DateTimeFormatter | null;
   editor?: GridViewEditor | null;
+  copyable?: boolean;
+  header_tooltip?: string;
 }
 export interface CurrencyFormatter {
   currency?: string;
@@ -622,6 +627,11 @@ export interface KpiSpec {
   icon?: string | null;
   value?: string | number | null;
   currency_formatter?: CurrencyFormatter | null;
+  subtitle?: string | null;
+  delta?: string | null;
+  delta_tone?: "default" | "muted" | "success" | "warning" | "danger" | null;
+  href?: string | null;
+  tooltip?: string | null;
 }
 export interface GridViewCard {
   id?: string;
@@ -631,6 +641,10 @@ export interface GridViewCard {
   href?: string;
   icon?: string;
   tone?: "" | "default" | "muted" | "primary" | "success" | "warning" | "danger";
+  badge?: string;
+  delta?: string;
+  delta_tone?: "default" | "muted" | "success" | "warning" | "danger" | null;
+  tooltip?: string;
   meta?: {
     [k: string]: JsonValue;
   };

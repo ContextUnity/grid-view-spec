@@ -62,6 +62,7 @@
             {% if cf == 'list' %}data-cm-filter-match="any_token"{% endif %}
             {% if col.hidden %}data-cm-default-hide="1"{% endif %}
             {% if col.width %}style="width:{{ col.width | e }}"{% endif %}
+            {% if col.header_tooltip %}title="{{ col.header_tooltip | e }}"{% endif %}
             class="cm-th-filterable{% if col.hidden %} cm-col-hidden{% endif %}"
           >
             <div class="cm-th-inner">
@@ -149,6 +150,7 @@
             data-cm-sort-val="{{ sort_val | e }}"
             {% if order is number and order is not boolean %}data-cm-sort-num="1"{% endif %}
             data-cm-export-raw="{{ shown | e }}"
+            {% if col.copyable %}data-cm-copyable="1"{% endif %}
             {% if cf == 'list' %}
             data-cm-filter-tokens="{{ cell_items(row, col) | list | tojson | forceescape }}"
             data-cm-filter-match="any_token"
@@ -326,13 +328,21 @@
         {% else %}
         <tr data-cm-table-empty-server>
           <td colspan="{{ block.columns | list | length }}" class="cm-empty">
-            {% if block.empty_message %}{{ block.empty_message | e }}{% else %}{{ host.translate('tables.empty') | e }}{% endif %}
+            <div>{% if block.empty_message %}{{ block.empty_message | e }}{% else %}{{ host.translate('tables.empty') | e }}{% endif %}</div>
+            {% if block.empty_action_label and block.empty_action_href %}
+            <a {{ block.empty_action_href | link_attr }} class="cm-empty-action">{{ block.empty_action_label | e }}</a>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
         {% if resolved.rows %}
         <tr data-cm-table-empty hidden>
-          <td colspan="{{ block.columns | list | length }}" class="cm-empty">{{ host.translate('tables.empty') | e }}</td>
+          <td colspan="{{ block.columns | list | length }}" class="cm-empty">
+            <div>{{ host.translate('tables.empty') | e }}</div>
+            {% if block.empty_action_label and block.empty_action_href %}
+            <a {{ block.empty_action_href | link_attr }} class="cm-empty-action">{{ block.empty_action_label | e }}</a>
+            {% endif %}
+          </td>
         </tr>
         {% endif %}
       </tbody>

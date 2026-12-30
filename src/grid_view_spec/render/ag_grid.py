@@ -79,6 +79,8 @@ def _column_config(col: GridViewColumn, block: GridViewTable) -> dict[str, objec
     }
     if not col.searchable:
         config["searchable"] = False
+    if col.header_tooltip:
+        config["headerTooltip"] = col.header_tooltip
     if editor := column_editor_config(col):
         config["editor"] = editor
     if col.filter is not None and col.filter.type == "set" and col.filter.options:
@@ -182,6 +184,8 @@ def ag_grid_spec_config(
         config["rows"] = _row_data(block, rows)
     if extra.get("dictionary_url"):
         config["dictionaryUrl"] = str(extra["dictionary_url"])
+    if block.loading_label:
+        config["loadingLabel"] = block.loading_label
     if block.column_source is not None:
         src = block.column_source
         config["columnSource"] = {

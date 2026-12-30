@@ -1145,6 +1145,16 @@ GridViewTable(
 Pass rows at render time. `GridViewTable.rows` holds rows inside the spec for small static tables;
 when set, they replace the rows passed at render time.
 
+### Updating and removing rows in place
+
+- `table.removeRows(predicateOrIds)` removes matching `.cm-row` elements (by predicate `(row) => boolean`
+  or by `data-cm-row-id` / `data-row-id` array), returns the number of removed rows, and calls
+  `refreshRows()`.
+- `table.refreshRows()` re-syncs section headers, `tr[data-cm-table-empty]`, record counters,
+  footer visibility, and any bound charts without reloading the page.
+- `tr[data-cm-table-empty]` stays hidden when no `.cm-row` elements exist yet, so empty-state text
+  does not flash while rows are still loading.
+
 ## When to use
 
 | Use `simple` | Use `ag_grid` |
@@ -1306,6 +1316,12 @@ searches, filters, and sorts them in the browser. The page then contains these r
 column reads: its `field`, `<field>_currency`, `<field>__…`, and fields that its `extra` names. A renderer that
 needs another field needs a hidden column for it. Without rows, and for a table with `columns_var` or a
 `column_source`, the page supplies them with `GridView.byId.get(id).setRowData(rows)`.
+
+To update or remove rows after an action without reloading the page, call
+`host.refreshRows({ force, rowNodes })` or `host.removeRows(rows)` on `GridView.AgGrid.Host`:
+on client-side models `removeRows` uses `applyTransaction({ remove: rows })` (returns `true`);
+on infinite models both helpers call `refreshInfiniteCache()` with a `purgeInfiniteCache()` fallback
+(`removeRows` returns `false`).
 
 The page address keeps the search as `q` and the filters as `filters`. In a spec with several tables an AG Grid
 table uses `<table id>.q` and `<table id>.filters`, so that each table keeps its own. Requests for data,
@@ -2550,6 +2566,22 @@ Column drag-reorder is built in; it needs no SortableJS. ECharts and AG Grid loa
 
 Boot JSON comes from the rendered spec; the host writes no boot script. See
 AG Grid integration (see section: tables/ag-grid.md).
+
+### Table row updates and removal
+
+Both table backends expose in-place row update/removal helpers so hosts do not need to reload the
+entire page after approving, rejecting, or deleting rows:
+
+| Backend | Method | Behaviour |
+|---------|--------|-----------|
+| `ag_grid` (`GridView.AgGrid.Host`) | `refreshRows({ force?, rowNodes? })` | Calls `refreshInfiniteCache()` (fallback `purgeInfiniteCache()`) on infinite row models; calls `refreshCells({ force: true, rowNodes })` on client-side models |
+| `ag_grid` (`GridView.AgGrid.Host`) | `removeRows(rows)` | Calls `applyTransaction({ remove: rows })` on client-side models and returns `true`; falls back to `refreshInfiniteCache()` / `purgeInfiniteCache()` on infinite models and returns `false` |
+| `simple` | `removeRows(predicateOrIds)` | Removes matching `.cm-row` DOM elements by predicate or `data-cm-row-id` / `data-row-id` list, calls `refreshRows()`, and returns the removed count |
+| `simple` | `refreshRows()` | Re-syncs section visibility, `tr[data-cm-table-empty]`, record counters, footer visibility, and bound charts without reloading |
+
+`simple` keeps `tr[data-cm-table-empty]` hidden when there are no `.cm-row` elements yet (before
+initial rows arrive), so it only appears when an active filter hides all loaded rows. Custom Alpine
+or HTMX tables should gate empty-state text behind an `initialized && !loading` flag.
 
 ## Handlers
 

@@ -41,6 +41,12 @@ column reads: its `field`, `<field>_currency`, `<field>__…`, and fields that i
 needs another field needs a hidden column for it. Without rows, and for a table with `columns_var` or a
 `column_source`, the page supplies them with `GridView.byId.get(id).setRowData(rows)`.
 
+To update or remove rows after an action without reloading the page, call
+`host.refreshRows({ force, rowNodes })` or `host.removeRows(rows)` on `GridView.AgGrid.Host`:
+on client-side models `removeRows` uses `applyTransaction({ remove: rows })` (returns `true`);
+on infinite models both helpers call `refreshInfiniteCache()` with a `purgeInfiniteCache()` fallback
+(`removeRows` returns `false`).
+
 The page address keeps the search as `q` and the filters as `filters`. In a spec with several tables an AG Grid
 table uses `<table id>.q` and `<table id>.filters`, so that each table keeps its own. Requests for data,
 filter values, exports, and facets that refresh in place always use the plain names; a request for the page itself

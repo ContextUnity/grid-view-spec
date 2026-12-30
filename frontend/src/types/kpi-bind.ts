@@ -10,6 +10,12 @@ export interface KpiSpecDict {
   format?: string;
   tone?: string;
   icon?: string;
+  subtitle?: string;
+  delta?: string;
+  deltaTone?: string;
+  delta_tone?: string;
+  href?: string;
+  tooltip?: string;
 }
 
 export interface ResolvedKpiDict {
@@ -18,4 +24,10 @@ export interface ResolvedKpiDict {
   rawValue?: number;
   tone?: string;
   icon?: string;
+  subtitle?: string;
+  delta?: string;
+  deltaTone?: string;
+  delta_tone?: string;
+  href?: string;
+  tooltip?: string;
 }

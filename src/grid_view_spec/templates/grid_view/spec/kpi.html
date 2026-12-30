@@ -3,12 +3,18 @@
 {% set col_count = block.items | length if block.items | length <= 6 else 6 %}
 <div class="cm-kpi-grid cm-kpi-{{ block.presentation | e }} cm-kpi-cols-{{ col_count }}">
   {% for item in block.items %}
-  <div class="cm-kpi-card cm-kpi-tone-{{ tone_color.get(item.tone, item.tone) | e }}">
+  {% set href_attr = (item.href | link_attr) if item.href else '' %}
+  {% set tag = 'a' if href_attr else 'div' %}
+  <{{ tag }} class="cm-kpi-card cm-kpi-tone-{{ tone_color.get(item.tone, item.tone) | e }}{% if href_attr %} cm-kpi-card--link{% endif %}"{% if href_attr %} {{ href_attr }}{% endif %}{% if item.tooltip %} title="{{ item.tooltip | e }}"{% endif %}>
     {% if item.icon %}<span class="cm-kpi-icon" aria-hidden="true">{{ item.icon }}</span>{% endif %}
     <div class="cm-kpi-body">
       <span class="cm-kpi-label">{{ item.label | e }}</span>
-      <span class="cm-kpi-value">{{ kpi_values[loop.index0] if loop.index0 < kpi_values | length else (item.value if item.value is defined and item.value is not none else '') }}</span>
+      <span class="cm-kpi-value-row">
+        <span class="cm-kpi-value">{{ kpi_values[loop.index0] if loop.index0 < kpi_values | length else (item.value if item.value is defined and item.value is not none else '') }}</span>
+        {% if item.delta %}<span class="cm-kpi-delta cm-kpi-delta-{{ tone_color.get(item.delta_tone or item.tone, item.delta_tone or item.tone) | e }}">{{ item.delta | e }}</span>{% endif %}
+      </span>
+      {% if item.subtitle %}<span class="cm-kpi-subtitle">{{ item.subtitle | e }}</span>{% endif %}
     </div>
-  </div>
+  </{{ tag }}>
   {% endfor %}
 </div>

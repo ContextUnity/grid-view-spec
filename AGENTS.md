@@ -19,13 +19,13 @@ Load `acdd` before code discovery or task operations, then follow `ClaimResp.con
 - Behavior & tests: global `close-review-findings` and `test-suite-rules`.
 - Quality: [code-quality.md](../contextunity/docs/architecture/code-quality.md).
 
-## ACDD 0.9.4 Workflow & Tool Routing
+## ACDD Workflow & Tool Routing
 
-- Workflows: `.acdd/workflows/default.yaml` (inheriting `code` for `blueprint_synthesis -> build -> review -> deliver` with `rearchitect`, then `run_tests -> integration_review -> handoff` and `polish`), `.acdd/workflows/hotfix.yaml` (`--workflow hotfix`) for localized bugfixes, and `spec_planning` for `docs/plans/`.
+- Workflows: `.acdd/workflows/default.yaml` (inheriting `code` for `blueprint_synthesis -> tasks.{build,arch_review,impl_review,quick_fix,rearchitect,deliver} -> reconcile -> run_tests -> integration_review -> handoff` and `polish`/`quick_polish`), `.acdd/workflows/hotfix.yaml` (`--workflow hotfix`) for localized bugfixes, `.acdd/workflows/audit.yaml` (`--workflow audit`) for 4-lens codebase audits (`docs/specs/audit/AUD-*.md`), and `.acdd/workflows/spec_planning.yaml` for `docs/plans/`.
 - Release: run `acdd start --goal "Release vX.Y.Z" --workflow release --worktree` (`.acdd/workflows/release.yaml`) for documentation review, version bump, changelog, full verification, and demo alignment. Push, tag, and deploy only with explicit user approval.
-- Mandatory ACDD navigation: use ACDD MCP (`code_map_*`, `ast_grep_search`, `acdd_read`, `acdd_search`/`get_doc`) or—when MCP is unavailable in a worker harness (e.g. `swarm` workers)—`acdd` CLI equivalents (`acdd read`, `acdd query ...`, `acdd ast grep`, `acdd docs ...`, `acdd lint`), never falling back to `read_file`/`cat`/`sed`/`rg` on indexed code/docs.
-- Worker self-claim & worktrees: develop concurrent tasks in dedicated worktrees (`.worktrees/<run_name>-<task_ref>`), pass relative `--root .worktrees/<name>` / `--worktree .worktrees/<name>` to `acdd` on `$PATH`, and pass an isolated `--db /tmp/acdd-<worktree>.sqlite` when running concurrent `lint`/`verify` across worktrees. Reload gate authority read-only after compaction via `acdd context`.
-- Hygiene & rejections: run `acdd lint` and `acdd query run duplicates|dead_tails` before submitting `build` or passing `review` / `integration_review`. Before rejecting a review, post structured `findings` to `acdd_blackboard` and reference `blackboard_message_id` (`kind: "defect"` or `"architectural_drift"`). Land delivered task branches via linear `rebase-ff` and write pre-handoff retrospectives to gitignored `docs/memories/<spec.name>.md`.
+- Mandatory ACDD navigation: use ACDD MCP (`code_map_*`, `ast_grep_search`, `acdd_read`, `acdd_search`, `get_doc`) with `worktree` or—when MCP is unavailable in a worker harness—`acdd` CLI equivalents (`acdd read`, `acdd query ...`, `acdd ast grep`, `acdd docs get`, `acdd lint`, `acdd delta`), never falling back to `read_file`/`cat`/`sed`/`rg` on indexed code/docs.
+- Worker self-claim & worktrees: develop concurrent tasks in dedicated worktrees (`.worktrees/<run_name>-<task_ref>`), pass relative `-C .worktrees/<name>` / `--worktree .worktrees/<name>` to `acdd` on `$PATH`, and pass an isolated `--db /tmp/acdd-<worktree>.sqlite` when running concurrent `lint`/`verify` across worktrees. Reload gate authority read-only after compaction via `acdd context`.
+- Hygiene & rejections: run `acdd lint` and `acdd query run duplicates|dead_tails` before submitting `build`, `arch_review`, `impl_review`, or `integration_review`. Before rejecting a review, post structured `findings` to `acdd_blackboard` and reference `blackboard_message_id` (`kind: "minor_defect"`, `"defect"`, or `"architectural_drift"`). Land delivered task branches via linear `rebase-ff` and write validated `RETRO-*` retrospectives to `docs/memories/.retro/<workflow>/<spec_id_or_run_name>.md`.
 
 ## Guards
 
@@ -35,7 +35,7 @@ For architecture design, refactors, or component changes, read the [maintainer a
 ./scripts/ci-gate.sh
 ```
 
-- Always ensure `./scripts/ci-gate.sh` passes cleanly (including `ruff format --check`, `ruff check`, `basedpyright`, pytest, and frontend typecheck/conformance) on the `build` gate.
+- Run scoped `build_check` on `tasks.build` and full `./scripts/ci-gate.sh` (including `ruff format --check`, `ruff check`, `basedpyright`, `acdd lint`, pytest, `demo.tests`, and frontend typecheck/conformance) on `run_tests` (`verify_all`).
 - Strict ACDD snapshot immutability: do not edit or reformat files during `deliver` or after `review` (`save.immutable: true`). A worktree change relative to the accepted candidate snapshot triggers `TASK_CANDIDATE_MISMATCH`. If delivery fails, rebind via `acdd reopen`, renew verification, and obtain independent review before resubmitting.
 - Boundaries: no `Any`, `cast`, pyright ignore; use narrowing/`TypeGuard`/`Protocol`/`TypedDict`/`JsonValue`.
 - Keep `schema/grid-view-spec.v2.json`, `src/grid_view_spec/schema/grid-view-spec.v2.json`, and `frontend/src/types/generated/grid-view-spec.ts` synchronized.

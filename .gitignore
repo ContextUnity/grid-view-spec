@@ -40,6 +40,8 @@ frontend/scripts/dist/
 !/.acdd/
 !/.acdd/workflows/
 !/.acdd/workflows/**
+!/.acdd/specs/
+!/.acdd/specs/**
 !/.acdd/lint/
 !/.acdd/lint/**
 !/.acdd/frameworks/

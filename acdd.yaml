@@ -1,3 +1,10 @@
+specs_dirs:
+  - .acdd/specs
+workflows_dirs:
+  - .acdd/workflows
+lint_dirs:
+  - .acdd/lint
+
 roots:
   - src
   - frontend
@@ -17,6 +24,25 @@ specs:
   plans:
     path: docs/plans
     workflow: spec_planning
+  audits:
+    path: docs/specs/audit
+    ref: audit
+    roadmap: false
+    ignore:
+      - README.md
+      - archive
+  memories:
+    path: docs/memories
+    base: memory
+    roadmap: false
+    ignore:
+      - .retro
+      - archive
+      - README.md
+  retrospectives:
+    path: docs/memories/.retro
+    ref: retrospective
+    roadmap: false
 
 state_db: .acdd/state.sqlite
 retain_traces: 20

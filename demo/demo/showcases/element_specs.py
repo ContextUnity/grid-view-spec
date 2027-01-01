@@ -17,11 +17,6 @@ from django.templatetags.static import static
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from grid_view_spec import CurrencyFormatter, GridViewSpec, validate_spec
-from grid_view_spec.export.registry import (
-    GridViewExportJob,
-    register_pdf_export,
-    register_xlsx_export,
-)
 from grid_view_spec.types.actions import (
     GridViewActions,
     GridViewButtonAction,
@@ -1297,17 +1292,3 @@ _BY_SLUG: dict[str, Element] = {element.slug: element for element in ELEMENTS}
 def get_element(slug: str) -> Element | None:
     """Return the catalog entry for ``slug``."""
     return _BY_SLUG.get(slug)
-
-
-# ── Export builder for the toolbar and actions previews ────────────────────
-
-
-def _catalog_orders_job(host: object, ctx: object) -> GridViewExportJob:
-    # The export pipeline replays the request's search (q) and column filters on these rows.
-    spec, rows = build_toolbar(ctx.request)  # ctx: DjangoExportContext
-    return GridViewExportJob(spec=spec, rows=tuple(rows), table_id="orders")
-
-
-# Registered on import (demo.views imports this module at start-up).
-register_pdf_export(EXPORT_BUILDER, _catalog_orders_job)
-register_xlsx_export(EXPORT_BUILDER, _catalog_orders_job)

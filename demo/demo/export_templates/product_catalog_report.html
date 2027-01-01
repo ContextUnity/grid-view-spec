@@ -1,0 +1,33 @@
+{% extends "demo_letterhead.html" %}
+{% block page_size %}A4 portrait{% endblock %}
+{% block extra_styles %}
+<style>
+  table.data-table td:nth-child(1) { font-weight: 700; color: #16332b; white-space: nowrap; }
+</style>
+{% endblock %}
+{% block report_body %}
+{% if extra.breakdown %}
+<h2 class="section-heading">{{ extra.breakdown_title|default('Inventory by Category') }}</h2>
+<table class="summary-table">
+  <thead>
+    <tr>
+      {% for col in extra.breakdown_headers %}
+      <th{% if col.num %} class="num"{% endif %}>{{ col.label }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in extra.breakdown %}
+    <tr>
+      {% for cell in item %}
+      <td{% if extra.breakdown_headers[loop.index0].num %} class="num"{% endif %}>{{ cell }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2 class="section-heading">{{ extra.table_heading|default('Product Price & Stock Sheet') }}</h2>
+{% include "_branded_table.html" %}
+{% endblock %}

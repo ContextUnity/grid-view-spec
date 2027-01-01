@@ -1,0 +1,37 @@
+{% if table and extra.pdf_rows is defined %}
+<table class="data-table">
+  <thead>
+    {% for hrow in table.header_rows %}
+    <tr>
+      {% for cell in hrow %}
+      <th colspan="{{ cell.colspan }}" rowspan="{{ cell.rowspan }}" style="text-align: {{ cell.align }};">
+        {{ cell.label }}
+      </th>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </thead>
+  <tbody>
+    {% for row in extra.pdf_rows %}
+    <tr>
+      {% for cell in row %}
+      <td style="text-align: {{ cell.align }};">
+        {%- if cell.badge -%}<span class="pdf-badge pdf-badge--{{ cell.badge }}">{{ cell.text }}</span>{%- else -%}{{ cell.text }}{%- endif -%}
+      </td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% if extra.pdf_footer %}
+  <tfoot>
+    <tr>
+      {% for cell in extra.pdf_footer %}
+      <td style="text-align: {{ cell.align }};">{{ cell.text }}</td>
+      {% endfor %}
+    </tr>
+  </tfoot>
+  {% endif %}
+</table>
+{% elif table %}
+{% include "blocks/table.html" %}
+{% endif %}

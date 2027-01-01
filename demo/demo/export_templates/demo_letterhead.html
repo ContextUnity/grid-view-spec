@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="{{ language_code|default('en') }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ extra.report_title or title }}</title>
+  <style>
+    @page {
+      size: {% block page_size %}A4 portrait{% endblock %};
+      margin: 18mm 12mm 17mm 12mm;
+      @top-left {
+        content: "{{ extra.company_name|default('Ridgeline Outdoor Supply') }} · {{ extra.report_title or title }}";
+        font-family: "DejaVu Sans", Arial, sans-serif;
+        font-size: 7pt;
+        color: #64748b;
+        vertical-align: bottom;
+        padding-bottom: 6pt;
+      }
+      @top-right {
+        content: "{{ extra.doc_ref|default('RPT') }} · {{ extra.generated_at|default('') }}";
+        font-family: "DejaVu Sans", Arial, sans-serif;
+        font-size: 7pt;
+        color: #64748b;
+        vertical-align: bottom;
+        padding-bottom: 6pt;
+      }
+      @bottom-left {
+        content: "{{ extra.company_name|default('Ridgeline Outdoor Supply') }} — {{ extra.footer_note|default('Generated declaratively by GridViewSpec') }}";
+        font-family: "DejaVu Sans", Arial, sans-serif;
+        font-size: 7pt;
+        color: #64748b;
+        vertical-align: top;
+        padding-top: 6pt;
+      }
+      @bottom-right {
+        content: "Page " counter(page) " of " counter(pages);
+        font-family: "DejaVu Sans", Arial, sans-serif;
+        font-size: 7pt;
+        font-weight: 700;
+        color: #2f5d50;
+        vertical-align: top;
+        padding-top: 6pt;
+      }
+    }
+
+    @page :first {
+      margin-top: 12mm;
+      @top-left { content: none; border: none; }
+      @top-center { content: none; border: none; }
+      @top-right { content: none; border: none; }
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: "DejaVu Sans", Arial, sans-serif;
+      font-size: 8.5pt;
+      color: #1e293b;
+      line-height: 1.4;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ── Letterhead banner ────────────────────────────────────────────────── */
+    .letterhead {
+      display: table;
+      width: 100%;
+      border-bottom: 2.5pt solid #2f5d50;
+      padding-bottom: 10pt;
+      margin-bottom: 12pt;
+    }
+    .letterhead-left,
+    .letterhead-right {
+      display: table-cell;
+      vertical-align: top;
+    }
+    .letterhead-left { width: 64%; }
+    .letterhead-right { width: 36%; text-align: right; }
+
+    .brand-row {
+      display: table;
+      margin-bottom: 5pt;
+    }
+    .brand-mark,
+    .brand-copy {
+      display: table-cell;
+      vertical-align: middle;
+    }
+    .brand-mark {
+      width: 30pt;
+      padding-right: 8pt;
+    }
+    .brand-name {
+      font-size: 12.5pt;
+      font-weight: 700;
+      color: #16332b;
+      letter-spacing: -0.01em;
+    }
+    .brand-tagline {
+      font-size: 7.5pt;
+      color: #475569;
+      margin-top: 1pt;
+    }
+    .brand-contact {
+      font-size: 7pt;
+      color: #64748b;
+    }
+
+    .doc-badge {
+      display: inline-block;
+      background: #e6f0ec;
+      color: #21463c;
+      border: 0.75pt solid #b8d3c9;
+      border-radius: 3pt;
+      padding: 2pt 6pt;
+      font-size: 6.5pt;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 5pt;
+    }
+    .doc-meta-table {
+      margin-left: auto;
+      border-collapse: collapse;
+      font-size: 7.5pt;
+    }
+    .doc-meta-table td {
+      padding: 1pt 0 1pt 8pt;
+    }
+    .doc-meta-table .meta-key {
+      color: #64748b;
+      text-align: right;
+    }
+    .doc-meta-table .meta-val {
+      color: #0f172a;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    /* ── Report Title & Filter Chips ──────────────────────────────────────── */
+    .report-head {
+      margin-bottom: 10pt;
+    }
+    .report-title {
+      font-size: 15pt;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2pt;
+    }
+    .report-subtitle {
+      font-size: 8.5pt;
+      color: #475569;
+    }
+    .filter-strip {
+      margin-top: 7pt;
+      padding: 5pt 8pt;
+      background: #f4f7f6;
+      border-left: 2.5pt solid #2f5d50;
+      border-radius: 0 3pt 3pt 0;
+      font-size: 7.5pt;
+      color: #334155;
+    }
+    .filter-strip-label {
+      font-weight: 700;
+      color: #21463c;
+      margin-right: 4pt;
+    }
+    .filter-chip {
+      display: inline-block;
+      background: #ffffff;
+      border: 0.5pt solid #cbd5e1;
+      border-radius: 2pt;
+      padding: 1pt 5pt;
+      margin: 1pt 4pt 1pt 0;
+      font-size: 7pt;
+      color: #1e293b;
+    }
+
+    /* ── KPI Summary Strip ────────────────────────────────────────────────── */
+    .kpi-grid {
+      display: table;
+      width: 100%;
+      table-layout: fixed;
+      border-spacing: 6pt 0;
+      margin: 0 -6pt 12pt -6pt;
+    }
+    .kpi-card {
+      display: table-cell;
+      background: #f8faf9;
+      border: 0.75pt solid #d6e2dd;
+      border-top: 2pt solid #2f5d50;
+      border-radius: 3pt;
+      padding: 6pt 8pt;
+      vertical-align: top;
+    }
+    .kpi-card--warn {
+      border-top-color: #b45309;
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+    .kpi-label {
+      font-size: 6.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #64748b;
+      margin-bottom: 2pt;
+    }
+    .kpi-value {
+      font-size: 12.5pt;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .kpi-hint {
+      font-size: 6.5pt;
+      color: #64748b;
+      margin-top: 2pt;
+    }
+
+    /* ── Breakdown Mini-table ─────────────────────────────────────────────── */
+    .section-heading {
+      font-size: 8.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #21463c;
+      margin: 10pt 0 5pt;
+      padding-bottom: 2pt;
+      border-bottom: 0.75pt solid #d6e2dd;
+    }
+    table.summary-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.5pt;
+      margin-bottom: 12pt;
+    }
+    table.summary-table th {
+      background: #eef4f1;
+      color: #16332b;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 6.5pt;
+      letter-spacing: 0.04em;
+      padding: 4pt 6pt;
+      border: 0.5pt solid #cbd5e1;
+      text-align: left;
+    }
+    table.summary-table th.num,
+    table.summary-table td.num { text-align: right; }
+    table.summary-table td {
+      padding: 3.5pt 6pt;
+      border: 0.5pt solid #e2e8f0;
+    }
+    table.summary-table tbody tr:nth-child(even) td { background: #f8fafc; }
+
+    /* ── Main Data Table (blocks/table.html) ──────────────────────────────── */
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 7.5pt;
+      margin: 6pt 0 12pt;
+    }
+    table.data-table thead { display: table-header-group; }
+    table.data-table tfoot { display: table-row-group; }
+    table.data-table tr { break-inside: avoid; page-break-inside: avoid; }
+    table.data-table th {
+      background: #2f5d50;
+      color: #ffffff;
+      font-weight: 700;
+      padding: 5pt 5pt;
+      border: 0.5pt solid #21463c;
+      text-align: left;
+      font-size: 6.5pt;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    table.data-table td {
+      padding: 3.5pt 5pt;
+      border: 0.5pt solid #dde5e2;
+      color: #1e293b;
+      vertical-align: middle;
+    }
+    table.data-table tbody tr:nth-child(even) td { background: #f6f9f8; }
+    table.data-table tfoot td {
+      font-weight: 700;
+      background: #e6f0ec;
+      color: #16332b;
+      border-top: 1.5pt solid #2f5d50;
+      padding: 4.5pt 5pt;
+    }
+    table.data-table tbody tr.section-row td {
+      background: #dce8e3;
+      font-weight: 700;
+      font-size: 7.5pt;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #16332b;
+      padding: 4pt 6pt;
+    }
+
+    .charts { margin: 10pt 0; }
+    img.chart {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 8pt auto;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .empty { color: #64748b; font-style: italic; padding: 8pt 0; }
+
+    /* ── Status Badges inside PDF cells ───────────────────────────────────── */
+    .pdf-badge {
+      display: inline-block;
+      padding: 1pt 5pt;
+      border-radius: 2.5pt;
+      font-size: 6.5pt;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .pdf-badge--green  { background: #dcfce7; color: #166534; }
+    .pdf-badge--amber  { background: #fef3c7; color: #92400e; }
+    .pdf-badge--red    { background: #fee2e2; color: #991b1b; }
+    .pdf-badge--blue   { background: #dbeafe; color: #1e40af; }
+    .pdf-badge--purple { background: #ede9fe; color: #5b21b6; }
+    .pdf-badge--slate  { background: #e2e8f0; color: #334155; }
+
+    /* ── Document Sign-off ────────────────────────────────────────────────── */
+    .signoff {
+      margin-top: 14pt;
+      padding-top: 8pt;
+      border-top: 0.75pt solid #cbd5e1;
+      display: table;
+      width: 100%;
+      font-size: 7pt;
+      color: #64748b;
+      break-inside: avoid;
+    }
+    .signoff-left,
+    .signoff-right {
+      display: table-cell;
+      vertical-align: top;
+    }
+    .signoff-right { text-align: right; }
+  </style>
+  {% block extra_styles %}{% endblock %}
+</head>
+<body>
+  <header class="letterhead">
+    <div class="letterhead-left">
+      <div class="brand-row">
+        <div class="brand-mark">
+          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24">
+            <rect x="1.5" y="1.5" width="21" height="21" rx="5" fill="#2f5d50"/>
+            <path d="M5.5 9.5h13M9.5 9.5v9M5.5 6h13v12.5h-13z" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-name">{{ extra.company_name|default('Ridgeline Outdoor Supply') }}</div>
+          <div class="brand-tagline">{{ extra.company_tagline|default('Wholesale Outdoor Gear · Operations & Commercial Reporting') }}</div>
+        </div>
+      </div>
+      <div class="brand-contact">{{ extra.company_contact|default('gridviewspec-demo.contextunity.com · ops@ridgeline-outdoor.example · Denver, CO') }}</div>
+    </div>
+    <div class="letterhead-right">
+      <div class="doc-badge">{{ extra.doc_category|default('Official Export') }}</div>
+      <table class="doc-meta-table">
+        <tr>
+          <td class="meta-key">Reference</td>
+          <td class="meta-val">{{ extra.doc_ref|default('RPT-2026') }}</td>
+        </tr>
+        <tr>
+          <td class="meta-key">Prepared</td>
+          <td class="meta-val">{{ extra.generated_at|default('') }}</td>
+        </tr>
+        {% if extra.row_count is defined %}
+        <tr>
+          <td class="meta-key">Records</td>
+          <td class="meta-val">{{ extra.row_count }}</td>
+        </tr>
+        {% endif %}
+      </table>
+    </div>
+  </header>
+
+  <section class="report-head">
+    <h1 class="report-title">{{ extra.report_title or title }}</h1>
+    {% if extra.report_subtitle or subtitle %}
+    <p class="report-subtitle">{{ extra.report_subtitle or subtitle }}</p>
+    {% endif %}
+    {% if meta_lines %}
+    <div class="filter-strip">
+      <span class="filter-strip-label">Active slice:</span>
+      {% for line in meta_lines %}
+      <span class="filter-chip">{{ line }}</span>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if extra.kpis %}
+  <section class="kpi-grid">
+    {% for kpi in extra.kpis %}
+    <div class="kpi-card{% if kpi.tone == 'warn' %} kpi-card--warn{% endif %}">
+      <div class="kpi-label">{{ kpi.label }}</div>
+      <div class="kpi-value">{{ kpi.value }}</div>
+      {% if kpi.hint %}<div class="kpi-hint">{{ kpi.hint }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% block report_body %}{% endblock %}
+
+  <footer class="signoff">
+    <div class="signoff-left">
+      <strong>{{ extra.company_name|default('Ridgeline Outdoor Supply') }}</strong> · {{ extra.signoff_note|default('Prepared from the active filtered view via GridViewSpec.') }}
+    </div>
+    <div class="signoff-right">
+      {{ extra.doc_ref|default('RPT-2026') }} · {{ extra.generated_at|default('') }}
+    </div>
+  </footer>
+</body>
+</html>

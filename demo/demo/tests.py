@@ -1091,6 +1091,41 @@ class ExportTests(SimpleTestCase):
                 for value in absent:
                     self.assertNotIn(value.replace("&", "&amp;"), text)
 
+    def test_branded_exports_include_letterhead_and_summary_sheet(self) -> None:
+        from django.test import RequestFactory
+        from grid_view_spec.backends.django.export import DjangoExportContext
+        from grid_view_spec.backends.django.host import DjangoGridViewHost
+        from grid_view_spec.export.pipeline import render_pdf_html
+        from grid_view_spec.export.registry import get_pdf_export
+
+        factory = RequestFactory()
+        for builder, expected_ref, expected_sheet in (
+            ("products_simple", "RPT-INV-2026", "Products"),
+            ("catalog_orders", "RPT-CAT-2026", "Sample Orders"),
+            ("sales_grid", "RPT-ORD-2026", "Orders"),
+            ("example_dashboard", "RPT-SALES-2026", "Sales Orders"),
+        ):
+            with self.subTest(builder=builder):
+                req = factory.get(f"/grid/export/pdf/?builder={builder}&q=bivy")
+                entry = get_pdf_export(builder)
+                self.assertIsNotNone(entry)
+                html, _ = render_pdf_html(DjangoGridViewHost(req), DjangoExportContext.from_request(req), entry)
+                self.assertIn("Ridgeline Outdoor Supply", html)
+                self.assertIn(expected_ref, html)
+                self.assertIn("kpi-card", html)
+
+                response = self.client.get(f"/grid/export/xlsx/?builder={builder}&q=bivy")
+                self.assertEqual(response.status_code, 200)
+                with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+                    workbook_xml = archive.read("xl/workbook.xml").decode()
+                    all_xml = " ".join(
+                        archive.read(name).decode() for name in archive.namelist() if name.endswith(".xml")
+                    )
+                self.assertIn(f'name="{expected_sheet}"', workbook_xml)
+                self.assertIn('name="Summary"', workbook_xml)
+                self.assertIn("Ridgeline Outdoor Supply", all_xml)
+                self.assertIn(expected_ref, all_xml)
+
     def test_unknown_builder_is_not_found(self) -> None:
         for fmt in EXPORT_FORMATS:
             with self.subTest(format=fmt):
